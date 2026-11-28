@@ -648,7 +648,8 @@ partial, T only listed or as text, A absent; "before" is 478a45cd, "after" the r
 | | sampler options | MCMC tab | C | C |
 | | fitters, --max-calls, --refreeze-covariance | Fitting Settings | C / E / E | C / E / E |
 | | physics and numerics flags (--use-brune, --no-transform, ...) | Configure > Runtime Options (as `<config>` keys) | P (no one-run override) | P |
-| | --coulomb-table=FILE, --srim-data-dir, --options-file, --refine-quadrature, --fold-depth-steps, --ec-table-nodes, diagnostic switches | none (environment variables) | A | A |
+| | --coulomb-table=FILE, --srim-data-dir, --options-file, --refine-quadrature, --fold-depth-steps, --ec-table-nodes | Configure > Runtime Options (expert view; this window's runs) | A | E |
+| | diagnostic switches (--swap-coupling-order, ...) | none (environment variables) | A | A |
 | `<config>` | the 11 positional entries and every key of `io::ConfigKeys` | Configure menu (drawn from the table), Fitting Settings (priorCovariance) | C | C |
 | Sections | `<levels>` | Pairs, Levels and Channels | C | C |
 | | `<thm>`, `<parameterSettings>`, `<mcmc>` | THM tab, Fitting Settings, MCMC tab (and text pages) | C | C |
@@ -663,8 +664,9 @@ partial, T only listed or as text, A absent; "before" is 478a45cd, "after" the r
 | | covariance.out, covarianceModel.out, parameters.out, normalizations.out, cross_section_grid.dat, ... | Calculate tab's file list | T | T |
 | pyazr | endf write, endf to-project, endf summary, import exfor, import ensdf | Tools menu (expert view) | P (fewer options; output in the log) | P |
 | | ui (samplers, band jobs) | Tools > Open the Web Page | C | C |
-| | Session.save_fit (a fit's values into a project) | none | A | A (decision: section 21) |
+| | Session.save_fit (a fit's values into a project) | Fitting Settings > Take the Fitted Values as the New Start (one implementation, api/include/SaveFit.h) | A | C (THM coherent backgrounds: pyazr) |
 | | uncertainty_bands, rate bands, priors and covariance builders, model averaging, resonance search | none | A | A |
 
-Counts over the 31 rows: before C 14, E 3, P 6, T 3, A 5; after C 19, E 3, P 4, T 1, A 4 (rate, --convert-params,
-param.sav, reactionrates.out and param.errors complete).
+Counts over the 32 rows: before C 14, E 3, P 6, T 3, A 6; after the review C 19, E 3, P 4, T 1, A 5 (rate,
+--convert-params, param.sav, reactionrates.out and param.errors complete); after the follow-up of the same day C 20,
+E 4, P 4, T 1, A 3 (save_fit from the window; the six run options in expert view).

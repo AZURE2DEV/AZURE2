@@ -500,7 +500,8 @@ The potential of a pair
 -----------------------
 
 The first panel under the pairs (``Potential``; in the standard view only when
-the project has a potential record, on or switched off) shows the ``potential`` record
+the project has a potential record, on or switched off, or after ``Add
+Potential...`` beside ``Duplicate``) shows the ``potential`` record
 of the selected pair (``<potentials>``; the physics is the research note
 ``docs/upgrade/potential_background.md`` of the source tree). Without one,
 ``Add a potential...`` makes it in the record pop-up; ``Edit record...`` edits
@@ -570,11 +571,13 @@ a record's ``fixed``/``fit``. After a fit the values and errors of its
 for the file as it stands; a fixed parameter shows no error), and after a
 ``minos`` run the column ``MINOS - / +`` gives the lower and upper errors of
 ``param.errors``. ``Take the Fitted
-Values as the New Start`` copies ``param.sav`` to ``<project>.start.sav`` beside
-the project and gives it to the next run as ``--parameter-file``: the run starts
-from it, as ``AZURE2 <command> --parameter-file=<project>.start.sav`` does; the
-project's own values are not changed (``pyazr``'s ``Session.save_fit`` writes
-fitted values into a project).
+Values as the New Start`` saves the project, then writes the last fit's values
+into it: the level energies and widths into ``<levels>``, the norms and the other
+fitted nuisances into their records, by the code ``pyazr``'s ``Session.save_fit``
+uses; the project is modified and ``Save`` keeps the values (a project with free
+THM coherent backgrounds is left to ``save_fit``). In the expert view ``Start the
+Next Run from param.sav`` copies ``param.sav`` to ``<project>.start.sav`` and
+gives it to the next run as ``--parameter-file`` without changing the project.
 
 The Plot tab
 ------------
@@ -715,7 +718,12 @@ The configuration menu
 (:doc:`configure_menu`), each with the old program's title and the engine's
 description. The dialogs are drawn from the engine's table of ``<config>``, so
 an entry the engine no longer has has no control: fold windows, the
-adaptive-grid switch and GSL Coulomb functions are not offered.
+adaptive-grid switch and GSL Coulomb functions are not offered. In the expert
+view ``Runtime Options`` also gives the program's options of a run that are no
+project keys: ``--coulomb-table``, ``--srim-data-dir``, ``--refine-quadrature``,
+``--fold-depth-steps``, ``--ec-table-nodes`` and ``--options-file``
+(:doc:`../reference/command_line`); they apply to the runs of this window until
+it closes and are never written into the project.
 
 The Tools menu
 --------------

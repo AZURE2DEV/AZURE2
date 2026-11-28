@@ -3,6 +3,47 @@
   "format": 1,
   "groups": [
     {
+      "title": "Tutorials (synthetic data from known parameters)",
+      "entries": [
+        {
+          "reaction": "p + ¹²C → ¹³N",
+          "source": "test project T1",
+          "what": "capture and scattering; a fit returns the known parameters",
+          "project": "tests/upgrade/T1/T1.azr",
+          "variants": [
+            {
+              "what": "the start values of the fit",
+              "project": "tests/upgrade/T1/T1_start.azr"
+            }
+          ]
+        },
+        {
+          "reaction": "p + ¹⁵N → ¹⁶O",
+          "source": "test project T2",
+          "what": "data through an apparatus: targets, beams, detectors, a natural target",
+          "project": "tests/upgrade/T2/T2.azr",
+          "variants": [
+            {
+              "what": "the true parameters the data were made from",
+              "project": "tests/upgrade/T2/T2_true.azr"
+            }
+          ]
+        },
+        {
+          "reaction": "⁸Be (α+α, p+⁷Li, n+⁷Be)",
+          "source": "test project T3",
+          "what": "identical bosons, neutrons and special channels",
+          "project": "tests/upgrade/T3/T3.azr",
+          "variants": [
+            {
+              "what": "the start values of the fit",
+              "project": "tests/upgrade/T3/T3_start.azr"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "title": "Trojan Horse evaluations (HOES data with direct data)",
       "entries": [
         {
@@ -74,47 +115,6 @@
           "source": "eleven measurements",
           "what": "neutrons on natural neon: three compound nuclei, a natural target",
           "project": "examples/natural_neon/natural_neon.azr"
-        }
-      ]
-    },
-    {
-      "title": "Tutorials (synthetic data from known parameters)",
-      "entries": [
-        {
-          "reaction": "p + ¹²C → ¹³N",
-          "source": "test project T1",
-          "what": "capture and scattering; a fit returns the known parameters",
-          "project": "tests/upgrade/T1/T1.azr",
-          "variants": [
-            {
-              "what": "the start values of the fit",
-              "project": "tests/upgrade/T1/T1_start.azr"
-            }
-          ]
-        },
-        {
-          "reaction": "p + ¹⁵N → ¹⁶O",
-          "source": "test project T2",
-          "what": "data through an apparatus: targets, beams, detectors, a natural target",
-          "project": "tests/upgrade/T2/T2.azr",
-          "variants": [
-            {
-              "what": "the true parameters the data were made from",
-              "project": "tests/upgrade/T2/T2_true.azr"
-            }
-          ]
-        },
-        {
-          "reaction": "⁸Be (α+α, p+⁷Li, n+⁷Be)",
-          "source": "test project T3",
-          "what": "identical bosons, neutrons and special channels",
-          "project": "tests/upgrade/T3/T3.azr",
-          "variants": [
-            {
-              "what": "the start values of the fit",
-              "project": "tests/upgrade/T3/T3_start.azr"
-            }
-          ]
         }
       ]
     }

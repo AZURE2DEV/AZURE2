@@ -1327,3 +1327,17 @@ averaging, the samplers) are in Python and the web page; the window's minimum wi
 crops it); the engine's options `--coulomb-table=FILE`, `--srim-data-dir`, `--refine-quadrature`,
 `--fold-depth-steps`, `--ec-table-nodes` have no control.
 
+**Follow-up (the PI's "Yes to all", 2026-11-28).**  (1) A fit's values into the project: `PlaceLevelValues` and
+`PlaceFitValues` (`api/include/SaveFit.h`, `api/src/AZUREAPISaveFit.cpp`) hold save_fit's rule (the level values into
+their rows, a fixed width stated 0 kept, any other unplaced value refused; the nuisances into their record fields);
+pyazr's `snapshot.place_level_values` calls `_azure2.place_level_values`, the window's "Take the Fitted Values as the New
+Start" calls `front::WriteFittedValues` (project saved first, then edited section by section, modified); the copy of
+param.sav as the next start stays in expert view as "Start the Next Run from param.sav".  pyazr still writes THM
+coherent backgrounds and verifies a snapshot in Python (the window refuses free cbkg and its round trip is the test).
+The paths of a moved project: `experiment::RebaseFieldValue` (`ProjectPathEdits.h`), used by `front::RebasePaths` and
+by pyazr's `rebase_paths`, which before missed the paths inside grids and structured values (test
+`pyazr_save_fit_paths`).  (2) Runtime Options in expert view: the six run options of `support::SwitchTable` without a
+control (`front::RunSwitches`), for this window's runs, not project keys.  (3) The window's width: unchanged.  (4) The
+examples' manifest lists the tutorials first.  (5) Bands, priors, model averaging: in Python and the web page.  The
+Potential panel: "Add Potential..." beside Duplicate shows it in standard view (gui_parity (f)).
+
