@@ -663,7 +663,13 @@ lines (:doc:`../user_guide/older_projects`)::
 ``--validate``, ``--describe`` and ``--print-predictions`` end with the same
 message and exit 3.  A project file that cannot be
 opened prints ``Could not open <file>.  Check that file exists.`` and exits
-with -1 (255 on POSIX systems).  Before November 2026 it exited with 0 in every case on
+with -1 (255 on POSIX systems), and so does a run whose output or checks
+directory is missing or whose output directory it cannot write into
+(``ERROR: cannot write into the output directory ...``: no permission, a
+read-only disk), before anything is calculated.  A run that could not write a
+result file whole (a full disk, a file-size limit) names each such file in an
+``ERROR: <file> could not be written completely ...`` line and exits with 1;
+the file is incomplete.  Before November 2026 it exited with 0 in every case on
 ``dev``, and with -1 (255 on POSIX systems) after a failed run on the ``thm``
 branch.
 

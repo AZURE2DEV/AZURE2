@@ -66,8 +66,7 @@ void AZURECalc::WriteIterationOutput(const vector_r &p) const {
  * Write parameters to file
  */
 void AZURECalc::WriteParameters(AZUREParams &params, const Config &configure) const {
-  char filename[256];
-  snprintf(filename, sizeof(filename), "%sparam.fit", configure.outputdir.c_str());
+  const std::string filename = configure.outputdir + "param.fit";
   std::ofstream out;
   out.open(configure.OpenPath(filename));
   if (out) {

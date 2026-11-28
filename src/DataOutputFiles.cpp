@@ -292,6 +292,9 @@ void WorkingCopy::WriteSegmentFiles(const Config &configure, const azure2::Resul
     out << std::endl
         << std::endl;
     out.flush();
+    if (!out)
+      configure.ReportWriteFailure(configure.outputdir + "AZUREOut_aa=" + std::to_string(aa) + " (segment " +
+                                   std::to_string(segment->GetSegmentKey()) + ")");
     if (segment->IsNatural())
       WriteNaturalDecomposition(*this, configure, results, output.IsExtrap(), kinflag, set_->nucleusLabels_, &*segment);
     if (bandOut) {
@@ -348,6 +351,7 @@ void WorkingCopy::WriteChiSquaredFile(const Config &configure, const azure2::Res
          << std::endl;
   chiOut.flush();
   chiOut.close();
+  if (chiOut.fail()) configure.ReportWriteFailure(chiOutFile);
   if (Data().HasCovariance()) this->WriteCovarianceSummary(configure, results);
 }
 

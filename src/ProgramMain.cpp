@@ -416,5 +416,7 @@ int RunProgram(Config &configure, const std::vector<std::string> &arguments, con
   // Cleanup caches
   CleanupECAmplitudeCache(configure);
 
+  // a result file that could not be written whole (Config::ReportWriteFailure) fails the run
+  if (returnValue == 0 && configure.OutputWriteFailed()) returnValue = 1;
   return returnValue != 0 ? 1 : 0;
 }
