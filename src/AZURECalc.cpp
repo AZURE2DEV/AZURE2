@@ -26,6 +26,7 @@
 
 #include "CompoundSystem.h"
 #include "WorkingCopy.h"
+#include "MeshPlanner.h"
 #include "Segment.h"
 #include "ParameterLimitsManager.h"
 
@@ -40,6 +41,12 @@ bool AZURECalc::FiniteVector(const vector_r &p) {
   for (double v : p)
     if (!std::isfinite(v)) return false;
   return true;
+}
+
+void AZURECalc::NoteRefusedTrialPoint(const Config &config, const std::exception &refusal) {
+  if (config.FirstTime("refused trial point: mesh budget"))
+    config.Note(std::string("Note: a trial point of the fit was refused and taken as a failed step (chi-squared ") +
+                "1e100); the fit goes on.  The refusal (said once): " + refusal.what());
 }
 
 double AZURECalc::operator()(const vector_r &p) const {
@@ -76,7 +83,16 @@ double AZURECalc::operator()(const vector_r &p) const {
   const auto te0 = std::chrono::steady_clock::now();
   localCompound->FillCompoundFromParams(p, ls);
   localData->FillNormsFromParams(p);
-  localData->FillEnergyShiftsFromParams(p, results, localCompound, &ls, &inputs_, &configure());
+  try {
+    localData->FillEnergyShiftsFromParams(p, results, localCompound, &ls, &inputs_, &configure());
+  } catch (const azure2::MeshPlanBudgetError &e) {
+    if (!isFit) throw;  // a calculation: refused by its caller (ProgramMain)
+    // A fit's trial point taken too far (NoteRefusedTrialPoint); the copy is as before the call.
+    NoteRefusedTrialPoint(configure(), e);
+    ReturnPooledState(std::move(pooled));
+    ReturnPooledData(working);
+    return kChi2Ceiling;
+  }
   // A chi-squared alone: no Park second derivatives (CompoundSystem::CalcShiftFunctions).
   if (configure().paramMask & Config::USE_BRUNE_FORMALISM) localCompound->CalcShiftFunctions(configure(), ls, CompoundSystem::ShiftOrders::kFirstDerivativesOnly);
   const auto te1 = std::chrono::steady_clock::now();
@@ -208,7 +224,16 @@ double AZURECalc::Chi2Value(const vector_r &p, bool thmOnly) const {
   WorkingData *working = GetPooledData();
   std::vector<double> segPooled;
   const bool poolCheck = azure2::support::ProcessEnvironment().Set(azure2::support::Switch::kPoolCheck);
-  const double chi = Chi2On(ls, working->data.get(), working->results, p, poolCheck ? &segPooled : nullptr, thmOnly);
+  double chi = 0.0;
+  try {
+    chi = Chi2On(ls, working->data.get(), working->results, p, poolCheck ? &segPooled : nullptr, thmOnly);
+  } catch (const azure2::MeshPlanBudgetError &e) {
+    ReturnPooledState(std::move(pooled));
+    ReturnPooledData(working);  // as before the call (WorkingCopy::FillEnergyShiftsFromParams)
+    if (!data()->IsFit()) throw;
+    NoteRefusedTrialPoint(configure(), e);  // a fit's trial point: a failed step, as a non-finite vector
+    return std::numeric_limits<double>::quiet_NaN();
+  }
   ReturnPooledState(std::move(pooled));
   ReturnPooledData(working);
   if (poolCheck) {

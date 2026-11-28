@@ -94,6 +94,13 @@ void TestReader() {
   const bool refused = !ReadMeasurementRows(in3, "g.dat", w, ColumnConversion(), false, nullptr, bad, p3, error);
   check("reader: a line that does not parse is refused with its line number",
         refused && error.find("Cannot parse line 3 of g.dat") != std::string::npos, error);
+  MeasurementProvenance p5;
+  std::istringstream in5("\xEF\xBB\xBF" "1 2 3 4\n");
+  const bool refusedMark = !ReadMeasurementRows(in5, "m.dat", w, ColumnConversion(), false, nullptr, bad, p5, error);
+  check("reader: a first line behind a byte-order mark is refused and the mark named",
+        refusedMark && error.find("Cannot parse line 1 of m.dat") != std::string::npos &&
+            error.find("byte-order mark") != std::string::npos,
+        error);
   std::istringstream in4("2 1.5 3 4\n");
   const bool refusedOrder = !ReadMeasurementRows(in4, "h.dat", w, ColumnConversion(), true, nullptr, bad, p3, error);
   check("reader: a Legendre order 1.5 is refused", refusedOrder && error.find("got 1.5") != std::string::npos, error);

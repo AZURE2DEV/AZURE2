@@ -8,9 +8,10 @@
 #      asks for about 3e7 nodes; refused at the set-up in about a second (exit 1, "Calculation was aborted.").  Before,
 #      it took 28 GB in 3 minutes and did not finish;
 #   2. no prior, the data a flat chi^2 (placeholders 1 +- 1, the model 1e-9), 1e16 atoms/cm^2 (menu 2): MIGRAD steps the
-#      shift by MeV and the re-plan asks for 1.7e7 nodes; the fit ends with the message (the hand-over runs inside
-#      Minuit's parallel gradient, so the process ends by std::terminate, exit 134) instead of std::bad_alloc after
-#      tens of GB.
+#      shift by MeV and the re-plan asks for 1.7e7 nodes.  Such a trial point is refused as a failed step (the
+#      chi-squared ceiling, AZURECalc::NoteRefusedTrialPoint) and said once; the fit goes on and ends normally (exit
+#      0).  Before 2026-11-28 the refusal ended the fit (inside Minuit's parallel gradient by std::terminate, exit
+#      134), and before that std::bad_alloc after tens of GB.
 #
 #   ./tests/mesh_node_budget/check.sh path/to/AZURE2
 
@@ -59,8 +60,11 @@ else
   bad "a 3 keV prior: exit $rc after ${secs} s: $(grep -E 'ERROR|what' "$WORK/prior/run.log" | sed -n '1,2p' | cut -c1-200)"
 fi
 case_run flat 1e+16 "offset 0.02 MeV fit" fit
-if grep -q "$MESSAGE" "$WORK/flat/run.log" && ! grep -q "bad_alloc" "$WORK/flat/run.log" && [ "$secs" -le 20 ]; then
-  ok "a free shift on a flat chi^2: the fit ends with the message in ${secs} s (exit $rc)"
+if [ "$rc" = 0 ] && grep -q "^Note: a trial point of the fit was refused and taken as a failed step .*$MESSAGE" "$WORK/flat/run.log" &&
+   [ "$(grep -c "a trial point of the fit was refused" "$WORK/flat/run.log")" = 1 ] &&
+   ! grep -q "bad_alloc\|Calculation was aborted" "$WORK/flat/run.log" && [ -s "$WORK/flat/output/param.sav" ] &&
+   [ "$secs" -le 20 ]; then
+  ok "a free shift on a flat chi^2: the refused trial point said once, the fit ends normally in ${secs} s"
 else
   bad "a flat fit: exit $rc after ${secs} s: $(grep -E 'ERROR|what|bad_alloc' "$WORK/flat/run.log" | sed -n '1,2p' | cut -c1-200)"
 fi

@@ -248,7 +248,9 @@ bool solve_formal(const FormalBlock &f, ChannelSolve &st, double inEnergy) {
   const double de = kEnergyUlps * std::numeric_limits<double>::epsilon() * (f.emax + std::fabs(inEnergy));
   for (int k = 0; k < n; k++) {
     const complex d = (f.e[k] - inEnergy) + f.elo[k];
-    const double *g = &f.gamma[(size_t)k * m];
+    // data() + offset, here and below: with no channel (m = 0) f.gamma is empty and f.gamma[0] is undefined
+    // behaviour (UndefinedBehaviorSanitizer: a reference bound to a null pointer, on tests/identical_pp_mott).
+    const double *g = f.gamma.data() + (size_t)k * m;
     double w = 0.0;
     for (int a = 0; a < m; a++) w += g[a] * g[a] * std::abs(st.lamAct[a]);
     st.dinv[k] = (d == complex(0.0, 0.0)) ? complex(0.0, 0.0) : 1.0 / d;
@@ -281,7 +283,7 @@ bool solve_formal(const FormalBlock &f, ChannelSolve &st, double inEnergy) {
     for (int k = 0; k < n; k++) {
       if (st.isDefl[k]) continue;
       const double w = std::real(st.dinv[k]);
-      const double *g = &f.gamma[(size_t)k * m];
+      const double *g = f.gamma.data() + (size_t)k * m;
       for (int a = 0; a < m; a++) {
         const double ga = g[a] * w;
         if (ga == 0.0) continue;
@@ -295,7 +297,7 @@ bool solve_formal(const FormalBlock &f, ChannelSolve &st, double inEnergy) {
     for (int k = 0; k < n; k++) {
       if (st.isDefl[k]) continue;
       const complex w = st.dinv[k];
-      const double *g = &f.gamma[(size_t)k * m];
+      const double *g = f.gamma.data() + (size_t)k * m;
       for (int a = 0; a < m; a++) {
         if (g[a] == 0.0) continue;
         const complex ga = g[a] * w;
@@ -397,14 +399,14 @@ void formal_apply(const FormalBlock &f, ChannelSolve &st, const complex *w, comp
     if (st.isDefl[k]) continue;
     const complex t = st.dinv[k] * w[k];
     if (t == complex(0.0, 0.0)) continue;
-    const double *g = &f.gamma[(size_t)k * m];
+    const double *g = f.gamma.data() + (size_t)k * m;
     for (int a = 0; a < m; a++) z[a] += g[a] * t;
   }
   for (int a = 0; a < m; a++) z[a] *= st.lamAct[a];
   solve_bordered(f, st, yp.data(), z.data());
   for (int k = 0; k < n; k++) {
     if (st.isDefl[k]) continue;
-    const double *g = &f.gamma[(size_t)k * m];
+    const double *g = f.gamma.data() + (size_t)k * m;
     complex s = w[k];
     for (int a = 0; a < m; a++) s += g[a] * z[a];
     y[k] = st.dinv[k] * s;

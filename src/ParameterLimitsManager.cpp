@@ -13,6 +13,8 @@
 #include <cmath>
 #include <cctype>
 #include <limits>
+#include <stdexcept>
+#include <string>
 
 inline double custom_stod(const std::string &str, std::size_t *pos = nullptr) {
   std::size_t i = 0;
@@ -154,7 +156,7 @@ bool ParameterLimitsManager::ReadParameterSettings() {
       continue;
     }
 
-    if (inParameterSettings && !line.empty() && line.substr(0, 1) != "#") {
+    if (inParameterSettings && !line.empty() && line.substr(0, 1) != "#") try {
       std::istringstream iss(line);
       std::vector<std::string> parts;
       std::string part;
@@ -209,6 +211,13 @@ bool ParameterLimitsManager::ReadParameterSettings() {
 
         parameterSettings_[setting.name] = setting;
       }
+    } catch (const std::logic_error &e) {
+      // custom_stod and std::stoi throw std::invalid_argument / std::out_of_range for a field that is no number;
+      // uncaught, the run ended by std::terminate with no message (a fuzzed row, two fields swapped).  One sentence
+      // with the line instead; the caller refuses the run.
+      throw std::runtime_error(config_->configfile + ":" + std::to_string(lineNumber) + ": the <parameterSettings> row '" +
+                               line + "' does not read (" + e.what() + "): a row is a parameter's name, then value, "
+                               "lower and upper limit, error, fit error, nuisance flag (0 or 1), category and index");
     }
   }
 

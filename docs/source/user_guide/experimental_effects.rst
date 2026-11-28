@@ -47,6 +47,15 @@ The spreading function is a Gaussian:
    g(E - E_0) = \frac{1}{\sqrt{2\pi}\,\sigma_b}
    \exp\left(-\frac{(E - E_0)^2}{2\sigma_b^2}\right)
 
+The folds are computed on nodes that start 1 keV (c.m.) above the entrance
+threshold (a time-of-flight resolution, ``udr``, reaches below it); nothing
+below that energy enters such a folded point.  A point whose target, beam or
+detector effect reaches no energy above 1 keV (a neutron point at thermal or eV
+energies with a beam spread or free-gas Doppler broadening) is refused at the set-up with a message naming the point: take the effect off that
+data set.  Builds before 2026-11-28 ran such a point to the end with a folded
+cross section of 0.  A point whose kernel only reaches below 1 keV in its tail
+is averaged over the part above.
+
 The prior of a fitted number
 ----------------------------
 

@@ -703,15 +703,12 @@ void ReactionRate::CalculateFileRates() {
   }
 
   std::vector<double> temps;
-  while (!inFile.eof()) {
-    std::string line;
-    getline(inFile, line);
-    if (!inFile.eof()) {
-      double temp = 0.;
-      std::istringstream stm;
-      stm.str(line);
-      if (stm >> temp) temps.push_back(temp);
-    }
+  // Every line, the last one too when the file has no final newline (the loop on eof() dropped it).
+  std::string line;
+  while (std::getline(inFile, line)) {
+    double temp = 0.;
+    std::istringstream stm(line);
+    if (stm >> temp) temps.push_back(temp);
   }
   inFile.close();
 

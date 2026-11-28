@@ -117,6 +117,19 @@ add_test(NAME nonfinite_step
          WORKING_DIRECTORY ${_nonfinite_dir})
 set_tests_properties(nonfinite_step PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" TIMEOUT 300)
 
+# A fit's trial point whose energy shift asks for a mesh beyond the node budget is a refused evaluation, not the end
+# of the program, and leaves the working copies as they were.  tests/thin_layer_limit's model with a free shift
+# (tests/mesh_node_budget case 2).
+add_executable(refused_trial_point_test refused_trial_point_test.cpp)
+target_link_libraries(refused_trial_point_test PRIVATE AZURE2Core)
+set(_refused_dir ${CMAKE_CURRENT_BINARY_DIR}/refused_trial_point)
+file(MAKE_DIRECTORY ${_refused_dir}/output ${_refused_dir}/checks)
+file(COPY ${CMAKE_SOURCE_DIR}/tests/thin_layer_limit/models/data DESTINATION ${_refused_dir})
+add_test(NAME refused_trial_point
+         COMMAND refused_trial_point_test ${CMAKE_SOURCE_DIR}/tests/thin_layer_limit/models/thin_limit.azr
+         WORKING_DIRECTORY ${_refused_dir})
+set_tests_properties(refused_trial_point PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" TIMEOUT 300)
+
 # A shift column's difference step stays inside the planned nodes (ShiftedFold.h, question 5): a varied shift without
 # a prior on a thin layer (tests/thin_layer_limit's model at three densities), its gradient and residual Jacobian near
 # the edge of the reach against central differences.  Before, the process ended (std::logic_error in the refold).

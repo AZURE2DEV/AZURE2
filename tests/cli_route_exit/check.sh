@@ -160,7 +160,8 @@ grep -q "Could not open absent.azr.  Check that file exists." "$dir/run.log" && 
 # ways to convert, "the converter keeps ... unchanged" -- as the run's last line, exit 3; --validate, --describe and
 # --print-predictions end with the same message and exit 3.  Cases: the original of tests/upgrade/T2 (format 1, kept
 # for the converter in tests/convert/fixtures), the same with format=2 in <config>, the format-3 13N with an old
-# <segmentsData> section appended, an empty file, a file that is not a project.
+# <segmentsData> section appended, an empty file, a file that is not a project, the 13N project behind a UTF-8
+# byte-order mark (before 2026-11-28 its message did not name the mark).
 dir="$WORK/old"; mkdir -p "$dir/output" "$dir/checks"
 cp "$HERE/../convert/fixtures/tests/upgrade/T2/T2.azr" "$dir/f1.azr"
 cp -R "$HERE/../upgrade/T2/data" "$HERE/../upgrade/T2/cov_diff.txt" "$HERE/../upgrade/T2/prior_cov.txt" "$dir/"
@@ -169,6 +170,7 @@ edited "$HERE/../13N/13N.azr" "$dir/f3old.azr" awk '{ print } END { print "<segm
   || bad "f3old: the old section not appended"
 : > "$dir/empty.azr"
 printf 'Not a project.\n1 2 3\n' > "$dir/text.azr"
+{ printf '\357\273\277'; cat "$HERE/../13N/13N.azr"; } > "$dir/bom.azr"
 CONVERT_LINE() { echo "       Convert it:  AZURE2 --convert $1 ${1%.azr}_f3.azr     (or pyazr.convert_azr(\"$1\", \"${1%.azr}_f3.azr\"))"; }
 KEEPS_LINE() { echo "       The converter keeps $1 unchanged and reports every change it makes."; }
 # refused NAME FIRST-LINE [MORE-LINES...]: every command on $dir/NAME ends with these lines and exits 3
@@ -202,6 +204,7 @@ refused f3old.azr "ERROR: f3old.azr says format=3 but holds <segmentsData> at li
   "       A format-3 file states its data in <data>, <extrapolations>, <targets> and <modelData> records."
 refused empty.azr "ERROR: empty.azr is not an AZURE2 project: it has no <config> section (the file is empty). This AZURE2 reads format-3 projects."
 refused text.azr "ERROR: text.azr is not an AZURE2 project: it has no <config> section. This AZURE2 reads format-3 projects."
+refused bom.azr "ERROR: bom.azr is not an AZURE2 project: it has no <config> section that can be read: it begins with a UTF-8 byte-order mark (three invisible bytes an editor added), which hides the first line; save the file as plain text without the mark. This AZURE2 reads format-3 projects."
 # the conversion the message names works, and its result runs
 (cd "$dir" && "$AZURE2_BIN" --convert f1.azr f1_f3.azr > convert.log 2>&1); rc=$?
 [ "$rc" = 0 ] && cmp -s "$dir/f1.azr" "$HERE/../convert/fixtures/tests/upgrade/T2/T2.azr" \

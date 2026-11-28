@@ -87,7 +87,10 @@ bool ParseTwoJ(const std::string &j, int &twoJ) {
   const std::size_t slash = j.find('/');
   if (slash != std::string::npos) {
     if (slash == 0 || j.substr(slash + 1) != "2") return false;
-    const long v = std::strtol(j.substr(0, slash).c_str(), &end, 10);
+    // A named string: `end` points into it, so it must outlive the test of *end (a temporary's buffer was read after
+    // its end: AddressSanitizer, stack-use-after-scope).
+    const std::string numerator = j.substr(0, slash);
+    const long v = std::strtol(numerator.c_str(), &end, 10);
     if (*end || v < 0) return false;
     twoJ = (int)v;
     return true;
