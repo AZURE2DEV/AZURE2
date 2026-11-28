@@ -35,6 +35,7 @@ add_library(azure2_physics STATIC
   src/ObservableCoupling.cpp
   src/Pathways.cpp
   src/PotentialTuning.cpp
+  src/PotentialWaveFunction.cpp
   src/Recoupling.cpp
   src/ResonanceQuantities.cpp
   src/SpinObservable.cpp
@@ -275,3 +276,12 @@ if(NOT AZURE2_PHYSICS_STANDALONE)
   # 2026-11-24 (run 45437604720; 135 to 230 s in the four macOS runs beside it), so 1200 s.
   set_tests_properties(physics_standalone PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
 endif()
+
+# u(r) of a wave of a potential (PotentialWaveFunction.h): normalisation, Sturm's node count, the ANC times the Whittaker
+# function beyond r_m, the box states' gamma^2 = hbar^2 u(a)^2/(2 mu a), the free waves of a vanishing potential.
+add_executable(physics_potential_wave_function_test tests/potential_wave_function_test.cpp)
+target_link_libraries(physics_potential_wave_function_test PRIVATE azure2_physics)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(physics_potential_wave_function_test PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME physics_potential_wave_function COMMAND physics_potential_wave_function_test)

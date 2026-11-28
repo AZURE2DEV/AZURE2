@@ -1,6 +1,6 @@
 """The session's diagnostic calls described as rows (``Session.describe()["functions"]``): :meth:`Session.channel_functions`,
 :meth:`Session.potential_box_states`, :meth:`Session.potential_bound_state`,
-:meth:`Session.potential_scattering_length`, :meth:`Session.potential_depth_for`, :meth:`Session.jpi_block` and the
+:meth:`Session.potential_wave_function`, :meth:`Session.potential_scattering_length`, :meth:`Session.potential_depth_for`, :meth:`Session.jpi_block` and the
 five THM calls of :mod:`pyazr.session_thm`.
 
 Each row has the shape of a row of the physics table (``pyazr.kinds()["physics"]``): ``name``, ``summary``, ``doc``,
@@ -134,6 +134,32 @@ SESSION_FUNCTIONS = {
         [_r("found", "", "an eigenvalue in the window (bool)", "scalar"),
          _r("E", "MeV", "the eigenvalue (c.m.)", "scalar"), _r("anc", "fm^-1/2", "the ANC of the normalised state",
                                                                "scalar")],
+        at_x=False),
+    "potential_wave_function": _row(
+        "potential_wave_function", "The radial wave function u(r) of a pair's potential in one partial wave: a box "
+        "state, a bound state or a scattering wave.",
+        "bound: the eigenvalue nearest the energy (within 2 MeV), normalised on [0, inf), u = anc W(r) beyond the "
+        "potential; box: the box state at an E_p of potential_box_states, normalised on [0, radius]; scattering: "
+        "cos(delta) F + sin(delta) G beyond the matching radius (docs/upgrade/potential_background.md section 13.5).",
+        [dict(_ARG, name="pair", kind="pair", doc="particle pair key of <levels> (a pair with a potential)",
+              domain="a particle pair of the project"),
+         dict(_ARG, name="l", kind="integer", doc="orbital angular momentum", domain="integer >= 0", lower=0.0,
+              default=0, example=1),
+         dict(_ARG, name="J", kind="real", doc="the channel's total J: required when the potential depends on J, "
+              "ignored when it does not", domain="a multiple of 1/2 >= 0, or None", example=1.5),
+         dict(_ARG, name="energy", kind="real", unit="MeV", doc="c.m. energy: near the bound state, the box state's "
+              "E_p, or the scattering energy", domain="finite", default=-1.0, example=-1.5),
+         dict(_ARG, name="state", kind="text", doc="bound, box or scattering", domain="bound, box or scattering",
+              default="bound", example="bound"),
+         dict(_ARG, name="radius", kind="real", unit="fm", doc="the box radius and where a bound state is matched; 0: "
+              "the pair's channel radius", domain="finite >= 0", lower=0.0, default=0.0),
+         dict(_ARG, name="r_max", kind="real", unit="fm", doc="the last radius sampled (bound, scattering)",
+              domain="finite > 0", lower=0.0, default=30.0)],
+        [_r("r", "fm", "the radii", "list"), _r("u", "fm^-1/2", "u(r) (dimensionless for a scattering wave)", "list"),
+         _r("nodes", "", "sign changes of u", "scalar"), _r("E", "MeV", "the energy (the eigenvalue of a bound state)",
+                                                            "scalar"),
+         _r("anc", "fm^-1/2", "the ANC of a bound state (0 otherwise)", "scalar"),
+         _r("phase", "rad", "the phase shift of a scattering wave (0 otherwise)", "scalar")],
         at_x=False),
     "potential_scattering_length": _row(
         "potential_scattering_length", "The scattering length and effective range of a pair's potential alone in one "

@@ -185,3 +185,19 @@ azure2::physics::DepthWidthForRange AZUREAPI::GetPotentialDepthFor(int pairKey, 
   out.nodes = d.nodes;
   return out;
 }
+
+azure2::physics::RadialWave AZUREAPI::GetPotentialWaveFunction(int pairKey, int l, int twoJ, int state, double energy,
+                                                               double radius, double rMax) const {
+  const PotentialWaveArgs a = WaveArgs(compound_.get(), pairKey, l, twoJ, "potential_wave_function");
+  const int z1 = a.pair->GetZ(1), z2 = a.pair->GetZ(2);
+  if (!(radius > 0.0)) radius = a.pair->GetPairRadius();
+  if (state == 0) return azure2::physics::BoxStateWave(a.potential, z1, z2, a.mu, l, a.ldoti, radius, energy);
+  if (state == 2) return azure2::physics::ScatteringWave(a.potential, z1, z2, a.mu, l, a.ldoti, energy, rMax);
+  if (state != 1) throw std::invalid_argument("potential_wave_function: the state is box, bound or scattering");
+  if (!(energy < 0.0)) throw std::invalid_argument("potential_wave_function: a bound state's energy must be below threshold");
+  const double a_fm = std::min(radius, a.potential.matching_radius_fm);
+  const azure2::physics::PotentialEigenvalue ev =
+      azure2::physics::NearestEigenvalue(a.potential, z1, z2, a.mu, l, a.ldoti, a_fm, energy, std::min(2.0, -energy));
+  if (!ev.found) throw std::invalid_argument("potential_wave_function: no bound state within 2 MeV of the energy");
+  return azure2::physics::BoundStateWave(a.potential, z1, z2, a.mu, l, a.ldoti, a_fm, ev.E_MeV, std::max(rMax, a_fm + 1.0));
+}

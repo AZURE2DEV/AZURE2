@@ -132,4 +132,4 @@ __all__ = ["Session", "convert_azr", "convert_params", "ScatteringLength", "whit
            "Error", "ParameterError", "ParameterKeyError", "ParameterIndexError", "ParameterVectorError",
            "EngineError", "AZURE2Error", "DomainError", "DomainZeroDivision", "SessionClosed", "MissingFile",
            "FormatRefused", "SpinOperatorError", "EngineWarning", "spin_operator", "Objective", "Evaluation", "EvaluatedData", "endf"]
-__version__ = '3.0.0.dev8'
+__version__ = '3.0.0.dev9'
