@@ -77,6 +77,6 @@ void RecordExtras::showEvent(QShowEvent *event) {
   if (!saved.isEmpty() && restoreState(saved)) return;
   // the content first: the panels below get a quarter of the height (an empty one less), dragged larger when needed
   // (a panel of its own, the Potential panel, needs the room: 5 parts of 7, as before the splitter)
-  const int lower = widgetPanels_.isEmpty() ? std::min(height() / 4, 220) : height() * 5 / 7;
+  const int lower = widgetPanels_.isEmpty() ? std::min(height() / 4, 220) : height() * 3 / 4;
   setSizes({height() - lower, lower});
 }

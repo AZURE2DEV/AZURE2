@@ -23,6 +23,7 @@
 #include <QProgressBar>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QTimer>
 #include <QToolBar>
 #include <QLineEdit>
 #include <QMenu>
@@ -132,6 +133,7 @@ AZURESetup::AZURESetup() {
     levelsTab->setMaxOrbitalMomentumSource([this]() { return keyMaxOrbitalMomentum(); });
     potentialPanel_ = new PotentialPanel(holder_, hooks);
     pairsTab->addExtraPanel(tr("Potential"), potentialPanel_, true);
+    connect(potentialPanel_, &PotentialPanel::pendingChanged, this, &AZURESetup::updateTitle);
     auto showPair = [this]() {
       const QModelIndexList rows = pairsTab->getPairsView()->selectionModel()->selectedRows();
       const QList<PairsData> pairs = pairsTab->getPairsModel()->getPairs();
@@ -141,7 +143,15 @@ AZURESetup::AZURESetup() {
         return;
       }
       const QString label = QString(pairsTab->getPairsModel()->getPairLabel(pairs[row])).remove(QRegularExpression("<[^>]*>"));
-      if (row + 1 != potentialPanel_->pair()) potentialPanel_->setPair(row + 1, label);
+      if (row + 1 == potentialPanel_->pair()) return;
+      // the edits of the pair shown are written first; refused (the panel says why): back to that pair
+      QString why;
+      const int was = potentialPanel_->pair();
+      if (!potentialPanel_->leave(why)) {
+        QTimer::singleShot(0, this, [this, was]() { pairsTab->getPairsView()->selectRow(was - 1); });
+        return;
+      }
+      potentialPanel_->setPair(row + 1, label);
     };
     connect(pairsTab->getPairsView()->selectionModel(), &QItemSelectionModel::selectionChanged, this, showPair);
     for (QAbstractItemModel *m : {static_cast<QAbstractItemModel *>(levelsTab->getLevelsModel()),
@@ -656,7 +666,7 @@ void AZURESetup::clearRecent() {
 }
 
 void AZURESetup::updateTitle() {
-  const bool modified = holder_->project().Modified() || levelsDirty_;
+  const bool modified = holder_->project().Modified() || levelsDirty_ || (potentialPanel_ && potentialPanel_->hasPendingEdits());
   // [*] is Qt's place of the modified mark in the title
   setWindowTitle(hasProject_ ? tr("%1[*] -- AZURE2").arg(QFileInfo(holder_->path()).fileName()) : tr("AZURE2"));
   setWindowModified(hasProject_ && modified);
@@ -896,6 +906,7 @@ void AZURESetup::setExpertMode(bool on) {
   statusExpert_->setText(on ? tr("Expert view") : tr("Standard view"));
   if (startPage_) startPage_->setExpertChecked(on);
   pairsTab->setExpertMode(on);
+  potentialPanel_->setExpertMode(on);
   levelsTab->setExpertMode(on);
   for (SectionsTab *t : {segmentsTab, effectsTab, potentialTab}) t->setExpertMode(on);
   fittingTab->setExpertMode(on);

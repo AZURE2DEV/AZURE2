@@ -9,6 +9,7 @@
 #include <QStatusBar>
 
 #include "AZURESetup.h"
+#include "PotentialPanel.h"
 #include "ConvertRepairDialog.h"
 #include "DiagnosticsPanel.h"
 #include "FittingTab.h"
@@ -215,6 +216,11 @@ int AZURESetup::keyMaxOrbitalMomentum() const {
 
 bool AZURESetup::commitTabs(QString &why) {
   if (!commitLevels(why)) return false;
+  // the Potential panel's edits not applied (they would be lost by a save or a run that reads the file)
+  if (potentialPanel_ && !potentialPanel_->leave(why)) {
+    why = tr("the potential of the selected pair: %1").arg(why);
+    return false;
+  }
   thmTab->applyText();
   if (!fittingTab->apply(why)) return false;
   if (mcmcTab) mcmcTab->apply();
@@ -253,14 +259,14 @@ void AZURESetup::saveAs() {
 
 bool AZURESetup::maybeSave() {
   if (!hasProject_) return true;  // the start page's empty project holds nothing of the user's
-  if (!holder_->project().Modified() && !levelsDirty_) return true;
+  if (!holder_->project().Modified() && !levelsDirty_ && !(potentialPanel_ && potentialPanel_->hasPendingEdits())) return true;
   const QMessageBox::StandardButton answer =
       QMessageBox::question(this, tr("Unsaved changes"), tr("Save the changes to %1?").arg(holder_->path()),
                             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
   if (answer == QMessageBox::Cancel) return false;
   if (answer == QMessageBox::Save) {
     save();
-    return !holder_->project().Modified() && !levelsDirty_;
+    return !holder_->project().Modified() && !levelsDirty_ && !(potentialPanel_ && potentialPanel_->hasPendingEdits());
   }
   return true;
 }
