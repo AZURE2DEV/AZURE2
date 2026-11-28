@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 #include <sstream>
 
 #include "EngineChannelFunctions.h"
@@ -101,29 +102,40 @@ ChannelQuantities ChannelAtLevel(const LevelRow &row, double radius_fm, bool rel
   else
     SetKind(q, "threshold", "Γ", "eV", "the level is at the channel's threshold: no width or ANC is defined");
 
+  // a pair written without a channel radius (0, a new pair not yet given one) has no channel functions: said, not
+  // computed (the Coulomb functions refuse rho = 0 with an exception, which ended the window)
+  if (!(q.radius > 0) || !std::isfinite(q.radius)) {
+    q.error = "the pair has no channel radius (fm) yet";
+    return q;
+  }
   PairFunctionSettings settings;
   settings.relativistic = relativistic;
-  const PPair pair(r, settings);
-  const int twoJ = pair.SpinOrbitTwoJ(r.levelJ());
-  const int l = r.l();  // io::LevelRow halves the l2 column
-  const azure2::physics::ChannelValues v = ParticleChannelValues(pair, l, twoJ, q.radius, q.channelEnergy);
-  q.P = v.P;
-  q.S = v.S;
-  q.dSdE = v.dS_dE;
-  q.wignerLimit = azure2::physics::wigner_limit(pair.GetRedMass(), q.radius);
-  if (q.channelEnergy > 0) {
-    azure2::physics::ChannelKinematics kin;
-    kin.z1 = r.z1();
-    kin.z2 = r.z2();
-    kin.mu_u = pair.GetRedMass();
-    q.singleParticleWidth = azure2::physics::single_particle_width(kin, l, q.radius, q.channelEnergy);
+  try {
+    const PPair pair(r, settings);
+    const int twoJ = pair.SpinOrbitTwoJ(r.levelJ());
+    const int l = r.l();  // io::LevelRow halves the l2 column
+    const azure2::physics::ChannelValues v = ParticleChannelValues(pair, l, twoJ, q.radius, q.channelEnergy);
+    q.P = v.P;
+    q.S = v.S;
+    q.dSdE = v.dS_dE;
+    q.wignerLimit = azure2::physics::wigner_limit(pair.GetRedMass(), q.radius);
+    if (q.channelEnergy > 0) {
+      azure2::physics::ChannelKinematics kin;
+      kin.z1 = r.z1();
+      kin.z2 = r.z2();
+      kin.mu_u = pair.GetRedMass();
+      q.singleParticleWidth = azure2::physics::single_particle_width(kin, l, q.radius, q.channelEnergy);
+    }
+    // the observed reduced width: Gamma = 2 P gamma^2 (Gamma in MeV), C^2 = 2 P gamma^2 below threshold (the factor P of
+    // ChannelValues for each, physics/LevelParameters.h); an amplitude is gamma itself
+    if (q.kind == "amplitude") q.reducedWidth = q.value * q.value;
+    else if (q.kind == "open" && q.P > 0) q.reducedWidth = std::fabs(q.value) * 1.e-6 / (2. * q.P);
+    else if (q.kind == "closed" && q.P > 0) q.reducedWidth = q.value * q.value / (2. * q.P);
+    if (std::isfinite(q.reducedWidth) && q.wignerLimit > 0) q.wignerRatio = q.reducedWidth / q.wignerLimit;
+  } catch (const std::exception &e) {
+    q.P = q.S = q.dSdE = q.wignerLimit = q.singleParticleWidth = q.reducedWidth = q.wignerRatio = kNaN;
+    q.error = std::string("the channel functions could not be computed: ") + e.what();
   }
-  // the observed reduced width: Gamma = 2 P gamma^2 (Gamma in MeV), C^2 = 2 P gamma^2 below threshold (the factor P of
-  // ChannelValues for each, physics/LevelParameters.h); an amplitude is gamma itself
-  if (q.kind == "amplitude") q.reducedWidth = q.value * q.value;
-  else if (q.kind == "open" && q.P > 0) q.reducedWidth = std::fabs(q.value) * 1.e-6 / (2. * q.P);
-  else if (q.kind == "closed" && q.P > 0) q.reducedWidth = q.value * q.value / (2. * q.P);
-  if (std::isfinite(q.reducedWidth) && q.wignerLimit > 0) q.wignerRatio = q.reducedWidth / q.wignerLimit;
   return q;
 }
 

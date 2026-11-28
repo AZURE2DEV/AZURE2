@@ -13,7 +13,12 @@
 
 #include <gsl/gsl_errno.h>
 
+#include "AChannel.h"
 #include "AZUREAPI.h"
+#include "CompoundSystem.h"
+#include "JGroup.h"
+#include "PPair.h"
+#include "azure2/experiment/LevelEdits.h"
 #include "Config.h"
 #include "ECAmplitudeCache.h"
 #include "GSLException.h"
@@ -100,6 +105,7 @@ bool ReadParameters(const std::string &projectFile, std::vector<Parameter> &out,
 
 bool ReadParameters(const std::string &projectFile, const std::string &scratchDirectory, std::vector<Parameter> &out,
                     std::string &why) {
+  const support::ClassicNumericScope numeric;  // also when called with a scratch directory
   out.clear();
   const azure2::support::ExtendedPrecisionScope fpPrecision;
   gsl_set_error_handler(&GSLException::GSLErrorHandler);
@@ -135,10 +141,23 @@ bool ReadParameters(const std::string &projectFile, const std::string &scratchDi
       p.value = values[i];
       p.fixed = i < fixed.size() && fixed[i];
       if (i < records.size()) {
-        p.kind = records[i].Row().key;
-        p.unit = records[i].Row().unit;
-        p.levelNumber = records[i].levelNumber;
-        p.channel = records[i].channel;
+        const ParameterRecord &r = records[i];
+        p.kind = r.Row().key;
+        p.unit = r.Row().unit;
+        p.levelNumber = r.levelNumber;
+        p.channel = r.channel;
+        // the level and channel in words, from the session's own objects (as pyazr's Parameters.table())
+        const CompoundSystem *nuc = api.compound();
+        if (nuc && r.jGroup > 0 && r.jGroup <= nuc->NumJGroups() && r.level > 0 && r.levelNumber > 0) {
+          const JGroup *group = nuc->GetJGroup(r.jGroup);
+          p.description = azure2::experiment::JpiText((int)std::lround(2.0 * group->GetJ()), group->GetPi()) +
+                          " at " + Number(api.inputs().E(r.jGroup, r.level)) + " MeV";
+          if (r.channel > 0 && r.channel <= group->NumChannels()) {
+            const AChannel *c = group->GetChannel(r.channel);
+            p.description += ", pair " + std::to_string(nuc->GetPair(c->GetPairNum())->GetPairKey()) +
+                             ", l = " + std::to_string(c->GetL());
+          }
+        }
       }
       const std::pair<double, double> bounds = api.GetParameterBounds((int)i);
       p.lower = bounds.first;

@@ -111,9 +111,12 @@ RunResult Run(const RunRequest &request, RunObserver &observer, const std::atomi
   ProgramObserver programObserver;
   programObserver.stop = stop;
   std::mutex chiMutex;
-  programObserver.progress = [&observer](const FitProgress &record) {
+  // a fit's stages are the fitter's ("fit", "hesse", "minos"); the one evaluation of a calculation, an extrapolation
+  // or a rate is reported with the record's default stage "fit": named by its command instead
+  const bool fitting = request.command == "fit" || request.command == "minos";
+  programObserver.progress = [&observer, fitting, &request](const FitProgress &record) {
     RunProgress p;
-    p.stage = record.stage;
+    p.stage = fitting ? std::string(record.stage) : request.command;
     p.evaluation = record.kind == FitProgress::Kind::kIteration ? record.iteration : record.evaluation;
     p.calls = record.calls;
     p.objective = record.objective;

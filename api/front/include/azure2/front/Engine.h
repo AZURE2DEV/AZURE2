@@ -427,7 +427,8 @@ struct RunRequest {
 
 /// One progress record of a run (the console's "Iteration:" lines): the objective after an evaluation.
 struct RunProgress {
-  std::string stage;   ///< "fit", "hesse", "minos", "mcmc" (a step of the sampler), or "evaluation" outside a fit
+  std::string stage;   ///< "fit", "hesse", "minos", "mcmc" (a step of the sampler), or the command outside a fit
+                       ///< ("calculate", "extrapolate", "rate": its evaluation)
   long evaluation = 0; ///< the run's evaluation number, the fitter's iteration, or the sampler's step (from 1)
   long calls = 0;      ///< objective evaluations of the fit so far; "mcmc": the steps asked
   double objective = 0;  ///< "mcmc": the walkers' mean log-posterior after the step
@@ -708,6 +709,9 @@ struct Parameter {
   double lower = 0, upper = 0;  ///< the fit's limits in fit units (-inf / +inf: none), <parameterSettings> applied
   int levelNumber = -1;   ///< level counted over all J groups (level parameters), else -1
   int channel = -1;       ///< channel within the J group (widths), else -1
+  /// What it belongs to in words, for a table: a level's J^pi and energy as the session holds it ("1/2+ at 2.365 MeV"),
+  /// with a width's pair key and l ("1/2+ at 2.365 MeV, pair 1, l = 0"); "" for the other kinds (their names say it).
+  std::string description;
 };
 /// The parameters of a fit of the SAVED project file (the levels' and the data sets' nuisances): the session's set-up (levels, data, external capture), nothing written but what a session
 /// writes (an intEC.dat it computes).  False with `why` when the project cannot be set up.
@@ -769,6 +773,41 @@ struct SamplerChain {
 };
 /// False with `why` when the project's output directory has no samples.mcmc or the file cannot be read.
 bool ReadSamplerChain(const Project &project, SamplerChain &out, std::string &why);
+
+// ---- What the window shows of the other commands' results; a project moved to another folder (qt_gui.md section 21)
+
+/// One row of reactionrates.out (ReactionRate::WriteRates): T9 (GK) and the rate N_A <sigma v> (cm^3 mol^-1 s^-1).
+struct RatePoint {
+  double temperature = 0, rate = 0;
+};
+struct RateTable {
+  std::string file;               ///< the output directory's reactionrates.out
+  std::vector<RatePoint> points;  ///< in the file's order (the temperatures as the run took them)
+};
+/// The reaction rate the project's last `rate` run wrote; false with `why` when there is none or a row does not read.
+bool ReadReactionRates(const Project &project, RateTable &out, std::string &why);
+
+/// One row of param.errors (AZUREParams::WriteParameterErrors, a MINOS run): the parameter, its value and the sizes of
+/// its lower and upper MINOS errors (both written positive), in the fit's units (as param.sav).
+struct ParameterInterval {
+  std::string name;
+  double value = 0, lower = 0, upper = 0;
+};
+bool ReadParameterErrors(const std::string &path, std::vector<ParameterInterval> &out, std::string &why);
+
+/// Make the project read the same files from `newDirectory` (the folder of a Save As elsewhere): every relative path
+/// it names is written relative to that folder -- the record fields of type path and the paths inside a field's
+/// structured value or grid (a data file, covariance, reference cross section, THM weight table, energy grid file, UDR
+/// file, ...), the <config> keys of kind path (priorCovariance) and the "table:<file>" values of <thm> experiments.
+/// Absolute paths and the output and checks directories (the copy's own) are kept.  `changed` gets "record.field:
+/// old -> new" per path rewritten.  False with `why` (the project as it was) when a value would not read back.
+bool RebasePaths(Project &project, const std::string &newDirectory, std::vector<std::string> *changed, std::string &why);
+
+/// AZURE2 --convert-params: a parameter file (param.sav, param.par) of the old project `oldProject` with the parameter
+/// names of that project's format-3 conversion (convert::ConvertParameterFile), written to `to`, which must not
+/// exist.  `renamed` gets old -> new per name changed.  False with `why` (nothing written).
+bool ConvertParameterFile(const std::string &oldParameterFile, const std::string &oldProject, const std::string &to,
+                          std::vector<std::pair<std::string, std::string>> &renamed, std::string &why);
 
 /// The keys of <thm> as two record kinds in the schema's shape (ThmOptionKeys, ThmExperimentKeys, the tables the
 /// engine's parser reads): kind "<thm>" (the global options) and kind "experiment" (the keys of an experiment[<name>]
