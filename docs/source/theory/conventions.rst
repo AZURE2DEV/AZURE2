@@ -561,9 +561,15 @@ were not re-read for this page.
   amplitude (not checked), AZURE2's differs from it by the Coulomb phase,
   :math:`U^{\rm AZURE2} = e^{2i(\sigma_l-\sigma_0)}S^{\rm nuc}`
   (Eq. :eq:`conv-u`). AZURE2's spin-amplitude route couples in the order
-  :math:`[[\phi_1\otimes\phi_2]^s\otimes Y_l]^J` and its channel functions
-  carry no :math:`i^l`. Whether DB use the same order and phase was not
-  checked.
+  :math:`[[\phi_1\otimes\phi_2]^s\otimes Y_l]^J`. Its observables are those
+  of the partial-wave amplitude
+  :math:`f = f_C + (\sqrt\pi/ik)\sum\hat l\,(s\nu l0|J\nu)(s'\nu'l'm|J\nu)
+  (U-\delta e^{2i\omega})Y_{l'}^m` with no factor :math:`i^{l-l'}`, i.e. of
+  channel functions that carry :math:`i^l Y_l` (an independent m-scheme sum,
+  ``examples/verify_pp_identical`` and ``examples/verify_p3he_spin``, 2026-11-28;
+  with the factor, the ³P₂–³F₂ mixing of p + p moves dσ/dΩ by 0.9 % at 3.4 MeV,
+  90°). The sign of an l-mixing amplitude in this convention is the sign the
+  input gives it. Whether DB use the same order and phase was not checked.
 
 Convention record
 -----------------
@@ -652,10 +658,10 @@ Not established
   capture. No test compares the sign of the internal–external interference
   (for a given sign of :math:`\Gamma_\gamma` and of the ANC) with an
   independent potential-model or m-scheme calculation.
-- **The orbital–spin order** is established relative to the Blatt–Biedenharn
-  route only (Gate 1 of :doc:`polarization_implementation`). No independent
-  m-scheme calculation of an unpolarized cross section with mixed :math:`l`
-  checks it.
+- **The orbital–spin order** was established relative to the Blatt–Biedenharn
+  route (Gate 1 of :doc:`polarization_implementation`); since 2026-11-28 an
+  independent m-scheme sum checks unpolarized dσ/dΩ and A_y with mixed
+  :math:`l` and mixed channel spin (p + p, p + ³He; ``tests/verification_examples``).
 - **The comparisons with LT and DB** rest on the formulas the code cites and
   on the standard forms of the level-matrix theory, not on a new reading of the
   papers (no PDF reader was available on the machine where this page was
