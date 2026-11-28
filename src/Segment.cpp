@@ -933,6 +933,15 @@ double Segment::RatioTermFrameFactor(int t, Unit *point, const CompoundSystem *c
   const PPair *entrancePair = compound->GetPair(compound->GetPairNumFromKey(TermEntranceKey(t)));
   const PPair *exitPair = compound->GetPair(compound->GetPairNumFromKey(TermExitKey(t)));
   if (entrancePair->GetPType() == 20) return 1.0;
+  // The base term of a dimensionless ratio, folded through a lab-frame row set (RowSet.h, decision D5), already holds a
+  // lab value: its fold is sum_n w_n sigma_cm,n / J_n, and Unit::LabFoldFactor, which makes that the c.m. value of a
+  // plain point, is 1 for it because its rows carry no Jacobian (convertValue false for term 0 of a dimensionless ratio:
+  // Segment::Fill, WorkingCopy::Fill, ShiftFrames; the other terms keep theirs, so their folds are c.m. values and are
+  // converted here as before).  Converting it again multiplied a folded lab-angle ratio by the base term's
+  // dOmega_cm/dOmega_lab (tests/ratio_lab_fold).
+  if (t == 0 && IsDimensionlessRatio() && point->IsTargetEffect() && point->NumSubPoints() > 0 && point->RowSetOf() &&
+      point->RowSetOf()->labFrame)
+    return 1.0;
   if (exitPair->GetPType() == 10) return point->CalculateCrossSectionGammaConversionFactor(entrancePair);
   if (exitPair->GetPType() != 0) return 1.0;
   return point->CalculateCrossSectionConversionFactor(entrancePair, exitPair);
