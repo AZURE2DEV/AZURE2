@@ -11,6 +11,7 @@
 #include <sstream>
 
 #include "azure2/convert/Convert.h"
+#include "azure2/experiment/ProjectPathEdits.h"
 #include "azure2/experiment/ProjectPaths.h"
 #include "azure2/io/ConfigSection.h"
 
@@ -26,29 +27,6 @@ bool Number(const std::string &token, double &out) {
   char *end = nullptr;
   out = std::strtod(token.c_str(), &end);
   return !token.empty() && end && *end == '\0';
-}
-
-/// `path` as read from `from` (relative), written relative to `to`; an absolute or empty path is kept.
-std::string Moved(const std::string &path, const fs::path &from, const fs::path &to) {
-  if (path.empty() || ex::IsAbsolutePath(path)) return path;
-  const fs::path target = (from / path).lexically_normal();
-  const fs::path relative = target.lexically_relative(to);
-  return relative.empty() ? target.generic_string() : relative.generic_string();
-}
-
-/// Every path of a value's pieces (a path, the file of a grid, the parts of a structured value) rewritten by `move`;
-/// true when one changed.
-bool MovePaths(ValueParts &parts, const std::function<std::string(const std::string &)> &move) {
-  bool changed = false;
-  if ((parts.type == "path" || (parts.type == "grid" && parts.gridKind == "file")) && !parts.text.empty()) {
-    const std::string to = move(parts.text);
-    if (to != parts.text) {
-      parts.text = to;
-      changed = true;
-    }
-  }
-  for (NamedValue &p : parts.parts) changed = MovePaths(p.value, move) || changed;
-  return changed;
 }
 
 }  // namespace
@@ -124,7 +102,7 @@ bool RebasePaths(Project &project, const std::string &newDirectory, std::vector<
     return false;
   }
   if (from == to) return true;
-  const auto move = [&](const std::string &p) { return Moved(p, from, to); };
+  const auto move = [&](const std::string &p) { return ex::RebasedPath(p, from.string(), to.string()); };
 
   // every edit is made and checked first; the project is changed only when all of them read back
   struct RecordEdit {
@@ -150,16 +128,9 @@ bool RebasePaths(Project &project, const std::string &newDirectory, std::vector<
         for (const FieldInfo &fi : k->second->fields)
           if (fi.key == f.key) info = &fi;
         if (!info || (info->type != "path" && info->type != "grid" && info->type != "structured")) continue;
-        ValueParts parts;
-        std::string reason;
-        if (!ParseFieldValue(r.kind, f.key, f.value, r.Value("quantity"), parts, reason)) continue;  // Validate says it
-        if (!MovePaths(parts, move)) continue;
-        const std::string text = FieldValueText(r.kind, f.key, parts);
-        ValueParts back;
-        if (!ParseFieldValue(r.kind, f.key, text, r.Value("quantity"), back, reason)) {
-          why = r.name + "." + f.key + ": the rewritten value '" + text + "' does not read back: " + reason;
-          return false;
-        }
+        // the one rule of a moved project's paths (experiment::RebaseFieldValue; pyazr's save_fit calls it too)
+        std::string text;
+        if (!ex::RebaseFieldValue(r.kind, f.key, f.value, r.Value("quantity"), from.string(), to.string(), text)) continue;
         said.push_back(r.name + "." + f.key + ": " + f.value + " -> " + text);
         f.value = text;
         any = true;

@@ -330,12 +330,21 @@ def rebase_paths(project, path, base, home):
         return value if is_absolute(value) else os.path.relpath(os.path.join(old, value), new)
 
     from .schema import schema
-    fields = {k: {f for f, d in r["fields"].items() if d.get("type") == "path"} for k, r in schema()["records"].items()}
+    # a field of type path, and the paths inside a grid or a structured value (an energy grid's file, a reference cross
+    # section, a UDR file): the engine's one rule (experiment::RebaseFieldValue), which the Qt window's Save As uses too
+    kinds = ("path", "grid", "structured")
+    fields = {k: {f for f, d in r["fields"].items() if d.get("type") in kinds} for k, r in schema()["records"].items()}
+    engine = _engine()
     for record in project.records().values():
         for f in fields.get(record.record_kind, ()):
             value = record.get(f)
-            if isinstance(value, str) and value:
-                project.set(record.record_name, **{f: moved(value)})
+            if not isinstance(value, str) or not value:
+                continue
+            quantity = record.get("quantity")
+            text = engine.rebase_field_value(record.record_kind, f, value, quantity if isinstance(quantity, str) else "",
+                                             old, new)
+            if text is not None:
+                project.set(record.record_name, **{f: text})
     _, keys = _engine().config_keys()
     config = project.config()
     for key, kind, _doc in keys:
@@ -390,19 +399,15 @@ def place_level_values(project, parameters, pairs, want):
     (tests/13N with external capture: two photon channels of the 20 MeV background levels).  The 0 reads back as the
     amplitude the fit held."""
     pairkey = {p.number: p.key for p in pairs}
-    stated_zero = {(level.group, level.level, c.pair, c.l, int(round(2 * c.s)))
-                   for level in project.levels() if level.active for c in level.channels if c.width == 0.0}
-    level_params = [p for p in parameters if p.kind in ("energy", "width") and not (
-        p.kind == "width" and p.fixed and
-        (p.jgroup, p.level, pairkey.get(p.pair, p.pair), p.L, int(round(2 * (p.S or 0.0)))) in stated_zero)]
-    values = [(p.kind, p.jgroup, p.level, pairkey.get(p.pair, p.pair) if p.kind == "width" else 0,
+    values = [(p.name, p.kind, p.jgroup, p.level, pairkey.get(p.pair, p.pair) if p.kind == "width" else 0,
                p.L if p.kind == "width" else 0, int(round(2 * (p.S or 0.0))) if p.kind == "width" else 0,
-               float(want[p.index])) for p in level_params]
-    unplaced = [f"{level_params[i].name} ({why})" for i, why in project._write_level_values(values)
-                if not level_params[i].fixed]
+               bool(p.fixed), float(want[p.index])) for p in parameters if p.kind in ("energy", "width")]
+    # the engine's one implementation (api/include/SaveFit.h, PlaceLevelValues), which the Qt window calls too
+    text, unplaced = _engine_module().place_level_values(project.to_bytes(), values)
     if unplaced:
         raise ValueError("save_fit could not place " + str(len(unplaced)) + " level parameter(s), so the result "
                          "would be a mixture of two fits:\n  " + "\n  ".join(unplaced[:8]))
+    project._doc = _engine_module().Document.parse(text)
 
 
 def write_cbkg(self, model, values):

@@ -15,6 +15,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "azure2/experiment/ProjectPathEdits.h"
 #include "azure2/experiment/ProjectReader.h"
 #include "azure2/experiment/Schema.h"
 #include "azure2/experiment/ValueText.h"
@@ -251,6 +252,18 @@ void BindProject(py::module_ &m) {
       "(experiment::ParameterNamesOf); with all_active the names of inactive data sets and extrapolations too, as "
       "when they are switched on (BuildOptions::allRecordsActive).  ValueError when the project has an error.  pyazr's "
       "Project.rename maps the names before and after a rename by position.");
+  m.def(
+      "rebase_field_value",
+      [](const std::string &kind, const std::string &key, const std::string &text, const std::string &quantity,
+         const std::string &fromDir, const std::string &toDir) -> py::object {
+        std::string out;
+        if (!ex::RebaseFieldValue(kind, key, text, quantity, fromDir, toDir, out)) return py::none();
+        return py::str(out);
+      },
+      py::arg("kind"), py::arg("key"), py::arg("text"), py::arg("quantity"), py::arg("from_dir"), py::arg("to_dir"),
+      "The value text of a record's field with every relative path it names (a path field, a grid's file, a path part "
+      "of a structured value) read from from_dir and written relative to to_dir (experiment::RebaseFieldValue, the rule "
+      "the Qt window's Save As uses too); None when nothing changes or the value does not read.");
   m.def(
       "parameter_value_edits",
       [](const std::string &text, const std::string &projectDir, const std::map<std::string, double> &values) {

@@ -16,6 +16,7 @@
 #include "ThmBlockEdits.h"
 #include "ThmExperiment.h"
 #include "ThmKeys.h"
+#include "SaveFit.h"
 #include "azure2/experiment/LevelEdits.h"
 #include "azure2/experiment/ProjectReader.h"
 #include "azure2/io/ConfigSection.h"
@@ -407,6 +408,36 @@ void BindNuclearPart(py::module_ &m) {
       "The replacements that write fitted level values [(kind 'energy' | 'width', group, level, pair, l, 2s, value)] "
       "into the rows they come from (experiment::LevelValueEdits), and the values with no row: (replacements, "
       "[(index into values, why)]).");
+  m.def(
+      "place_level_values",
+      [](const std::string &text,
+         const std::vector<std::tuple<std::string, std::string, int, int, int, int, int, bool, double>> &values) {
+        std::vector<LevelParameterValue> v;
+        for (const auto &x : values) {
+          LevelParameterValue p;
+          p.name = std::get<0>(x);
+          const std::string &kind = std::get<1>(x);
+          if (kind != "energy" && kind != "width") throw py::value_error("a level value is an 'energy' or a 'width'");
+          p.energy = kind == "energy";
+          p.group = std::get<2>(x);
+          p.level = std::get<3>(x);
+          p.pairKey = std::get<4>(x);
+          p.l = std::get<5>(x);
+          p.twoS = std::get<6>(x);
+          p.fixed = std::get<7>(x);
+          p.value = std::get<8>(x);
+          v.push_back(p);
+        }
+        std::vector<std::string> unplaced;
+        int written = 0;
+        const std::string out = PlaceLevelValues(text, v, unplaced, written);
+        return py::make_tuple(py::bytes(out), unplaced);
+      },
+      py::arg("text"), py::arg("values"),
+      "A fit's level values [(name, 'energy' | 'width', group, level, pair key, l, 2s, fixed, physical value)] written "
+      "into the <levels> rows of the project text (PlaceLevelValues, api/include/SaveFit.h: a fixed width whose row "
+      "states 0 keeps it): (the new text, [\"name (why)\" of each free value with no row]; the text is b'' then).  The "
+      "one implementation of pyazr's save_fit and the Qt window's Write the Fitted Values into the Project.");
   m.def(
       "merge_level_rows",
       [](const std::vector<const io::Document *> &members) {

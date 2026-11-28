@@ -1,7 +1,8 @@
 include_directories(../include ${AZURE2_SOURCE_DIR}/include)
 
 set (AZUREAPI_SOURCES AZUREAPI.cpp AZUREAPIReports.cpp AZUREAPIChi2.cpp AZUREAPIGradient.cpp AZUREAPIDiagnostics.cpp
-     AZUREAPIChannelFunctions.cpp AZUREAPIBlockMatrices.cpp AZUREAPIFit.cpp AZUREAPIModelData.cpp AZUREAPIObjective.cpp)
+     AZUREAPIChannelFunctions.cpp AZUREAPIBlockMatrices.cpp AZUREAPIFit.cpp AZUREAPIModelData.cpp AZUREAPIObjective.cpp
+     AZUREAPISaveFit.cpp)
 # The engine's sampler on a session (AZUREAPISampler.h): with the sampler only, as src/SamplerRun.cpp.
 if(USE_MCMC)
     list(APPEND AZUREAPI_SOURCES AZUREAPISampler.cpp)

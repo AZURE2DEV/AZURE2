@@ -1038,6 +1038,12 @@ add_test(NAME pyazr_save_fit_format3
                  ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_format3_test.py)
 set_tests_properties(pyazr_save_fit_format3 PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# save_fit into another folder: the paths inside grids and structured values rewritten too (experiment::RebaseFieldValue).
+add_test(NAME pyazr_save_fit_paths
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_paths_test.py)
+set_tests_properties(pyazr_save_fit_paths PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # The recipe "write a project from Python" (docs/source/user_guide/project_from_python.rst, the azure2-setup skill):
 # pyazr/examples/project_from_python.py runs, and its chi^2 is the committed story's.
 add_test(NAME pyazr_project_recipe
