@@ -13,7 +13,10 @@
 #      differences (AZURE_GRAD_CHECK);
 #   5. identity_a35.azr at 1 and 3 threads: every output file identical;
 #   6. (1b) scatteringLengths.out does not compute a0 for an s wave with a background (its threshold formula reads
-#      the point-Coulomb functions).
+#      the point-Coulomb functions);
+#   7. a level on the potential's own state without `subtract` (bound_level_nosub.azr): --validate warns
+#      (W_LEVEL_DOUBLES_POTENTIAL, without a run), the run's set-up warns in its own words; bound_level_a40.azr (the
+#      state subtracted) gives neither.
 #
 #   ./tests/potential_background/check.sh path/to/AZURE2
 
@@ -117,6 +120,24 @@ if [ -n "$(ls "$WORK/t1/output")" ] && diff -r "$WORK/t1/output" "$WORK/t3/outpu
   ok "identity_a35: every output file identical at 1 and 3 threads"
 else
   bad "identity_a35: outputs differ between 1 and 3 threads"
+fi
+
+# ---- 7. a level on the potential's own state, the wave without `subtract`: --validate says so without a run, the
+#         run's set-up says so (WarnLevelDoublesPotential, in its words); with the state subtracted neither
+v_nosub="$("$AZURE2_BIN" --validate "$HERE/models/bound_level_nosub.azr" 2>&1)"
+v_sub="$("$AZURE2_BIN" --validate "$HERE/models/bound_level_a40.azr" 2>&1)"
+if grep -q "he3he4.wave: warning W_LEVEL_DOUBLES_POTENTIAL: the 3/2- level at E_x = 0.13171326 MeV lies within one width of a bound state" <<< "$v_nosub" &&
+   grep -q "1 diagnostic(s), valid" <<< "$v_nosub" && ! grep -q "W_LEVEL_DOUBLES_POTENTIAL" <<< "$v_sub"; then
+  ok "--validate: the 3/2- level on the potential's bound state without subtract warned; with subtract 1 not"
+else
+  bad "--validate of a level on the potential's state: '$(grep W_LEVEL <<< "$v_nosub")' / subtracted: '$(grep W_LEVEL <<< "$v_sub")'"
+fi
+run setup_nosub "$HERE/models/bound_level_nosub.azr" extrapolate 1
+if grep -q "^\*\*WARNING: .* lies within one width of a bound state of the potential of pair 1 (l = 1) whose interior is the channel's background" "$WORK/setup_nosub/run.log" &&
+   ! grep -q "lies within one width" "$WORK/a35/run.log"; then
+  ok "the run's set-up warns of the same level, in its words"
+else
+  bad "the run's set-up warning of the level on the potential's state: $(grep -c 'lies within one width' "$WORK/setup_nosub/run.log") line(s)"
 fi
 
 [ "$failures" -eq 0 ] && echo "potential_background: PASS" || echo "potential_background: $failures FAILED"

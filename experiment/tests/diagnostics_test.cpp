@@ -13,6 +13,7 @@
 #include "azure2/experiment/LayerChecks.h"
 #include "azure2/experiment/ModelDatum.h"
 #include "azure2/experiment/ParameterFileNames.h"
+#include "azure2/experiment/PotentialChecks.h"
 #include "azure2/experiment/Schema.h"
 #include "azure2/experiment/StoppingChecks.h"
 #include "azure2/io/Document.h"
@@ -461,6 +462,19 @@ int main() {
                      e.found == "3e+19" && e.message.find("kind infinite") != std::string::npos;
     check("E_LAYER_EXIT_BELOW_MODEL: the target's areal density, and the infinite target to use instead", okE);
     if (okE) tested.insert(e.code);
+  }
+  // a level on a state of a background potential (PotentialChecks.h; found by the engine's --validate): a warning on
+  // the potential's wave field, naming the level, the pair and l, the state and the remedy
+  {
+    const Diagnostic d = LevelDoublesPotential("he3he4", "the 3/2- level at E_x = 0.131713 MeV", 1, 1, 0.13171, false, 0.0);
+    const bool ok = d.code == "W_LEVEL_DOUBLES_POTENTIAL" && d.severity == Severity::Warning && d.record == "he3he4" &&
+                    d.field == "wave" && d.message.find("bound state") != std::string::npos &&
+                    d.message.find("pair 1, l = 1") != std::string::npos && d.message.find("subtract") != std::string::npos;
+    check("W_LEVEL_DOUBLES_POTENTIAL: the potential's wave, the level, the state and the remedy", ok);
+    if (ok) tested.insert(d.code);
+    const Diagnostic r = LevelDoublesPotential("p", "the 1- level at E_x = 5 MeV", 2, 1, 5.01, true, 0.2);
+    check("W_LEVEL_DOUBLES_POTENTIAL: a resonance with its width in keV", r.message.find("resonance") != std::string::npos &&
+                                                                               r.message.find("width 200 keV") != std::string::npos);
   }
   // the set-up's refusals of a stopping from the library (StoppingChecks.h): each alone, naming the target's stopping
   {
