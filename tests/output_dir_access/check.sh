@@ -18,7 +18,9 @@
 #   (c) the same project fitted (MIGRAD, 50 calls): param.sav, fitStatus.out and parameters.out land there too;
 #   (d) a write that fails part way (a 1 kB file-size limit with SIGXFSZ ignored: the writes fail with an error, as
 #       on a full disk): calculate names the incomplete file in an ERROR line and exits 1 (skipped where the shell's
-#       limit is not enforced).
+#       limit is not enforced);
+#   (e) the same with 13N (external capture) and a 200 kB limit, which cuts intEC.dat (about 10 MB): intEC.dat is
+#       named and gets no intEC.dat.sig, so that no later run reuses it with --capture-amplitudes.
 # Before the fixes (a) gave exit 0, (b) found no param.par and no parameters.out in the directory (and no AZUREOut
 # for a project directory deeper than about 230 bytes), and (d) gave exit 0 and cut files without a word.
 #
@@ -111,6 +113,16 @@ else
     ok "(d) 1 kB write limit: exit 1, $(grep -c 'could not be written completely' <<< "$log") incomplete file(s) named"
   else
     bad "(d) 1 kB write limit: exit $rc, $(grep -m2 -iE 'error' <<< "$log" | tr '\n' ' ')"
+  fi
+  # ---- (e) intEC.dat cut short
+  E="$WORK/e"
+  mkdir -p "$E/output" "$E/checks"
+  cp -r "$HERE/../13N/13N.azr" "$HERE/../13N/data" "$E/"
+  log="$(cd "$E" && ( trap '' XFSZ; ulimit -f 200; exec "$AZURE2_BIN" calculate 13N.azr < /dev/null ) 2>&1 | cat)"
+  if grep -q "intEC.dat could not be written completely" <<< "$log" && [ ! -e "$E/output/intEC.dat.sig" ]; then
+    ok "(e) intEC.dat cut by a 200 kB limit: named, and no signature written for it"
+  else
+    bad "(e) intEC.dat cut by a 200 kB limit: $(ls -l "$E/output" | awk '/intEC/ {print $5, $9}' | tr '\n' ' ')$(grep -m1 'intEC' <<< "$log")"
   fi
 fi
 

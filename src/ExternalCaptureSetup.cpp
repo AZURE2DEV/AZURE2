@@ -583,6 +583,12 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
   if (out.is_open()) {
     out.flush();
     out.close();
+    // a write that failed part way (a full disk): the file is incomplete, said so, and gets no signature (the leaves'
+    // append below writes it only with ecOutputFile_ set), so that no later run reuses it
+    if (out.fail()) {
+      configure.ReportWriteFailure(outputfile);
+      ecOutputFile_.clear();
+    }
   }
   if (!usePrevious && configure.useECTable && !(configure.paramMask & Config::USE_API) &&
       ECTable::Lookups(configure) + ECTable::DirectCalls(configure) > 0)
