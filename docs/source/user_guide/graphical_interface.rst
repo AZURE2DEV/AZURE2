@@ -551,6 +551,12 @@ Coulomb radius R. These numbers are a start to edit, not a model of the pair.
   the depth within ±30 % that binds the wave at that excitation energy (typed,
   or a level's chosen in the list), with the potential's own ANC beside the
   level's. ``Use this depth`` puts it into the wave.
+* **Wave function** (the third page). For the pole selected on the first page, u(r) of its box state (normalised
+  inside the channel radius, which is marked) and of the potential's bound state with the same number of nodes when
+  there is one (normalised over all r; its tail is the ANC times the Whittaker function).
+* **A level counted twice.** A level that sits on a state of the potential in a wave with ``Exterior + interior`` and
+  no ``Subtract`` is named under the table (the validation's warning ``W_LEVEL_DOUBLES_POTENTIAL``, also given by
+  Validate and ``AZURE2 --validate``): the background produces the state already.
 
 On the Physics tab's Channels page, a pair whose potential depends on J (a
 spin-orbit term, or a wave line with its own J) needs 2J; with 2J ``none`` the

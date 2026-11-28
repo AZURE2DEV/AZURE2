@@ -1092,6 +1092,10 @@ wave with an interior background returns the dressed functions together (``P = r
 the box states of the potential (energies ``E`` MeV c.m., residues ``gamma2`` MeV, ``nodes``: the poles of its interior
 R-function and what ``subtract`` names); ``s.potential_bound_state(pair, l, J, energy, window)`` the potential's
 eigenvalue nearest ``energy`` (MeV, < 0) and the ANC of its normalised state (fm^-1/2);
+``s.potential_wave_function(pair, l, J, energy, state, radius, r_max)`` the radial wave function ``u`` on the radii
+``r`` (fm) of that bound state (``state="bound"``, normalised over all r, ``anc``), of a box state at one of its
+energies (``"box"``, normalised inside ``radius``, so that ``gamma2`` = ħ²u(a)²/(2μa)) or of the scattering wave at
+``energy`` > 0 (``"scattering"``, cos δ F + sin δ G beyond the matching radius, ``phase``);
 ``s.potential_scattering_length(pair, l, J)`` the scattering length ``a`` and effective range ``r`` of the potential
 alone in that wave (fm for l = 0), from the effective-range expansion of its own phase shifts near threshold
 (Coulomb-modified, :math:`K = C_0^2(\eta)\,k\cot\delta_0 + 2k\eta\,h(\eta) = -1/a + r k^2/2 + \dots`, for a charged
@@ -1102,7 +1106,7 @@ the differences to two other fits; about :math:`10^{-5}` of ``a`` for ³He + α)
 wave (``bound_states``, Pauli-forbidden ones included); ``s.potential_depth_for(pair, a, l, J, r=None)`` the wave's
 depth for that ``a`` (or, with ``r``, its depth and Gaussian width for both) with the same number of bound states,
 ``found`` False with the reason (the range of ``r`` reached) when that branch has none.  The scattering length is the
-more robust input; the effective range depends more on the potential's shape.  All four are rows of
+more robust input; the effective range depends more on the potential's shape.  All five are rows of
 ``s.describe()["functions"]``.
 
 The numbers of a potential record (the central depth, radius and diffuseness; a ``wave``'s depth, boundary constant

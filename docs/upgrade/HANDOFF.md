@@ -2,6 +2,22 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (potential GUI review, part 2) — `review/potgui`: the PI's "Yes to all"
+
+**Done.**  `--validate` (and pyazr's, the facade's, the panel's validation) warns of a level on a state of a
+background potential without `subtract` (W_LEVEL_DOUBLES_POTENTIAL; `src/LevelsOnPotential.cpp` with the set-up's
+`BackgroundPotentialStates` and the new shared `StateUnderLevel`; the run's warning unchanged).  u(r) of a wave of a
+potential: `physics/PotentialWaveFunction.h` (box state, bound state, bound state of a node count, scattering wave),
+`AZUREAPI::GetPotentialWaveFunction`, pyazr `Session.potential_wave_function` (pyazr 3.0.0.dev9), the facade's
+`PotentialWaveFunction`, the panel's third page *Wave function*.  The waves' table about five rows at 1280x800.
+`potential_background.md` 13.5 and 14.5, `qt_gui.md` 20.6, user guide pages, schema and `format3.rst` regenerated (one
+code).
+
+**Not done: `scatteringLengths.out` refusing a pair with a potential.**  It would change the pinned
+`tests/upgrade/golden/T3/calc/scatteringLengths.out` (pair 1, ⁴He+⁴He, line 4); `golden.py T3` fails with the
+refusal.  The expected/golden file was not edited; the PI decides on the re-baseline.  Reproducer of the fault:
+`work/rev-potgui/repro/sl/`.
+
 ## 2026-11-28 (potential GUI review) — `review/potgui`: the Potential panel for a newcomer, and its bugs
 
 The PI: "go on the potential GUI review: it must bug free and easy to use, and do not have too much text".  On

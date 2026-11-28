@@ -1352,3 +1352,18 @@ columns; Add wave for an existing line; Bind at a typed E_x and above the thresh
 0, 2, 4; leaving a pair applies its edit; Add potential valid at once without a dialog; Tumino's key 6 with `pair_key`;
 the Channels page's J.  Each was seen to fail with its fix taken out (the commit messages list them); (b) and (c) read
 the shortened texts and the expert-only code, on purpose.
+
+### 20.6 The PI's answers to 20.5's open questions (2026-11-28)
+
+The PI: "Yes to all".  (1) The default of *Add potential* stays.  (2) `scatteringLengths.out` refusing a pair with a
+potential: **not done**; it would change a pinned reference: `tests/upgrade/golden/T3/calc/scatteringLengths.out`
+(line 4, pair 1, ⁴He+⁴He, a0 = 224.133 fm, T3's a+⁴He pair has a potential; `golden.py T3` fails with the refusal in
+place, "1 differences, e.g. line 4").  Left for the PI (a re-baseline of that golden file).  (3) The double-counting
+check runs in `--validate` and so in the panel (`potential_background.md` 14.5): W_LEVEL_DOUBLES_POTENTIAL on the
+potential's wave field, from the set-up's own state finder and rule.  (4) A third page *Wave function* under the waves:
+u(r) of the selected pole's box state and of the potential's bound state with its node count, the channel radius
+marked, axis titles with units, one tool tip (`potential_background.md` 13.5; physics `PotentialWaveFunction.h`, pyazr
+`Session.potential_wave_function`).  The waves' table gets about five rows at 1280x800: the splitter favours it (3:2),
+its minimum is five rows, and the wave's title and the poles' limit moved into the pages' tab bar (no row of their
+own).  Tests: `gui_potential` (p), (q); `physics_potential_wave_function`; `pyazr_potential_api` (h);
+`pyazr_session_functions` (twelve rows); `potential_background/check.sh` 7; `experiment_diagnostics`.
