@@ -22,6 +22,9 @@ Walk-through and misuse driven by a scripted copy of the screenshot harness (scr
   `AZURE2 --help` says `--ec-table-nodes` acts "over the <config> key", but `io::ConfigKeys` has no such key;
   `pyazr.snapshot.rebase_paths` rewrites only fields of type path, not the paths inside a structured value or grid
   (a reference cross section, an energy grid file, a UDR file), so `save_fit` into another folder breaks them.
+- **Checks**: `ctest -LE slow` 426/426 (6 rmfit skipped), `tests/run_tests.sh` 190/190, `ctest -L gui` 11/11 also
+  under `LC_ALL=de_DE.utf8` and with an empty HOME and `AZURE2_COULOMB_TABLE` unset; 0 warnings.  Not run: the
+  sanitizer build (this machine's gcc has no libasan/libubsan runtime: `/usr/lib64/libasan.so.6.0.0` absent).
 - **For the PI**: writing a fit's values into the project from the window needs `save_fit`'s logic in C++ (shared by
   pyazr and the facade); the window's minimum width is about 1000 px.
 
