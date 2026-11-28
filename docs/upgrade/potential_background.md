@@ -1110,6 +1110,29 @@ running from −8.47 to 0.99 fm over the widths with that a; a Woods-Saxon term 
 (`Session.potential_depth_for(pair, a, l, J, r)`, `pyazr_potential_api` (g)), the facade (api_front (h)) and the panel
 (gui_potential (e)) find the same pair and the same refusal.
 
+### 13.5 The wave function of a wave (review/potgui, 2026-11-28)
+
+`physics/PotentialWaveFunction.h` gives u(r) of one partial wave of a pair's potential on IntegrateOutward's grid
+inside and steps of 0.05 fm outside; nothing in it is new physics:
+
+- **a box state** at its eigenvalue E_p (`BoxStateWave`): the regular solution on [0, a] normalised to
+  ∫₀ᵃ u² dr = 1, u(a) > 0, so that γ_p² = ħ²u(a)²/(2μa) is the residue `InteriorBoxStates` gives;
+- **a bound state** at an eigenvalue E < 0 (`BoundStateWave`): the regular solution inside a, the decaying solution W̃
+  outside, normalised on [0, ∞) as `PotentialBoundStateANC` normalises it, u = C W̃(r) beyond a with C its ANC,
+  positive at large r; `BoundStateOfNodes` finds the eigenvalue of a given node count (the zeros of `BoundMatching` on
+  800 points in √(−E) from −(V₀ + 50 MeV), its nodes those of the state itself);
+- **a scattering wave** at E > 0 (`ScatteringWave`): u = cos δ F_l + sin δ G_l beyond r_m (δ of
+  `PotentialPhaseShift`), the regular solution scaled to it inside.
+
+Test `physics_potential_wave_function`: the p3/2 bound state of VD (depth 83.589554 MeV) normalised to 10⁻⁶, one node
+(Sturm's), u = C W_{−η,3/2}(2κr) beyond r_m with `coulomb::whittaker` to 10⁻⁶ and C = 4.093161 fm^−½ (scipy
+4.0931604), the same u when matched at 4 or 6 fm; the state of one node is that eigenvalue, of zero nodes a deeper one
+(−26.873 MeV), of five none; each box state of the wave at a = 4 fm normalised with γ² = ħ²u(a)²/(2μa) to 10⁻⁵ of
+`InteriorBoxStates`' residue; with a vanishing potential the neutral waves are sin(kr) and sin(kr)/(kr) − cos(kr) to
+10⁻⁶.  pyazr: `Session.potential_wave_function(pair, l, J, energy, state, radius, r_max)` (`pyazr_potential_api` (h));
+the Potential panel's page *Wave function* draws the selected pole's box state and the bound state of its node count
+(`gui_potential` (q)).  No computed number elsewhere moves: the functions are new calls only.
+
 ## 14. Additions from the branch `feature/upgrade-6-interior-potential` (2026-11-22)
 
 A second implementation of the same interior R-function was built independently on
@@ -1200,6 +1223,15 @@ the channel. In a wave with `subtract` the message is a note: the level is then 
 potential, and whether the subtracted box state is that one is the user's to check (a box state's energy depends on
 a_c and B_bg and is not the state's). `tests/potential_capture/check.sh`, 14.
 
+`AZURE2 --validate` (and so pyazr's validation, the facade's and the Potential panel) makes the same check without a
+run (2026-11-28): `LevelsOnPotentialStates` (`src/LevelsOnPotential.cpp`) builds each pair with its potential from its
+`<levels>` row and calls the set-up's own state finder and rule (`BackgroundPotentialStates`, `StateUnderLevel`, the
+5 MeV margin), on the levels as the file gives them (format 3 holds the observed values: E_x, Γ in eV of an open
+channel, an ANC of a closed one).  A level so found in a wave without `subtract` is the warning
+W_LEVEL_DOUBLES_POTENTIAL on the potential's `wave` field; a wave with `subtract` gives none (the run's note stays).  The
+run's message is unchanged.  `tests/potential_background/check.sh` 7 (bound_level_nosub warned, bound_level_a40 not,
+the run's set-up warning in its words), `gui_potential` (p).
+
 ### 14.6 Projects of the other branch (`tools/convert_interior_boundary.py`)
 
     python3 tools/convert_interior_boundary.py old.azr new.azr [--lmax N] [--final-l L[,L...]]
@@ -1249,7 +1281,7 @@ refuse them. `radius` and `diffuseness` on a wave replace the central term's in 
 as `width` does for a Gaussian (`ForPartialWave`); refused with a Gaussian central term (`E_POTENTIAL_WAVE`). The
 potential's key gets a mark only where they are given. The converter now writes them where a single-l record's
 geometry differs from the pair's, and a record for single l replaces the pair's own record in that l. The Qt panel
-keeps them when it rewrites a wave but has no column for them.
+shows and edits them in its columns Radius and Diffuseness (qt_gui.md section 20.5).
 
 Check (`tests/potential_capture/check.sh`, 16): one potential written two ways, the p wave with `radius 3.2 fm
 diffuseness 0.55 fm` on a central term of 3.55 and 0.6 fm, and the central term 3.2 and 0.55 fm with the s wave given

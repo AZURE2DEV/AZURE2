@@ -41,6 +41,9 @@
 #include "LevelsTab.h"
 #include "PairsTab.h"
 #include "PartialWavesDialog.h"
+#include "PhysicsForms.h"
+#include "PhysicsTab.h"
+#include "PlotWidget.h"
 #include "PotentialPanel.h"
 #include "ProjectHolder.h"
 
@@ -156,7 +159,7 @@ int main(int argc, char **argv) {
         "(a) pair 1 selected: its potential he3he4, on");
   int lines = 0;
   for (int r = 0; r < panel->wavesTable()->rowCount(); r++) {
-    QComboBox *mode = qobject_cast<QComboBox *>(panel->wavesTable()->cellWidget(r, 2));
+    QComboBox *mode = qobject_cast<QComboBox *>(panel->wavesTable()->cellWidget(r, PotentialPanel::kMode));
     lines += mode && mode->currentIndex() == PotentialPanel::ExteriorInterior;
   }
   Check(panel->wavesTable()->rowCount() == 7 && lines == 7, "(a) seven waves, each exterior + interior (" +
@@ -204,14 +207,14 @@ int main(int argc, char **argv) {
   }
   {
     const int r = WaveRow(panel, 2, "5/2");
-    QTableWidgetItem *cap = panel->wavesTable()->item(r, 7);
+    QTableWidgetItem *cap = panel->wavesTable()->item(r, PotentialPanel::kCapture);
     cap->setCheckState(Qt::Checked);
     Spin(20);
     Check(panel->apply(why) &&
               Has(Waves(w.holder()->project(), "he3he4"),
                   "l 2 J 5/2 depth 69.0 MeV width 2.5200031651 fm background interior boundary 0.0 capture interior"),
           "(c) capture interior from its box: written");
-    panel->wavesTable()->item(WaveRow(panel, 2, "5/2"), 7)->setCheckState(Qt::Unchecked);
+    panel->wavesTable()->item(WaveRow(panel, 2, "5/2"), PotentialPanel::kCapture)->setCheckState(Qt::Unchecked);
     Spin(20);
     Check(panel->apply(why) && w.holder()->project().Text() == original, "(c) capture interior off: the text as it was");
   }
@@ -221,8 +224,14 @@ int main(int argc, char **argv) {
     panel->setMode(r, PotentialPanel::PointCoulomb);
     Settle(panel);
     const QString m = panel->messagesLabel()->text();
-    Check(m.contains("E_POTENTIAL_WAVE") && m.contains("only bound_state"),
+    // the engine's words; its code only in expert view (qt_gui.md section 19.9: no internal key in the standard view)
+    Check(m.contains("only bound_state") && !m.contains("E_POTENTIAL_WAVE"),
           "(c) none (only bound_state) without a capture interior: the engine's refusal shown: " + m.toStdString().substr(0, 200));
+    w.setExpertMode(true);
+    panel->refresh();
+    Settle(panel);
+    Check(panel->messagesLabel()->text().contains("E_POTENTIAL_WAVE"), "(c) expert view: with the engine's code");
+    w.setExpertMode(false);
     panel->setMode(WaveRow(panel, 3, "7/2"), PotentialPanel::Central);
     Check(panel->apply(why) && Waves(w.holder()->project(), "he3he4").size() == 6,
           "(c) central: the line removed (" + std::to_string(Waves(w.holder()->project(), "he3he4").size()) + " waves)");
@@ -368,7 +377,7 @@ int main(int argc, char **argv) {
     Spin(50);
     Settle(panel);
     Check(levels->includeAllJPi() && !panel->messagesLabel()->text().contains("Left out") &&
-              panel->wavesTable()->item(WaveRow(panel, 0, "1/2"), 8)->text() == "yes",
+              panel->wavesTable()->item(WaveRow(panel, 0, "1/2"), PotentialPanel::kIncluded)->text() == "yes",
           "(f) includeAllJPi on from the check: the s wave is in the calculation");
     Check(w.writeProjectFile(QString::fromStdString(file.string()), why) &&
               w.holder()->configValue("includeAllJPi") == "1" &&
@@ -385,6 +394,269 @@ int main(int argc, char **argv) {
       Spin(100);
       w.grab().save(shots + "/pairs_tab_potential.png");
     }
+  }
+  // (g)-(n): the review of 2026-11-28 (qt_gui.md section 20.5), on fresh copies
+  {
+    const fs::path a40 = CopyProject(source / "tests/potential_background/models/bound_level_a40.azr", work / "review");
+    const std::string a40Bytes = Bytes(a40);
+    Check(w.readProjectFile(QString::fromStdString(a40.string()), why), "(g) opened a fresh copy");
+    w.tabs()->setCurrentWidget(w.getPairsTab());
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    Settle(panel);
+    // (g) an edit not applied is not lost: the window shows the project modified, a save writes it
+    QTableWidget *t = panel->wavesTable();
+    const int s0 = WaveRow(panel, 0, "1/2");
+    Check(!w.isWindowModified() && !panel->hasPendingEdits(), "(g) opened: not modified");
+    t->item(s0, PotentialPanel::kDepth)->setText("70,5");  // a decimal comma
+    Spin(20);
+    Check(panel->hasPendingEdits() && w.isWindowModified() && panel->applyButton()->isEnabled(),
+          "(g) a depth typed, not applied: the window marks the project modified");
+    Check(w.writeProjectFile(QString::fromStdString(a40.string()), why) &&
+              Has(Waves(w.holder()->project(), "he3he4"), "l 0 J 1/2 depth 70.5 MeV width 2.5200031651 fm background interior boundary 0.0") &&
+              Bytes(a40).find("depth 70.5 MeV") != std::string::npos && !w.isWindowModified(),
+          "(g) the save writes the edit (\"70,5\" as 70.5) and clears the mark (" + why.toStdString() + ")");
+    // (h) values that are not numbers are refused in the panel, naming the wave; nothing is written
+    const std::string before = w.holder()->project().Text();
+    for (const char *bad : {"abc", "1e400", "nan", "-"}) {
+      t->item(WaveRow(panel, 0, "1/2"), PotentialPanel::kDepth)->setText(bad);
+      Spin(20);
+      const QString m = panel->messagesLabel()->text();
+      Check(m.contains("is not a number") && m.contains("l = 0, J = 1/2") && !panel->hasPendingEdits(),
+            std::string("(h) depth \"") + bad + "\" refused, naming the wave, nothing pending");
+    }
+    // a value the engine refuses (depth 0): its words, naming the record and field; Apply and a save refuse it
+    t->item(WaveRow(panel, 0, "1/2"), PotentialPanel::kDepth)->setText("0");
+    Settle(panel);
+    QString m = panel->messagesLabel()->text();
+    Check(m.contains("he3he4") && m.contains("positive"), "(h) depth 0: the engine's refusal shown: " + m.toStdString().substr(0, 160));
+    Check(!panel->apply(why) && why.contains("positive") && w.holder()->project().Text() == before,
+          "(h) Apply refuses it with the engine's words: " + why.toStdString());
+    Check(!w.writeProjectFile(QString::fromStdString(a40.string()), why) && Bytes(a40).find("depth 70.5 MeV") != std::string::npos,
+          "(h) a save refuses it too, the file untouched: " + why.toStdString());
+    panel->revertButton()->click();
+    Spin(20);
+    Check(!panel->hasPendingEdits() && !w.isWindowModified(), "(h) Revert drops it");
+    // (i) the potential itself in the panel: depth, form, Coulomb radius
+    auto typeInto = [&](QLineEdit *e, const QString &text) {
+      e->setText(text);
+      e->setModified(true);
+      emit e->editingFinished();
+      Spin(20);
+    };
+    Check(panel->formCombo()->currentData().toString() == "gaussian" && panel->depthEdit()->text() == "67.5" &&
+              panel->widthEdit()->isVisibleTo(panel) && !panel->radiusEdit()->isVisibleTo(panel) &&
+              panel->coulombEdit()->text() == "3.095",
+          "(i) the central term shown: Gaussian, 67.5 MeV, its width, R_C 3.095 fm");
+    Check(!panel->matchingEdit()->isVisibleTo(panel) && !panel->stepEdit()->isVisibleTo(panel),
+          "(i) matching radius and step at their defaults: hidden in standard view");
+    typeInto(panel->depthEdit(), "60");
+    typeInto(panel->coulombEdit(), "3,2");
+    front::Record edited = panel->editedRecord();
+    Check(edited.Value("central") == "gaussian depth 60 MeV width 2.5200031651 fm" && edited.Value("coulomb_radius") == "3.2 fm",
+          "(i) depth 60 and R_C \"3,2\": " + edited.Value("central") + "; " + edited.Value("coulomb_radius"));
+    typeInto(panel->depthEdit(), "abc");
+    Check(panel->messagesLabel()->text().contains("Depth") && panel->editedRecord().Value("central") == edited.Value("central"),
+          "(i) a depth that is not a number: refused, the last one kept");
+    panel->formCombo()->setCurrentIndex(0);
+    emit panel->formCombo()->activated(0);
+    Spin(20);
+    Check(panel->editedRecord().Value("central") == "woods_saxon depth 60 MeV radius 2.5200031651 fm diffuseness 0.65 fm" &&
+              panel->radiusEdit()->isVisibleTo(panel) && !panel->widthEdit()->isVisibleTo(panel),
+          "(i) Woods-Saxon chosen: R from the width, a = 0.65 fm: " + panel->editedRecord().Value("central"));
+    Settle(panel);
+    Check(panel->messagesLabel()->text().contains("width"), "(i) the waves' own Gaussian widths now refused by the engine");
+    panel->revertButton()->click();
+    Spin(20);
+    w.setExpertMode(true);
+    Spin(20);
+    Check(panel->matchingEdit()->isVisibleTo(panel) && panel->matchingEdit()->text() == "15", "(i) expert view: the matching radius");
+    typeInto(panel->matchingEdit(), "20");
+    Check(panel->editedRecord().Value("matching_radius") == "20 fm" && panel->apply(why) &&
+              w.holder()->project().Text().find("matching_radius 20 fm") != std::string::npos,
+          "(i) the matching radius 20 fm applied");
+    w.setExpertMode(false);
+    Spin(20);
+    Check(panel->matchingEdit()->isVisibleTo(panel), "(i) standard view: the matching radius shown while it is not 15 fm");
+    // (j) the columns: those of a background shown here (every wave has one), the Woods-Saxon geometry hidden
+    Check(!t->isColumnHidden(PotentialPanel::kBoundary) && !t->isColumnHidden(PotentialPanel::kCapture) &&
+              t->isColumnHidden(PotentialPanel::kRadius) && t->isColumnHidden(PotentialPanel::kChargeE1),
+          "(j) standard view: B_bg and Capture shown (in use), a wave's radius and q E1 hidden");
+    // (k) a line for an l and J that has one: the existing row, no second line
+    const int n = (int)Waves(w.holder()->project(), "he3he4").size();
+    const int again = panel->addWave(1, "3/2");
+    Check(again == WaveRow(panel, 1, "3/2") && panel->apply(why) && (int)Waves(w.holder()->project(), "he3he4").size() == n,
+          "(k) Add wave for l = 1, J = 3/2 again: its row, no second line");
+    // (l) the tuning: a bound state at a typed E_x; one above the threshold is said in a sentence
+    {
+      panel->wavesTable()->setCurrentCell(WaveRow(panel, 1, "3/2"), PotentialPanel::kMode);
+      Settle(panel);
+      panel->bindEnergyEdit()->setText("5");
+      panel->bindButton()->click();
+      Spin(20);
+      const QString said = panel->tuningLabel()->text();
+      Check(said.contains("not below the pair's threshold") && !panel->useDepthButton()->isEnabled(),
+            "(l) E_x = 5 MeV above the threshold: said so: " + said.toStdString().substr(0, 140));
+      panel->bindEnergyEdit()->setText("0,13171326106300008");
+      panel->bindButton()->click();
+      Settle(panel);
+      Check(panel->depthFound().found && std::fabs(panel->depthFound().depth / 83.589554 - 1) < 1e-6 &&
+                panel->tuningLabel()->text().contains("4.09315"),
+            "(l) E_x typed with a comma, the level's: the depth 83.5896 MeV and the level's ANC beside");
+      panel->wavesTable()->setCurrentCell(WaveRow(panel, 0, "1/2"), PotentialPanel::kMode);
+      Settle(panel);
+      // a solve whose answer comes after the record was read again (Revert, another pair) is dropped
+      panel->wavesTable()->setCurrentCell(WaveRow(panel, 0, "1/2"), PotentialPanel::kMode);
+      Settle(panel);
+      Check(panel->rangeButton()->isEnabled(), "(l) the s wave: depth and width can be solved");
+      panel->rangeAEdit()->setText("40.70517885783");
+      panel->rangeREdit()->setText("0.9983639931671");
+      panel->rangeButton()->click();
+      panel->reload();
+      Settle(panel);
+      Check(!panel->depthFound().found && !panel->useDepthButton()->isEnabled(),
+            "(l) a solve answered after the record was read again: dropped, nothing to use");
+      panel->lengthEdit()->setText("x");
+      panel->lengthButton()->click();
+      Check(panel->tuningLabel()->text().contains("Type the scattering length"), "(l) a scattering length that is not a number: said so");
+    }
+  }
+  // (m) T3: two identical alpha particles have no odd-l wave; a potential added to another pair is valid at once;
+  //     leaving a pair applies its edits
+  {
+    const fs::path t3 = CopyProject(source / "tests/upgrade/T3/T3.azr", work / "t3");
+    Check(w.readProjectFile(QString::fromStdString(t3.string()), why), "(m) opened T3");
+    w.tabs()->setCurrentWidget(w.getPairsTab());
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    Settle(panel);
+    QStringList ls;
+    for (int r = 0; r < panel->wavesTable()->rowCount(); r++) ls << panel->wavesTable()->item(r, PotentialPanel::kL)->text();
+    Check(ls.join(",") == "0,2,4" && !panel->messagesLabel()->text().contains("Left out"),
+          "(m) a+a: the waves l = 0, 2, 4 only (" + ls.join(",").toStdString() + "), nothing left out");
+    Check(panel->wavesTable()->isColumnHidden(PotentialPanel::kBoundary) && panel->wavesTable()->isColumnHidden(PotentialPanel::kSubtract),
+          "(m) no background in T3: B_bg and Subtract hidden in standard view");
+    panel->depthEdit()->setText("12");
+    panel->depthEdit()->setModified(true);
+    emit panel->depthEdit()->editingFinished();
+    Spin(20);
+    w.getPairsTab()->getPairsView()->selectRow(1);  // p + 7Li: the a+a edit is applied on leaving
+    Spin(100);
+    Settle(panel);
+    bool applied = false;
+    for (const front::Record &r : w.holder()->project().Records("potentials"))
+      if (r.name == "a4He") applied = r.Value("central") == "woods_saxon depth 12 MeV radius 3 fm diffuseness 0.6 fm";
+    Check(applied && panel->pair() == 2, "(m) another pair selected: the edit of a+a written into the project");
+    Check(!panel->hasRecord() && panel->createButton()->isVisible(), "(m) p+7Li: no potential, \"Add potential\" offered");
+    panel->createButton()->click();
+    Spin(50);
+    Settle(panel);
+    front::Record added;
+    for (const front::Record &r : w.holder()->project().Records("potentials"))
+      if (r.Value("pair") == "p+7Li") added = r;
+    bool errors = false;
+    for (const front::Diagnostic &d : w.holder()->project().Validate().diagnostics)
+      errors = errors || (d.severity == "error" && d.record == added.name);
+    Check(panel->hasRecord() && added.name == "potential_p7Li" && added.Value("central") == "woods_saxon depth 50 MeV radius 3.641 fm diffuseness 0.65 fm" &&
+              added.Value("coulomb_radius") == "3.641 fm" && !errors && QApplication::activeModalWidget() == nullptr,
+          "(m) Add potential: a record the engine takes at once, no dialog: " + added.Value("central"));
+  }
+  // (n) a pair whose label another pair shares (Tumino: 12C+12C under keys 1 and 6): the new record names its key
+  {
+    front::Project tumino;
+    std::string w3;
+    front::Project::Open((source / "examples/c12c12_tumino2018/c12c12_tumino2018.azr").string(), tumino, w3);
+    front::Record r6;
+    Check(front::NewPotentialRecord(tumino, 6, r6, w3) && r6.Value("pair_key") == "6", "(n) key 6 of 12C+12C: pair_key 6 written");
+    tumino.SetRecord("potentials", r6, w3);
+    Check(front::PotentialOfPair(tumino, 6).found && !front::PotentialOfPair(tumino, 1).found,
+          "(n) the record is pair 6's, not pair 1's");
+    front::Record again;
+    Check(!front::NewPotentialRecord(tumino, 6, again, w3), "(n) a second one for pair 6 refused: " + w3);
+  }
+  // (o) the Physics tab's Channels page on a pair whose potential depends on J (wave lines with their own J): 2J
+  //     "none" draws the lowest J and says so, instead of the engine's refusal on the page's first drawing
+  {
+    const fs::path a40 = CopyProject(source / "tests/potential_background/models/bound_level_a40.azr", work / "physics");
+    Check(w.readProjectFile(QString::fromStdString(a40.string()), why), "(o) opened a copy for the Physics tab");
+    PhysicsTab *tab = w.findChild<PhysicsTab *>();
+    w.tabs()->setCurrentWidget(tab);
+    tab->showPage(PhysicsTab::Channels);
+    auto idle = [tab]() {
+      QElapsedTimer t;
+      t.start();
+      do {
+        Spin(30);
+        if (!tab->busy()) {
+          Spin(30);
+          if (!tab->busy()) return true;
+        }
+      } while (t.elapsed() < 120000);
+      return false;
+    };
+    idle();
+    physicsqt::ChannelsPage *cp = tab->channelsPage();
+    cp->findChild<QPushButton *>("channelsDraw")->click();
+    idle();
+    const QString status = cp->panel()->status();
+    Check(cp->panel()->plot()->series().size() == 1 && status.contains("2J = 1 taken") && !status.contains("E_SO_NEEDS_J"),
+          "(o) channels of h+4He, l = 0, 2J none: drawn for J = 1/2, said so: " + status.toStdString());
+  }
+  // (p) a level on the potential's own state, the wave without `subtract` (bound_level_nosub): the engine's validation
+  //     warns without a run (W_LEVEL_DOUBLES_POTENTIAL), and the panel says it in its one-line messages
+  {
+    const fs::path nosub = CopyProject(source / "tests/potential_background/models/bound_level_nosub.azr", work / "nosub");
+    Check(w.readProjectFile(QString::fromStdString(nosub.string()), why), "(p) opened bound_level_nosub");
+    w.tabs()->setCurrentWidget(w.getPairsTab());
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    Settle(panel);
+    const QString m = panel->messagesLabel()->text();
+    Check(m.contains("3/2- level at E_x = 0.13171326 MeV lies within one width of a bound state") && m.contains("subtract") &&
+              !m.contains("W_LEVEL_DOUBLES_POTENTIAL"),
+          "(p) the panel: the level on the potential's bound state, counted twice: " + m.toStdString().substr(0, 160));
+    w.setExpertMode(true);
+    panel->refresh();
+    Settle(panel);
+    Check(panel->messagesLabel()->text().contains("W_LEVEL_DOUBLES_POTENTIAL"), "(p) expert view: with its code");
+    w.setExpertMode(false);
+  }
+  // (q) the page "Wave function": the selected pole's box state normalised inside a_c, and the potential's bound state
+  //     with the pole's node count when it has one, the channel radius marked
+  {
+    const fs::path a40 = CopyProject(source / "tests/potential_background/models/bound_level_a40.azr", work / "wave");
+    Check(w.readProjectFile(QString::fromStdString(a40.string()), why), "(q) opened a copy");
+    w.tabs()->setCurrentWidget(w.getPairsTab());
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    Settle(panel);
+    panel->wavesTable()->setCurrentCell(WaveRow(panel, 1, "3/2"), PotentialPanel::kMode);
+    Settle(panel);
+    panel->wavePages()->setCurrentWidget(panel->wavePlot());
+    Settle(panel);
+    const auto &c = panel->waveCurves();
+    auto norm = [](const front::PotentialWaveCurve &x) {
+      double s = 0;
+      for (std::size_t i = 1; i < x.r.size(); i++) s += 0.5 * (x.r[i] - x.r[i - 1]) * (x.u[i] * x.u[i] + x.u[i - 1] * x.u[i - 1]);
+      return s;
+    };
+    Check(c.size() == 2 && std::fabs(norm(c[0]) - 1) < 1e-3 && std::fabs(c[0].r.back() - 4.0) < 1e-9 && c[0].nodes == 0 &&
+              std::fabs(norm(c[1]) - 1) < 1e-3 && c[1].anc > 0 && panel->wavePlot()->series().size() == 2 &&
+              panel->wavePlot()->markers().size() == 1 && panel->wavePlot()->markers()[0] == 4.0,
+          "(q) the deepest p3/2 pole: its box state to a_c = 4 fm and the bound state, both normalised; a_c marked");
+    panel->polesTable()->setCurrentCell(1, 0);
+    Settle(panel);
+    Check(c.size() == 2 && c[0].nodes == 1 && std::fabs(c[1].energy + 1.4548867) < 1e-5 && std::fabs(c[1].anc - 4.09316) < 1e-4,
+          "(q) the subtracted pole (node 1): the bound state at -1.4548867 MeV with the ANC 4.09316 (scipy 4.0931604): " +
+              (c.size() == 2 ? std::to_string(c[0].nodes) + " " + std::to_string(c[0].energy) + " " + std::to_string(c[1].energy) + " " + std::to_string(c[1].anc) : std::to_string(c.size())));
+    int above = -1;
+    for (int i = 0; i < panel->polesTable()->rowCount(); i++)
+      if (panel->report().poles[i].energy > 0) above = i;
+    panel->polesTable()->setCurrentCell(above, 0);
+    Settle(panel);
+    Check(above >= 0 && c.size() == 1 && panel->wavePlot()->series().size() == 1,
+          "(q) a pole of more nodes than the potential has bound states: its box state only");
+    if (!shots.isEmpty()) panel->window()->grab().save(shots + "/potential_panel_wave_function.png");
   }
   std::cout << (failures ? "FAILED " : "all passed ") << failures << std::endl;
   return failures ? 1 : 0;

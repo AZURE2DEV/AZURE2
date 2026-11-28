@@ -2,6 +2,7 @@
 // docs/upgrade/project_format3.md section 8), --convert-params (a parameter file of an old project, section 8.4), --validate (section 6.2), --describe (section 6.3), --schema
 // (section 6.1) and --print-predictions (docs/upgrade/data_model.md section 3).
 #include "ProjectCommands.h"
+#include "LevelsOnPotential.h"
 
 #include "azure2/experiment/ProjectPaths.h"
 #include "azure2/support/Environment.h"
@@ -172,6 +173,11 @@ ProjectValidation ValidateProjectBytes(const std::string &bytes, const std::stri
   const StoppingReport stopping = ReportTargetStoppings(c.Ok() ? TargetEffectSpecs(c) : std::vector<azure2::experiment::TargetEffectSpec>(),
                                                         read.projectDir);
   for (const azure2::experiment::Diagnostic &d : stopping.refusals) c.diagnostics.push_back(d);
+  // a level on a state of a background potential: the run's set-up check, made here without a run (LevelsOnPotential.h)
+  for (azure2::experiment::Diagnostic d : LevelsOnPotentialStates(c)) {
+    d.file = file;
+    c.diagnostics.push_back(d);
+  }
   v.diagnostics = c.diagnostics;
   v.stoppingText = stopping.text;
   v.checksSkipped = c.buildChecksSkipped;

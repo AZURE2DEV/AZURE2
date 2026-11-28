@@ -1210,6 +1210,24 @@ bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string
 /// The text of a `wave` field, written by the record writer from the parts (FieldValueText).
 std::string PotentialWaveText(const PotentialWave &wave);
 
+/// The `central` field of a `potential` record in its meaning (the form and its numbers as written), split and written
+/// by the record's own grammar as PotentialWave is.
+struct PotentialCentral {
+  std::string form = "woods_saxon";  ///< the alternative: "woods_saxon" or "gaussian"
+  std::string depth, radius, diffuseness, width;  ///< V0; R and a (Woods-Saxon); r0 (Gaussian), as written
+  std::string depthUnit = "MeV", radiusUnit = "fm", diffusenessUnit = "fm", widthUnit = "fm";
+};
+/// The value `text` of a `central` field split by the engine's parser; false with its words.
+bool ParsePotentialCentral(const std::string &text, PotentialCentral &out, std::string &why);
+/// The text of a `central` field from its parts (the numbers of the other form are not written).
+std::string PotentialCentralText(const PotentialCentral &central);
+/// A first potential record for particle pair `pairKey` that the engine accepts, for a user who adds one: named
+/// `potential_<label>` (a number added when taken), the pair by its label (and `pair_key` when the label names two
+/// pairs), a Woods-Saxon central term of depth 50 MeV, radius R = 1.25 fm (A1^1/3 + A2^1/3) and diffuseness 0.65 fm,
+/// the Coulomb radius R.  The numbers are a start to edit, not a model of the pair.  False with the reason (no such
+/// particle pair; a pair that has a potential).
+bool NewPotentialRecord(const Project &project, int pairKey, Record &out, std::string &why);
+
 /// The potential record of a pair: the active one the engine's build gives the pair, else a record switched off whose
 /// pair is the pair.  `found` false: the pair has none.
 struct PairPotential {
@@ -1295,6 +1313,21 @@ bool PotentialDepthForEffectiveRange(const Project &project, const Record &recor
 /// eigenvalue and the potential's own ANC there (PotentialBoundStateANC).
 bool PotentialDepthForBinding(const Project &project, const Record &record, int pairKey, int l, int twoJ, double energy,
                               PotentialDepth &out, std::string &why);
+
+/// u(r) of a wave of a pair's potential (physics/ PotentialWaveFunction.h): what the panel's page "Wave function" draws.
+struct PotentialWaveCurve {
+  std::vector<double> r;  ///< fm, ascending from 0
+  std::vector<double> u;  ///< fm^-1/2 (a normalised state)
+  int nodes = 0;
+  double energy = 0;      ///< E (MeV, c.m.): the box state's E_p, or the bound state's eigenvalue
+  double anc = 0;         ///< a bound state's ANC (fm^-1/2), 0 for a box state
+};
+/// The wave (l, twoJ) of pair `pairKey` with the potential of `record` (as PotentialWaveOf): `bound` false, the box
+/// state at E_p = `energy` at the channel radius with the wave's B_bg, normalised on [0, a_c]; true, the potential's
+/// bound state with `nodes` nodes (Sturm's count; the pole table's node number), normalised on [0, inf) and sampled to
+/// `rMax` (fm).  False with `why` (the copy does not build; no bound state with that many nodes).
+bool PotentialWaveFunction(const Project &project, const Record &record, int pairKey, int l, int twoJ, bool bound, double energy,
+                           int nodes, double rMax, PotentialWaveCurve &out, std::string &why);
 
 /// Is the partial wave (pair, l, J^pi) in the calculation?  The engine makes a J^pi group only for the J^pi of an active
 /// level (CompoundSystem::Fill), and with <config> includeAllJPi=1 also for every J^pi a particle channel with l up to

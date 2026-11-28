@@ -2444,6 +2444,9 @@ Diagnostic codes
    * - ``W_NEARBY_LEVEL``
      - warning
      - a resonance strength of a level with another level of its J^pi within 10 Gamma
+   * - ``W_LEVEL_DOUBLES_POTENTIAL``
+     - warning
+     - a level with a width in a channel whose wave has an interior background lies within one width of a state of that potential, and the wave subtracts none: the state is counted twice
    * - ``W_DATA_FILE_NOT_READ``
      - warning
      - a data file that cannot be read in a run that does not use the data (an extrapolation): not read

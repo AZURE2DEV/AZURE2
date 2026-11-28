@@ -26,7 +26,9 @@
 #include "azure2/io/LevelRows.h"
 #include "azure2/physics/HybridPotential.h"
 #include "azure2/physics/PotentialTuning.h"
+#include "azure2/physics/PotentialWaveFunction.h"
 #include "azure2/physics/Widths.h"
+#include "azure2/support/ClassicNumeric.h"
 
 namespace azure2 {
 namespace front {
@@ -182,6 +184,7 @@ bool SetUpWave(const Project &project, const Record &record, int pairKey, int l,
 }  // namespace
 
 bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialWave();
   ValueParts parts;
   if (!ParseFieldValue("potential", "wave", text, "", parts, why)) return false;
@@ -214,6 +217,7 @@ bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string
 }
 
 std::string PotentialWaveText(const PotentialWave &wave) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   // the parts in the alternative's order, each filled as its type wants it (the enum words from the schema's part)
   const std::vector<KindInfo> kinds = RecordKinds();
   const FieldInfo *field = nullptr;
@@ -249,7 +253,110 @@ std::string PotentialWaveText(const PotentialWave &wave) {
   return ValueText(field->value, parts);
 }
 
+bool ParsePotentialCentral(const std::string &text, PotentialCentral &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
+  out = PotentialCentral();
+  ValueParts parts;
+  if (!ParseFieldValue("potential", "central", text, "", parts, why)) return false;
+  out.form = parts.alternative;
+  for (const NamedValue &p : parts.parts) {
+    std::string *number = p.name == "depth" ? &out.depth : p.name == "radius" ? &out.radius
+                          : p.name == "diffuseness" ? &out.diffuseness : p.name == "width" ? &out.width : nullptr;
+    std::string *unit = p.name == "depth" ? &out.depthUnit : p.name == "radius" ? &out.radiusUnit
+                        : p.name == "diffuseness" ? &out.diffusenessUnit : p.name == "width" ? &out.widthUnit : nullptr;
+    if (!number) continue;
+    *number = p.value.number;
+    *unit = p.value.unit;
+  }
+  return true;
+}
+
+std::string PotentialCentralText(const PotentialCentral &central) {
+  const support::ClassicNumericScope numeric;
+  const std::vector<KindInfo> kinds = RecordKinds();
+  const FieldInfo *field = nullptr;
+  for (const KindInfo &k : kinds)
+    if (k.kind == "potential")
+      for (const FieldInfo &f : k.fields)
+        if (f.key == "central") field = &f;
+  if (!field) return std::string();
+  ValueParts parts;
+  parts.type = field->value.type;
+  parts.alternative = central.form;
+  for (const AlternativeInfo &alt : field->value.alternatives) {
+    if (alt.keyword != central.form) continue;
+    for (const PartInfo &part : alt.parts) {
+      ValueParts v;
+      v.type = part.value.type;
+      if (part.name == "depth") v.number = central.depth, v.unit = central.depthUnit;
+      else if (part.name == "radius") v.number = central.radius, v.unit = central.radiusUnit;
+      else if (part.name == "diffuseness") v.number = central.diffuseness, v.unit = central.diffusenessUnit;
+      else if (part.name == "width") v.number = central.width, v.unit = central.widthUnit;
+      else continue;
+      parts.parts.push_back({part.name, v});
+    }
+  }
+  return ValueText(field->value, parts);
+}
+
+bool NewPotentialRecord(const Project &project, int pairKey, Record &out, std::string &why) {
+  const support::ClassicNumericScope numeric;
+  out = Record();
+  const std::vector<PairChoice> pairs = Pairs(project);
+  const PairChoice *pair = nullptr;
+  int sameLabel = 0;
+  for (const PairChoice &c : pairs)
+    if (c.key == pairKey) pair = &c;
+  if (!pair || pair->kind != 0) {
+    why = "pair " + std::to_string(pairKey) + " is no particle pair of <levels>";
+    return false;
+  }
+  for (const PairChoice &c : pairs) sameLabel += c.label == pair->label;
+  if (PotentialOfPair(project, pairKey).found) {
+    why = "pair " + pair->label + " has a potential already";
+    return false;
+  }
+  // the masses of the pair's <levels> row (its mass numbers give the radius)
+  double m1 = 0, m2 = 0;
+  for (const LevelRow &row : project.Levels()) {
+    std::unique_ptr<io::LevelRow> r;
+    if (ReadLevelRow(row, r) && r->ir() == pairKey && r->pType() == 0) {
+      m1 = r->m1();
+      m2 = r->m2();
+      break;
+    }
+  }
+  const double radius = 1.25 * (std::cbrt(std::max(1.0, std::round(m1))) + std::cbrt(std::max(1.0, std::round(m2))));
+  std::ostringstream r;
+  r.precision(3);
+  r << std::fixed << radius;
+  std::string R = r.str();
+  while (R.size() > 1 && R.back() == '0') R.pop_back();
+  if (R.back() == '.') R.pop_back();
+  // a name no record of the section has (switched off ones included)
+  std::string base = "potential_";
+  for (char ch : pair->label)
+    if (std::isalnum((unsigned char)ch)) base += ch;
+  std::set<std::string> taken;
+  for (const Record &rec : project.Records(kSection)) taken.insert(rec.name);
+  for (const Record &rec : project.RecordsOff(kSection)) taken.insert(rec.name);
+  std::string name = base;
+  for (int i = 2; taken.count(name); i++) name = base + "_" + std::to_string(i);
+  out.kind = "potential";
+  out.name = name;
+  out.fields.push_back({"pair", pair->label, ""});
+  if (sameLabel > 1) out.fields.push_back({"pair_key", std::to_string(pairKey), ""});
+  out.fields.push_back({"coulomb_radius", R + " fm", ""});
+  PotentialCentral central;
+  central.depth = "50";
+  central.radius = R;
+  central.diffuseness = "0.65";
+  out.fields.push_back({"central", PotentialCentralText(central), ""});
+  return true;
+}
+
 PairPotential PotentialOfPair(const Project &project, int pairKey) {
+  const support::ClassicNumericScope numeric;
   PairPotential out;
   for (bool on : {true, false}) {
     for (const Record &r : on ? project.Records(kSection) : project.RecordsOff(kSection)) {
@@ -268,6 +375,7 @@ PairPotential PotentialOfPair(const Project &project, int pairKey) {
 
 bool PotentialWaveOf(const Project &project, const Record &record, int pairKey, int l, int twoJ, double eMin, double eMax,
                      PotentialWaveReport &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialWaveReport();
   WaveSetUp w;
   if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
@@ -350,6 +458,7 @@ bool PotentialWaveOf(const Project &project, const Record &record, int pairKey, 
 
 bool PotentialDepthForScatteringLength(const Project &project, const Record &record, int pairKey, int l, int twoJ,
                                        double a, PotentialDepth &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialDepth();
   WaveSetUp w;
   if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
@@ -367,6 +476,7 @@ bool PotentialDepthForScatteringLength(const Project &project, const Record &rec
 
 bool PotentialDepthForEffectiveRange(const Project &project, const Record &record, int pairKey, int l, int twoJ, double a,
                                      double r, PotentialDepth &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialDepth();
   WaveSetUp w;
   if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
@@ -387,6 +497,7 @@ bool PotentialDepthForEffectiveRange(const Project &project, const Record &recor
 
 bool PotentialDepthForBinding(const Project &project, const Record &record, int pairKey, int l, int twoJ, double energy,
                               PotentialDepth &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialDepth();
   if (!(energy < 0.0)) {
     why = "the energy must be below the pair's threshold (E_c < 0)";
@@ -420,7 +531,59 @@ bool PotentialDepthForBinding(const Project &project, const Record &record, int 
   return true;
 }
 
+bool PotentialWaveFunction(const Project &project, const Record &record, int pairKey, int l, int twoJ, bool bound, double energy,
+                           int nodes, double rMax, PotentialWaveCurve &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
+  out = PotentialWaveCurve();
+  WaveSetUp w;
+  if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
+  const PotentialWaveArgs &a = w.args;
+  const int z1 = w.pair->GetZ(1), z2 = w.pair->GetZ(2);
+  try {
+    ph::RadialWave wave;
+    if (!bound) {
+      // the box state at the channel radius: the regular solution at E_p, an eigenvalue with a_c u'/u = B_bg
+      wave = ph::BoxStateWave(a.potential, z1, z2, a.mu, l, a.ldoti, w.radius, energy);
+    } else {
+      const double a_fm = std::min(w.radius, a.potential.matching_radius_fm);
+      const ph::PotentialEigenvalue ev = ph::BoundStateOfNodes(a.potential, z1, z2, a.mu, l, a.ldoti, a_fm, nodes);
+      if (!ev.found) {
+        why = "the potential has no bound state with " + std::to_string(nodes) + " node(s) in this wave";
+        return false;
+      }
+      wave = ph::BoundStateWave(a.potential, z1, z2, a.mu, l, a.ldoti, a_fm, ev.E_MeV, std::max(rMax, a_fm + 1.0));
+    }
+    out.r = wave.r_fm;
+    out.u = wave.u;
+    out.nodes = wave.nodes;
+    out.energy = wave.E_MeV;
+    out.anc = wave.anc;
+  } catch (const std::exception &e) {
+    why = e.what();
+    return false;
+  }
+  return true;
+}
+
 namespace {
+
+/// The keys of the pairs of identical particles among `rows` (the engine's tables' flag: only l + s even).
+std::set<int> IdenticalPairKeys(const std::vector<LevelRow> &rows) {
+  std::set<int> out;
+  std::string text = "<levels>\n";
+  for (const LevelRow &r : rows) {
+    std::string line;
+    for (const std::string &t : r.tokens)
+      if (!t.empty()) line += (line.empty() ? "" : " ") + t;
+    text += line + "\n";
+  }
+  text += "</levels>\n";
+  bool ok = false;
+  const ex::LevelTables tables = ex::LevelTablesOfRows(ex::LevelRowsOf(io::Document::Parse(text), ok));
+  for (const ex::PairInfo &p : tables.pairs)
+    if (p.identical) out.insert(p.key);
+  return out;
+}
 
 /// The largest l the hard-sphere groups take (CompoundSystem::Fill): maxOrbitalMomentum when given, else the largest l
 /// of a particle row of <levels> (0 when none).
@@ -436,6 +599,7 @@ int KeyMaxL(const std::vector<io::LevelRow> &rows, int maxOrbitalMomentum) {
 
 std::vector<PartialWaveState> PartialWaveStates(const std::vector<LevelRow> &rows, bool includeAllJPi,
                                                 int maxOrbitalMomentum, int pairKey, int l, int twoJ) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   std::vector<PartialWaveState> out;
   const std::vector<io::LevelRow> read = ReadLevelRows(rows);
   const io::LevelRow *pair = nullptr;
@@ -443,13 +607,15 @@ std::vector<PartialWaveState> PartialWaveStates(const std::vector<LevelRow> &row
     if (r.ir() == pairKey && r.pType() == 0) pair = &r;
   if (!pair) return out;
   const int parity = pair->pi1() * pair->pi2() * (l % 2 == 0 ? 1 : -1);
+  // the J the channel spins make with l; identical particles only with l + s even (no channel otherwise: a wave of
+  // two alpha particles with odd l does not exist)
+  const bool identical = IdenticalPairKeys(rows).count(pairKey) > 0;
   std::set<int> twoJs;
-  if (twoJ >= 0) {
-    twoJs.insert(twoJ);
-  } else {
-    const int a = (int)std::lround(2 * pair->j1()), b = (int)std::lround(2 * pair->j2());
-    for (int twoS = std::abs(a - b); twoS <= a + b; twoS += 2)
-      for (int j = std::abs(2 * l - twoS); j <= 2 * l + twoS; j += 2) twoJs.insert(j);
+  const int a = (int)std::lround(2 * pair->j1()), b = (int)std::lround(2 * pair->j2());
+  for (int twoS = std::abs(a - b); twoS <= a + b; twoS += 2) {
+    if (identical && (l + twoS / 2) % 2 != 0) continue;
+    for (int j = std::abs(2 * l - twoS); j <= 2 * l + twoS; j += 2)
+      if (twoJ < 0 || j == twoJ) twoJs.insert(j);
   }
   const bool keyCovers = l <= KeyMaxL(read, maxOrbitalMomentum);
   for (int j : twoJs) {
@@ -473,6 +639,7 @@ std::vector<PartialWaveState> PartialWaveStates(const std::vector<LevelRow> &row
 
 std::vector<MissingPartialWave> PartialWavesWithoutLevel(const std::vector<LevelRow> &rows, int lMax,
                                                          int maxOrbitalMomentum, int &keyMaxL) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   std::vector<MissingPartialWave> out;
   const std::vector<io::LevelRow> read = ReadLevelRows(rows);
   keyMaxL = read.empty() ? -1 : KeyMaxL(read, maxOrbitalMomentum);
@@ -487,21 +654,7 @@ std::vector<MissingPartialWave> PartialWavesWithoutLevel(const std::vector<Level
       return std::tie(Z, A, twoJ, parity) < std::tie(o.Z, o.A, o.twoJ, o.parity);
     }
   };
-  std::set<int> identicalPairs;
-  {
-    std::string text = "<levels>\n";
-    for (const LevelRow &r : rows) {
-      std::string line;
-      for (const std::string &t : r.tokens)
-        if (!t.empty()) line += (line.empty() ? "" : " ") + t;
-      text += line + "\n";
-    }
-    text += "</levels>\n";
-    bool ok = false;
-    const ex::LevelTables tables = ex::LevelTablesOfRows(ex::LevelRowsOf(io::Document::Parse(text), ok));
-    for (const ex::PairInfo &p : tables.pairs)
-      if (p.identical) identicalPairs.insert(p.key);
-  }
+  const std::set<int> identicalPairs = IdenticalPairKeys(rows);
   std::map<Key, MissingPartialWave> formed;
   for (const auto &kv : pairs) {
     const io::LevelRow &p = *kv.second;

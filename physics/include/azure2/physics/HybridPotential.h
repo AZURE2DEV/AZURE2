@@ -242,6 +242,14 @@ struct InteriorValue {
 InteriorValue IntegrateOutward(const HybridPotential &p, int z1, int z2, double mu_MeV, int l, double two_l_dot_i,
                                double a_fm, double E_MeV, int *nodes = nullptr);
 
+/// The regular solution of IntegrateOutward on its grid: u(r_i)/u(a) at the nodes r_i = i dr, i = 0 .. n (r_n = a).
+struct RegularGrid {
+  double dr_fm = 0.0;
+  std::vector<double> u;
+};
+RegularGrid RegularSolutionGrid(const HybridPotential &p, int z1, int z2, double mu_MeV, int l, double two_l_dot_i,
+                                double a_fm, double E_MeV);
+
 /// l(E) = a u'(a)/u(a) of the regular solution (dimensionless), Eq. (2) of potential_background.md.
 double InteriorLogDerivative(const HybridPotential &p, int z1, int z2, double mu_MeV, int l, double two_l_dot_i,
                              double a_fm, double E_MeV);

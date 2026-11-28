@@ -142,6 +142,49 @@ int main(int argc, char **argv) {
     if (a.converted != b.converted) std::printf("        %s\n", b.convertReport.substr(0, 400).c_str());
     check(c.name + ": the caller's locale is " + comma + " again after the calls", still);
   }
+  // the Potential panel's calls (FrontPotential.cpp) on the 3He + 4He model: the pair's record, a wave's poles, a and r,
+  // the depths and the texts of a central term and a wave, under C and under the comma locale
+  {
+    auto potential = [&](std::string &out) {
+      front::Project p;
+      std::string why;
+      if (!front::Project::Open((root / "tests/potential_background/models/bound_level_a40.azr").string(), p, why)) return false;
+      std::ostringstream s;
+      s.precision(17);
+      const front::PairPotential pp = front::PotentialOfPair(p, 1);
+      s << pp.found << " " << pp.record.name << "\n";
+      front::PotentialWaveReport r;
+      const bool ok = front::PotentialWaveOf(p, pp.record, 1, 1, 3, -1000.0, 30.0, r, why);
+      s << ok << " " << why << " " << r.poles.size() << " " << r.a << " " << r.r << " " << r.boundStates << "\n";
+      for (const front::PotentialPole &q : r.poles) s << q.nodes << " " << q.energy << " " << q.gamma2 << "\n";
+      front::PotentialDepth d;
+      s << front::PotentialDepthForScatteringLength(p, pp.record, 1, 0, 1, 40.0, d, why) << " " << d.found << " " << d.depth << "\n";
+      s << front::PotentialDepthForBinding(p, pp.record, 1, 1, 3, -1.45488674, d, why) << " " << d.found << " " << d.depth << " "
+        << d.anc << "\n";
+      front::PotentialCentral c;
+      s << front::ParsePotentialCentral("gaussian depth 67.5 MeV width 2.5200031651 fm", c, why) << " " << c.width << " "
+        << front::PotentialCentralText(c) << "\n";
+      front::PotentialWave wv;
+      s << front::ParsePotentialWave("l 1 J 3/2 depth 83.589554 MeV width 2.5200031651 fm background interior boundary 0.5", wv, why)
+        << " " << front::PotentialWaveText(wv) << "\n";
+      int keyMaxL = 0;
+      s << front::PartialWaveStates(p.Levels(), false, -1, 1, 1, -1).size() << " "
+        << front::PartialWavesWithoutLevel(p.Levels(), 3, -1, keyMaxL).size() << "\n";
+      out = s.str();
+      return pp.found && ok;
+    };
+    std::string a, b;
+    std::setlocale(LC_NUMERIC, "C");
+    const bool okA = potential(a);
+    std::setlocale(LC_NUMERIC, comma);
+    const bool okB = potential(b);
+    const bool still = std::string(std::localeconv()->decimal_point) == ",";
+    std::setlocale(LC_NUMERIC, "C");
+    check("the potential of bound_level_a40 under C", okA);
+    check("the potential's record, poles, a, r, depths and texts under " + std::string(comma) + " are those under C", okB && a == b);
+    if (a != b) std::printf("        C:\n%s        %s:\n%s", a.c_str(), comma, b.c_str());
+    check("the caller's locale is " + std::string(comma) + " again after the potential's calls", still);
+  }
   // a calculation (T1, two threads): the run's output files under the comma locale are those under C
   {
     const fs::path t1 = root / "tests/upgrade/T1/T1.azr";

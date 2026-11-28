@@ -381,6 +381,15 @@ std::vector<double> NormalisedAtA(const OutwardGrid &g) {
 
 }  // namespace
 
+RegularGrid RegularSolutionGrid(const HybridPotential &p, int z1, int z2, double mu_MeV, int l, double two_l_dot_i,
+                                double a_fm, double E_MeV) {
+  const OutwardGrid grid = IntegrateOutwardGrid(p, z1, z2, mu_MeV, l, two_l_dot_i, a_fm, E_MeV);
+  RegularGrid out;
+  out.dr_fm = grid.dr;
+  out.u = NormalisedAtA(grid);
+  return out;
+}
+
 InteriorValue IntegrateOutward(const HybridPotential &p, int z1, int z2, double mu_MeV, int l, double two_l_dot_i,
                                double a_fm, double E_MeV, int *nodes) {
   const OutwardGrid grid = IntegrateOutwardGrid(p, z1, z2, mu_MeV, l, two_l_dot_i, a_fm, E_MeV);

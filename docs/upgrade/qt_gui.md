@@ -907,7 +907,7 @@ engine's behaviour do not change with the switch (gui_casual (e) saves before an
 | Where | Hidden in standard view (unless in use) |
 |---|---|
 | Tabs | Nuclear Potential (no potential record), THM (no `<thm>` line), MCMC (no `<mcmc>` line) |
-| Particle Pairs | Per-channel radii |
+| Particle Pairs | Per-channel radii; in the Potential panel the matching radius and step (at 15 fm, 0.0275 fm), the waves' own radius, diffuseness or width, B_bg, Subtract, Capture and q E1/E2 columns no wave uses, the engine's codes (section 20.5) |
 | Levels and Channels | Gamma Decays, Isospin; the two gamma multipolarity limits (no photon pair); Export LaTeX |
 | Segments | Model Data |
 | Every records table | the Kind column when all rows are of one kind; columns empty in every row |
@@ -1290,3 +1290,80 @@ to 3e-4 with the asked values beside the achieved, and r = 5 fm reported as out 
 level that brings it back (width 0, fixed) and the warning gone; includeAllJPi from the check and the save's
 `includeAllJPi=1`, `maxOrbitalMomentum=3`.  Screenshots: `AZURE2_QT_SHOTS/u9-potential`.  `api_front` (h): the
 facade (section 20.2) against the session and scipy.
+
+### 20.5 Review for a newcomer and for bugs (review/potgui, 2026-11-28)
+
+The PI: "go on the potential GUI review: it must bug free and easy to use, and do not have too much text, just not to
+be overwhelming."  A pass with the scratch harness (`work/rev-potgui/harness/potshot`: a project opened, a pair
+selected, the panel grabbed, then Add, tuning, the Physics pages; 1280x800 and 1600x1000, standard and expert view,
+`QT_FONT_DPI` 96 and 120) on `tests/potential_background/models/bound_level_a40.azr`, `tests/upgrade/T3` and
+`examples/li7_tumino2006` (no potential), and probes of absurd values.
+
+**What a user saw, and what changed.**
+
+| Before | Now |
+|---|---|
+| At 1280x800 the panel's lower half was squeezed: the pole table one clipped row, the tuning rows drawn over each other, the waves table over its buttons | The selected wave's poles and levels and its tuning are two pages (*Poles and levels*, *Tuning*); the panel scrolls rather than squeezing; the Potential panel gets three quarters of the tab's height at first (`RecordExtras`, was 5/7) |
+| A paragraph under the title; long notes under the table; the waves' modes "Central (no wave line)", "None (point Coulomb)" | The paragraph is the title's tip; one short line per note; modes *Central*, *Exterior*, *Exterior + interior*, *Point Coulomb*; the engine's code (`E_POTENTIAL_WAVE`) only in expert view |
+| The potential's own numbers (form, depth, radius, diffuseness or width, Coulomb radius) only in the record pop-up | A row under the title: form, depth (MeV), radius and diffuseness or width (fm), Coulomb radius (fm); matching radius and step in expert view or when not at 15 fm and 0.0275 fm; "+ spin-orbit" when the record has one (*All fields...* edits it) |
+| *Add a potential...* opened the record pop-up with every required field empty ("Required") | *Add potential* writes a record the engine takes at once (`front::NewPotentialRecord`: Woods-Saxon, 50 MeV, R = 1.25 (A1^1/3 + A2^1/3) fm, a = 0.65 fm, R_C = R) and the panel shows it to edit; a pair whose label another pair shares (Tumino's 12C+12C, keys 1 and 6) gets `pair_key`, which the pop-up never set |
+| An edit not applied was lost on Save, Calculate, another pair or another project, with no modified mark | Held edits mark the project modified; Save, Validate and a run apply them (`AZURESetup::commitTabs`), selecting another pair applies them (refused: back to that pair, the reason in the panel), opening another project asks to save |
+| Apply wrote a record the engine refuses (depth 0, a word); the save then wrote it | Apply refuses it with the engine's words ("potential 'he3he4', field 'wave': the value must be positive, not 0"); so do a save and a run; Revert drops it |
+| "70,5", "abc", "1e400", "nan" typed into a depth went into the file as typed | A number is read with ',' or '.' as the decimal sign and an optional unit ("50 keV"; none: the column's unit); anything else is refused at once, naming the wave ("l = 0, J = 1/2, depth: "abc" is not a number."); the same in the tuning fields |
+| Two alpha particles: rows l = 1, 3 marked red "left out: 1-" | A wave the pair cannot have (identical bosons, l + s odd) is not listed (`front::PartialWaveStates` follows the engine's identical-particle rule) |
+| A wave's own radius, diffuseness and interior charges (`charge_e1`, `charge_e2`) had no column (section 14.8: "no column for them") | Columns *Radius*, *Diffuseness*, *q E1*, *q E2*; a column no row uses is shown in expert view only (B_bg, Subtract and Capture while no wave has a background) |
+| *Add wave...* for an l and J that has a line made a second line (refused by the engine) | The existing row is selected |
+| *Depth to bind* only for a level of the J^pi below threshold | *Bind at E_x*: a typed excitation energy or a level's from the list; above the threshold it says so in a sentence |
+| A tuning answer that arrived after Revert or another pair was offered to *Use this depth* on the row of the new record | Dropped |
+| Physics, Channels page, on a pair whose potential has wave lines with their own J: "Not drawn: ERROR (E_SO_NEEDS_J) ..." on first showing | 2J "none" draws the lowest J that l and the spins make, and says "2J = 1 taken: the pair's potential depends on J" |
+
+**Facade.**  `PotentialCentral` with `ParsePotentialCentral` / `PotentialCentralText` (the `central` field split and
+written by the record's grammar, as `PotentialWave`), `NewPotentialRecord`, and the identical-particle rule in
+`PartialWaveStates`.  Every call of `FrontPotential.cpp` now takes `support::ClassicNumericScope` (section 19.10): under
+a decimal-comma LC_NUMERIC, `PotentialOfPair` found no potential at all (the copy of the project did not read); the
+window was not hit (it sets LC_NUMERIC to C), another client of the facade was.  `api_front_locale` checks the calls
+under C and de_DE.utf8 (seen to fail without the scopes).
+
+**Standard and expert view of the panel.**  Standard: on/off, the potential's form, depth, geometry and Coulomb radius,
+the waves' l, J, mode, depth and the geometry the central form uses, whether each wave is in the calculation, the
+poles and levels, the tuning.  Expert, or when in use: matching radius and step; a wave's own radius, diffuseness or
+width; B_bg, Subtract and Capture; q E1 and q E2 (in expert view only once a wave has Capture); the engine's
+diagnostic codes.
+
+**Found and left (not GUI faults; reproducing projects in `work/rev-potgui/repro/`).**  (1) `scatteringLengths.out`
+takes the point-Coulomb zero-energy functions at a_c for a pair with a potential (`ScatteringLength::Evaluate`): T3
+with the a+4He depth 10 and 30 MeV gives a0 = 224.13 and 224.25 fm, while the potential alone changes from a = 105 fm
+to a different branch; only a wave with an interior background is refused.  A computed number: not changed here.
+(2) A level on a state of the background potential without `subtract`: the engine warns at the set-up of a run
+(`WarnLevelDoublesPotential`, section 14.5), not in `--validate`, so neither the panel nor Validate shows it before a
+run.  (3) `depth 0 MeV` is refused by the format (`PositiveWithUnit`): the panel shows the engine's words; a wave
+without the nuclear potential is the mode *Point Coulomb* (bound-state shape only) or a small depth.  (4) Removing a
+pair leaves its potential record, as it leaves its data sets: Validate names each (`E_UNKNOWN_PAIR`).  (5) The record
+edits of the window have no undo (the Levels tab has); the panel's Revert drops what is not applied.  (6) No
+wave-function plot exists in the window or in `physics/` as an array function (the radial solution is computed inside
+`IntegrateOutward` only); it would need a physics function first.  (7) Tuning a depth for an ANC at a given binding
+energy needs the geometry varied as well (physics, not a facade call); the panel shows the potential's ANC at the
+depth that binds.
+
+**Tests.**  `gui_potential` (g)-(o) (section 20.4 lists (a)-(f)): the modified mark and a save that writes a held edit;
+values that are not numbers; the engine's refusal of depth 0 in the panel, Apply and a save; the potential's own row
+(Gaussian to Woods-Saxon, R_C "3,2", the matching radius in expert view and shown in standard view once set); the
+columns; Add wave for an existing line; Bind at a typed E_x and above the threshold; a stale solve dropped; T3's waves
+0, 2, 4; leaving a pair applies its edit; Add potential valid at once without a dialog; Tumino's key 6 with `pair_key`;
+the Channels page's J.  Each was seen to fail with its fix taken out (the commit messages list them); (b) and (c) read
+the shortened texts and the expert-only code, on purpose.
+
+### 20.6 The PI's answers to 20.5's open questions (2026-11-28)
+
+The PI: "Yes to all".  (1) The default of *Add potential* stays.  (2) `scatteringLengths.out` refusing a pair with a
+potential: **not done**; it would change a pinned reference: `tests/upgrade/golden/T3/calc/scatteringLengths.out`
+(line 4, pair 1, ⁴He+⁴He, a0 = 224.133 fm, T3's a+⁴He pair has a potential; `golden.py T3` fails with the refusal in
+place, "1 differences, e.g. line 4").  Left for the PI (a re-baseline of that golden file).  (3) The double-counting
+check runs in `--validate` and so in the panel (`potential_background.md` 14.5): W_LEVEL_DOUBLES_POTENTIAL on the
+potential's wave field, from the set-up's own state finder and rule.  (4) A third page *Wave function* under the waves:
+u(r) of the selected pole's box state and of the potential's bound state with its node count, the channel radius
+marked, axis titles with units, one tool tip (`potential_background.md` 13.5; physics `PotentialWaveFunction.h`, pyazr
+`Session.potential_wave_function`).  The waves' table gets about five rows at 1280x800: the splitter favours it (3:2),
+its minimum is five rows, and the wave's title and the poles' limit moved into the pages' tab bar (no row of their
+own).  Tests: `gui_potential` (p), (q); `physics_potential_wave_function`; `pyazr_potential_api` (h);
+`pyazr_session_functions` (twelve rows); `potential_background/check.sh` 7; `experiment_diagnostics`.

@@ -138,6 +138,44 @@ class SessionPhysics:
         return {"found": bool(out["found"]), "E": float(out["E"]), "anc": float(out["anc"])}
 
     @engine_call
+    def potential_wave_function(self, pair, l=0, J=None, energy=-1.0, state="bound", radius=0.0, r_max=30.0):
+        """The radial wave function u(r) of a pair's potential in one partial wave.
+
+        ``state="bound"``: the bound state nearest ``energy`` (MeV, c.m., < 0; within 2 MeV), normalised on
+        [0, inf) (fm^-1/2), u = anc W(r) beyond the potential, sampled to ``r_max``; ``"box"``: the box state at
+        ``energy`` = an E_p of :meth:`potential_box_states` (the same ``radius``), normalised on [0, radius], so that
+        gamma2 = hbar^2 u(radius)^2 / (2 mu radius); ``"scattering"``: the wave at ``energy`` > 0, u = cos(delta) F_l
+        + sin(delta) G_l beyond the matching radius (dimensionless), sampled to ``r_max``
+        (``docs/upgrade/potential_background.md`` section 13.5).
+
+        Parameters
+        ----------
+        pair, l, J : as :meth:`potential_box_states`.
+        energy : MeV, c.m.
+        state : "bound", "box" or "scattering".
+        radius : the channel radius (fm) of the box, and where a bound state is matched; 0: the pair's.
+        r_max : fm, the last radius sampled (bound and scattering).
+
+        Returns
+        -------
+        dict: ``r`` (fm), ``u`` (arrays), ``nodes``, ``E`` (MeV, the eigenvalue for a bound state), ``anc``
+        (fm^-1/2, bound), ``phase`` (rad, scattering).
+
+        Raises ``ValueError`` as :meth:`potential_box_states`, for an unknown state, and for a bound state not found.
+        """
+        pair, l = session_checks.channel_request(self.pairs, pair, l)
+        kinds = {"box": 0, "bound": 1, "scattering": 2}
+        if state not in kinds:
+            raise ValueError("state must be 'bound', 'box' or 'scattering', not %r" % (state,))
+        try:
+            out = self._engine.potential_wave_function(pair, l, -1 if J is None else round(2 * J), kinds[state],
+                                                       float(energy), float(radius), float(r_max))
+        except Exception as e:
+            raise ValueError(str(e)) from None
+        return {"r": np.asarray(out["r"], float), "u": np.asarray(out["u"], float), "nodes": int(out["nodes"]),
+                "E": float(out["E"]), "anc": float(out["anc"]), "phase": float(out["phase"])}
+
+    @engine_call
     def potential_scattering_length(self, pair, l=0, J=None):
         """The scattering length and effective range of a pair's potential alone in one partial wave.
 

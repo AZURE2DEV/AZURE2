@@ -45,6 +45,12 @@ struct PotentialState {
 /// and only those narrower than half their energy (above the barrier a zero is no resonance).  Empty for a wave
 /// without an interior background (potential_background.md).
 std::vector<PotentialState> BackgroundPotentialStates(const PPair &pair, int l, int twoJ, double radius, double low, double high);
+/// MeV searched beyond a channel's levels for the states of its potential: a broad state can sit that far off.
+constexpr double kPotentialStateMargin = 5.0;
+/// The state of `states` that a level at channel energy `Ec` with observed particle width `levelWidth` (MeV) lies on:
+/// within one width, the larger of the level's and the state's, 1 keV for two bound ones; nullptr when none.  The one
+/// rule of WarnLevelDoublesPotential (a run's set-up) and of LevelsOnPotentialStates (--validate, LevelsOnPotential.h).
+const PotentialState *StateUnderLevel(const std::vector<PotentialState> &states, double Ec, double levelWidth);
 /// Warns of every level with a width in a channel with an interior background that lies within one width (the larger
 /// of the level's observed particle width and the state's; 1 keV for two bound ones) of a state of that wave's
 /// potential: the background already produces it, and a level on top describes it twice

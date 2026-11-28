@@ -371,6 +371,12 @@ std::vector<PotentialState> BackgroundPotentialStates(const PPair &pair, int l, 
   return states;
 }
 
+const PotentialState *StateUnderLevel(const std::vector<PotentialState> &states, double Ec, double levelWidth) {
+  for (const PotentialState &state : states)
+    if (std::fabs(Ec - state.Ec) <= std::max(std::max(levelWidth, state.width), 1e-3)) return &state;
+  return nullptr;
+}
+
 int WarnLevelDoublesPotential(const CompoundSystem &compound, const LevelInputs &inputs, const ObservedLevelTable &table, const Config &configure) {
   namespace phys = azure2::physics;
   struct Key {
@@ -378,7 +384,7 @@ int WarnLevelDoublesPotential(const CompoundSystem &compound, const LevelInputs 
     double radius;
     bool operator<(const Key &o) const { return std::tie(pair, l, twoJ, radius) < std::tie(o.pair, o.l, o.twoJ, o.radius); }
   };
-  const double margin = 5.0;  // MeV searched beyond the levels: a broad state of the potential can sit that far off
+  const double margin = kPotentialStateMargin;
   std::map<Key, std::vector<PotentialState>> statesOf;
   int flagged = 0;
   for (int j = 1; j <= compound.NumJGroups(); j++) {
@@ -412,8 +418,8 @@ int WarnLevelDoublesPotential(const CompoundSystem &compound, const LevelInputs 
           if (group->GetChannel(c)->GetRadType() == 'P' && static_cast<phys::ObservedKind>(observed.kind[c - 1]) == phys::ObservedKind::Width)
             levelWidth += std::fabs(observed.W[c - 1]);
         const double Ec = observed.E - threshold;
-        for (const PotentialState &state : statesOf[key]) {
-          if (std::fabs(Ec - state.Ec) > std::max(std::max(levelWidth, state.width), 1e-3)) continue;
+        if (const PotentialState *found = StateUnderLevel(statesOf[key], Ec, levelWidth)) {
+          const PotentialState &state = *found;
           const bool subtracted = !bg->subtract_nodes.empty();
           std::ostringstream msg;
           msg << std::setprecision(6) << (subtracted ? "NOTE: " : "**WARNING: ") << AZURELabel::Level(group, inputs.E(j, la), j, la)
@@ -432,7 +438,6 @@ int WarnLevelDoublesPotential(const CompoundSystem &compound, const LevelInputs 
             flagged++;
           }
           configure.outStream << msg.str();
-          break;
         }
       }
     }

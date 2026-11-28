@@ -600,6 +600,21 @@ class Session {
     out["anc"] = v[2];
     return out;
   }
+  py::dict potential_wave_function(int pair, int l, int two_j, int state, double energy, double radius, double r_max) {
+    azure2::physics::RadialWave w;
+    {
+      EngineCallScope engine;
+      w = api_->GetPotentialWaveFunction(pair, l, two_j, state, energy, radius, r_max);
+    }
+    py::dict out;
+    out["r"] = w.r_fm;
+    out["u"] = w.u;
+    out["nodes"] = w.nodes;
+    out["E"] = w.E_MeV;
+    out["anc"] = w.anc;
+    out["phase"] = w.phase;
+    return out;
+  }
   py::dict potential_scattering_length(int pair, int l, int two_j) {
     azure2::physics::EffectiveRange e;
     {
@@ -948,6 +963,9 @@ PYBIND11_MODULE(_azure2, m) {
            py::arg("two_j"), py::arg("energy"), py::arg("window"),
            "The bound state of a pair's potential in (l, 2J) nearest an energy: {found, E (MeV c.m.), anc (fm^-1/2)} "
            "(AZUREAPI::GetPotentialBoundState).")
+      .def("potential_wave_function", &Session::potential_wave_function, PrecisionGuard(), py::arg("pair"), py::arg("l"),
+           py::arg("two_j"), py::arg("state"), py::arg("energy"), py::arg("radius"), py::arg("r_max"),
+           "u(r) of a pair's potential in (l, 2J) (AZUREAPI::GetPotentialWaveFunction).")
       .def("potential_scattering_length", &Session::potential_scattering_length, PrecisionGuard(), py::arg("pair"),
            py::arg("l"), py::arg("two_j"),
            "The scattering length and effective range of a pair's potential alone in (l, 2J): {ok, why, a, r, "

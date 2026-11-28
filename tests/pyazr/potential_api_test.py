@@ -16,7 +16,9 @@ an interior background on every partial wave, a_c = 3.5 fm):
       3e-5 and 1e-3, and refuses the charged p wave (the Coulomb-modified expansion of l > 0 is not built);
   (g) potential_depth_for: the depth for a0 = 40 fm (scipy's brentq: 65.28518406 MeV); the depth and width for the a, r
       scipy computed at 70 MeV, 2.4 fm (found back to 3e-4, the asked a and r reached); r = 5 fm with a0 = 30.95 fm
-      reported as not found with the range of r, no depth given.
+      reported as not found with the range of r, no depth given;
+  (h) potential_wave_function: the p3/2 bound state normalised, with one node and the ANC of (d); each s-wave box
+      state's gamma2 = hbar^2 u(a)^2 / (2 mu a) of its normalised u; a scattering wave; an unknown state refused.
 """
 import math
 import os
@@ -111,6 +113,27 @@ with warnings.catch_warnings():
         check("(g) depth and width for (a, r) found back (scipy's 70 MeV, 2.4 fm)",
               d["found"] and abs(d["depth"] / dw["dw_depth"] - 1) < 3e-4 and abs(d["width"] / dw["dw_width"] - 1) < 3e-4
               and abs(d["a"] / dw["dw_a"] - 1) < 1e-6 and abs(d["r"] / dw["dw_r"] - 1) < 1e-5, str(d))
+        # (h) u(r): the p3/2 bound state normalised with the ANC of (d), Sturm's one node; a box state's gamma2 is
+        #     hbar^2 u(a)^2 / (2 mu a) of its normalised wave; the scattering wave has the potential's phase
+        wb = s.potential_wave_function(1, l=1, J=1.5, energy=-1.5, state="bound", r_max=60.0)
+        norm = float(np.sum(0.5 * np.diff(wb["r"]) * (wb["u"][1:] ** 2 + wb["u"][:-1] ** 2)))
+        check("(h) the p3/2 bound state's u(r): normalised, one node, the ANC of (d)",
+              abs(norm - 1) < 1e-4 and wb["nodes"] == 1 and abs(wb["anc"] - b["anc"]) < 1e-9 and abs(wb["E"] - b["E"]) < 1e-9,
+              f"norm {norm}, nodes {wb['nodes']}, anc {wb['anc']}")
+        mu = 3.0160293 * 4.0026032 / (3.0160293 + 4.0026032) * 931.49410242
+        g_ok = True
+        for E_p, g2 in zip(bs["E"], bs["gamma2"]):
+            wx = s.potential_wave_function(1, l=0, J=0.5, energy=float(E_p), state="box")
+            g_ok = g_ok and abs(197.3269804 ** 2 * wx["u"][-1] ** 2 / (2 * mu * wx["r"][-1]) / g2 - 1) < 1e-4
+        check("(h) each s-wave box state: gamma2 = hbar^2 u(a)^2/(2 mu a)", g_ok)
+        ws = s.potential_wave_function(1, l=0, J=0.5, energy=1.0, state="scattering", r_max=30.0)
+        check("(h) the scattering wave at 1 MeV to 30 fm, its phase finite", ws["r"][-1] > 29.9 and math.isfinite(ws["phase"]),
+              str(ws["phase"]))
+        try:
+            s.potential_wave_function(1, l=0, J=0.5, state="other")
+            check("(h) an unknown state refused", False, "no error")
+        except ValueError as e:
+            check("(h) an unknown state refused", "state must be" in str(e), str(e))
         d = s.potential_depth_for(1, 30.95, l=0, J=0.5, r=5.0)
         check("(g) r = 5 fm out of reach: not found, the range of r named, no depth", not d["found"]
               and "r runs from" in d["why"] and d["depth"] is None, str(d))

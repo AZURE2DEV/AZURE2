@@ -495,51 +495,72 @@ The potential of a pair
 The first panel under the pairs (``Potential``) shows the ``potential`` record
 of the selected pair (``<potentials>``; the physics is the research note
 ``docs/upgrade/potential_background.md`` of the source tree). Without one,
-``Add a potential...`` makes it in the record pop-up; ``Edit record...`` edits
-its Coulomb radius, central term, spin-orbit term, matching radius and step.
+``Add potential`` writes a record AZURE2 accepts at once: a Woods-Saxon well of
+depth 50 MeV, radius R = 1.25 (A1^1/3 + A2^1/3) fm, diffuseness 0.65 fm and
+Coulomb radius R. These numbers are a start to edit, not a model of the pair.
+``All fields...`` opens the whole record (also its spin-orbit term).
 
-* **Potential on.** Off keeps the record in the file as comment lines, each
-  after ``#off``: AZURE2 ignores it, and on again restores it exactly.
-* **The waves.** One row per ``wave`` line and one per l without a line. The
-  mode of a wave: *Central* (no line: the central potential acts beyond the
-  channel radius a_c), *Exterior only* (the wave's own depth and width beyond
-  a_c), *Exterior + interior* (also the potential's R-function inside a_c as
-  the background of the wave's R-matrix element: ``background interior
-  boundary B``), *None (point Coulomb)* (``only bound_state``: point-Coulomb
-  channel functions; its depth only shapes the bound state of interior
-  capture). B_bg, ``subtract n`` and ``capture interior`` are edited in the row
-  with a background. What the engine refuses is shown under the table in its
-  own words; ``Apply`` writes the record (an unchanged wave keeps its text),
-  ``Revert`` drops the edits.
+* **The potential.** The row under the title: the form (Woods-Saxon or
+  Gaussian), the depth (MeV), the radius and diffuseness or the width (fm) and
+  the Coulomb radius (fm). The matching radius and the step are shown in the
+  expert view, or when they differ from 15 fm and 0.0275 fm.
+* **Numbers.** Type a number with a point or a comma as the decimal sign, and
+  a unit after it if it is not the one the field names (``50 keV``). Anything
+  else is refused at once, with the wave or field named. A value AZURE2
+  refuses (a depth of 0) is shown in its own words and is not written.
+* **On.** Off keeps the record in the file as comment lines, each after
+  ``#off``: AZURE2 ignores it, and on again restores it exactly.
+* **The waves.** One row per ``wave`` line and one per l without a line (an l
+  the pair cannot have, such as an odd l of two alpha particles, is not
+  listed). The mode of a wave: *Central* (no line: the central potential acts
+  beyond the channel radius a_c), *Exterior* (a depth of its own beyond a_c),
+  *Exterior + interior* (also the potential's R-function inside a_c as the
+  background of the wave's R-matrix element: ``background interior boundary
+  B``), *Point Coulomb* (``only bound_state``: point-Coulomb channel functions;
+  its depth only shapes the bound state of interior capture). A wave's own
+  radius, diffuseness or width, B_bg, ``subtract n``, ``capture interior`` and
+  the interior charges q E1 and q E2 have columns; a column no wave uses is
+  shown in the expert view only.
+* **Apply.** Edits are held until ``Apply``, until another pair is selected,
+  or until the project is saved, validated or run; meanwhile the title bar
+  marks the project as modified. ``Revert`` drops them.
 * **In the calculation.** Per J^pi of the wave: an active level of that J^pi,
   or hard-sphere scattering in every J^pi (``includeAllJPi``) up to
   ``maxOrbitalMomentum``. A wave line whose J^pi has neither is named in red:
   the engine makes no channel there and the potential of that wave does
   nothing. The Levels tab's ``Partial waves...`` adds blank levels for them.
-* **Poles.** For the selected wave, the box states of its potential at the
-  channel radius with a_c u'/u = B_bg: the node number (what ``subtract``
-  names), E_c and E_x, γ_p² and θ² = γ_p²/γ_W²; the subtracted one in bold.
-  These are the poles a background brings (deep ones are the potential's,
-  Pauli-forbidden, bound states); they move with a_c and B. Beside them the
-  project's levels of the same J^pi: a level close to an unsubtracted pole
-  counts that state twice.
-* **Tuning.** The potential's own scattering length a and effective range r
-  (the effective-range expansion of its own phase shifts near threshold,
-  Coulomb-modified for a charged pair and l = 0; the window and the spread of
-  the extrapolation are shown), its bound states, and the nodes of its
-  zero-energy wave. ``Depth for a =`` finds the wave's depth that gives a with
-  the same number of bound states (between two depths at which a state is bound
-  at threshold, a falls from +∞ to −∞, so there is one such depth).
-  ``Depth and range for a = ..., r = ...`` finds the depth and the Gaussian
-  width r0 that give both on the same branch, shows the a and r reached
-  beside the asked ones, and says so when the branch has none (with the range
-  of r it found). The scattering length is the more robust input; the
-  effective range depends more on the potential's shape and the energy
-  window, so treat it as the softer condition.
-  ``Depth to bind`` finds, for a level of the J^pi below threshold, the depth
-  within ±30 % that binds the wave at the level's energy, with the potential's
-  own ANC beside the level's. ``Use this depth`` puts it into the wave
-  (``Apply`` writes it).
+* **Poles and levels** (the first page under the waves). For the selected
+  wave, the box states of its potential at the channel radius with a_c u'/u =
+  B_bg: the node number (what ``subtract`` names), E_c and E_x, γ_p² and θ² =
+  γ_p²/γ_W²; the subtracted one in bold. These are the poles a background
+  brings (deep ones are the potential's, Pauli-forbidden, bound states); they
+  move with a_c and B. Beside them the project's levels of the same J^pi: a
+  level close to an unsubtracted pole counts that state twice.
+* **Tuning** (the second page). The potential's own scattering length a and
+  effective range r (the effective-range expansion of its own phase shifts
+  near threshold, Coulomb-modified for a charged pair and l = 0; the window,
+  the spread and the nodes of its zero-energy wave are in the line's tip) and
+  its bound states. ``For a =`` finds the wave's depth that gives a with the
+  same number of bound states (between two depths at which a state is bound at
+  threshold, a falls from +∞ to −∞, so there is one such depth). ``For a =
+  ..., r = ...`` finds the depth and the Gaussian width r0 that give both on
+  the same branch, shows the a and r reached beside the asked ones, and says
+  so when the branch has none. The scattering length is the more robust
+  input; the effective range depends more on the potential's shape and the
+  energy window, so treat it as the softer condition. ``Bind at E_x =`` finds
+  the depth within ±30 % that binds the wave at that excitation energy (typed,
+  or a level's chosen in the list), with the potential's own ANC beside the
+  level's. ``Use this depth`` puts it into the wave.
+* **Wave function** (the third page). For the pole selected on the first page, u(r) of its box state (normalised
+  inside the channel radius, which is marked) and of the potential's bound state with the same number of nodes when
+  there is one (normalised over all r; its tail is the ANC times the Whittaker function).
+* **A level counted twice.** A level that sits on a state of the potential in a wave with ``Exterior + interior`` and
+  no ``Subtract`` is named under the table (the validation's warning ``W_LEVEL_DOUBLES_POTENTIAL``, also given by
+  Validate and ``AZURE2 --validate``): the background produces the state already.
+
+On the Physics tab's Channels page, a pair whose potential depends on J (a
+spin-orbit term, or a wave line with its own J) needs 2J; with 2J ``none`` the
+page draws the lowest J that l and the spins make and says which.
 
 The same numbers from Python: ``Session.potential_box_states``,
 ``Session.potential_bound_state``, ``Session.potential_scattering_length`` and

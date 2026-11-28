@@ -3,6 +3,7 @@
 
 #include "azure2/physics/HybridPotential.h"
 #include "azure2/physics/PotentialTuning.h"
+#include "azure2/physics/PotentialWaveFunction.h"
 #include "AZUREMain.h"
 #include "CompoundSystemSetUp.h"
 
@@ -496,6 +497,15 @@ class AZUREAPI {
    * false with the reason when there is none.  The same throws as GetPotentialBoxStates.
    */
   azure2::physics::DepthWidthForRange GetPotentialDepthFor(int pairKey, int l, int twoJ, double a, double r) const;
+  /*!
+   * u(r) of the potential of pair `pairKey` in (l, 2J) (physics/ PotentialWaveFunction.h): `state` 0 the box state at
+   * `energy` = E_p (normalised on [0, radius]), 1 the bound state nearest `energy` < 0 within 2 MeV (normalised on
+   * [0, inf), to r_max), 2 the scattering wave at `energy` > 0 (cos delta F + sin delta G beyond r_m, to r_max); `radius`
+   * <= 0: the pair's (the bound state matched at min(radius, r_m)).  The same throws as GetPotentialBoxStates, and
+   * std::invalid_argument for a bound state not found.
+   */
+  azure2::physics::RadialWave GetPotentialWaveFunction(int pairKey, int l, int twoJ, int state, double energy, double radius,
+                                                       double rMax) const;
 
   /*!
    * External-capture integrals on a requested energy grid.
