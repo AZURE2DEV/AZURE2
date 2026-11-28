@@ -15,7 +15,15 @@ class SignalObserver : public azure2::front::RunObserver {
  public:
   explicit SignalObserver(RunWorker *worker) : worker_(worker) {}
   void Message(const std::string &line, bool transient) override {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (firstError_.empty() && line.rfind("ERROR", 0) == 0) firstError_ = line;
+    }
     emit worker_->message(QString::fromStdString(line), transient);
+  }
+  std::string firstError() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return firstError_;
   }
   void Progress(const azure2::front::RunProgress &p) override {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -34,6 +42,7 @@ class SignalObserver : public azure2::front::RunObserver {
   std::mutex mutex_;
   std::chrono::steady_clock::time_point last_{};
   double best_ = NAN;
+  std::string firstError_;
 };
 
 }  // namespace
@@ -57,5 +66,7 @@ void RunWorker::run(const QString &command, const QStringList &options, const QS
   }
   out.outputDirectory = QString::fromStdString(r.outputDirectory);
   for (const std::string &f : r.outputFiles) out.outputFiles << QString::fromStdString(f);
+  out.command = command;
+  out.firstError = QString::fromStdString(observer.firstError());
   emit finished(out);
 }

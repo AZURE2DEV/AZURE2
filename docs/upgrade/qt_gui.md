@@ -1367,3 +1367,54 @@ marked, axis titles with units, one tool tip (`potential_background.md` 13.5; ph
 its minimum is five rows, and the wave's title and the poles' limit moved into the pages' tab bar (no row of their
 own).  Tests: `gui_potential` (p), (q); `physics_potential_wave_function`; `pyazr_potential_api` (h);
 `pyazr_session_functions` (twelve rows); `potential_background/check.sh` 7; `experiment_diagnostics`.
+
+## 21. Parity and a newcomer's walk-through (agent rev-parity, 2026-11-28)
+
+The PI: "first we need to be sure that we have all functionalities in the GUI and that the GUI is newbie friendly and
+that the code is bug free ... do not have too much text".  The inventory of what the program can do against what the
+window offers is `qt_parity.md` section 16.  The walk-through was driven in a scripted copy of the screenshot harness
+(scratch `work/rev-parity/drive/`: clicks, typing, menus, file dialogs, runs; every screenshot looked at), as a
+physicist new to AZURE2: open a tutorial, Calculate, read chi2, plot, edit a level and refit, fix a parameter, build a
+project from nothing, extrapolate, a rate, a band, close and reopen, an old project, missing data files, the docs.
+
+**What stopped a newcomer, and what changed.**
+
+| Found | Now |
+|---|---|
+| A new project's first Save As put its data files' relative paths in the wrong folder: the first run failed with E_DATA_FILE (a new project lived in the process's working directory, its paths relative to it) | `front::RebasePaths` on every Save As into another folder (record fields of type path, paths inside structured values and grids, `priorCovariance`, THM `table:`), a note listing them; a new project lives in the documents (or home) folder; an untouched new project closes without a question |
+| A level added to a pair without a channel radius ended the window (Coulomb functions at rho = 0, an uncaught exception in `ChannelAtLevel`) | the facade says "the pair has no channel radius" and catches any exception of the channel functions; the pair dialog refuses a particle pair without radius and a decimal comma ("1,25" was read as 0) in a line under its fields |
+| After a fit the Levels tab keeps the start values; the fitted values were behind "Read Parameters" (an empty table) and "Show Fitted Values" (a cut column, a step shown as the error of a fixed parameter) | the Fitting tab fills itself when shown, names each level parameter (J^pi, energy, pair, l), shows a fit's values at once, MINOS's intervals (`param.errors`) in a column, its two buttons disabled until `param.sav` exists; the Overview says where the fitted values are |
+| A rate run showed "The run wrote no chi-squared." and nothing else | the Plot tab's Reaction Rate list (`front::ReadReactionRates`), drawn alone, ticked after the run |
+| Documentation > Show Documentation For Current Tab: the old program's long texts (Pairs, Levels: "the code will crash") or a box naming no page | the tab's page of the user guide in the browser (a local copy when found, else the published pages) |
+| The Pairs tab gave 5/7 of its height to the Potential panel (box states, depth tuning) in every new project | an expert option while the project has no potential record (rule of section 19.4) |
+| The old-project question: 16 lines of paths and two commands | one sentence; the engine's message under Show Details |
+| A failed run: the reason off screen in an unwrapped log | its first error in the status bar and the Calculate tab's line; the log wrapped |
+| The status bar said "fit: evaluation 0, chi-squared ..." for a calculation and a chi-squared for an extrapolation | the facade names the stage by its command; extrapolate and rate show none |
+| A band through zero on a log axis drawn as wedges across the panel; the y title of mixed S factors and phases "phase shift" | `PlotWidget::BandRuns`: one polygon per drawable run; a mixed title |
+| Smaller: the channels column "Is"; "(section 3.4)" in the forms; four "required" on the rate's temperatures; a recent file clicked during a run did nothing; a read-only folder's "cannot write ....saving"; the Levels tab's last edit line kept for the next project | "Meaning" and header tips; `PlainDoc`; "required, or a file" / "or min, max, step"; a status line each; cleared |
+
+Added from the facade's calls: File > Convert an Old Parameter File... (`front::ConvertParameterFile`, as
+`AZURE2 --convert-params`).  Tests: `api_front_parity` (facade), `gui_parity` (window); `gui_polish`'s first pair
+dialog now types a radius (no expectation changed).
+
+**Left as they are (decisions or engine work):** the window cannot write a fit's values into the project
+(`pyazr` `Session.save_fit`; its logic is Python only: a C++ call shared by pyazr and the facade is the way);
+uncertainty bands other than `--covariance-band` (pyazr's `uncertainty_bands`, priors and covariance builders, model
+averaging, the samplers) are in Python and the web page; the window's minimum width is 1000 px (an 800x600 screen
+crops it); the engine's options `--coulomb-table=FILE`, `--srim-data-dir`, `--refine-quadrature`,
+`--fold-depth-steps`, `--ec-table-nodes` have no control.
+
+**Follow-up (the PI's "Yes to all", 2026-11-28).**  (1) A fit's values into the project: `PlaceLevelValues` and
+`PlaceFitValues` (`api/include/SaveFit.h`, `api/src/AZUREAPISaveFit.cpp`) hold save_fit's rule (the level values into
+their rows, a fixed width stated 0 kept, any other unplaced value refused; the nuisances into their record fields);
+pyazr's `snapshot.place_level_values` calls `_azure2.place_level_values`, the window's "Take the Fitted Values as the New
+Start" calls `front::WriteFittedValues` (project saved first, then edited section by section, modified); the copy of
+param.sav as the next start stays in expert view as "Start the Next Run from param.sav".  pyazr still writes THM
+coherent backgrounds and verifies a snapshot in Python (the window refuses free cbkg and its round trip is the test).
+The paths of a moved project: `experiment::RebaseFieldValue` (`ProjectPathEdits.h`), used by `front::RebasePaths` and
+by pyazr's `rebase_paths`, which before missed the paths inside grids and structured values (test
+`pyazr_save_fit_paths`).  (2) Runtime Options in expert view: the six run options of `support::SwitchTable` without a
+control (`front::RunSwitches`), for this window's runs, not project keys.  (3) The window's width: unchanged.  (4) The
+examples' manifest lists the tutorials first.  (5) Bands, priors, model averaging: in Python and the web page.  The
+Potential panel: "Add Potential..." beside Duplicate shows it in standard view (gui_parity (f)).
+

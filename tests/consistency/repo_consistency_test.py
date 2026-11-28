@@ -399,8 +399,9 @@ for dirpath, _, files in os.walk(os.path.join(ROOT, "stopping")):
 #     ("azure2/experiment/..."), physics/'s ("azure2/physics/..."), the one header "azure2/io/Record.h" (header-only
 #     structs) and the C++ standard library.  Its tests may also include io/'s reader ("azure2/io/..."): they read
 #     their fixtures as the engine will; so may the files of the reading path, src/ProjectReader.cpp,
-#     src/LevelTablesOfRows.cpp and src/LevelEdits.cpp (library azure2_experiment_reader, which links io/: records ->
-#     Validate -> <levels> tables -> Build, step 3b; the <levels> rows and their edits), which the table library
+#     src/LevelTablesOfRows.cpp, src/LevelEdits.cpp and src/ProjectPathEdits.cpp (library azure2_experiment_reader,
+#     which links io/: records -> Validate -> <levels> tables -> Build, step 3b; the <levels> rows and their edits; a
+#     field's paths tokenized and written back for a project moved to another folder), which the table library
 #     azure2_experiment does not contain.  An engine header (Unit.h, Config.h), another io/ header in
 #     the table library or a system library makes the module depend on what it must not.
 for dirpath, _, files in os.walk(os.path.join(ROOT, "experiment")):
@@ -411,7 +412,8 @@ for dirpath, _, files in os.walk(os.path.join(ROOT, "experiment")):
         in_tests = rel.startswith(os.path.join("experiment", "tests") + os.sep) or \
             rel in (os.path.join("experiment", "src", "ProjectReader.cpp"),
                     os.path.join("experiment", "src", "LevelTablesOfRows.cpp"),
-                    os.path.join("experiment", "src", "LevelEdits.cpp"))
+                    os.path.join("experiment", "src", "LevelEdits.cpp"),
+                    os.path.join("experiment", "src", "ProjectPathEdits.cpp"))
         for inc in re.findall(r'^\s*#\s*include\s*([<"][^>"]+[>"])', read(rel), re.M):
             if inc.startswith('"') and inc[1:-1].startswith(("azure2/experiment/", "azure2/physics/")):
                 continue
@@ -1728,13 +1730,13 @@ BINDING_WITHOUT_ARITHMETIC = {
     "api/src/pybind_nuclear_part.cpp": {
         "jpi_text", "level_table", "reaction_label", "find_level", "set_level_edits", "set_channel_edits",
         "set_pair_edits", "add_level_edits", "add_pair_edits", "remove_pair_edits", "allowed_channels",
-        "remove_level_edits", "level_value_edits", "merge_level_rows", "config_entries", "config_keys",
+        "remove_level_edits", "level_value_edits", "place_level_values", "merge_level_rows", "config_entries", "config_keys",
         "config_table", "config_edits", "thm_keys", "thm_entries", "thm_option_edits", "thm_experiment_edits",
         "check_format3_thm"},
     "api/src/pybind_project.cpp": {
         "parse", "write", "num_lines", "line", "ending", "sections", "problems", "replace_lines", "format",
         "record_sections", "record_lines", "value_text", "nuisance_text", "record_references", "parameter_names",
-        "parameter_value_edits"},
+        "parameter_value_edits", "rebase_field_value"},
     # tables and texts
     "api/src/pybind_schema.cpp": {"schema", "schema_json", "covariance_file_names"},
     "api/src/pybind_convert.cpp": {"not_format3_message", "match_parameter_file_names"},

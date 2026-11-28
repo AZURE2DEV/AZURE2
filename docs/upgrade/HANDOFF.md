@@ -102,6 +102,48 @@ window; proposal patch in the scratch); the 1 keV floor for neutron folds; `dept
 (E_OUT_OF_RANGE); GridQuadrature's 1e-12 MeV guard not reached by any realistic project found (the UDR path covers the
 thermal windows).
 
+## 2026-11-28 (agent rev-parity, follow-up) — `review/parity`: the PI's "Yes to all"
+
+- A fit's values into the project from the window: `PlaceLevelValues` / `PlaceFitValues` (`api/include/SaveFit.h`),
+  called by pyazr's `snapshot.place_level_values` (`_azure2.place_level_values`) and by `front::WriteFittedValues`
+  (Fitting tab: "Take the Fitted Values as the New Start"; the copy of param.sav as the next start is "Start the Next
+  Run from param.sav", expert view).  Left in Python: pyazr's THM coherent-background writing and the snapshot's
+  verification (the window refuses free cbkg).  gui_parity (h): fit, take, save, reopen, calculate = the fit's chi2.
+- The paths of a moved project: `experiment::RebaseFieldValue`, used by `front::RebasePaths` and pyazr's
+  `rebase_paths` (which missed grid, reference and UDR files: `pyazr_save_fit_paths`, fails before).
+- Runtime Options, expert view: the six run options without a control (`front::RunSwitches`), this window's runs only.
+- Pairs tab: "Add Potential..." beside Duplicate while the Potential panel is hidden.  `git merge-tree` against
+  `review/potgui` (2d8de061): code merges clean; conflicts in HANDOFF.md and qt_gui.md only.
+- `examples/index.json`: tutorials first.
+- Checks: `ctest -LE slow` 427/427, `run_tests.sh` 190/190, `ctest -L gui` 11/11 under de_DE.utf8 and with an empty
+  HOME and `AZURE2_COULOMB_TABLE` unset; docs_build and repo_consistency in the ctest run; 0 warnings.
+
+## 2026-11-28 (agent rev-parity) — `review/parity`: every function in the window, a newcomer's walk-through, misuse
+
+The PI: functionality parity in the Qt window, newcomer friendly, bug free, "do not have too much text".  Inventory
+of the program against the window: `qt_parity.md` section 16 (31 rows: C 14 -> 19, P 6 -> 4, T 3 -> 1, A 5 -> 4).
+Walk-through and misuse driven by a scripted copy of the screenshot harness (scratch `work/rev-parity/drive/`, scripts
+`work/rev-parity/scripts/w1..w6`, screenshots `work/rev-parity/shots/`); findings and changes: `qt_gui.md` section 21.
+
+- **Facade** (`api/front/src/FrontParity.cpp`): `RebasePaths`, `ReadReactionRates`, `ReadParameterErrors`,
+  `ConvertParameterFile`; `Parameter::description`; `ChannelAtLevel` no longer throws for a pair without a radius
+  (it ended the window); a calculation's progress is named by its command.  Test `api_front_parity`.
+- **Window**: Save As rebases the paths (a newcomer's first project failed with E_DATA_FILE); new project in the
+  documents folder; the Fitting tab fills itself and shows a fit's values and MINOS's intervals; the rate in the Plot
+  tab; band polygons split on a log axis; documentation per tab opens the user guide; the Potential panel an expert
+  option while unused; the pair dialog refuses a decimal comma and a missing radius; short texts.  Test `gui_parity`;
+  `gui_polish`'s first pair dialog types a radius.
+- **For the engine/pyazr agent** (not fixed here): `ReactionRate` reads a temperature file with `while (!eof)` +
+  `getline`, so the last temperature of a file without a final newline is dropped silently (`src/ReactionRate.cpp`);
+  `AZURE2 --help` says `--ec-table-nodes` acts "over the <config> key", but `io::ConfigKeys` has no such key;
+  `pyazr.snapshot.rebase_paths` rewrites only fields of type path, not the paths inside a structured value or grid
+  (a reference cross section, an energy grid file, a UDR file), so `save_fit` into another folder breaks them.
+- **Checks**: `ctest -LE slow` 426/426 (6 rmfit skipped), `tests/run_tests.sh` 190/190, `ctest -L gui` 11/11 also
+  under `LC_ALL=de_DE.utf8` and with an empty HOME and `AZURE2_COULOMB_TABLE` unset; 0 warnings.  Not run: the
+  sanitizer build (this machine's gcc has no libasan/libubsan runtime: `/usr/lib64/libasan.so.6.0.0` absent).
+- **For the PI**: writing a fit's values into the project from the window needs `save_fit`'s logic in C++ (shared by
+  pyazr and the facade); the window's minimum width is about 1000 px.
+
 ## 2026-11-27/28 (fold depth steps) — `feature/upgrade-fold`: the target's depth integral on its own panels, default 8
 
 **2026-11-28: the default is 8** (the PI: "Set to 8", after the tail measurements, `energy_grid.md` section 3.4 "Why 8

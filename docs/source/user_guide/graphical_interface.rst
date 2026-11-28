@@ -179,7 +179,14 @@ Opening and saving a project
 refused with the converter's command, and the program offers to convert it: the
 converter of ``AZURE2 --convert`` writes a format-3 copy beside it (by default
 ``<name>.f3.azr``) and keeps the old file; ``File > Convert an Old Project``
-does the same without opening. A project opened and saved without an edit is
+does the same without opening. ``File > Convert an Old Parameter File`` takes a
+``param.sav`` of the old project with the old project itself and writes it with
+the new parameter names as ``<name>.start.sav``, the next run's start (as
+``AZURE2 --convert-params``). A new project is kept in the documents folder
+(or the home folder) until it is saved. ``Save As`` into another folder
+rewrites the project's relative paths (data files, grids, covariance and
+reference files, ``priorCovariance``, THM tables) so that the copy reads the
+same files from there; a note lists them. A project opened and saved without an edit is
 written back byte for byte; an edit changes only the lines of what was edited
 (a field of a record, a row of ``<levels>``, an entry of ``<config>``), with the
 engine's own writers.
@@ -492,7 +499,9 @@ holds them before a save.
 The potential of a pair
 -----------------------
 
-The first panel under the pairs (``Potential``) shows the ``potential`` record
+The first panel under the pairs (``Potential``; in the standard view only when
+the project has a potential record, on or switched off, or after ``Add
+Potential...`` beside ``Duplicate``) shows the ``potential`` record
 of the selected pair (``<potentials>``; the physics is the research note
 ``docs/upgrade/potential_background.md`` of the source tree). Without one,
 ``Add potential`` writes a record AZURE2 accepts at once: a Woods-Saxon well of
@@ -569,21 +578,27 @@ The same numbers from Python: ``Session.potential_box_states``,
 The parameter table
 -------------------
 
-``Read Parameters`` (Fitting Settings) saves the project and lists every
-parameter of a fit as the engine sets it up, under the names of ``param.sav``:
-its kind, its start value in the fit's units (a width as its reduced-width
+The Fitting Settings tab lists every parameter of a fit as the engine sets it
+up when it is shown (``Read Parameters`` saves the project and reads it again),
+under the names of ``param.sav``, a level parameter with its J^pi, energy, pair
+and l in the last column: its kind, its start value in the fit's units (a width as its reduced-width
 amplitude, MeV^1/2), whether it is fixed, its limits and its Gaussian prior.
 The limits and the prior are the parameter's row of ``<parameterSettings>``;
 for a level width they are partial widths in eV, which the engine converts;
 empty limits are none. They apply to free parameters. Whether a parameter is
 fixed, and its start value, are edited where they are written: the Levels tab,
-a record's ``fixed``/``fit``. ``Show Fitted Values`` puts the values and errors
-of the last fit's ``param.sav`` beside the start values. ``Take the Fitted
-Values as the New Start`` copies ``param.sav`` to ``<project>.start.sav`` beside
-the project and gives it to the next run as ``--parameter-file``: the run starts
-from it, as ``AZURE2 <command> --parameter-file=<project>.start.sav`` does; the
-project's own values are not changed (``pyazr``'s ``Session.save_fit`` writes
-fitted values into a project).
+a record's ``fixed``/``fit``. After a fit the values and errors of its
+``param.sav`` are put beside the start values (``Show Fitted Values`` does it
+for the file as it stands; a fixed parameter shows no error), and after a
+``minos`` run the column ``MINOS - / +`` gives the lower and upper errors of
+``param.errors``. ``Take the Fitted
+Values as the New Start`` saves the project, then writes the last fit's values
+into it: the level energies and widths into ``<levels>``, the norms and the other
+fitted nuisances into their records, by the code ``pyazr``'s ``Session.save_fit``
+uses; the project is modified and ``Save`` keeps the values (a project with free
+THM coherent backgrounds is left to ``save_fit``). In the expert view ``Start the
+Next Run from param.sav`` copies ``param.sav`` to ``<project>.start.sav`` and
+gives it to the next run as ``--parameter-file`` without changing the project.
 
 The Plot tab
 ------------
@@ -611,7 +626,9 @@ whatever the window's look), or CSV: the points drawn, per curve a block of
 the data (x, y, error) and one of the calculation (x, y and the band's limits
 where there is one). The tab is read again after
 every run; a file older than the project (records added since the run) is
-named in a note below the plot.
+named in a note below the plot. After a ``rate`` run the list ``Reaction Rate``
+holds ``reactionrates.out``, drawn alone: T9 (GK) against N_A⟨σv⟩
+(cm³ mol⁻¹ s⁻¹).
 
 The Physics tab
 ---------------
@@ -706,7 +723,13 @@ number of points N, its χ² and χ²/N; a click on a column's title sorts by it
 ``Open Plot`` shows the Plot tab with the new curves. ``Stop`` ends a fit
 at its best point; the outputs are written there and ``fitStatus.out`` says
 ``stopped`` (HESSE, MINOS and the band are not run after a stop). A calculation
-without a fit runs to its end once its set-up is done.
+without a fit runs to its end once its set-up is done. A run that fails gives
+its first error in the status bar.
+
+``Documentation > Show Documentation For Current Tab`` (Ctrl+D outside a table) opens this
+guide's page of the tab in the browser: a local copy when one is found
+(``$AZURE2_DOCS``, the installation's ``share/doc/azure2/html``, the source
+tree's ``docs/_build/html``), else the published pages.
 
 The configuration menu
 ----------------------
@@ -716,7 +739,12 @@ The configuration menu
 (:doc:`configure_menu`), each with the old program's title and the engine's
 description. The dialogs are drawn from the engine's table of ``<config>``, so
 an entry the engine no longer has has no control: fold windows, the
-adaptive-grid switch and GSL Coulomb functions are not offered.
+adaptive-grid switch and GSL Coulomb functions are not offered. In the expert
+view ``Runtime Options`` also gives the program's options of a run that are no
+project keys: ``--coulomb-table``, ``--srim-data-dir``, ``--refine-quadrature``,
+``--fold-depth-steps``, ``--ec-table-nodes`` and ``--options-file``
+(:doc:`../reference/command_line`); they apply to the runs of this window until
+it closes and are never written into the project.
 
 The Tools menu
 --------------

@@ -137,6 +137,21 @@ class AZURESetup : public QMainWindow {
   bool closeProject();
   /// Run `command` (calculate, fit, ...) from the tool bar: the Calculate tab's command set, then startRun.
   bool runCommand(const QString &command, QString &why);
+  /// The user guide's page of a tab (Documentation > Show Documentation For Current Tab): a local copy of the pages
+  /// ($AZURE2_DOCS, an installation's share/doc/azure2/html, this checkout's docs/_build/html) or the published ones.
+  QUrl documentationUrl(QWidget *tab = nullptr) const;
+  QString documentationPage(QWidget *tab) const;
+  static QString documentationRoot();
+  /// Where a new project is until it is saved: <Documents or home>/untitled.azr.
+  static QString untitledPath();
+  /// The run's own options that no other control gives (Configure > Runtime Options, expert view): option ("--fold-
+  /// depth-steps=") and value; set for this window's runs, never written into the project.
+  static QList<QPair<QString, QString>> runSwitchLabels();
+  void setRunSwitch(const QString &option, const QString &value);
+  /// The last fit's param.sav written into the project (front::WriteFittedValues): the project saved first, then its
+  /// levels and records edited (modified, not saved); `ask` puts the question first.  False with the reason.
+  bool writeFittedValues(bool ask, QString &why);
+  QStringList runSwitchOptions() const;
   /// Whether a dropped file would be opened (an .azr).
   static bool acceptsDrop(const QList<QUrl> &urls);
   /// Open the first .azr of dropped files (after asking to save); false when there is none.
@@ -158,6 +173,7 @@ class AZURESetup : public QMainWindow {
   void save();
   void saveAs();
   void convertProject();
+  void convertParameterFile();
   void validate();
   void matrixChanged(QAction *action);
   void editChecks();
@@ -204,6 +220,8 @@ class AZURESetup : public QMainWindow {
   int loadedMaxL_ = 0;                ///< the Levels tab's maximum l as read
   bool includeAllJPiSwitchedOn_ = false;  ///< includeAllJPi switched on in this window since the project was read
   bool running_ = false;
+  bool potentialAsked_ = false;
+  QMap<QString, QString> runSwitches_;  ///< the run's own options set in Runtime Options (option -> value)  ///< "Add Potential..." asked in this project: the Potential panel shown
   CoulombTableControl *coulomb_ = nullptr;
   QThread runThread_;
   RunWorker *worker_ = nullptr;

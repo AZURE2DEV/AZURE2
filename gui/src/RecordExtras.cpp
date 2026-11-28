@@ -33,8 +33,9 @@ void RecordExtras::addPanel(const QString &title, RecordsPanel *panel) {
   refresh();
 }
 
-void RecordExtras::addWidgetPanel(const QString &title, QWidget *panel, bool first) {
+void RecordExtras::addWidgetPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse) {
   widgetPanels_ << panel;
+  widgetInUse_ << inUse;
   if (first) {
     tabs_->insertTab(0, panel, title);
     tabs_->setCurrentIndex(0);
@@ -42,6 +43,22 @@ void RecordExtras::addWidgetPanel(const QString &title, QWidget *panel, bool fir
     tabs_->addTab(panel, title);
   }
   refresh();
+}
+
+void RecordExtras::setWidgetPanelInUse(QWidget *panel, std::function<bool()> inUse) {
+  const int i = widgetPanels_.indexOf(panel);
+  if (i < 0) return;
+  widgetInUse_[i] = inUse;
+  refresh();
+}
+
+bool RecordExtras::widgetPanelShown(QWidget *panel) const {
+  const int at = tabs_->indexOf(panel);
+  return at >= 0 && tabs_->isTabVisible(at) && !tabs_->isHidden();
+}
+
+void RecordExtras::showWidgetPanel(QWidget *panel) {
+  if (widgetPanelShown(panel)) tabs_->setCurrentWidget(panel);
 }
 
 void RecordExtras::setExpertMode(bool on) {
@@ -56,7 +73,16 @@ bool RecordExtras::panelShown(RecordsPanel *panel) const {
 }
 
 void RecordExtras::refresh() {
-  bool any = !widgetPanels_.isEmpty();  // a panel without records is no expert option: always shown
+  bool any = false;
+  for (int i = 0; i < widgetPanels_.size(); i++) {
+    // a panel of its own is an expert option while the project does not use it (the Potential panel without a
+    // potential record: an occasional user met a page of box states and depth tuning in every new project)
+    const bool shown = expert_ || !widgetInUse_[i] || widgetInUse_[i]();
+    const int at = tabs_->indexOf(widgetPanels_[i]);
+    tabs_->setTabVisible(at, shown);
+    tabs_->setTabToolTip(at, shown && !expert_ && widgetInUse_[i] ? expert::ShownBecauseSet() : QString());
+    any = any || shown;
+  }
   for (int i = 0; i < panels_.size(); i++) {
     const int n = panels_[i]->recordCount();
     const int at = tabs_->indexOf(panels_[i]);

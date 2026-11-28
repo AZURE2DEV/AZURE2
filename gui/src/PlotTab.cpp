@@ -49,6 +49,22 @@ PlotTab::PlotTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent), hold
   dataList_->setObjectName("plotDataList");
   extrapList_ = CurveList();
   extrapList_->setObjectName("plotExtrapList");
+  rateList_ = CurveList();
+  rateList_->setObjectName("plotRateList");
+  // the rate ticked: the curves unticked (it is drawn alone, on axes of its own)
+  connect(rateList_, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
+    if (item->checkState() == Qt::Checked) uncheckCurves();
+  });
+  connect(rateList_, &QListWidget::itemChanged, this, &PlotTab::draw);
+  // a curve ticked while the rate is shown: the curves again (the rate has axes of its own)
+  for (QListWidget *l : {dataList_, extrapList_})
+    connect(l, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
+      if (item->checkState() == Qt::Checked && hasRate()) {
+        rateList_->blockSignals(true);
+        rateList_->item(0)->setCheckState(Qt::Unchecked);
+        rateList_->blockSignals(false);
+      }
+    });
   connect(dataList_, &QListWidget::itemChanged, this, &PlotTab::draw);
   connect(extrapList_, &QListWidget::itemChanged, this, &PlotTab::draw);
   // a curve's colour and marker from the list's context menu
@@ -146,6 +162,16 @@ PlotTab::PlotTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent), hold
   leftLayout->setContentsMargins(0, 0, 0, 0);
   leftLayout->addWidget(dataBox, 2);
   leftLayout->addWidget(extrapBox, 1);
+  {
+    QGroupBox *box = new QGroupBox(tr("Reaction Rate"));
+    box->setToolTip(tr("The last rate run's reactionrates.out: N_A<sigma v> (cm^3 mol^-1 s^-1) against T9 (GK)."));
+    QVBoxLayout *v = new QVBoxLayout(box);
+    v->addWidget(rateList_);
+    rateList_->setMaximumHeight(fontMetrics().height() * 3);
+    leftLayout->addWidget(box);
+    rateBox_ = box;
+    box->hide();
+  }
   QHBoxLayout *buttons = new QHBoxLayout;
   buttons->addWidget(refresh);
   buttons->addWidget(reset);
@@ -186,6 +212,22 @@ void PlotTab::refresh() {
   for (QListWidget *l : {dataList_, extrapList_})
     for (int i = 0; i < l->count(); i++) before << l->item(i)->data(Qt::UserRole).toString();
   curves_ = azure2::front::ReadCurves(holder_->project());
+  {
+    const bool wasChecked = rateList_->count() && rateList_->item(0)->checkState() == Qt::Checked;
+    std::string why;
+    const bool have = azure2::front::ReadReactionRates(holder_->project(), rates_, why);
+    rateList_->blockSignals(true);
+    rateList_->clear();
+    if (have) {
+      QListWidgetItem *item = new QListWidgetItem(tr("N_A<σv>: %n temperature(s)", nullptr, (int)rates_.points.size()));
+      item->setToolTip(QString::fromStdString(rates_.file));
+      item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+      item->setCheckState(wasChecked ? Qt::Checked : Qt::Unchecked);
+      rateList_->addItem(item);
+    }
+    rateList_->blockSignals(false);
+    rateBox_->setVisible(have);
+  }
   for (QListWidget *l : {dataList_, extrapList_}) {
     l->blockSignals(true);
     l->clear();
@@ -276,7 +318,55 @@ QStringList PlotTab::dataRecords() const {
 
 QString PlotTab::notes() const { return notes_->text(); }
 
+bool PlotTab::hasRate() const { return rateList_->count() > 0; }
+
+void PlotTab::uncheckCurves() {
+  for (QListWidget *l : {dataList_, extrapList_}) {
+    l->blockSignals(true);
+    for (int i = 0; i < l->count(); i++) l->item(i)->setCheckState(Qt::Unchecked);
+    l->blockSignals(false);
+  }
+}
+
+void PlotTab::selectRate() {
+  if (!hasRate()) return;
+  rateList_->blockSignals(true);
+  rateList_->item(0)->setCheckState(Qt::Checked);
+  rateList_->blockSignals(false);
+  uncheckCurves();
+  logY_->setChecked(true);  // a rate spans decades
+  draw();
+}
+
 void PlotTab::draw() {
+  if (hasRate() && rateList_->item(0)->checkState() == Qt::Checked) {
+    // the rate has axes of its own: drawn alone
+    PlotSeries ps;
+    ps.label = tr("reaction rate");
+    ps.color = kPalette[0];
+    for (const azure2::front::RatePoint &p : rates_.points) {
+      ps.modelX << p.temperature;
+      ps.modelY << p.rate;
+    }
+    QVector<int> order(ps.modelX.size());
+    for (int i = 0; i < order.size(); i++) order[i] = i;
+    std::sort(order.begin(), order.end(), [&ps](int a, int b) { return ps.modelX[a] < ps.modelX[b]; });
+    PlotSeries sorted = ps;
+    for (int i = 0; i < order.size(); i++) {
+      sorted.modelX[i] = ps.modelX[order[i]];
+      sorted.modelY[i] = ps.modelY[order[i]];
+    }
+    plot_->setAxisTitles(tr("T9 [GK]"), tr("N_A<σv> [cm³ mol⁻¹ s⁻¹]"));
+    plot_->setShowBand(false);
+    plot_->setShowResiduals(false);
+    plot_->setShowLegend(legend_->isChecked());
+    plot_->blockSignals(true);
+    plot_->setLogX(logX_->isChecked());
+    plot_->setLogY(logY_->isChecked());
+    plot_->blockSignals(false);
+    plot_->setSeries({sorted});
+    return;
+  }
   const int x = xAxis_->currentData().toInt();
   const bool s = yS_->isChecked();
   QList<PlotSeries> series;
@@ -351,6 +441,7 @@ void PlotTab::draw() {
   // the output files' columns are in the engine's units: sigma (b), dsigma/dOmega (b/sr), S (MeV b)
   QString yTitle = series.isEmpty() ? tr("tick a data set on the left") : tr("calculated column (engine units)");
   if (anyS && !anyOther) yTitle = tr("S factor [MeV b]");
+  else if (anyS && anyOther) yTitle = tr("S factor [MeV b] and other observables");
   else if (observables.size() == 1) {
     const QString o = *observables.begin();
     yTitle = o == "cross_section" || o == "total_capture" ? tr("cross section [b]")

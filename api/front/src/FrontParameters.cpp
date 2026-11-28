@@ -6,6 +6,7 @@
 #include "azure2/support/ClassicNumeric.h"
 
 #include <cmath>
+#include <map>
 #include <cstdio>
 #include <fstream>
 #include <limits>
@@ -13,7 +14,13 @@
 
 #include <gsl/gsl_errno.h>
 
+#include "AChannel.h"
 #include "AZUREAPI.h"
+#include "CompoundSystem.h"
+#include "JGroup.h"
+#include "PPair.h"
+#include "SaveFit.h"
+#include "azure2/experiment/LevelEdits.h"
 #include "Config.h"
 #include "ECAmplitudeCache.h"
 #include "GSLException.h"
@@ -100,6 +107,7 @@ bool ReadParameters(const std::string &projectFile, std::vector<Parameter> &out,
 
 bool ReadParameters(const std::string &projectFile, const std::string &scratchDirectory, std::vector<Parameter> &out,
                     std::string &why) {
+  const support::ClassicNumericScope numeric;  // also when called with a scratch directory
   out.clear();
   const azure2::support::ExtendedPrecisionScope fpPrecision;
   gsl_set_error_handler(&GSLException::GSLErrorHandler);
@@ -135,10 +143,23 @@ bool ReadParameters(const std::string &projectFile, const std::string &scratchDi
       p.value = values[i];
       p.fixed = i < fixed.size() && fixed[i];
       if (i < records.size()) {
-        p.kind = records[i].Row().key;
-        p.unit = records[i].Row().unit;
-        p.levelNumber = records[i].levelNumber;
-        p.channel = records[i].channel;
+        const ParameterRecord &r = records[i];
+        p.kind = r.Row().key;
+        p.unit = r.Row().unit;
+        p.levelNumber = r.levelNumber;
+        p.channel = r.channel;
+        // the level and channel in words, from the session's own objects (as pyazr's Parameters.table())
+        const CompoundSystem *nuc = api.compound();
+        if (nuc && r.jGroup > 0 && r.jGroup <= nuc->NumJGroups() && r.level > 0 && r.levelNumber > 0) {
+          const JGroup *group = nuc->GetJGroup(r.jGroup);
+          p.description = azure2::experiment::JpiText((int)std::lround(2.0 * group->GetJ()), group->GetPi()) +
+                          " at " + Number(api.inputs().E(r.jGroup, r.level)) + " MeV";
+          if (r.channel > 0 && r.channel <= group->NumChannels()) {
+            const AChannel *c = group->GetChannel(r.channel);
+            p.description += ", pair " + std::to_string(nuc->GetPair(c->GetPairNum())->GetPairKey()) +
+                             ", l = " + std::to_string(c->GetL());
+          }
+        }
       }
       const std::pair<double, double> bounds = api.GetParameterBounds((int)i);
       p.lower = bounds.first;
@@ -149,6 +170,67 @@ bool ReadParameters(const std::string &projectFile, const std::string &scratchDi
     why = std::string("the engine could not set up the project: ") + e.what();
     return false;
   }
+  return true;
+}
+
+bool WriteFittedValues(Project &project, const std::string &parameterFile, std::string &summary, std::string &why) {
+  const support::ClassicNumericScope numeric;
+  std::vector<ParameterValue> fitted;
+  if (!ReadParameterFile(parameterFile, fitted, why)) return false;
+  std::map<std::string, double> byName;
+  for (const ParameterValue &v : fitted) byName[v.name] = v.value;
+  const azure2::support::ExtendedPrecisionScope fpPrecision;
+  gsl_set_error_handler(&GSLException::GSLErrorHandler);
+  std::ostringstream notes;
+  Config config(notes);
+  config.configfile = project.Path();
+  config.paramMask |= Config::USE_API;
+  if (config.ReadConfigFile() < 0) {
+    why = project.Path() + " cannot be set up: " + notes.str();
+    return false;
+  }
+  config.ResolveMatrixRoute();
+  std::string text;
+  try {
+    InitializeECAmplitudeCache(config);
+    AZUREAPI api(config);
+    if (api.Initialize() != 0) {
+      why = "the engine could not set up " + project.Path() + ": " + notes.str();
+      return false;
+    }
+    const std::vector<bool> fixed = api.params_fixed();
+    vector_r free;
+    for (std::size_t i = 0; i < fixed.size(); i++) {
+      if (fixed[i]) continue;
+      const auto it = byName.find(api.params_names((int)i));
+      if (it == byName.end()) {
+        why = parameterFile + " has no value of the free parameter " + api.params_names((int)i) +
+              " (a fit of another version of the project?)";
+        return false;
+      }
+      free.push_back(it->second);
+    }
+    for (std::size_t i = 0; i < fixed.size(); i++)
+      if (!fixed[i] && api.GetParameterRecords()[i].Row().key == std::string("cbkg")) {
+        why = "the project has free THM coherent backgrounds: pyazr's Session.save_fit writes them";
+        return false;
+      }
+    const FitPlacement placed = PlaceFitValues(api, project.Text(), project.Directory(), free, true);
+    if (!placed.unplaced.empty()) {
+      why = "a fitted value has no row of <levels>: " + placed.unplaced.front();
+      return false;
+    }
+    text = placed.text;
+    summary = std::to_string(placed.levelValues) + " level value(s) and " + std::to_string(placed.nuisances) +
+              " other value(s) written";
+  } catch (const std::exception &e) {
+    why = std::string("the fitted values could not be written: ") + e.what();
+    return false;
+  }
+  // section by section, so that the document stays the file's (an unchanged section keeps its lines)
+  Project result = Project::FromText(text, project.Path());
+  for (const std::string &s : result.Sections())
+    if (result.SectionBody(s) != project.SectionBody(s)) project.SetSectionBody(s, result.SectionBody(s));
   return true;
 }
 

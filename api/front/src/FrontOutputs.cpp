@@ -222,8 +222,9 @@ Curves ReadCurves(const Project &project) {
       out.curves.push_back(c);
     }
     if (!missing.empty() && missing.size() == files.size()) {
-      out.notes.push_back(std::string("no ") + (extrapolation ? "extrapolate" : "calculate or fit") +
-                          " output in the output directory yet");
+      out.notes.push_back(extrapolation ? "the segments without data are drawn after a run of Calculate Segments "
+                                          "Without Data (extrapolate)"
+                                        : "nothing calculated yet: Calculate or Fit");
     } else {
       for (const std::string &f : missing) out.notes.push_back(f + ": not written by the last run");
     }

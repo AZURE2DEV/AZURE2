@@ -51,7 +51,7 @@ QString ToolTip(const front::FieldInfo &f) {
   // (qt_gui.md section 19.9)
   const bool expert = expert::Enabled();
   QString t = "<b>" + Q(f.title).toHtmlEscaped() + "</b>" +
-              (expert ? " (<tt>" + Q(f.key).toHtmlEscaped() + "</tt>)" : QString()) + " &mdash; " + Q(f.doc).toHtmlEscaped() +
+              (expert ? " (<tt>" + Q(f.key).toHtmlEscaped() + "</tt>)" : QString()) + " &mdash; " + PlainDoc(f.doc).toHtmlEscaped() +
               (expert ? "<br><tt>" + Q(f.grammar).toHtmlEscaped() + "</tt>" : QString());
   if (f.required) t += "<br>Required.";
   if (!f.requiredWhen.empty()) t += "<br>Required when " + Q(f.requiredWhen).toHtmlEscaped() + ".";
@@ -891,7 +891,7 @@ void RecordsPanel::buildForm(const front::Record &record) {
   shown_ = record;
   haveShown_ = true;
   const front::KindInfo *kind = holder_->kind(record.kind);
-  kindLabel_->setText(kind ? "<b>" + Q(kind->title).toHtmlEscaped() + "</b> &nbsp;" + Q(kind->doc).toHtmlEscaped()
+  kindLabel_->setText(kind ? "<b>" + Q(kind->title).toHtmlEscaped() + "</b> &nbsp;" + PlainDoc(kind->doc).toHtmlEscaped()
                            : tr("<b>%1</b>: a kind the schema does not know").arg(Q(record.kind)));
   quantityKey_.clear();
   if (kind)
@@ -930,7 +930,7 @@ void RecordsPanel::buildForm(const front::Record &record) {
       for (const front::FieldInfo *m : members) used = used || has(m->key);
       QString title = Q(f.title);
       if (!f.value.units.empty() && f.value.type != "structured") title += "  [" + Q(f.value.units.front()) + "]";
-      FoldBox *box = new FoldBox(title, Q(f.doc), used || f.required);
+      FoldBox *box = new FoldBox(title, PlainDoc(f.doc), used || f.required);
       box->setObjectName("box_" + Q(f.key));
       box->setToolTip(ToolTip(f));
       addFieldRows(*kind, record, box->form(), f, true);

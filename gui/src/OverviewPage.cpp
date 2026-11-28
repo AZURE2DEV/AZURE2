@@ -754,6 +754,9 @@ void OverviewPage::fillSteps() {
                    "record:data:" + QString::fromStdString(run_.changedInputs.front())};
   if (run_.present && !run_.status.empty() && run_.status != "converged")
     steps_ << Step{tr("The fit ended with status \"%1\".").arg(QString::fromStdString(run_.status)), "tab:calculate"};
+  // where a fit's values are: a newcomer looked for them in the Levels tab, which keeps the start values
+  if (run_.present && !run_.status.empty())
+    steps_ << Step{tr("The fitted values: Fitting Settings (the project keeps its start values)."), "tab:fitting"};
   QStringList high, pulls;
   QString worst, worstPull;
   double worstValue = 0, worstPullValue = 0;

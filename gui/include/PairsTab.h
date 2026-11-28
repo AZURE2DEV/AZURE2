@@ -2,6 +2,7 @@
 #define PAIRSTAB_H
 
 #include <QWidget>
+#include <functional>
 #include <QItemSelection>
 #include <QSignalMapper>
 #include <QTableView>
@@ -46,7 +47,15 @@ class PairsTab : public QWidget {
   RecordExtras *extraPanels() const { return extras; }
   /// A panel that is no records panel (the Potential panel, qt_gui.md section 20): always shown; `first`: as the
   /// first and current sub-tab.
-  void addExtraPanel(const QString &title, QWidget *panel, bool first);
+  void addExtraPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse = {});
+  /// The panels below the table shown again (what their in-use test reads changed).
+  void refreshExtras();
+  /// The panel `panel` (the Potential panel) shown only while `inUse` holds or in expert view; while it is hidden the
+  /// button "Add Potential..." beside Duplicate stands for it (potentialRequested).
+  void setExtraPanelInUse(QWidget *panel, std::function<bool()> inUse);
+  bool extraPanelShown(QWidget *panel) const;
+  void showExtraPanel(QWidget *panel);
+  QPushButton *potentialButton() const { return potentialButton_; }
   /*! A new file: no pairs. */
   void reset();
   /// Select pair `row` and remove it as the Remove button does (the tests).
@@ -76,6 +85,8 @@ class PairsTab : public QWidget {
   void checkMasses();
 
  signals:
+  /// "Add Potential..." clicked (the window shows the Potential panel and its pop-up).
+  void potentialRequested();
   void pairAdded(int);
   void pairRemoved(int);
   void pairEdited(int);
@@ -90,6 +101,8 @@ class PairsTab : public QWidget {
   QPushButton *addButton;
   QPushButton *deleteButton;
   QPushButton *duplicateButton = nullptr;
+  QPushButton *potentialButton_ = nullptr;
+  QWidget *inUsePanel_ = nullptr;
   QPushButton *massButton;
   QSignalMapper *mapper;
   QPushButton *infoButton[5];

@@ -1,6 +1,8 @@
 // The main window: tabs, menus, the run's worker thread (docs/upgrade/qt_gui.md).  Files: AZURESetupFile.cpp.
 #include "AZURESetup.h"
 
+#include <map>
+
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -22,6 +24,7 @@
 #include <QMimeData>
 #include <QProgressBar>
 #include <QStackedWidget>
+#include <QSpinBox>
 #include <QStatusBar>
 #include <QTimer>
 #include <QToolBar>
@@ -173,6 +176,28 @@ AZURESetup::AZURESetup() {
                        tr("Isospin-labelled levels: a level of one ID over the nuclei of an isospin "
                           "multiplet, its isospin, the Coulomb shifts and mixing, the reference and factors.")));
 
+  // the Potential panel an expert option while the project has no potential record (on or switched off) and no one
+  // asked for one; the Pairs tab's "Add Potential..." shows it in standard view (qt_gui.md section 21)
+  pairsTab->setExtraPanelInUse(potentialPanel_, [this]() {
+    return potentialAsked_ || !holder_->project().Records("potentials").empty() ||
+           !holder_->project().RecordsOff("potentials").empty();
+  });
+  auto potentialShown = [this]() { pairsTab->refreshExtras(); };
+  connect(holder_, &ProjectHolder::opened, pairsTab, [this, potentialShown]() {
+    potentialAsked_ = false;
+    potentialShown();
+  });
+  connect(holder_, &ProjectHolder::sectionEdited, pairsTab, [potentialShown](const QString &section) {
+    if (section == "potentials") potentialShown();
+  });
+  connect(pairsTab, &PairsTab::potentialRequested, this, [this, potentialShown]() {
+    potentialAsked_ = true;
+    potentialShown();
+    pairsTab->showExtraPanel(potentialPanel_);
+    if (potentialPanel_->createButton() && potentialPanel_->createButton()->isEnabled()) potentialPanel_->createButton()->click();
+  });
+  potentialShown();
+
   segmentsTab = new SectionsTab(holder_, SegmentsParts());
   effectsTab = new SectionsTab(holder_, EffectsParts());
   potentialTab = new SectionsTab(holder_, PotentialParts());
@@ -183,6 +208,10 @@ AZURESetup::AZURESetup() {
   connect(runTab, &RunTab::runRequested, this, &AZURESetup::SaveAndRun);
   connect(fittingTab, &FittingTab::startFileChosen, this,
           [this](const QString &file) { runTab->presetOption("--parameter-file=", file); });
+  connect(fittingTab, &FittingTab::writeFittedRequested, this, [this]() {
+    QString why;
+    if (!writeFittedValues(true, why) && !why.isEmpty()) QMessageBox::warning(this, tr("Fitted values"), why);
+  });
   connect(fittingTab, &FittingTab::parametersRequested, this, [this]() {
     QString why;
     if (running_) why = tr("a run is in progress");
@@ -567,6 +596,10 @@ void AZURESetup::createMenus() {
   QAction *saveAsAction = fileMenu->addAction(tr("Save &As..."), QKeySequence::SaveAs, this, &AZURESetup::saveAs);
   actions_.insert("saveAs", saveAsAction);
   fileMenu->addAction(tr("Con&vert an Old Project..."), this, &AZURESetup::convertProject);
+  QAction *params = fileMenu->addAction(tr("Convert an Old &Parameter File..."), this, &AZURESetup::convertParameterFile);
+  params->setObjectName("convertParameters");
+  params->setToolTip(tr("A param.sav of the old project this one was converted from, with the new parameter names, as "
+                        "the next run's start (AZURE2 --convert-params)"));
   fileMenu->addAction(actions_["close"]);
   fileMenu->addSeparator();
   fileMenu->addAction(tr("&Quit"), QKeySequence::Quit, this, &QWidget::close);
@@ -720,9 +753,66 @@ void AZURESetup::editDirs() {
   if (dialog.exec() == QDialog::Accepted) PythonTools::setInterpreter(python->text());
 }
 
+QList<QPair<QString, QString>> AZURESetup::runSwitchLabels() {
+  // the program's options of a run that no other control gives (qt_gui.md section 21), in the dialog's order
+  return {{"--coulomb-table=", tr("Coulomb table file")},     {"--srim-data-dir=", tr("SRIM data folder")},
+          {"--refine-quadrature=", tr("Quadrature refinement")}, {"--fold-depth-steps=", tr("Fold depth steps")},
+          {"--ec-table-nodes=", tr("EC table nodes per decade")}, {"--options-file=", tr("Options file")}};
+}
+
+void AZURESetup::setRunSwitch(const QString &option, const QString &value) {
+  if (value.isEmpty()) runSwitches_.remove(option);
+  else runSwitches_[option] = value;
+}
+
+QStringList AZURESetup::runSwitchOptions() const {
+  QStringList out;
+  for (const auto &l : runSwitchLabels())
+    if (runSwitches_.contains(l.first)) out << l.first + runSwitches_.value(l.first);
+  return out;
+}
+
 void AZURESetup::editOptions() {
   ConfigDialog dialog(holder_, tr("Runtime Options"), {}, {"Checks", "Directories", "File"}, this);
-  dialog.exec();
+  // the run's own options (not project keys, not kept after the window closes): expert view, or shown while one is set
+  QMap<QString, QWidget *> editors;
+  if (expertMode() || !runSwitches_.isEmpty()) {
+    std::map<std::string, azure2::front::RunSwitch> table;
+    for (const azure2::front::RunSwitch &s : azure2::front::RunSwitches()) table[s.option] = s;
+    for (const auto &l : runSwitchLabels()) {
+      const auto it = table.find(l.first.toStdString());
+      if (it == table.end()) continue;
+      const azure2::front::RunSwitch &s = it->second;
+      QWidget *editor = nullptr;
+      const QString value = runSwitches_.value(l.first);
+      if (s.whole) {
+        QSpinBox *spin = new QSpinBox;
+        spin->setRange((int)s.low - 1, s.high >= s.low ? (int)s.high : 100000);
+        // "ecTableNodesPerDecade (50)": the number only
+        QString unset = QString::fromStdString(s.unset);
+        const QRegularExpressionMatch m = QRegularExpression("\\(([^()]*)\\)$").match(unset);
+        if (m.hasMatch()) unset = m.captured(1);
+        spin->setSpecialValueText(tr("default (%1)").arg(unset));
+        spin->setValue(value.isEmpty() ? spin->minimum() : value.toInt());
+        editor = spin;
+      } else {
+        QLineEdit *edit = new QLineEdit(value);
+        edit->setPlaceholderText(tr("default"));
+        editor = edit;
+      }
+      editor->setObjectName("runSwitch_" + l.first.mid(2).chopped(1));
+      editor->setToolTip(QString::fromStdString(s.what) + tr(" (%1; this window's runs only)").arg(l.first + QString::fromStdString(s.value)));
+      dialog.addMachineRow(l.second + ":", editor);
+      editors.insert(l.first, editor);
+    }
+  }
+  if (dialog.exec() != QDialog::Accepted) return;
+  for (auto it = editors.constBegin(); it != editors.constEnd(); ++it) {
+    if (QSpinBox *spin = qobject_cast<QSpinBox *>(it.value()))
+      setRunSwitch(it.key(), spin->value() == spin->minimum() ? QString() : QString::number(spin->value()));
+    else if (QLineEdit *edit = qobject_cast<QLineEdit *>(it.value()))
+      setRunSwitch(it.key(), edit->text().trimmed());
+  }
 }
 
 void AZURESetup::validate() {
@@ -796,14 +886,55 @@ void AZURESetup::showAbout() {
   about.exec();
 }
 
+QString AZURESetup::documentationRoot() {
+  // a local copy of the user guide when there is one (an installation's, or this checkout's build of the pages), else
+  // the published pages
+  QStringList places;
+  if (!qEnvironmentVariable("AZURE2_DOCS").isEmpty()) places << qEnvironmentVariable("AZURE2_DOCS");
+  const QDir app(QCoreApplication::applicationDirPath());
+  places << app.filePath("../share/doc/azure2/html") << app.filePath("../../share/doc/azure2/html");
+#ifdef AZURE2_SOURCE_DIR
+  places << QDir(AZURE2_SOURCE_DIR).filePath("docs/_build/html");
+#endif
+  for (const QString &p : places)
+    if (QFileInfo::exists(QDir(p).filePath("user_guide/graphical_interface.html")))
+      return QUrl::fromLocalFile(QDir(p).absolutePath() + "/").toString();
+  return "https://azure2dev.github.io/AZURE2/";
+}
+
+QString AZURESetup::documentationPage(QWidget *tab) const {
+  // the user guide's page of each tab (docs/source/user_guide/), a section of the window's page where the tab has none
+  if (tab == pairsTab) return "user_guide/particle_pairs.html";
+  if (tab == levelsTab) return "user_guide/levels_channels.html";
+  if (tab == segmentsTab) return "user_guide/segments.html";
+  if (tab == effectsTab) return "user_guide/experimental_effects.html";
+  if (tab == potentialTab) return "user_guide/graphical_interface.html#the-potential-of-a-pair";
+  if (tab == thmTab) return "theory/thm_implementation.html";
+  if (tab == fittingTab) return "user_guide/fitting.html";
+  if (tab == runTab) return "user_guide/calculate.html";
+  if (tab == plotTab) return "user_guide/graphical_interface.html#the-plot-tab";
+  if (tab == physicsTab_) return "user_guide/graphical_interface.html#the-physics-tab";
+  if (mcmcTab && tab == mcmcTab) return "user_guide/mcmc.html";
+  if (tab && tabWidget->indexOf(tab) == 0) return "user_guide/graphical_interface.html#the-overview-page";
+  return "user_guide/graphical_interface.html";
+}
+
+QUrl AZURESetup::documentationUrl(QWidget *tab) const {
+  return QUrl(documentationRoot() + documentationPage(tab ? tab : (hasProject_ ? tabWidget->currentWidget() : nullptr)));
+}
+
 void AZURESetup::showTabInfo() {
-  const QString title = tabWidget->tabText(tabWidget->currentIndex()).remove(QChar('&'));
-  if (tabWidget->currentWidget() == pairsTab) pairsTab->showInfo(0, title);
-  else if (tabWidget->currentWidget() == levelsTab) levelsTab->showInfo(0, title);
-  else
-    QMessageBox::information(this, title,
-                             tr("Each field of a record says what it is in its tool tip (the engine's table of "
-                                "project format 3); the user guide's pages follow the tabs."));
+  // the user guide's page of the tab in the browser (the old in-window texts were long and out of date)
+  const QUrl url = documentationUrl(hasProject_ ? tabWidget->currentWidget() : nullptr);
+  if (QDesktopServices::openUrl(url)) {
+    statusBar()->showMessage(tr("Opened %1").arg(url.toString()), 8000);
+    return;
+  }
+  QMessageBox box(QMessageBox::Information, tr("Documentation"), tr("Open this page in a browser:"), QMessageBox::Ok,
+                  this);
+  box.setInformativeText(url.toString());
+  box.setTextInteractionFlags(Qt::TextSelectableByMouse);
+  box.exec();
 }
 
 void AZURESetup::openWebsite() {
@@ -997,7 +1128,7 @@ void AZURESetup::showProject(bool open) {
 bool AZURESetup::closeProject() {
   if (running_ || !maybeSave()) return false;
   notes_->clearNotes();
-  holder_->setProject(azure2::front::Project::Empty(QDir::current().filePath("untitled.azr").toStdString()));
+  holder_->setProject(azure2::front::Project::Empty(untitledPath().toStdString()));
   showProject(false);
   return true;
 }
@@ -1022,6 +1153,10 @@ void AZURESetup::showJobProgress(const QString &stage, qlonglong evaluation, qlo
     jobBar_->setRange(0, (int)std::min<qlonglong>(calls, 1000000000));
     jobBar_->setValue((int)std::min<qlonglong>(evaluation, 1000000000));
     jobLabel_->setText(tr("mcmc: step %1 of %2").arg(evaluation).arg(calls));
+    return;
+  }
+  if (stage == "extrapolate" || stage == "rate") {  // no data: an evaluation's chi-squared means nothing here
+    jobLabel_->setText(tr("%1: running").arg(stage));
     return;
   }
   QString text = tr("%1: evaluation %2, chi-squared %3").arg(stage).arg(evaluation).arg(objective, 0, 'g', 7);

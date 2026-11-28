@@ -20,6 +20,8 @@ struct RunOutcome {
   QList<int> dataSetPoints;
   QString outputDirectory;
   QStringList outputFiles;
+  QString command;     ///< the command run
+  QString firstError;  ///< the first line of the run that starts with "ERROR" (what the status bar says of a failure)
 };
 Q_DECLARE_METATYPE(RunOutcome)
 

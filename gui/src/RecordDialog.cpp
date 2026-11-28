@@ -30,7 +30,7 @@ QString Title(const front::FieldInfo &f) { return Q(f.title).replace("J^pi", QSt
 
 QString Tip(const front::FieldInfo &f) {
   // the grammar in the expert view only (qt_gui.md section 19.9)
-  QString t = "<b>" + Q(f.title).toHtmlEscaped() + "</b> &mdash; " + Q(f.doc).toHtmlEscaped() +
+  QString t = "<b>" + Q(f.title).toHtmlEscaped() + "</b> &mdash; " + PlainDoc(f.doc).toHtmlEscaped() +
               (expert::Enabled() ? "<br><tt>" + Q(f.grammar).toHtmlEscaped() + "</tt>" : QString());
   if (!f.defaultText.empty()) t += "<br>Left out: <tt>" + Q(f.defaultText).toHtmlEscaped() + "</tt>.";
   return t;
@@ -159,7 +159,7 @@ void RecordDialog::build(const QString &chosenQuantity, const QMap<QString, QStr
   while (fields_->rowCount()) fields_->removeRow(0);
   const std::string k = kind_->currentData().toString().toStdString();
   const front::KindInfo *info = holder_->kind(k);
-  doc_->setText(info ? Q(info->doc) : QString());
+  doc_->setText(info ? PlainDoc(info->doc) : QString());
   quantityKey_.clear();
   fileKey_.clear();
   columnsKey_.clear();
