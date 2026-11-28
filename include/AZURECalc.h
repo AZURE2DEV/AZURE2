@@ -10,6 +10,7 @@
 #include "LevelInputs.h"
 #include "LevelState.h"
 #include "StatePool.h"
+#include <exception>
 #include <vector>
 #include <memory>
 #include <atomic>
@@ -251,6 +252,16 @@ class AZURECalc : public ROOT::Minuit2::FCNGradientBase {
    * reached the Coulomb functions with eta = rho = NaN, which throw, and the program aborted (2026-11-20).
    */
   static bool FiniteVector(const vector_r &p);
+
+  /*!
+   * A fit's trial point whose energy shifts ask the shared mesh for more nodes than its budget (MeshPlanBudgetError,
+   * MeshPlanner.h) is refused like a non-finite vector: operator() returns the chi-squared ceiling, Chi2Value NaN,
+   * ResidualJacobian and ResidualsOnly false, and the run's output says so once (this function).  The working copy is
+   * left as it was (WorkingCopy::FillEnergyShiftsFromParams).  Before, the refusal ended the fit ("Calculation was
+   * aborted.", or std::terminate inside Minuit's parallel gradient), 2026-11-28.  Outside a fit the refusal goes on to
+   * the caller.
+   */
+  static void NoteRefusedTrialPoint(const Config &config, const std::exception &refusal);
 
   /*!
    * Returns a reference to the Config structure.

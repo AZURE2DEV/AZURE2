@@ -22,6 +22,7 @@
 #include "Config.h"
 #include "CompoundSystem.h"
 #include "WorkingCopy.h"
+#include "MeshPlanner.h"
 #include "Segment.h"
 #include "Unit.h"
 #include "ParameterLimitsManager.h"
@@ -220,7 +221,15 @@ bool AZURECalc::ResidualJacobian(const vector_r &full, vector_r &residuals,
   azure2::Results &results = working->results;
   lc->FillCompoundFromParams(full, ls);
   ld->FillNormsFromParams(full);
-  ld->FillEnergyShiftsFromParams(full, results, lc, &ls, &inputs_, &configure());
+  try {
+    ld->FillEnergyShiftsFromParams(full, results, lc, &ls, &inputs_, &configure());
+  } catch (const azure2::MeshPlanBudgetError &e) {
+    ReturnPooledState(std::move(pooled));
+    ReturnPooledData(working);  // as before the call (WorkingCopy::FillEnergyShiftsFromParams)
+    if (!data()->IsFit()) throw;
+    NoteRefusedTrialPoint(configure(), e);  // a fit's trial point: a failed evaluation, as a non-finite vector
+    return false;
+  }
 
   vector_matrix_r shiftDeriv;
   const vector_matrix_r *sdp = nullptr;
@@ -303,7 +312,15 @@ bool AZURECalc::ResidualsOnly(const vector_r &full, vector_r &residuals) const {
   azure2::Results &results = working->results;
   lc->FillCompoundFromParams(full, ls);
   ld->FillNormsFromParams(full);
-  ld->FillEnergyShiftsFromParams(full, results, lc, &ls, &inputs_, &configure());
+  try {
+    ld->FillEnergyShiftsFromParams(full, results, lc, &ls, &inputs_, &configure());
+  } catch (const azure2::MeshPlanBudgetError &e) {
+    ReturnPooledState(std::move(pooled));
+    ReturnPooledData(working);  // as before the call (WorkingCopy::FillEnergyShiftsFromParams)
+    if (!data()->IsFit()) throw;
+    NoteRefusedTrialPoint(configure(), e);  // a fit's trial point: a failed evaluation, as a non-finite vector
+    return false;
+  }
   if (configure().paramMask & Config::USE_BRUNE_FORMALISM) lc->CalcShiftFunctions(configure(), ls, CompoundSystem::ShiftOrders::kFirstDerivativesOnly);
 
   residuals.clear();

@@ -118,6 +118,18 @@ beyond its ends -- errors of several percent in the gaps between points and up
 to orders of magnitude for low-energy points moved below the segment's lowest
 energy.
 
+A folded point (a target, beam spread or resolution) of a shifted data set
+needs mesh nodes over the energies its shift can reach.  When a fitter tries a
+shift so large that the mesh of the compound nucleus would need more than
+:math:`10^6` nodes, the run refuses that trial point as a failed step: the
+fitter sees a :math:`\chi^2` of :math:`10^{100}` and steps back, and the output
+says so once ("Note: a trial point of the fit was refused ..."), with the data
+set and point that asked for the nodes.  The fit goes on.  A plain calculation
+(``calculate``, ``extrapolate``) at such a shift is refused with the same
+message.  A shift the data hardly constrain is the usual cause: give it a prior
+(``shift offset <value> MeV fit prior <centre> <width>``) or fix it.  Builds
+before 2026-11-28 ended the fit there ("Calculation was aborted.").
+
 Screening Parameters
 ^^^^^^^^^^^^^^^^^^^^
 

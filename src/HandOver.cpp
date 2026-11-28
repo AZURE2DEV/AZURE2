@@ -16,6 +16,7 @@
 #include "CompoundSystem.h"
 #include "Config.h"
 #include "WorkingCopy.h"
+#include "MeshPlanner.h"
 
 void WorkingCopy::FillThicknessFromParams(const vector_r &p) {
   if (set_->thicknessSegments_.empty() || set_->thicknessParamOffset_ < 0) return;
@@ -204,6 +205,15 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
   };
   // The terms of the segments whose points carry an energy shift, moved or not.
   std::vector<TermRef> shiftActiveSegments;
+  // The shift states as they were before this call, of the segments whose shift moves: put back if the mesh's re-plan
+  // below refuses the new shifts (MeshPlanBudgetError), so the states keep naming the shifts the points carry.
+  struct ShiftStateBefore {
+    SegmentState *state;
+    double energyShift, lastEnergyShift, energyShiftSqrt, lastEnergyShiftSqrt;
+    Equation shiftFn;
+    std::vector<double> shiftFnValues, lastShiftFnValues;
+  };
+  std::vector<ShiftStateBefore> before;
   for (SegmentIterator segment = Data().GetSegments().begin(); segment < Data().GetSegments().end(); segment++) {
     // Both terms are present for every segment: the constant shift at p[i]
     // and the sqrt(E) coefficient at p[j].  Either moving the points means
@@ -237,6 +247,8 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
         continue;
       }
 
+      before.push_back({&state, state.energyShift, state.lastEnergyShift, state.energyShiftSqrt, state.lastEnergyShiftSqrt,
+                        state.shiftFn, state.shiftFnValues, state.lastShiftFnValues});
       state.energyShift = shiftConst;
       state.lastEnergyShift = shiftConst;
       state.energyShiftSqrt = shiftSqrt;
@@ -255,7 +267,22 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
   // The plan tasks whose units move (re-placed grids, shifted points): their slots are looked up again at the end.
   std::vector<int> movedTasks;
   if (compound && configure) {
-    this->ReplaceSubPointGrids(compound, *levels, *inputs, *configure, shiftActiveSegments, movedTasks);
+    try {
+      this->ReplaceSubPointGrids(compound, *levels, *inputs, *configure, shiftActiveSegments, movedTasks);
+    } catch (const azure2::MeshPlanBudgetError &) {
+      // Refused before any point or mesh changed (ReplaceSubPointGrids commits its plans last): the shift states back
+      // to the shifts the points carry, so the copy is as before this call (tests/reference/refused_trial_point_test).
+      for (const ShiftStateBefore &b : before) {
+        b.state->energyShift = b.energyShift;
+        b.state->lastEnergyShift = b.lastEnergyShift;
+        b.state->energyShiftSqrt = b.energyShiftSqrt;
+        b.state->lastEnergyShiftSqrt = b.lastEnergyShiftSqrt;
+        b.state->shiftFn = b.shiftFn;
+        b.state->shiftFnValues = b.shiftFnValues;
+        b.state->lastShiftFnValues = b.lastShiftFnValues;
+      }
+      throw;
+    }
     // Slots placed again: the row sets of their readers at the new energies (RowSet.h).
     if (!movedTasks.empty()) this->BuildRowSets(compound, *configure);
   }

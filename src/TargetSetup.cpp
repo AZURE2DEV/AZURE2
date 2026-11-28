@@ -212,30 +212,43 @@ int WorkingCopy::ReplaceSubPointGrids(const CompoundSystem *compound, const Leve
   std::vector<std::vector<std::pair<double, double>>> regions(meshes.size());
   std::vector<char> meshMoved(meshes.size(), 0);
   std::size_t supportsMoved = 0;
+  // The moved supports and their centres are kept apart until every mesh is planned: PlanMesh refuses a plan beyond
+  // the node budget (MeshPlanBudgetError, a trial point a minimizer took too far), and a refusal must leave the copy
+  // as it was -- supports recorded as moved over the old plan's nodes would make the next evaluation at the same
+  // shift skip the re-plan and compute on stale nodes (tests/reference/refused_trial_point_test.cpp).
+  std::vector<std::vector<azure2::MeshSupport>> newSupports(meshes.size());
+  std::vector<std::vector<double>> newCentres(meshes.size());
   for (size_t m = 0; m < meshes.size(); m++) {
     newAnchors[m] = replaceGrids ? MeshAnchorsOf(compound, *gridLevels_.inputs, meshes[m], true) : meshAnchors_[m];
     const bool anchorsMoved = !SameAnchors(newAnchors[m], meshAnchors_[m]);
     if (!anchorsMoved && movedSupports[m].empty()) continue;
     meshMoved[m] = 1;
+    newSupports[m] = meshSupports_[m];
+    newCentres[m] = meshCentres_[m];
     for (const MovedSupport &moved : movedSupports[m]) {
       const std::size_t k = (std::size_t)moved.spec->meshSupport;
       const TargetEffect &effect = *Data().GetTargetEffect(moved.point->GetTargetEffectNum());
-      meshSupports_[m][k] = azure2::PlannedShiftSupport(
+      newSupports[m][k] = azure2::PlannedShiftSupport(
           azure2::NominalMeshSupport(*moved.spec, meshes[m].supports[k].dataSet), *moved.spec, moved.centre,
           [&](double delta) {
             const DataSet::PointSetUp *setUp = Data().SetUpOf(*moved.point);
             return azure2::SupportChangeAt(*moved.point, *moved.spec, setUp ? setUp->udrMass : 0.0, effect, configure, delta);
           });
-      meshSupports_[m][k].label = meshes[m].supports[k].label;
-      meshCentres_[m][k] = moved.centre;
+      newSupports[m][k].label = meshes[m].supports[k].label;
+      newCentres[m][k] = moved.centre;
       supportsMoved++;
     }
-    newPlans[m] = azure2::PlanMesh(newAnchors[m], meshSupports_[m], MeshTails());
+    newPlans[m] = azure2::PlanMesh(newAnchors[m], newSupports[m], MeshTails());
     if (movedSupports[m].empty())
-      regions[m] = azure2::MeshChangedRegion(meshAnchors_[m], newAnchors[m], meshSupports_[m], MeshTails());
+      regions[m] = azure2::MeshChangedRegion(meshAnchors_[m], newAnchors[m], newSupports[m], MeshTails());
     else
       regions[m] = {{-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()}};
   }
+  for (size_t m = 0; m < meshes.size(); m++)
+    if (meshMoved[m]) {
+      meshSupports_[m] = std::move(newSupports[m]);
+      meshCentres_[m] = std::move(newCentres[m]);
+    }
   if (supportsMoved > 0) {
 #pragma omp critical(azure_shift_replan)
     configure.outStream << "Note: the energy shifts moved " << supportsMoved << " folded point(s) beyond the reach their "
