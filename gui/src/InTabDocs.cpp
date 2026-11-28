@@ -80,6 +80,9 @@ const QString PotentialPanel::helpText = QObject::tr(
     "condition.  <i>Bind at E<sub>x</sub></i> finds the depth within &plusmn;30 % that binds the wave at that "
     "excitation energy (a level's, chosen in the list, or typed), with the potential's own ANC beside the level's.  "
     "<i>Use this depth</i> writes it into the wave.</p></li>"
+    "<li><p><b>Wave function.</b>  u(r) of the selected pole's box state (normalised inside a<sub>c</sub>) and of the "
+    "potential's bound state with the same number of nodes, normalised over all r (its tail is the ANC times the "
+    "Whittaker function).</p></li>"
     "<li><p><b>Apply.</b>  Edits are written into the project by Apply, and also when another pair is selected and "
     "when the project is saved, validated or run; until then the title bar marks the project as modified and "
     "<i>Revert</i> drops them.</p></li></ul>");

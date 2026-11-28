@@ -26,6 +26,7 @@
 #include "azure2/io/LevelRows.h"
 #include "azure2/physics/HybridPotential.h"
 #include "azure2/physics/PotentialTuning.h"
+#include "azure2/physics/PotentialWaveFunction.h"
 #include "azure2/physics/Widths.h"
 #include "azure2/support/ClassicNumeric.h"
 
@@ -527,6 +528,40 @@ bool PotentialDepthForBinding(const Project &project, const Record &record, int 
   out.anc = ph::PotentialBoundStateANC(q, z1, z2, a.mu, l, a.ldoti, a_fm, ev.E_MeV);
   ph::IntegrateOutward(q, z1, z2, a.mu, l, a.ldoti, q.matching_radius_fm, ev.E_MeV, &out.nodes);
   out.boundStates = ph::PotentialBoundStates(q, z1, z2, a.mu, l, a.ldoti).bound;
+  return true;
+}
+
+bool PotentialWaveFunction(const Project &project, const Record &record, int pairKey, int l, int twoJ, bool bound, double energy,
+                           int nodes, double rMax, PotentialWaveCurve &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
+  out = PotentialWaveCurve();
+  WaveSetUp w;
+  if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
+  const PotentialWaveArgs &a = w.args;
+  const int z1 = w.pair->GetZ(1), z2 = w.pair->GetZ(2);
+  try {
+    ph::RadialWave wave;
+    if (!bound) {
+      // the box state at the channel radius: the regular solution at E_p, an eigenvalue with a_c u'/u = B_bg
+      wave = ph::BoxStateWave(a.potential, z1, z2, a.mu, l, a.ldoti, w.radius, energy);
+    } else {
+      const double a_fm = std::min(w.radius, a.potential.matching_radius_fm);
+      const ph::PotentialEigenvalue ev = ph::BoundStateOfNodes(a.potential, z1, z2, a.mu, l, a.ldoti, a_fm, nodes);
+      if (!ev.found) {
+        why = "the potential has no bound state with " + std::to_string(nodes) + " node(s) in this wave";
+        return false;
+      }
+      wave = ph::BoundStateWave(a.potential, z1, z2, a.mu, l, a.ldoti, a_fm, ev.E_MeV, std::max(rMax, a_fm + 1.0));
+    }
+    out.r = wave.r_fm;
+    out.u = wave.u;
+    out.nodes = wave.nodes;
+    out.energy = wave.E_MeV;
+    out.anc = wave.anc;
+  } catch (const std::exception &e) {
+    why = e.what();
+    return false;
+  }
   return true;
 }
 

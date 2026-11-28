@@ -602,6 +602,62 @@ int main(int argc, char **argv) {
     Check(cp->panel()->plot()->series().size() == 1 && status.contains("2J = 1 taken") && !status.contains("E_SO_NEEDS_J"),
           "(o) channels of h+4He, l = 0, 2J none: drawn for J = 1/2, said so: " + status.toStdString());
   }
+  // (p) a level on the potential's own state, the wave without `subtract` (bound_level_nosub): the engine's validation
+  //     warns without a run (W_LEVEL_DOUBLES_POTENTIAL), and the panel says it in its one-line messages
+  {
+    const fs::path nosub = CopyProject(source / "tests/potential_background/models/bound_level_nosub.azr", work / "nosub");
+    Check(w.readProjectFile(QString::fromStdString(nosub.string()), why), "(p) opened bound_level_nosub");
+    w.tabs()->setCurrentWidget(w.getPairsTab());
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    Settle(panel);
+    const QString m = panel->messagesLabel()->text();
+    Check(m.contains("3/2- level at E_x = 0.13171326 MeV lies within one width of a bound state") && m.contains("subtract") &&
+              !m.contains("W_LEVEL_DOUBLES_POTENTIAL"),
+          "(p) the panel: the level on the potential's bound state, counted twice: " + m.toStdString().substr(0, 160));
+    w.setExpertMode(true);
+    panel->refresh();
+    Settle(panel);
+    Check(panel->messagesLabel()->text().contains("W_LEVEL_DOUBLES_POTENTIAL"), "(p) expert view: with its code");
+    w.setExpertMode(false);
+  }
+  // (q) the page "Wave function": the selected pole's box state normalised inside a_c, and the potential's bound state
+  //     with the pole's node count when it has one, the channel radius marked
+  {
+    const fs::path a40 = CopyProject(source / "tests/potential_background/models/bound_level_a40.azr", work / "wave");
+    Check(w.readProjectFile(QString::fromStdString(a40.string()), why), "(q) opened a copy");
+    w.tabs()->setCurrentWidget(w.getPairsTab());
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    Settle(panel);
+    panel->wavesTable()->setCurrentCell(WaveRow(panel, 1, "3/2"), PotentialPanel::kMode);
+    Settle(panel);
+    panel->wavePages()->setCurrentWidget(panel->wavePlot());
+    Settle(panel);
+    const auto &c = panel->waveCurves();
+    auto norm = [](const front::PotentialWaveCurve &x) {
+      double s = 0;
+      for (std::size_t i = 1; i < x.r.size(); i++) s += 0.5 * (x.r[i] - x.r[i - 1]) * (x.u[i] * x.u[i] + x.u[i - 1] * x.u[i - 1]);
+      return s;
+    };
+    Check(c.size() == 2 && std::fabs(norm(c[0]) - 1) < 1e-3 && std::fabs(c[0].r.back() - 4.0) < 1e-9 && c[0].nodes == 0 &&
+              std::fabs(norm(c[1]) - 1) < 1e-3 && c[1].anc > 0 && panel->wavePlot()->series().size() == 2 &&
+              panel->wavePlot()->markers().size() == 1 && panel->wavePlot()->markers()[0] == 4.0,
+          "(q) the deepest p3/2 pole: its box state to a_c = 4 fm and the bound state, both normalised; a_c marked");
+    panel->polesTable()->setCurrentCell(1, 0);
+    Settle(panel);
+    Check(c.size() == 2 && c[0].nodes == 1 && std::fabs(c[1].energy + 1.4548867) < 1e-5 && std::fabs(c[1].anc - 4.09316) < 1e-4,
+          "(q) the subtracted pole (node 1): the bound state at -1.4548867 MeV with the ANC 4.09316 (scipy 4.0931604): " +
+              (c.size() == 2 ? std::to_string(c[0].nodes) + " " + std::to_string(c[0].energy) + " " + std::to_string(c[1].energy) + " " + std::to_string(c[1].anc) : std::to_string(c.size())));
+    int above = -1;
+    for (int i = 0; i < panel->polesTable()->rowCount(); i++)
+      if (panel->report().poles[i].energy > 0) above = i;
+    panel->polesTable()->setCurrentCell(above, 0);
+    Settle(panel);
+    Check(above >= 0 && c.size() == 1 && panel->wavePlot()->series().size() == 1,
+          "(q) a pole of more nodes than the potential has bound states: its box state only");
+    if (!shots.isEmpty()) panel->window()->grab().save(shots + "/potential_panel_wave_function.png");
+  }
   std::cout << (failures ? "FAILED " : "all passed ") << failures << std::endl;
   return failures ? 1 : 0;
 }

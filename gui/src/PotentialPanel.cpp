@@ -29,7 +29,9 @@
 #include "ButtonSizes.h"
 #include "ExpertMode.h"
 #include "InfoDialog.h"
+#include "PhysicsForms.h"
 #include "PhysicsWorker.h"
+#include "PlotWidget.h"
 #include "ProjectHolder.h"
 #include "RecordDialog.h"
 #include "ValueEditor.h"
@@ -258,6 +260,7 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
 
   // the poles of the selected wave and the levels of its J^pi
   waveTitle_ = new QLabel;
+  waveTitle_->setContentsMargins(4, 0, 16, 0);
   waveTitle_->setObjectName("potentialWaveTitle");
   waveTitle_->setTextFormat(Qt::RichText);
   eMax_ = new QDoubleSpinBox;
@@ -321,7 +324,7 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
   bindEnergy_->setToolTip(tr("The excitation energy to bind the wave at (below the pair's threshold), MeV"));
   connect(bindCombo_, QOverload<int>::of(&QComboBox::activated), this, [this](int) {
     const QVariant v = bindCombo_->currentData();
-    if (!v.isNull() && v.toInt() < (int)report_.levels.size()) bindEnergy_->setText(Num(report_.levels[v.toInt()].excitation, 12));
+    if (!v.isNull() && v.toInt() < (int)report_.levels.size()) bindEnergy_->setText(Num(report_.levels[v.toInt()].excitation, 9));
   });
   bindButton_ = new QPushButton(tr("Find depth"));
   bindButton_->setObjectName("potentialFindBinding");
@@ -386,14 +389,32 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
   lowerTabs_->addTab(tunePage, tr("Tuning"));
   lowerTabs_->setTabToolTip(1, tr("The wave's own scattering length and the depth for a scattering length, an effective "
                                   "range or a bound state"));
+  wavePlot_ = new PlotWidget;
+  wavePlot_->setObjectName("potentialWavePlot");
+  wavePlot_->setAxisTitles(tr("r (fm)"), tr("u(r) (fm^-1/2)"));
+  wavePlot_->setShowLegend(true);
+  wavePlot_->setToolTip(tr("The selected pole's box state, normalised inside a_c, and the potential's bound state with "
+                           "the same number of nodes when it has one, normalised over all r (its tail is the ANC times "
+                           "the Whittaker function)"));
+  wavePlot_->setMinimumHeight(6 * fontMetrics().height());
+  lowerTabs_->addTab(wavePlot_, tr("Wave function"));
+  connect(poles_, &QTableWidget::currentCellChanged, this, [this](int row, int, int previous, int) {
+    if (row != previous) drawWave();
+  });
+  connect(lowerTabs_, &QTabWidget::currentChanged, this, [this](int index) {
+    if (lowerTabs_->widget(index) == wavePlot_ && waveCurves_.isEmpty()) drawWave();
+  });
   QWidget *lower = new QWidget;
   QVBoxLayout *lg = new QVBoxLayout(lower);
   lg->setContentsMargins(0, 0, 0, 0);
-  QHBoxLayout *titleRow = new QHBoxLayout;
-  titleRow->addWidget(waveTitle_, 1);
-  titleRow->addWidget(new QLabel(tr("Poles up to E_c")));
-  titleRow->addWidget(eMax_);
-  lg->addLayout(titleRow);
+  // the wave's title left of the pages' tabs and the poles' limit right of them: no row of their own
+  QWidget *limit = new QWidget;
+  QHBoxLayout *limitRow = new QHBoxLayout(limit);
+  limitRow->setContentsMargins(0, 0, 0, 0);
+  limitRow->addWidget(new QLabel(tr("Poles up to E_c")));
+  limitRow->addWidget(eMax_);
+  lowerTabs_->setCornerWidget(waveTitle_, Qt::TopLeftCorner);
+  lowerTabs_->setCornerWidget(limit, Qt::TopRightCorner);
   lg->addWidget(lowerTabs_, 1);
 
   QWidget *upper = new QWidget;
@@ -405,10 +426,10 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
   QSplitter *split = new QSplitter(Qt::Vertical);
   split->addWidget(upper);
   split->addWidget(lower);
-  split->setStretchFactor(0, 1);
-  split->setStretchFactor(1, 1);
+  split->setStretchFactor(0, 3);  // the waves first: about five or six rows at 1280x800
+  split->setStretchFactor(1, 2);
   split->setChildrenCollapsible(false);
-  waves_->setMinimumHeight(3 * waves_->verticalHeader()->defaultSectionSize() + waves_->horizontalHeader()->sizeHint().height());
+  waves_->setMinimumHeight(5 * waves_->verticalHeader()->defaultSectionSize() + waves_->horizontalHeader()->sizeHint().height());
   poles_->setMinimumHeight(3 * poles_->verticalHeader()->defaultSectionSize());
   levels_->setMinimumHeight(3 * levels_->verticalHeader()->defaultSectionSize());
 
@@ -1219,6 +1240,9 @@ void PotentialPanel::showReport() {
                                                          "with the number of bound states it has now.  a is the more "
                                                          "robust input; r depends more on the potential's shape."));
   bindButton_->setEnabled(false);
+  waveCurves_.clear();
+  wavePlot_->setSeries({});
+  wavePlot_->setMarkers({});
   if (!ok) {
     waveTitle_->setText(hasRecord_ && on_ ? tr("<i>Select a wave.</i>") : QString());
     readOut_->setText(QString());
@@ -1259,6 +1283,10 @@ void PotentialPanel::showReport() {
       }
     }
   }
+  if (!r.poles.empty()) {
+    poles_->setCurrentCell(0, 0);
+    drawWave();
+  }
   levels_->setRowCount((int)r.levels.size());
   for (int i = 0; i < (int)r.levels.size(); i++) {
     const front::PotentialLevel &lv = r.levels[i];
@@ -1275,7 +1303,7 @@ void PotentialPanel::showReport() {
   }
   if (bindCombo_->count() == 0) bindCombo_->addItem(tr("(no level below threshold)"));
   else if (bindEnergy_->text().trimmed().isEmpty())
-    bindEnergy_->setText(Num(r.levels[bindCombo_->itemData(0).toInt()].excitation, 12));
+    bindEnergy_->setText(Num(r.levels[bindCombo_->itemData(0).toInt()].excitation, 9));
   bindButton_->setEnabled(true);
   // the potential alone: one line, the details in its tip
   QString a;
@@ -1461,4 +1489,49 @@ void PotentialPanel::useDepth() {
   updateStates();
   edited();
   schedule();
+}
+
+void PotentialPanel::drawWave() {
+  // only when the page is shown, or about to be: the curves of the selected pole (a worker computes them)
+  const int pole = poles_->currentRow();
+  if (!reportOk_ || pole < 0 || pole >= (int)report_.poles.size() || reportRow_ < 0 || reportRow_ >= rows_.size()) return;
+  if (lowerTabs_->currentWidget() != wavePlot_ && !waveCurves_.isEmpty()) waveCurves_.clear();
+  if (lowerTabs_->currentWidget() != wavePlot_) return;
+  const std::string text = holder_->project().Text(), path = holder_->project().Path();
+  const front::Record record = editedRecord();
+  const int key = pair_, l = rows_[reportRow_].wave.l, twoJ = report_.twoJ;
+  const front::PotentialPole p = report_.poles[pole];
+  const double radius = report_.radius, rMax = std::max(20.0, 3.0 * radius);
+  const int ticket = ++waveTicket_;
+  auto curves = std::make_shared<QList<front::PotentialWaveCurve>>();
+  auto why = std::make_shared<std::string>();
+  worker_->submit(
+      "wave function",
+      [=](PhysicsSessionState &, const std::atomic<bool> &) {
+        const front::Project copy = front::Project::FromText(text, path);
+        front::PotentialWaveCurve c;
+        if (front::PotentialWaveFunction(copy, record, key, l, twoJ, false, p.energy, p.nodes, rMax, c, *why)) *curves << c;
+        // the potential's bound state with the pole's node count, when it has one (the state the pole's box state
+        // turns into with the decaying exterior; what `subtract` names)
+        if (front::PotentialWaveFunction(copy, record, key, l, twoJ, true, p.energy, p.nodes, rMax, c, *why)) *curves << c;
+      },
+      [=]() {
+        if (ticket != waveTicket_) return;
+        waveCurves_ = *curves;
+        QList<PlotSeries> series;
+        for (int i = 0; i < waveCurves_.size(); i++) {
+          const front::PotentialWaveCurve &c = waveCurves_[i];
+          PlotSeries s;
+          s.label = i == 0 ? tr("box state, %1 node(s), E_c = %2 MeV").arg(c.nodes).arg(Num(c.energy, 5))
+                           : tr("bound state, E_c = %1 MeV, ANC %2 fm^-1/2").arg(Num(c.energy, 6), Num(c.anc, 5));
+          s.color = physicsqt::CurveColour(i);
+          s.modelX = QVector<double>(c.r.begin(), c.r.end());
+          s.modelY = QVector<double>(c.u.begin(), c.u.end());
+          series << s;
+        }
+        wavePlot_->setSeries(series);
+        wavePlot_->setMarkers({radius}, {tr("a_c")});
+        wavePlot_->resetZoom();
+        emit computed();
+      });
 }

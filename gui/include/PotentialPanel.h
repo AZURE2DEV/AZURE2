@@ -12,6 +12,7 @@
 #include "azure2/front/Engine.h"
 
 class PhysicsWorker;
+class PlotWidget;
 class ProjectHolder;
 
 QT_BEGIN_NAMESPACE
@@ -103,8 +104,12 @@ class PotentialPanel : public QWidget {
   QLabel *readOutLabel() const { return readOut_; }
   QLabel *waveTitle() const { return waveTitle_; }
   QLabel *titleLabel() const { return title_; }
-  /// The selected wave's pages: poles and levels, tuning.
+  /// The selected wave's pages: poles and levels, tuning, wave function.
   QTabWidget *wavePages() const { return lowerTabs_; }
+  /// The page "Wave function": u(r) of the selected pole's box state and of the potential's bound state with its node
+  /// count (when there is one), the channel radius marked; the curves drawn (empty before the first answer).
+  PlotWidget *wavePlot() const { return wavePlot_; }
+  const QList<azure2::front::PotentialWaveCurve> &waveCurves() const { return waveCurves_; }
   QLineEdit *lengthEdit() const { return lengthEdit_; }
   QPushButton *lengthButton() const { return lengthButton_; }
   QLineEdit *rangeAEdit() const { return rangeA_; }
@@ -182,6 +187,7 @@ class PotentialPanel : public QWidget {
   void findBinding();
   void findRange();
   void useDepth();
+  void drawWave();
   void createPotential();
   void editRecord();
   void addWaveAsked();
@@ -218,13 +224,16 @@ class PotentialPanel : public QWidget {
   int depthRow_ = -1;
   bool depthWithWidth_ = false;  ///< the depth found comes with a width (depth and range)
   int ticket_ = 0;
-  int depthTicket_ = 0;  ///< the tuning's solve whose answer is awaited
+  int depthTicket_ = 0;
+  int waveTicket_ = 0;  ///< the wave function's computation whose answer is awaited
+  QList<azure2::front::PotentialWaveCurve> waveCurves_;  ///< the tuning's solve whose answer is awaited
 
   QLabel *title_, *messages_, *readOut_, *tuning_, *waveTitle_, *busy_, *spinOrbit_;
   QCheckBox *onCheck_;
   QPushButton *create_, *edit_, *addWave_, *removeWave_, *apply_, *revert_;
   QTableWidget *waves_, *poles_, *levels_;
   QTabWidget *lowerTabs_;
+  PlotWidget *wavePlot_;
   QDoubleSpinBox *eMax_;
   QWidget *potentialBox_;
   QComboBox *form_;
