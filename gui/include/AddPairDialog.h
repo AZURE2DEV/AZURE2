@@ -68,6 +68,14 @@ class AddPairDialog : public QDialog {
 
   /// Choose particle `p`'s nucleus as the user does (element symbol and A): Z, mass, J and parity filled.
   bool chooseNucleus(Particle &p, const QString &symbol, int A);
+  /// What keeps Accept from taking the pair: a field that is no number (a decimal comma: the fields are read with a
+  /// decimal point, and "1,25" was read as 0), a mass or a particle pair's channel radius not > 0.  Empty: none.
+  QStringList problems() const;
+  /// The line under the fields that says it (empty while nothing is wrong).
+  QLabel *problemLabel() const { return problemLabel_; }
+
+ public slots:
+  void accept() override;
 
  public slots:
   void updateLightParticle(int index);
@@ -76,6 +84,7 @@ class AddPairDialog : public QDialog {
   void updateMassCheck();
 
  private:
+  QLabel *problemLabel_ = nullptr;
   void buildParticle(Particle &p, const QString &title, QGroupBox *&group);
   /// The element and A shown follow Z and the mass (an edit by hand, a pair shown).
   void showNucleus(Particle &p);

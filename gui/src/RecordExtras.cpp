@@ -33,8 +33,9 @@ void RecordExtras::addPanel(const QString &title, RecordsPanel *panel) {
   refresh();
 }
 
-void RecordExtras::addWidgetPanel(const QString &title, QWidget *panel, bool first) {
+void RecordExtras::addWidgetPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse) {
   widgetPanels_ << panel;
+  widgetInUse_ << inUse;
   if (first) {
     tabs_->insertTab(0, panel, title);
     tabs_->setCurrentIndex(0);
@@ -56,7 +57,16 @@ bool RecordExtras::panelShown(RecordsPanel *panel) const {
 }
 
 void RecordExtras::refresh() {
-  bool any = !widgetPanels_.isEmpty();  // a panel without records is no expert option: always shown
+  bool any = false;
+  for (int i = 0; i < widgetPanels_.size(); i++) {
+    // a panel of its own is an expert option while the project does not use it (the Potential panel without a
+    // potential record: an occasional user met a page of box states and depth tuning in every new project)
+    const bool shown = expert_ || !widgetInUse_[i] || widgetInUse_[i]();
+    const int at = tabs_->indexOf(widgetPanels_[i]);
+    tabs_->setTabVisible(at, shown);
+    tabs_->setTabToolTip(at, shown && !expert_ && widgetInUse_[i] ? expert::ShownBecauseSet() : QString());
+    any = any || shown;
+  }
   for (int i = 0; i < panels_.size(); i++) {
     const int n = panels_[i]->recordCount();
     const int at = tabs_->indexOf(panels_[i]);
@@ -77,6 +87,8 @@ void RecordExtras::showEvent(QShowEvent *event) {
   if (!saved.isEmpty() && restoreState(saved)) return;
   // the content first: the panels below get a quarter of the height (an empty one less), dragged larger when needed
   // (a panel of its own, the Potential panel, needs the room: 5 parts of 7, as before the splitter)
-  const int lower = widgetPanels_.isEmpty() ? std::min(height() / 4, 220) : height() * 5 / 7;
+  bool big = false;  // a panel of its own shown
+  for (QWidget *w : widgetPanels_) big = big || tabs_->isTabVisible(tabs_->indexOf(w));
+  const int lower = !big ? std::min(height() / 4, 220) : height() * 5 / 7;
   setSizes({height() - lower, lower});
 }

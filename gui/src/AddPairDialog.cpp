@@ -275,6 +275,12 @@ AddPairDialog::AddPairDialog(QWidget *parent) : QDialog(parent) {
   mainLayout->addLayout(particles);
   mainLayout->addWidget(channelGroup);
   mainLayout->addWidget(multBox);
+  problemLabel_ = new QLabel;
+  problemLabel_->setObjectName("pairProblem");
+  problemLabel_->setWordWrap(true);
+  problemLabel_->setStyleSheet("color: #c62828");
+  problemLabel_->hide();
+  mainLayout->addWidget(problemLabel_);
   mainLayout->addWidget(buttons);
 
   connect(pairTypeCombo, SIGNAL(currentIndexChanged(int)), this, SLOT(updateLightParticle(int)));
@@ -444,4 +450,36 @@ void AddPairDialog::updateLightParticle(int index) {
     lightExcitationText->setText("0");
   }
   adjustSize();
+}
+
+QStringList AddPairDialog::problems() const {
+  QStringList out;
+  const int type = pairTypeCombo->currentIndex();  // 0 particle, 1 photon, 2 beta
+  auto number = [&](const QLineEdit *e, const QString &what, bool positive) {
+    if (!e->isVisibleTo(this)) return;
+    const QString t = e->text().trimmed();
+    bool ok = false;
+    const double v = t.toDouble(&ok);
+    if (t.isEmpty()) out << tr("%1: empty").arg(what);
+    else if (!ok && t.contains(',')) out << tr("%1: write %2 with a decimal point").arg(what, t);
+    else if (!ok) out << tr("%1: %2 is no number").arg(what, t);
+    else if (positive && !(v > 0)) out << tr("%1: must be > 0").arg(what);
+  };
+  number(light.z, tr("Light Z"), false);
+  number(light.mass, tr("Light M"), type == 0);
+  number(heavy.z, tr("Heavy Z"), false);
+  number(heavy.mass, tr("Heavy M"), true);
+  number(excitationEnergyText, tr("Heavy excitation"), false);
+  number(lightExcitationText, tr("Light excitation"), false);
+  number(seperationEnergyText, tr("Separation energy"), false);
+  number(channelRadiusText, tr("Channel radius"), type == 0);
+  return out;
+}
+
+void AddPairDialog::accept() {
+  const QStringList p = problems();
+  problemLabel_->setText(p.join("\n"));
+  problemLabel_->setVisible(!p.isEmpty());
+  if (!p.isEmpty()) return;
+  QDialog::accept();
 }

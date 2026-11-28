@@ -3,6 +3,7 @@
 
 #include <QList>
 #include <QSplitter>
+#include <functional>
 
 class RecordsPanel;
 
@@ -24,9 +25,13 @@ class RecordExtras : public QSplitter {
   /// `content` is the tab's own widget; `name` keys the saved sizes.
   RecordExtras(QWidget *content, const QString &name, QWidget *parent = nullptr);
   void addPanel(const QString &title, RecordsPanel *panel);
-  /// A panel that holds no records (the Pairs tab's Potential panel, qt_gui.md section 20): shown in either view, and
-  /// the lower part then gets most of the height at first; `first`: as the first and current sub-tab.
-  void addWidgetPanel(const QString &title, QWidget *panel, bool first);
+  /// A panel that holds no records (the Pairs tab's Potential panel, qt_gui.md section 20); the lower part then gets
+  /// most of the height at first; `first`: as the first and current sub-tab.  `inUse`: whether the project uses what
+  /// the panel shows; the panel is hidden in standard view while it does not (qt_gui.md sections 19.4 and 21); without
+  /// it the panel is shown in either view.
+  void addWidgetPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse = {});
+  /// The sub-tabs shown again (after an edit of what a panel's `inUse` reads, another project).
+  void refresh();
   void setExpertMode(bool on);
   QTabWidget *tabs() const { return tabs_; }
   /// Whether the panel's sub-tab is shown (the tests).
@@ -36,8 +41,8 @@ class RecordExtras : public QSplitter {
   void showEvent(QShowEvent *event) override;
 
  private:
-  void refresh();
   QTabWidget *tabs_ = nullptr;
+  QList<std::function<bool()>> widgetInUse_;
   QList<RecordsPanel *> panels_;
   QStringList titles_;
   QList<QWidget *> widgetPanels_;

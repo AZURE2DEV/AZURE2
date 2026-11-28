@@ -2,6 +2,7 @@
 #define PAIRSTAB_H
 
 #include <QWidget>
+#include <functional>
 #include <QItemSelection>
 #include <QSignalMapper>
 #include <QTableView>
@@ -46,7 +47,9 @@ class PairsTab : public QWidget {
   RecordExtras *extraPanels() const { return extras; }
   /// A panel that is no records panel (the Potential panel, qt_gui.md section 20): always shown; `first`: as the
   /// first and current sub-tab.
-  void addExtraPanel(const QString &title, QWidget *panel, bool first);
+  void addExtraPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse = {});
+  /// The panels below the table shown again (what their in-use test reads changed).
+  void refreshExtras();
   /*! A new file: no pairs. */
   void reset();
   /// Select pair `row` and remove it as the Remove button does (the tests).

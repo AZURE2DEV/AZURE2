@@ -151,7 +151,11 @@ void PairsTab::addExtraPanel(const QString &title, RecordsPanel *panel) { extras
 
 void PairsTab::setExpertMode(bool on) { extras->setExpertMode(on); }
 
-void PairsTab::addExtraPanel(const QString &title, QWidget *panel, bool first) { extras->addWidgetPanel(title, panel, first); }
+void PairsTab::addExtraPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse) {
+  extras->addWidgetPanel(title, panel, first, inUse);
+}
+
+void PairsTab::refreshExtras() { extras->refresh(); }
 
 void PairsTab::reset() {
   pairsModel->removeRows(0, pairsModel->numPairs(), QModelIndex());

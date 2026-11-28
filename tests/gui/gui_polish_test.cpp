@@ -335,6 +335,7 @@ int main(int argc, char **argv) {
       photonHides = !d->light.nucleusRow->isVisibleTo(d) && !d->channelRadiusText->isVisibleTo(d) && d->multBox->isVisibleTo(d);
       d->grab().save(shots + "/pair_dialog_photon.png");
       d->pairTypeCombo->setCurrentIndex(0);
+      d->channelRadiusText->setText("5");  // Accept refuses a particle pair without a radius (qt_gui.md section 21)
       d->accept();
     });
     QMetaObject::invokeMethod(pairs, "addPair");
