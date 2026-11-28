@@ -141,4 +141,15 @@ if [ ! -s "$d/output/reactionrates.out" ] && grep -q "is not a particle pair" "$
   ok "(i) exit -1 from a capture pair refused, no rate file"
 else bad "(i) exit -1 from a capture pair: not refused as expected"; tail -3 "$d/run.log"; fi
 
+# (j) a temperature file without a final newline: every temperature gets its rate, the last one too (before
+#     2026-11-28 the reader dropped the last line of such a file: 4 rates for 5 temperatures).
+d="$WORK/nonl"; mkdir -p "$d/output" "$d/checks"; cp "$HERE/models/p12C.azr" "$d/t.azr"
+printf '0.01\n0.03\n0.1\n0.3\n1' > "$d/temperatures.dat"
+(cd "$d" && run_limited 600 "$AZURE2_BIN" rate --rate-entrance=1 --rate-exit=2 --temperature-file=temperatures.dat --no-gui t.azr > run.log 2>&1)
+rows="$(awk 'NR > 1 && NF >= 2 { n++ } END { print n + 0 }' "$d/output/reactionrates.out" 2>/dev/null)"
+last="$(awk 'NR > 1 && NF >= 2 { t = $1 } END { print t }' "$d/output/reactionrates.out" 2>/dev/null)"
+if [ "$rows" = 5 ] && awk -v t="$last" 'BEGIN { exit !(t ~ /^ *[0-9]/ && t + 0 == 1) }'; then
+  ok "(j) a temperature file without a final newline: 5 rates, the last at T9 = $last"
+else bad "(j) a temperature file without a final newline: $rows rates, the last at T9 = '$last'"; fi
+
 if [ "$failures" -eq 0 ]; then echo "reaction_rate: PASS"; else echo "reaction_rate: FAIL ($failures)"; exit 1; fi
