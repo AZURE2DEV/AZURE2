@@ -50,6 +50,10 @@ bool ReadMeasurementRows(std::istream &in, const std::string &file, const RowWin
       m << "ERROR: Cannot parse line " << lineNumber << " of " << file << ": \"" << line.raw() << "\"\n"
         << "       A data line needs at least four numeric columns (energy, angle, value,"
         << " uncertainty). Lines beginning with '#' and blank lines are ignored.";
+      // A UTF-8 byte-order mark (invisible bytes an editor wrote first) makes the first line unreadable.
+      if (line.raw().compare(0, 3, "\xEF\xBB\xBF") == 0)
+        m << "\n       The line begins with a UTF-8 byte-order mark (three invisible bytes an editor added): save the"
+          << " file as plain text without the mark.";
       error = m.str();
       return false;
     }

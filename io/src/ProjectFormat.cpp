@@ -51,9 +51,15 @@ std::string NotFormat3Message(const std::string &text, const std::string &fileNa
       "       Convert it:  AZURE2 --convert " + fileName + " " + converted + "     (or pyazr.convert_azr(\"" + fileName +
       "\", \"" + converted + "\"))\n"
       "       The converter keeps " + fileName + " unchanged and reports every change it makes.";
+  // A UTF-8 byte-order mark (three invisible bytes some editors write first) hides the first tag, often <config>.
+  const bool byteOrderMark = text.compare(0, 3, "\xEF\xBB\xBF") == 0;
   if (!doc.Find("config"))
     return fileName + " is not an AZURE2 project: it has no <config> section" +
            (text.find_first_not_of(" \t\r\n") == std::string::npos ? std::string(" (the file is empty)") : std::string()) +
+           (byteOrderMark ? std::string(" that can be read: it begins with a UTF-8 byte-order mark (three invisible bytes "
+                                        "an editor added), which hides the first line; save the file as plain text "
+                                        "without the mark")
+                          : std::string()) +
            ". This AZURE2 reads format-3 projects.";
   if (FormatOf(doc) == 3) {
     for (const std::string &name : kOldSections)
