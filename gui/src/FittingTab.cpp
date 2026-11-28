@@ -22,7 +22,9 @@
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QToolButton>
+#include <QTemporaryDir>
 #include <QVBoxLayout>
+#include <QDateTime>
 
 #include "SectionTextPanel.h"
 
@@ -89,11 +91,14 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
                                tr("The sampler's priors and settings, read by the command mcmc where the build "
                                   "has the sampler."));
   // the parameter table
-  table_ = new QTableWidget(0, 11);
+  table_ = new QTableWidget(0, 13);
   table_->setObjectName("parameterTable");
   table_->setHorizontalHeaderLabels({tr("Name"), tr("Kind"), tr("Start"), tr("Fixed"), tr("Lower Limit"),
                                      tr("Upper Limit"), tr("Prior"), tr("Prior Centre"), tr("Prior Sigma"),
-                                     tr("Fitted"), tr("Fit Error")});
+                                     tr("Fitted"), tr("Fit Error"), tr("MINOS - / +"), tr("Level, channel")});
+  table_->horizontalHeaderItem(11)->setToolTip(tr("The MINOS interval of the last run of the command minos "
+                                                  "(param.errors): the lower and the upper error."));
+  table_->setColumnHidden(11, true);  // shown when a MINOS run wrote its errors
   table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
   table_->horizontalHeader()->setStretchLastSection(true);
   table_->verticalHeader()->setVisible(false);
@@ -115,6 +120,8 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
   read->setToolTip(tr("Save the project and set up a session of it to list its parameters."));
   connect(read, &QPushButton::clicked, this, &FittingTab::parametersRequested);
   QPushButton *fitted = new QPushButton(tr("Show &Fitted Values"));
+  fitted->setObjectName("showFitted");
+  fittedButton_ = fitted;
   fitted->setToolTip(tr("The values and errors of the last fit's param.sav, beside the start values."));
   connect(fitted, &QPushButton::clicked, this, [this]() {
     QString why;
@@ -122,6 +129,7 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
   });
   QPushButton *take = new QPushButton(tr("&Take the Fitted Values as the New Start"));
   take->setObjectName("takeFitted");
+  takeButton_ = take;
   take->setToolTip(tr("Copy the last fit's param.sav beside the project (as <i>name</i>.start.sav) and start the next "
                       "run from it (--parameter-file).  The project's own values are not changed."));
   connect(take, &QPushButton::clicked, this, [this]() {
@@ -163,7 +171,45 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
 
 void FittingTab::reload() {
   priorCovariance_->setText(holder_->configValue("priorCovariance"));
+  // another project: the table of the one before is not this project's
+  table_->setRowCount(0);
+  table_->setColumnHidden(11, true);
+  tableNote_->setText(tr("Read the parameters to fill the table (the project is saved first)."));
   updateExpertRows();
+  updateFittedButtons();
+}
+
+void FittingTab::updateFittedButtons() {
+  const bool have = QFileInfo::exists(fittedFile());
+  const QString none = tr("No fit has written %1 yet.").arg(QFileInfo(fittedFile()).fileName());
+  fittedButton_->setEnabled(have);
+  takeButton_->setEnabled(have);
+  fittedButton_->setToolTip(have ? tr("The values and errors of the last fit's param.sav, beside the start values.") : none);
+  takeButton_->setToolTip(have ? tr("Copy the last fit's param.sav beside the project (as <i>name</i>.start.sav) and "
+                                    "start the next run from it (--parameter-file).  The project's own values are not "
+                                    "changed.")
+                               : none);
+}
+
+void FittingTab::setRunning(bool running) { running_ = running; }
+
+void FittingTab::showEvent(QShowEvent *event) {
+  QWidget::showEvent(event);
+  updateFittedButtons();
+  // the table filled on its own when the project on disk is what the window holds (nothing to save first) and no run
+  // goes on; what the set-up writes goes to a scratch folder, not into the outputs a run may be writing
+  if (table_->rowCount() > 0 || running_ || holder_->project().Modified() || !QFileInfo::exists(holder_->path())) return;
+  QTemporaryDir scratch;
+  QString why;
+  if (scratch.isValid() && readParameters(holder_->path(), why, scratch.path()) && QFileInfo::exists(fittedFile()))
+    readFitted(fittedFile(), why);
+}
+
+void FittingTab::runEnded(const QString &command, int exitCode) {
+  updateFittedButtons();
+  if (exitCode != 0 || (command != "fit" && command != "minos")) return;
+  QString why;
+  if (table_->rowCount() > 0) readFitted(fittedFile(), why);  // the new fit's values beside the start
 }
 
 void FittingTab::setExpertMode(bool on) {
@@ -225,11 +271,13 @@ QString FittingTab::fittedFile() const {
   return QDir(QDir(holder_->directory()).filePath(holder_->configValue("output_dir"))).filePath("param.sav");
 }
 
-bool FittingTab::readParameters(const QString &projectFile, QString &why) {
+bool FittingTab::readParameters(const QString &projectFile, QString &why, const QString &scratch) {
   std::vector<azure2::front::Parameter> params;
   std::string reason;
   QApplication::setOverrideCursor(Qt::WaitCursor);
-  const bool ok = azure2::front::ReadParameters(projectFile.toStdString(), params, reason);
+  const bool ok = scratch.isEmpty()
+                      ? azure2::front::ReadParameters(projectFile.toStdString(), params, reason)
+                      : azure2::front::ReadParameters(projectFile.toStdString(), scratch.toStdString(), params, reason);
   QApplication::restoreOverrideCursor();
   if (!ok) {
     why = QString::fromStdString(reason);
@@ -271,7 +319,11 @@ bool FittingTab::readParameters(const QString &projectFile, QString &why) {
     table_->setItem(row, 8, new QTableWidgetItem(has && s->second.nuisance ? Num(s->second.error) : QString()));
     table_->setItem(row, 9, Fixed(QString()));
     table_->setItem(row, 10, Fixed(QString()));
+    table_->setItem(row, 11, Fixed(QString()));
+    table_->setItem(row, 12, Fixed(QString::fromStdString(p.description)));
+    if (!p.description.empty()) table_->item(row, 0)->setToolTip(QString::fromStdString(p.description));
   }
+  table_->setColumnHidden(11, true);
   filling_ = false;
   table_->resizeColumnsToContents();
   tableNote_->setText(tr("%1 parameters, %2 free.  Limits and prior: the parameter's row of the parameter settings (a level "
@@ -288,17 +340,38 @@ bool FittingTab::readFitted(const QString &file, QString &why) {
     why = QString::fromStdString(reason) + tr(" (no fit has written it yet)");
     return false;
   }
+  // MINOS's interval when the run that wrote param.sav was a MINOS run (its param.errors written with it, not older)
+  std::vector<azure2::front::ParameterInterval> minos;
+  const QFileInfo sav(file), errors(sav.dir().filePath("param.errors"));
+  if (errors.exists() && errors.lastModified().secsTo(sav.lastModified()) <= 60) {
+    std::string ignored;
+    azure2::front::ReadParameterErrors(errors.absoluteFilePath().toStdString(), minos, ignored);
+  }
   filling_ = true;
-  int shown = 0;
+  int shown = 0, intervals = 0;
+  for (int row = 0; row < table_->rowCount(); row++) table_->item(row, 11)->setText(QString());
   for (const azure2::front::ParameterValue &v : values)
     for (int row = 0; row < table_->rowCount(); row++)
       if (table_->item(row, 0)->text().toStdString() == v.name) {
+        // a fixed parameter's third column is its step, not an error: not shown as one
+        const bool fixed = table_->item(row, 3)->text() == tr("fixed");
         table_->item(row, 9)->setText(Num(v.value));
-        table_->item(row, 10)->setText(Num(v.error));
+        table_->item(row, 10)->setText(fixed ? QString() : Num(v.error));
         shown++;
       }
+  for (const azure2::front::ParameterInterval &m : minos)
+    for (int row = 0; row < table_->rowCount(); row++)
+      if (table_->item(row, 0)->text().toStdString() == m.name && table_->item(row, 3)->text() != tr("fixed")) {
+        table_->item(row, 11)->setText(QString("-%1 / +%2").arg(Num(m.lower), Num(m.upper)));
+        intervals++;
+      }
   filling_ = false;
-  tableNote_->setText(tr("%1 fitted values of %2 beside the start values.").arg(shown).arg(file));
+  table_->setColumnHidden(11, intervals == 0);
+  table_->resizeColumnsToContents();
+  tableNote_->setText(tr("%1 fitted values of %2 beside the start values%3.")
+                          .arg(shown)
+                          .arg(file)
+                          .arg(intervals ? tr("; MINOS intervals of %1 parameters").arg(intervals) : QString()));
   return true;
 }
 
