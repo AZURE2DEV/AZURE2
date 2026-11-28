@@ -51,6 +51,10 @@ PlotTab::PlotTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent), hold
   extrapList_->setObjectName("plotExtrapList");
   rateList_ = CurveList();
   rateList_->setObjectName("plotRateList");
+  // the rate ticked: the curves unticked (it is drawn alone, on axes of its own)
+  connect(rateList_, &QListWidget::itemChanged, this, [this](QListWidgetItem *item) {
+    if (item->checkState() == Qt::Checked) uncheckCurves();
+  });
   connect(rateList_, &QListWidget::itemChanged, this, &PlotTab::draw);
   // a curve ticked while the rate is shown: the curves again (the rate has axes of its own)
   for (QListWidget *l : {dataList_, extrapList_})
@@ -316,11 +320,20 @@ QString PlotTab::notes() const { return notes_->text(); }
 
 bool PlotTab::hasRate() const { return rateList_->count() > 0; }
 
+void PlotTab::uncheckCurves() {
+  for (QListWidget *l : {dataList_, extrapList_}) {
+    l->blockSignals(true);
+    for (int i = 0; i < l->count(); i++) l->item(i)->setCheckState(Qt::Unchecked);
+    l->blockSignals(false);
+  }
+}
+
 void PlotTab::selectRate() {
   if (!hasRate()) return;
   rateList_->blockSignals(true);
   rateList_->item(0)->setCheckState(Qt::Checked);
   rateList_->blockSignals(false);
+  uncheckCurves();
   logY_->setChecked(true);  // a rate spans decades
   draw();
 }

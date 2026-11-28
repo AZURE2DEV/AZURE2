@@ -331,8 +331,9 @@ int main(int argc, char **argv) {
     w.tabs()->setCurrentWidget(plot);
     Spin(300);
     const QList<PlotSeries> &series = plot->plot()->series();
-    Check(plot->hasRate() && series.size() == 1 && series[0].modelX.size() == 3 && series[0].modelY[2] == 1.0,
-          "(e) the rate drawn alone: 3 temperatures");
+    Check(plot->hasRate() && series.size() == 1 && series[0].modelX.size() == 3 && series[0].modelY[2] == 1.0 &&
+              plot->checkedRecords().isEmpty(),
+          "(e) the rate drawn alone: 3 temperatures, no curve ticked beside it");
     w.grab().save(shots + "/parity_rate.png");
     PlotSeries s;
     s.modelX = {1, 2, 3, 4, 5, 6};

@@ -72,6 +72,7 @@ class PlotTab : public QWidget {
   QListWidget *rateList_ = nullptr;
   QWidget *rateBox_ = nullptr;
   azure2::front::RateTable rates_;
+  void uncheckCurves();
   QComboBox *xAxis_;
   QRadioButton *ySigma_, *yS_;
   QCheckBox *logX_, *logY_, *band_, *residuals_, *legend_;
