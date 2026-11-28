@@ -27,6 +27,7 @@
 #include "azure2/physics/HybridPotential.h"
 #include "azure2/physics/PotentialTuning.h"
 #include "azure2/physics/Widths.h"
+#include "azure2/support/ClassicNumeric.h"
 
 namespace azure2 {
 namespace front {
@@ -182,6 +183,7 @@ bool SetUpWave(const Project &project, const Record &record, int pairKey, int l,
 }  // namespace
 
 bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialWave();
   ValueParts parts;
   if (!ParseFieldValue("potential", "wave", text, "", parts, why)) return false;
@@ -214,6 +216,7 @@ bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string
 }
 
 std::string PotentialWaveText(const PotentialWave &wave) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   // the parts in the alternative's order, each filled as its type wants it (the enum words from the schema's part)
   const std::vector<KindInfo> kinds = RecordKinds();
   const FieldInfo *field = nullptr;
@@ -250,6 +253,7 @@ std::string PotentialWaveText(const PotentialWave &wave) {
 }
 
 PairPotential PotentialOfPair(const Project &project, int pairKey) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   PairPotential out;
   for (bool on : {true, false}) {
     for (const Record &r : on ? project.Records(kSection) : project.RecordsOff(kSection)) {
@@ -268,6 +272,7 @@ PairPotential PotentialOfPair(const Project &project, int pairKey) {
 
 bool PotentialWaveOf(const Project &project, const Record &record, int pairKey, int l, int twoJ, double eMin, double eMax,
                      PotentialWaveReport &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialWaveReport();
   WaveSetUp w;
   if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
@@ -350,6 +355,7 @@ bool PotentialWaveOf(const Project &project, const Record &record, int pairKey, 
 
 bool PotentialDepthForScatteringLength(const Project &project, const Record &record, int pairKey, int l, int twoJ,
                                        double a, PotentialDepth &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialDepth();
   WaveSetUp w;
   if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
@@ -367,6 +373,7 @@ bool PotentialDepthForScatteringLength(const Project &project, const Record &rec
 
 bool PotentialDepthForEffectiveRange(const Project &project, const Record &record, int pairKey, int l, int twoJ, double a,
                                      double r, PotentialDepth &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialDepth();
   WaveSetUp w;
   if (!SetUpWave(project, record, pairKey, l, twoJ, w, why)) return false;
@@ -387,6 +394,7 @@ bool PotentialDepthForEffectiveRange(const Project &project, const Record &recor
 
 bool PotentialDepthForBinding(const Project &project, const Record &record, int pairKey, int l, int twoJ, double energy,
                               PotentialDepth &out, std::string &why) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   out = PotentialDepth();
   if (!(energy < 0.0)) {
     why = "the energy must be below the pair's threshold (E_c < 0)";
@@ -436,6 +444,7 @@ int KeyMaxL(const std::vector<io::LevelRow> &rows, int maxOrbitalMomentum) {
 
 std::vector<PartialWaveState> PartialWaveStates(const std::vector<LevelRow> &rows, bool includeAllJPi,
                                                 int maxOrbitalMomentum, int pairKey, int l, int twoJ) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   std::vector<PartialWaveState> out;
   const std::vector<io::LevelRow> read = ReadLevelRows(rows);
   const io::LevelRow *pair = nullptr;
@@ -473,6 +482,7 @@ std::vector<PartialWaveState> PartialWaveStates(const std::vector<LevelRow> &row
 
 std::vector<MissingPartialWave> PartialWavesWithoutLevel(const std::vector<LevelRow> &rows, int lMax,
                                                          int maxOrbitalMomentum, int &keyMaxL) {
+  const support::ClassicNumericScope numeric;  // the numbers of files in the "C" locale (ClassicNumeric.h)
   std::vector<MissingPartialWave> out;
   const std::vector<io::LevelRow> read = ReadLevelRows(rows);
   keyMaxL = read.empty() ? -1 : KeyMaxL(read, maxOrbitalMomentum);
