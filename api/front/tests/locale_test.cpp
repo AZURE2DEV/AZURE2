@@ -143,7 +143,7 @@ int main(int argc, char **argv) {
     check(c.name + ": the caller's locale is " + comma + " again after the calls", still);
   }
   // the Potential panel's calls (FrontPotential.cpp) on the 3He + 4He model: the pair's record, a wave's poles, a and r,
-  // the depths and a wave's text, under C and under the comma locale
+  // the depths and the texts of a central term and a wave, under C and under the comma locale
   {
     auto potential = [&](std::string &out) {
       front::Project p;
@@ -161,6 +161,9 @@ int main(int argc, char **argv) {
       s << front::PotentialDepthForScatteringLength(p, pp.record, 1, 0, 1, 40.0, d, why) << " " << d.found << " " << d.depth << "\n";
       s << front::PotentialDepthForBinding(p, pp.record, 1, 1, 3, -1.45488674, d, why) << " " << d.found << " " << d.depth << " "
         << d.anc << "\n";
+      front::PotentialCentral c;
+      s << front::ParsePotentialCentral("gaussian depth 67.5 MeV width 2.5200031651 fm", c, why) << " " << c.width << " "
+        << front::PotentialCentralText(c) << "\n";
       front::PotentialWave wv;
       s << front::ParsePotentialWave("l 1 J 3/2 depth 83.589554 MeV width 2.5200031651 fm background interior boundary 0.5", wv, why)
         << " " << front::PotentialWaveText(wv) << "\n";
