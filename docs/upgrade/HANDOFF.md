@@ -2,6 +2,58 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (bug hunt before main) — `review/bughunt`: five fixes, independent checks, ASan/UBSan and fuzz runs
+
+On 478a45cd (= origin/dev = origin/feature/upgrade).  The PI's request: test the code itself for bugs before main.
+Not pushed.
+
+**Fixed (each with a test seen failing first, or the sanitizer run that showed it).**
+- `8d89ec9e` A fit's trial point whose energy shift asks the shared mesh for more than 1e6 nodes
+  (MeshPlanBudgetError) is a failed step (chi2 ceiling 1e100, Chi2Value NaN, ResidualJacobian/ResidualsOnly false,
+  one note), no longer the end of the fit ("Calculation was aborted.", or std::terminate inside Minuit's parallel
+  gradient).  The throw also left the working copy half updated (shift states set, points not re-energised, supports
+  recorded over the old plan): a second call at the same shift was not refused and computed on stale points (the
+  MCMC posterior catches every exception and returns such a copy to its pool).  ReplaceSubPointGrids now commits its
+  plans last and FillEnergyShiftsFromParams restores the shift states on the refusal.  Test `refused_trial_point`
+  (4 checks failed before); `tests/mesh_node_budget` case 2 now asserts exit 0 and param.sav.  The reported
+  11B+alpha run (private, reduced, K = 4, 3 threads): aborted at evaluation 9400 before; now noted once, MIGRAD ends
+  331 calls later (chi2 37.1726, "did NOT converge", EDM 1.6), outputs written.
+- `8688104a` A folded point whose kernel support lies wholly below the grids' 1 keV floor
+  (TargetEffect::minIntegrationEnergy) is refused at set-up; it folded to 0 silently (n + 16O at 25 meV and 1 eV
+  with a beam spread or free-gas Doppler at 300 K: 0 or 6.5e-14 b against 0.8635 b, exit 0).  UDR windows are not
+  clipped at the floor and keep working (udr_low_energy).  Test `tests/fold_below_floor/check.sh`.
+- `1aea70d4` Two undefined behaviours: ParseTwoJ read strtol's end pointer inside a dead temporary (ASan
+  stack-use-after-scope in four pyazr level-edit tests), ChannelSolve took &gamma[0] of an empty vector (UBSan).
+- `f8217b7e` An unreadable <parameterSettings> field ended the run by std::terminate (exit 134, no message; found
+  by fuzzing); now one sentence with file:line, exit 1.  `tests/parameter_settings_nan` (d), (e).
+- `82b888fe` A UTF-8 byte-order mark in a project or data file is named in the refusal (the project's message said
+  "no <config> section").  `tests/cli_route_exit`, `experiment_measurement`.
+
+**Checked independently and found right** (scratch scripts under the session's work directory, not in the tree):
+two-level, two-channel Brune R-matrix in mpmath (alpha + 12C: two 1- levels with two alpha channels and a 2+ level,
+Coulomb): sigma(a,a1) and elastic dsigma/dOmega with Coulomb interference agree to 2.4e-9 (Brune, --no-brune,
+--no-coulomb-table); detailed balance (a,a1)/(a1,a) to 3e-8; P, S, phi against mpmath (all printed digits); the T1
+reaction rate against an integral of a dense extrapolation to 5e-6 (T9 0.5) - 2e-5 (T9 1.5); thread count 1 vs 3
+bit-identical (11B+alpha reduced); CLI calculate vs pyazr Session.write_outputs: 34 regression projects, every
+AZUREOut and chiSquared.out byte-identical; converter on 377 real old projects (anonymous corpus): 354 converted, 2
+refused with a sentence, none crashed.
+
+**Sanitizers and fuzzing.** ASan+UBSan (GCC 13 from a conda env; the system GCC 11 has no libasan) over ctest -LE
+"slow|gui" (415 tests, pyazr in-process with the runtime preloaded): the findings above, nothing else.  TSan not run
+(no clang/libomp/archer here; GCC's libgomp makes TSan useless).  Mutation fuzzing under ASan: 600 format-3
+projects (--validate), 600 old projects (--convert), 600 calculations with a mutated project or data file, 450
+mutated parameter files: one crash (the <parameterSettings> row), no hang, no ASan report.
+
+**Open (for the PI; numbers in the session report).** The fit's final chi2 is not the chi2 of a calculation at its
+own param.sav (11B+alpha reduced: 37.17260 vs 37.17422; not the 8-digit file: a 5e-8 perturbation moves chi2 by
+1.6e-5; the fit's copies keep the mesh re-planned along the path, the fresh set-up plans it at the end point); peak
+memory 6.1 GB after the refused trial point (plans just under the node budget in every pooled copy); the transformation
+warning "Denominator less than zero" goes on with |gamma^2| (a width the user did not enter; real projects, 11B+alpha
+and tests, carry such levels); the 5-sigma beam cut (6 sigma: about 1e-8 instead of 1e-4 for about 20 % more
+window; proposal patch in the scratch); the 1 keV floor for neutron folds; `depth 0 MeV` refused by design
+(E_OUT_OF_RANGE); GridQuadrature's 1e-12 MeV guard not reached by any realistic project found (the UDR path covers the
+thermal windows).
+
 ## 2026-11-27/28 (fold depth steps) — `feature/upgrade-fold`: the target's depth integral on its own panels, default 8
 
 **2026-11-28: the default is 8** (the PI: "Set to 8", after the tail measurements, `energy_grid.md` section 3.4 "Why 8
