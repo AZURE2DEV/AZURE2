@@ -2,7 +2,8 @@ Examples
 ========
 
 The projects in ``examples/`` are Trojan Horse (THM) evaluations, each with
-the direct data it is fitted with. A project folder holds ``<name>.azr`` (the
+the direct data it is fitted with, and verification projects (``verify_*``, below) whose data are an independent
+calculation. A project folder holds ``<name>.azr`` (the
 best fit), ``data/`` (every file names its source and what its points are in
 ``#`` header lines) and empty ``checks/`` and ``output/`` directories. Run
 the ``.azr`` from the command line or with ``pyazr``. The THM options are described in
@@ -10,7 +11,7 @@ the ``.azr`` from the command line or with ``pyazr``. The THM options are descri
 :doc:`../user_guide/pyazr_examples`.
 
 In the Qt program (``AZURESetup``) the start page lists the examples from the manifest ``examples/index.json``: one
-line per reaction, grouped (tutorials first, then Trojan Horse evaluations, on-shell THM points, direct measurements), each with
+line per reaction, grouped (tutorials first, then the verification projects, Trojan Horse evaluations, on-shell THM points, direct measurements), each with
 its source and a short phrase on what it shows, and the variants of a reaction indented under it (the two 18O(p,α)15N
 projects, the two 17O(n,α)14C projects, the start or true parameters of the tutorials). The tutorials are the
 synthetic test projects ``tests/upgrade/T1``–``T3``, whose data were made from known parameters (each folder's
@@ -34,6 +35,44 @@ holds its fitted value in the norm column and an explicit ``prior_centre 1``
 row (:ref:`nominal-norm`), so the file alone reproduces the fit and a refit
 is pulled to 1. Reproduced with the ``thm`` branch in October 2026 (one run
 of each: 11 s for 19F, 25 s for 12C+12C, the others a few seconds).
+
+Verification projects
+---------------------
+
+Each ``examples/verify_*`` project holds data that were computed without AZURE2 (mpmath, an m-scheme sum, a
+golden-rule integral, brute-force quadrature or a closed formula; the folder's ``README.md`` says which, with its
+references). A calculation of the file alone reproduces them: the χ² is that agreement, with errors of 10⁻³ of each
+value (1 % and 0.01 for the spin projects). ``tests/verification_examples/check.sh`` runs them all.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 46 30
+
+   * - Project
+     - What is checked, against what
+     - Agreement
+   * - ``verify_alpha12c_brune``
+     - α + ¹²C, two interfering 1⁻ levels with two α channels and a 2⁺ level: σ(α,α₁), the inverse reaction
+       (detailed balance), elastic dσ/dΩ with Coulomb interference; an mpmath Brune R-matrix
+     - 10⁻⁹
+   * - ``verify_pp_identical``
+     - p + p with resonances (identical fermions, ³P₂–³F₂ mixing): dσ/dΩ and A_y; an m-scheme amplitude
+     - 10⁻¹¹
+   * - ``verify_p3he_spin``
+     - p + ³He, channel spins 0 and 1, l- and s-mixing: dσ/dΩ and A_y; an m-scheme amplitude
+     - 10⁻⁹
+   * - ``verify_ec_e1_p16o``
+     - E1 external capture into ¹⁷F(0.495) with its ANC; the golden rule (``tests/ec_m1_exact/truth.py``)
+     - 2 × 10⁻⁷
+   * - ``verify_thm_hoes``
+     - THM half-off-shell cross section of two interfering levels; the formula of Tumino et al. (2021)
+     - 4 × 10⁻⁸ (shape)
+   * - ``verify_fold_beam_target``
+     - Gaussian beam, target layer and both over a 100 eV resonance; brute-force quadrature
+     - 6 × 10⁻⁵
+   * - ``verify_rate_narrow``
+     - the reaction rate of a narrow resonance; the narrow-resonance formula (``AZURE2 rate``, see its README)
+     - 1.2 × 10⁻⁴
 
 THM (HOES) fits
 ---------------

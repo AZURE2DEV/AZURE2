@@ -1,0 +1,37 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none
+none
+none
+none
+none
+none
+none
+none
+format=3
+</config>
+<levels>
+0.5 1 8.6026 1 1 1 1 0 1 1 1 2000 0.5 1 0 1 0 1.00727647 17.99477097 1 8 7.9936 7.9936 0 0 0.0 0 5.1 0 0 0 2.224566 0
+0.5 1 8.6026 1 1 2 1 2 1 1 1 30000 0 1 0.5 -1 0 4.00150618 14.99626884 2 7 7.9936 4.013799 0 0 0.0 0 5.7 0 0 0
+
+0.5 1 8.8058 1 1 1 1 0 2 1 1 -10000 0.5 1 0 1 0 1.00727647 17.99477097 1 8 7.9936 7.9936 0 0 0.0 0 5.1 0 0 0 2.224566 0
+0.5 1 8.8058 1 1 2 1 2 2 1 1 20000 0 1 0.5 -1 0 4.00150618 14.99626884 2 7 7.9936 4.013799 0 0 0.0 0 5.7 0 0 0
+
+</levels>
+<data>
+dataset hoes
+    reaction       18O(p,a)15N
+    quantity       sigma
+    unit           arbitrary
+    file           data/hoes.dat
+    columns        E_cm[MeV] _ value error
+    energy_window  0 2 MeV
+    norm           profiled
+    thm            global
+</data>
+<extrapolations>
+</extrapolations>
+<targets>
+</targets>

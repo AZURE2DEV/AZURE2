@@ -1,0 +1,77 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none
+none
+none
+none
+none
+none
+none
+none
+format=3
+</config>
+<levels>
+1 -1 16.0 1 1 1 0 2 1 1 1 200000.0 0.0 1 0.0 1 0.0 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+1 -1 16.0 1 1 2 0 2 1 1 1 2000.0 0.0 1 0.0 1 7.65407 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+
+1 -1 16.4 1 1 1 0 2 2 1 1 -100000.0 0.0 1 0.0 1 0.0 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+1 -1 16.4 1 1 2 0 2 2 1 1 20000.0 0.0 1 0.0 1 7.65407 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+
+2 1 15.5 1 1 1 0 4 3 1 1 80000.0 0.0 1 0.0 1 0.0 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+
+</levels>
+<data>
+dataset a0a1
+    reaction       12C(a,a)12C[7.65407]
+    quantity       sigma
+    unit           b
+    file           data/a0a1.dat
+    columns        E_cm[MeV] _ value error
+    energy_window  0 20 MeV
+    norm           1 fixed
+
+dataset a1a0
+    reaction       12C[7.65407](a,a)12C
+    quantity       sigma
+    unit           b
+    file           data/a1a0.dat
+    columns        E_cm[MeV] _ value error
+    energy_window  0 20 MeV
+    norm           1 fixed
+
+dataset el_60
+    reaction       12C(a,a)12C
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/el_60.dat
+    columns        E_cm[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    norm           1 fixed
+    angle_window   60 60 deg
+
+dataset el_90
+    reaction       12C(a,a)12C
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/el_90.dat
+    columns        E_cm[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    norm           1 fixed
+    angle_window   90 90 deg
+
+dataset el_150
+    reaction       12C(a,a)12C
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/el_150.dat
+    columns        E_cm[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    norm           1 fixed
+    angle_window   150 150 deg
+</data>
+<extrapolations>
+</extrapolations>
+<targets>
+</targets>

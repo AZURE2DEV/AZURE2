@@ -1,0 +1,7 @@
+# ay at theta_cm = 90 deg: truth_elastic.py (m-scheme, mpmath; independent of AZURE2)
+# E_lab(MeV) theta_cm(deg) value error  [A_y, absolute error 0.01]
+2 90 0.486900548599 0.01
+4 90 0.758879058489 0.01
+6 90 0.493957766291 0.01
+8 90 0.343375699653 0.01
+10 90 0.297999694628 0.01

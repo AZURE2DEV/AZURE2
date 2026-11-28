@@ -44,6 +44,51 @@
       ]
     },
     {
+      "title": "Verification (each against an independent calculation)",
+      "entries": [
+        {
+          "reaction": "α + ¹²C → α + ¹²C, α₁ + ¹²C(7.654)",
+          "source": "mpmath R-matrix (Lane and Thomas 1958, Brune 2002)",
+          "what": "two-level, two-channel R-matrix, Coulomb interference, detailed balance",
+          "project": "examples/verify_alpha12c_brune/verify_alpha12c_brune.azr"
+        },
+        {
+          "reaction": "p + p",
+          "source": "m-scheme amplitudes",
+          "what": "identical fermions with resonances: dσ/dΩ and A_y",
+          "project": "examples/verify_pp_identical/verify_pp_identical.azr"
+        },
+        {
+          "reaction": "p + ³He",
+          "source": "m-scheme amplitudes",
+          "what": "channel spins 0 and 1, l- and s-mixing: dσ/dΩ and A_y",
+          "project": "examples/verify_p3he_spin/verify_p3he_spin.azr"
+        },
+        {
+          "reaction": "¹⁶O(p,γ)¹⁷F",
+          "source": "golden-rule capture",
+          "what": "E1 external capture with the ANC",
+          "project": "examples/verify_ec_e1_p16o/verify_ec_e1_p16o.azr",
+          "variants": [
+            {
+              "what": "beam spread and target thickness over a 100 eV resonance, against brute-force quadrature",
+              "project": "examples/verify_fold_beam_target/verify_fold_beam_target.azr"
+            },
+            {
+              "what": "the reaction rate of a narrow resonance, against the narrow-resonance formula (Iliadis 2007)",
+              "project": "examples/verify_rate_narrow/verify_rate_narrow.azr"
+            }
+          ]
+        },
+        {
+          "reaction": "¹⁸O(p,α)¹⁵N (THM)",
+          "source": "HOES formula (Tumino et al. 2021)",
+          "what": "half-off-shell cross section of two interfering levels",
+          "project": "examples/verify_thm_hoes/verify_thm_hoes.azr"
+        }
+      ]
+    },
+    {
       "title": "Trojan Horse evaluations (HOES data with direct data)",
       "entries": [
         {

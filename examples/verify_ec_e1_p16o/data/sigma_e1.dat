@@ -1,0 +1,10 @@
+# 16O(p,g)17F(0.495 MeV, 1/2+), E1 external capture, long-wavelength operator: golden-rule truth of
+# tests/ec_m1_exact/truth.py (column 2 of tests/ec_m1_exact/expected/sigma.dat), independent of AZURE2
+# E_cm(MeV) 0 sigma(b) error(1e-3 of the value)
+0.1000 0 1.9003018005e-12 1.900302e-15
+0.3000 0 1.3370068878e-08 1.337007e-11
+0.6000 0 3.1838897617e-07 3.183890e-10
+1.0000 0 1.4394437292e-06 1.439444e-09
+1.5000 0 3.1664800827e-06 3.166480e-09
+2.0000 0 4.5977928721e-06 4.597793e-09
+3.0000 0 6.3525354961e-06 6.352535e-09
