@@ -2,6 +2,22 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (agent rev-parity, follow-up) — `review/parity`: the PI's "Yes to all"
+
+- A fit's values into the project from the window: `PlaceLevelValues` / `PlaceFitValues` (`api/include/SaveFit.h`),
+  called by pyazr's `snapshot.place_level_values` (`_azure2.place_level_values`) and by `front::WriteFittedValues`
+  (Fitting tab: "Take the Fitted Values as the New Start"; the copy of param.sav as the next start is "Start the Next
+  Run from param.sav", expert view).  Left in Python: pyazr's THM coherent-background writing and the snapshot's
+  verification (the window refuses free cbkg).  gui_parity (h): fit, take, save, reopen, calculate = the fit's chi2.
+- The paths of a moved project: `experiment::RebaseFieldValue`, used by `front::RebasePaths` and pyazr's
+  `rebase_paths` (which missed grid, reference and UDR files: `pyazr_save_fit_paths`, fails before).
+- Runtime Options, expert view: the six run options without a control (`front::RunSwitches`), this window's runs only.
+- Pairs tab: "Add Potential..." beside Duplicate while the Potential panel is hidden.  `git merge-tree` against
+  `review/potgui` (2d8de061): code merges clean; conflicts in HANDOFF.md and qt_gui.md only.
+- `examples/index.json`: tutorials first.
+- Checks: `ctest -LE slow` 427/427, `run_tests.sh` 190/190, `ctest -L gui` 11/11 under de_DE.utf8 and with an empty
+  HOME and `AZURE2_COULOMB_TABLE` unset; docs_build and repo_consistency in the ctest run; 0 warnings.
+
 ## 2026-11-28 (agent rev-parity) — `review/parity`: every function in the window, a newcomer's walk-through, misuse
 
 The PI: functionality parity in the Qt window, newcomer friendly, bug free, "do not have too much text".  Inventory
