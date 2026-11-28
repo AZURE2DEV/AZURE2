@@ -1249,7 +1249,7 @@ refuse them. `radius` and `diffuseness` on a wave replace the central term's in 
 as `width` does for a Gaussian (`ForPartialWave`); refused with a Gaussian central term (`E_POTENTIAL_WAVE`). The
 potential's key gets a mark only where they are given. The converter now writes them where a single-l record's
 geometry differs from the pair's, and a record for single l replaces the pair's own record in that l. The Qt panel
-keeps them when it rewrites a wave but has no column for them.
+shows and edits them in its columns Radius and Diffuseness (qt_gui.md section 20.5).
 
 Check (`tests/potential_capture/check.sh`, 16): one potential written two ways, the p wave with `radius 3.2 fm
 diffuseness 0.55 fm` on a central term of 3.55 and 0.6 fm, and the central term 3.2 and 0.55 fm with the s wave given

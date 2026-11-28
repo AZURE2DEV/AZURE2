@@ -2,6 +2,34 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (potential GUI review) — `review/potgui`: the Potential panel for a newcomer, and its bugs
+
+The PI: "go on the potential GUI review: it must bug free and easy to use, and do not have too much text".  On
+478a45cd.  Scope: the Pairs tab's Potential panel, its facade calls (`FrontPotential.cpp`), the Physics Channels page
+for a pair with a potential; nothing of the engine.  Full account: `qt_gui.md` section 20.5; user guide
+`graphical_interface.rst` ("The potential of a pair").
+
+**Done.**  The panel was rebuilt for 1280x800: the potential's own row (form, depth, radius/diffuseness or width,
+Coulomb radius; matching radius and step in expert view or when set), short texts (details in tips and "?"), the
+selected wave's poles/levels and tuning as two pages, a scroll area instead of squeezed parts, columns for a wave's
+own radius, diffuseness and interior charges (hidden while unused in standard view).  *Add potential* writes a valid
+record at once (`front::NewPotentialRecord`, with `pair_key` when two pairs share a label).  Held edits mark the
+project modified and are applied by Save, Validate, a run and a change of pair (they were lost); Apply refuses a
+record the engine refuses; typed numbers take ',' or '.' and a unit, anything else is refused naming the wave.  Waves
+an identical-boson pair cannot have are not listed.  *Bind at E_x* takes a typed energy.  A stale tuning answer is
+dropped.  Channels page: 2J "none" on a J-dependent potential draws the lowest J (was an E_SO_NEEDS_J refusal).  The
+facade's potential calls take the numeric-locale scope (`PotentialOfPair` failed under de_DE outside the window).
+
+**Tests.**  `gui_potential` (g)-(o), `api_front_locale` (the potential's calls); each fix seen to fail with it taken
+out.  ctest -LE slow, run_tests.sh, the gui tests under de_DE.utf8 and with an empty HOME: see the commit messages.
+
+**Open (for the PI).**  (1) `scatteringLengths.out` uses point-Coulomb functions for a pair with a potential
+(`ScatteringLength::Evaluate`; reproducer `work/rev-potgui/repro/sl/`): a number, not changed.  (2) The double-counting
+warning of a level on a potential's state (`WarnLevelDoublesPotential`) appears only in a run's log, not in Validate
+or the panel.  (3) `depth 0` is refused by the format.  (4) No wave-function plot (needs a physics array function); no
+depth-for-ANC tuning (needs the geometry varied).  (5) Record edits have no undo.  (6) The default of *Add potential*
+(50 MeV, r0 = 1.25 fm, a = 0.65 fm) is a GUI choice to confirm.
+
 ## 2026-11-27/28 (fold depth steps) — `feature/upgrade-fold`: the target's depth integral on its own panels, default 8
 
 **2026-11-28: the default is 8** (the PI: "Set to 8", after the tail measurements, `energy_grid.md` section 3.4 "Why 8
