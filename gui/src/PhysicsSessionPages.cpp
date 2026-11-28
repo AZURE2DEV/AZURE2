@@ -275,15 +275,33 @@ void ChannelsPage::draw(bool add) {
   auto curve = std::make_shared<Curve>();
   curve->label = tr("%1, l = %2%3").arg(context_->pairLabel(pairKey)).arg(l).arg(radius > 0 ? tr(", a = %1 fm").arg(radius) : QString());
   const std::vector<double> e(grid.begin(), grid.end());
+  // 2J "none" on a pair whose potential depends on J (a spin-orbit term, a wave line with its own J): the lowest J that
+  // l and the pair's spins make, said in the curve's label, rather than a refusal on the page's first drawing
+  int lowestTwoJ = -1;
+  for (const front::PhysicsPair &p : context_->info().pairs)
+    if (p.key == pairKey) {
+      const int a = (int)std::lround(2 * p.j1), b = (int)std::lround(2 * p.j2);
+      for (int twoS = std::abs(a - b); twoS <= a + b; twoS += 2)
+        if (lowestTwoJ < 0 || std::abs(2 * l - twoS) < lowestTwoJ) lowestTwoJ = std::abs(2 * l - twoS);
+    }
+  auto usedTwoJ = std::make_shared<int>(twoJ);
   context_->run(
       "channels",
       [=](front::PhysicsSession &s, const std::atomic<bool> &, std::string &w) {
-        return s.ChannelFunctions(pairKey, l, radius, twoJ, e, curve->answer, w);
+        if (s.ChannelFunctions(pairKey, l, radius, twoJ, e, curve->answer, w)) return true;
+        if (twoJ >= 0 || lowestTwoJ < 0 || w.find("E_SO_NEEDS_J") == std::string::npos) return false;
+        *usedTwoJ = lowestTwoJ;
+        w.clear();
+        return s.ChannelFunctions(pairKey, l, radius, lowestTwoJ, e, curve->answer, w);
       },
-      [this, curve, add](bool done, const QString &w) {
+      [this, curve, add, twoJ, usedTwoJ](bool done, const QString &w) {
         if (!done) {
           panel_->setStatus(tr("Not drawn: %1").arg(w));
           return;
+        }
+        if (*usedTwoJ != twoJ) {
+          curve->label += tr(", J = %1").arg(*usedTwoJ % 2 ? QString("%1/2").arg(*usedTwoJ) : QString::number(*usedTwoJ / 2));
+          curve->note = tr("2J = %1 taken: the pair's potential depends on J (choose 2J for another)").arg(*usedTwoJ);
         }
         if (!add) curves_.clear();
         curves_ << *curve;
@@ -305,6 +323,7 @@ void ChannelsPage::redraw() {
     ps.color = CurveColour(i);
     ps.modelX = Values(curves_[i].answer.axisValues);
     ps.modelY = Values(s->values);
+    if (!curves_[i].note.isEmpty()) notes << curves_[i].note;
     if (const front::PhysicsSeries *open = curves_[i].answer.Find("open")) {
       const int closed = (int)std::count(open->values.begin(), open->values.end(), 0.0);
       if (closed) notes << tr("%1: %2 points below the threshold (E_c <= 0): closed channel").arg(ps.label).arg(closed);

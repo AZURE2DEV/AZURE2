@@ -167,6 +167,7 @@ class ChannelsPage : public ProjectPage {
   struct Curve {
     QString label;
     azure2::front::PhysicsCurves answer;
+    QString note;  ///< what was chosen for it (the J taken for a potential that depends on J)
   };
   void redraw();
   QComboBox *pair_, *quantity_;

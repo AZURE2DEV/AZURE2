@@ -41,6 +41,9 @@
 #include "LevelsTab.h"
 #include "PairsTab.h"
 #include "PartialWavesDialog.h"
+#include "PhysicsForms.h"
+#include "PhysicsTab.h"
+#include "PlotWidget.h"
 #include "PotentialPanel.h"
 #include "ProjectHolder.h"
 
@@ -570,6 +573,34 @@ int main(int argc, char **argv) {
           "(n) the record is pair 6's, not pair 1's");
     front::Record again;
     Check(!front::NewPotentialRecord(tumino, 6, again, w3), "(n) a second one for pair 6 refused: " + w3);
+  }
+  // (o) the Physics tab's Channels page on a pair whose potential depends on J (wave lines with their own J): 2J
+  //     "none" draws the lowest J and says so, instead of the engine's refusal on the page's first drawing
+  {
+    const fs::path a40 = CopyProject(source / "tests/potential_background/models/bound_level_a40.azr", work / "physics");
+    Check(w.readProjectFile(QString::fromStdString(a40.string()), why), "(o) opened a copy for the Physics tab");
+    PhysicsTab *tab = w.findChild<PhysicsTab *>();
+    w.tabs()->setCurrentWidget(tab);
+    tab->showPage(PhysicsTab::Channels);
+    auto idle = [tab]() {
+      QElapsedTimer t;
+      t.start();
+      do {
+        Spin(30);
+        if (!tab->busy()) {
+          Spin(30);
+          if (!tab->busy()) return true;
+        }
+      } while (t.elapsed() < 120000);
+      return false;
+    };
+    idle();
+    physicsqt::ChannelsPage *cp = tab->channelsPage();
+    cp->findChild<QPushButton *>("channelsDraw")->click();
+    idle();
+    const QString status = cp->panel()->status();
+    Check(cp->panel()->plot()->series().size() == 1 && status.contains("2J = 1 taken") && !status.contains("E_SO_NEEDS_J"),
+          "(o) channels of h+4He, l = 0, 2J none: drawn for J = 1/2, said so: " + status.toStdString());
   }
   std::cout << (failures ? "FAILED " : "all passed ") << failures << std::endl;
   return failures ? 1 : 0;
