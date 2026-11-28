@@ -137,6 +137,13 @@ class AZURESetup : public QMainWindow {
   bool closeProject();
   /// Run `command` (calculate, fit, ...) from the tool bar: the Calculate tab's command set, then startRun.
   bool runCommand(const QString &command, QString &why);
+  /// The user guide's page of a tab (Documentation > Show Documentation For Current Tab): a local copy of the pages
+  /// ($AZURE2_DOCS, an installation's share/doc/azure2/html, this checkout's docs/_build/html) or the published ones.
+  QUrl documentationUrl(QWidget *tab = nullptr) const;
+  QString documentationPage(QWidget *tab) const;
+  static QString documentationRoot();
+  /// Where a new project is until it is saved: <Documents or home>/untitled.azr.
+  static QString untitledPath();
   /// Whether a dropped file would be opened (an .azr).
   static bool acceptsDrop(const QList<QUrl> &urls);
   /// Open the first .azr of dropped files (after asking to save); false when there is none.
@@ -158,6 +165,7 @@ class AZURESetup : public QMainWindow {
   void save();
   void saveAs();
   void convertProject();
+  void convertParameterFile();
   void validate();
   void matrixChanged(QAction *action);
   void editChecks();

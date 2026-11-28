@@ -6,6 +6,8 @@
 #include <QMessageBox>
 #include <QProgressBar>
 #include <QLabel>
+#include <QRegularExpression>
+#include <QStandardPaths>
 #include <QStatusBar>
 
 #include "AZURESetup.h"
@@ -21,9 +23,17 @@
 #include "RunTab.h"
 #include "ThmTab.h"
 
+QString AZURESetup::untitledPath() {
+  // a new project's folder until it is saved: the user's documents (or home), never the process's working directory
+  // (an application started from a desktop has "/" or its own folder there); Save As moves its paths with it
+  QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+  if (dir.isEmpty() || !QFileInfo(dir).isDir()) dir = QDir::homePath();
+  return QDir(dir).filePath("untitled.azr");
+}
+
 void AZURESetup::newProject() {
   if (running_ || !maybeSave()) return;
-  holder_->setProject(azure2::front::Project::Empty(QDir::current().filePath("untitled.azr").toStdString()));
+  holder_->setProject(azure2::front::Project::Empty(untitledPath().toStdString()));
   showProject(true);
 }
 
@@ -35,7 +45,11 @@ void AZURESetup::open() {
 }
 
 void AZURESetup::open(QString filename) {
-  if (filename.isEmpty() || running_) return;
+  if (filename.isEmpty()) return;
+  if (running_) {  // a recent file clicked during a run did nothing, silently
+    statusBar()->showMessage(tr("A run is in progress: stop it (Stop) before opening another project."), 8000);
+    return;
+  }
   // the start page's lists may ask twice for the file just opened (a click that also activates)
   if (hasProject_ && QFileInfo(filename).absoluteFilePath() == QFileInfo(holder_->path()).absoluteFilePath() &&
       !holder_->project().Modified() && !levelsDirty_)
@@ -46,10 +60,13 @@ void AZURESetup::open(QString filename) {
     // an old project: the converter of AZURE2 --convert writes a format-3 copy beside it (nothing is overwritten)
     const QFileInfo info(filename);
     const QString suggested = info.dir().filePath(info.completeBaseName() + ".f3.azr");
-    if (QMessageBox::question(this, tr("An older project"),
-                              tr("%1\n\nConvert it to project format 3 now (the old file is kept)?").arg(why)) !=
-        QMessageBox::Yes)
-      return;
+    // a short question; the engine's whole message (the command line's and pyazr's ways) under Show Details
+    QMessageBox ask(QMessageBox::Question, tr("An older project"),
+                    tr("%1 is a project of an older format.  Convert it to project format 3 now?  The old file is kept.")
+                        .arg(info.fileName()),
+                    QMessageBox::Yes | QMessageBox::No, this);
+    ask.setDetailedText(why);
+    if (ask.exec() != QMessageBox::Yes) return;
     const QString to = QFileDialog::getSaveFileName(this, tr("The converted project"), suggested,
                                                     tr("AZURE2 projects (*.azr)"));
     if (to.isEmpty()) return;
@@ -72,6 +89,33 @@ void AZURESetup::convertProject() {
   if (!maybeSave()) return;
   QString report;
   if (!convertOldProject(from, to, report) && !report.isEmpty()) QMessageBox::warning(this, tr("Not converted"), report);
+}
+
+void AZURESetup::convertParameterFile() {
+  if (!hasProject_ || running_) return;
+  const QString dir = holder_->directory();
+  const QString from = QFileDialog::getOpenFileName(this, tr("An old parameter file (param.sav)"), dir,
+                                                    tr("Parameter files (*.sav *.par *.fit);;All files (*)"));
+  if (from.isEmpty()) return;
+  const QString project = QFileDialog::getOpenFileName(this, tr("The old project it was written for"),
+                                                       QFileInfo(from).absolutePath(),
+                                                       tr("AZURE2 projects (*.azr);;All files (*)"));
+  if (project.isEmpty()) return;
+  const QFileInfo info(holder_->path());
+  QString to = info.dir().filePath(info.completeBaseName() + ".start.sav");
+  for (int n = 2; QFileInfo::exists(to); n++) to = info.dir().filePath(info.completeBaseName() + QString(".start%1.sav").arg(n));
+  std::vector<std::pair<std::string, std::string>> renamed;
+  std::string why;
+  if (!azure2::front::ConvertParameterFile(from.toStdString(), project.toStdString(), to.toStdString(), renamed, why)) {
+    QMessageBox::warning(this, tr("Not converted"), QString::fromStdString(why));
+    return;
+  }
+  runTab->presetOption("--parameter-file=", to);
+  QStringList lines;
+  for (const auto &r : renamed) lines << QString::fromStdString(r.first + " -> " + r.second);
+  notes_->addNote(tr("The next run starts from %1 (%n name(s) renamed)", nullptr, (int)renamed.size())
+                      .arg(QFileInfo(to).fileName()),
+                  lines.join("\n"));
 }
 
 bool AZURESetup::convertOldProject(const QString &from, const QString &to, QString &report) {
@@ -225,8 +269,28 @@ bool AZURESetup::commitTabs(QString &why) {
 bool AZURESetup::writeProjectFile(const QString &filename, QString &why) {
   if (!commitTabs(why)) return false;
   std::string reason;
+  // saved into another folder: the project's relative paths (data files, grids, covariances, ...) rewritten so that
+  // they name the same files from there (before, the copy read files that were not there)
+  const QString from = QDir::cleanPath(QFileInfo(holder_->path()).absolutePath());
+  const QString to = QDir::cleanPath(QFileInfo(filename).absolutePath());
+  if (from != to) {
+    std::vector<std::string> moved;
+    if (!azure2::front::RebasePaths(holder_->project(), to.toStdString(), &moved, reason)) {
+      why = QString::fromStdString(reason);
+      return false;
+    }
+    if (!moved.empty()) {
+      QStringList lines;
+      for (const std::string &m : moved) lines << QString::fromStdString(m);
+      notes_->addNote(tr("%n path(s) of the project rewritten for its new folder", nullptr, (int)moved.size()),
+                      lines.join("\n"));
+    }
+  }
   if (!holder_->project().Save(filename.toStdString(), reason)) {
     why = QString::fromStdString(reason);
+    if (!QFileInfo(QFileInfo(filename).absolutePath()).isWritable())
+      why = tr("The folder %1 cannot be written: save the project elsewhere (File > Save As).")
+                .arg(QFileInfo(filename).absolutePath());
     return false;
   }
   addRecent(holder_->path());
@@ -254,6 +318,10 @@ void AZURESetup::saveAs() {
 bool AZURESetup::maybeSave() {
   if (!hasProject_) return true;  // the start page's empty project holds nothing of the user's
   if (!holder_->project().Modified() && !levelsDirty_) return true;
+  // a new project nobody has touched yet holds nothing to save (it asked "Save the changes?" on closing it)
+  if (!levelsDirty_ && QFileInfo(holder_->path()).fileName() == "untitled.azr" &&
+      holder_->project().Text() == azure2::front::Project::Empty(holder_->path().toStdString()).Text())
+    return true;
   const QMessageBox::StandardButton answer =
       QMessageBox::question(this, tr("Unsaved changes"), tr("Save the changes to %1?").arg(holder_->path()),
                             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
@@ -297,6 +365,7 @@ bool AZURESetup::startRun(QString &why) {
   jobBar_->setRange(0, 0);  // busy until the run tells its steps (the sampler)
   jobBox_->show();
   runTab->setRunning(true);
+  fittingTab->setRunning(true);
   if (mcmcTab) mcmcTab->setRunning(true);
   runTab->clearLog();
   runTab->appendLine(QString("AZURE2 %1 %2 %3").arg(command, options.join(' '), holder_->path()), false);
@@ -330,11 +399,21 @@ void AZURESetup::runEnded(const RunOutcome &outcome) {
   QString end = outcome.exitCode == 0 ? tr("The run ended") : tr("The run failed (exit %1)").arg(outcome.exitCode);
   if (outcome.stopped) end += tr(", stopped on request");
   if (outcome.haveChiSquared) end += tr(": total chi-squared %1").arg(outcome.totalChiSquared, 0, 'g', 10);
+  // a failure says why in the status bar: the engine's first error, without its "ERROR: <file>:<line>: " (the log has it)
+  if (outcome.exitCode != 0 && !outcome.firstError.isEmpty()) {
+    QString first = outcome.firstError;
+    first.remove(QRegularExpression("^ERROR:\\s*"));
+    first.remove(QRegularExpression("^\\S+\\.azr:\\d+:\\s*"));
+    end += ": " + first;
+  }
   statusBar()->showMessage(end + ".", 30000);
   runTab->setRunning(false);
   if (mcmcTab) mcmcTab->setRunning(false);
   plotTab->refresh();
   runTab->setDataSetNames(plotTab->dataRecords());
   runTab->showOutcome(outcome);
+  fittingTab->setRunning(false);
+  fittingTab->runEnded(outcome.command, outcome.exitCode);
+  if (outcome.exitCode == 0 && outcome.command == "rate") plotTab->selectRate();
   emit runFinished(outcome);
 }

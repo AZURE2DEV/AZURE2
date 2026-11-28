@@ -131,7 +131,14 @@ AZURESetup::AZURESetup() {
     hooks.maxL = [this]() { return levelsTab->maxL(); };
     levelsTab->setMaxOrbitalMomentumSource([this]() { return keyMaxOrbitalMomentum(); });
     potentialPanel_ = new PotentialPanel(holder_, hooks);
-    pairsTab->addExtraPanel(tr("Potential"), potentialPanel_, true);
+    // an expert option while the project has no potential record (on or switched off): qt_gui.md section 21
+    pairsTab->addExtraPanel(tr("Potential"), potentialPanel_, true, [this]() {
+      return !holder_->project().Records("potentials").empty() || !holder_->project().RecordsOff("potentials").empty();
+    });
+    connect(holder_, &ProjectHolder::opened, pairsTab, &PairsTab::refreshExtras);
+    connect(holder_, &ProjectHolder::sectionEdited, pairsTab, [this](const QString &section) {
+      if (section == "potentials") pairsTab->refreshExtras();
+    });
     auto showPair = [this]() {
       const QModelIndexList rows = pairsTab->getPairsView()->selectionModel()->selectedRows();
       const QList<PairsData> pairs = pairsTab->getPairsModel()->getPairs();
@@ -557,6 +564,10 @@ void AZURESetup::createMenus() {
   QAction *saveAsAction = fileMenu->addAction(tr("Save &As..."), QKeySequence::SaveAs, this, &AZURESetup::saveAs);
   actions_.insert("saveAs", saveAsAction);
   fileMenu->addAction(tr("Con&vert an Old Project..."), this, &AZURESetup::convertProject);
+  QAction *params = fileMenu->addAction(tr("Convert an Old &Parameter File..."), this, &AZURESetup::convertParameterFile);
+  params->setObjectName("convertParameters");
+  params->setToolTip(tr("A param.sav of the old project this one was converted from, with the new parameter names, as "
+                        "the next run's start (AZURE2 --convert-params)"));
   fileMenu->addAction(actions_["close"]);
   fileMenu->addSeparator();
   fileMenu->addAction(tr("&Quit"), QKeySequence::Quit, this, &QWidget::close);
@@ -786,14 +797,55 @@ void AZURESetup::showAbout() {
   about.exec();
 }
 
+QString AZURESetup::documentationRoot() {
+  // a local copy of the user guide when there is one (an installation's, or this checkout's build of the pages), else
+  // the published pages
+  QStringList places;
+  if (!qEnvironmentVariable("AZURE2_DOCS").isEmpty()) places << qEnvironmentVariable("AZURE2_DOCS");
+  const QDir app(QCoreApplication::applicationDirPath());
+  places << app.filePath("../share/doc/azure2/html") << app.filePath("../../share/doc/azure2/html");
+#ifdef AZURE2_SOURCE_DIR
+  places << QDir(AZURE2_SOURCE_DIR).filePath("docs/_build/html");
+#endif
+  for (const QString &p : places)
+    if (QFileInfo::exists(QDir(p).filePath("user_guide/graphical_interface.html")))
+      return QUrl::fromLocalFile(QDir(p).absolutePath() + "/").toString();
+  return "https://azure2dev.github.io/AZURE2/";
+}
+
+QString AZURESetup::documentationPage(QWidget *tab) const {
+  // the user guide's page of each tab (docs/source/user_guide/), a section of the window's page where the tab has none
+  if (tab == pairsTab) return "user_guide/particle_pairs.html";
+  if (tab == levelsTab) return "user_guide/levels_channels.html";
+  if (tab == segmentsTab) return "user_guide/segments.html";
+  if (tab == effectsTab) return "user_guide/experimental_effects.html";
+  if (tab == potentialTab) return "user_guide/graphical_interface.html#the-potential-of-a-pair";
+  if (tab == thmTab) return "theory/thm_implementation.html";
+  if (tab == fittingTab) return "user_guide/fitting.html";
+  if (tab == runTab) return "user_guide/calculate.html";
+  if (tab == plotTab) return "user_guide/graphical_interface.html#the-plot-tab";
+  if (tab == physicsTab_) return "user_guide/graphical_interface.html#the-physics-tab";
+  if (mcmcTab && tab == mcmcTab) return "user_guide/mcmc.html";
+  if (tab && tabWidget->indexOf(tab) == 0) return "user_guide/graphical_interface.html#the-overview-page";
+  return "user_guide/graphical_interface.html";
+}
+
+QUrl AZURESetup::documentationUrl(QWidget *tab) const {
+  return QUrl(documentationRoot() + documentationPage(tab ? tab : (hasProject_ ? tabWidget->currentWidget() : nullptr)));
+}
+
 void AZURESetup::showTabInfo() {
-  const QString title = tabWidget->tabText(tabWidget->currentIndex()).remove(QChar('&'));
-  if (tabWidget->currentWidget() == pairsTab) pairsTab->showInfo(0, title);
-  else if (tabWidget->currentWidget() == levelsTab) levelsTab->showInfo(0, title);
-  else
-    QMessageBox::information(this, title,
-                             tr("Each field of a record says what it is in its tool tip (the engine's table of "
-                                "project format 3); the user guide's pages follow the tabs."));
+  // the user guide's page of the tab in the browser (the old in-window texts were long and out of date)
+  const QUrl url = documentationUrl(hasProject_ ? tabWidget->currentWidget() : nullptr);
+  if (QDesktopServices::openUrl(url)) {
+    statusBar()->showMessage(tr("Opened %1").arg(url.toString()), 8000);
+    return;
+  }
+  QMessageBox box(QMessageBox::Information, tr("Documentation"), tr("Open this page in a browser:"), QMessageBox::Ok,
+                  this);
+  box.setInformativeText(url.toString());
+  box.setTextInteractionFlags(Qt::TextSelectableByMouse);
+  box.exec();
 }
 
 void AZURESetup::openWebsite() {
@@ -986,7 +1038,7 @@ void AZURESetup::showProject(bool open) {
 bool AZURESetup::closeProject() {
   if (running_ || !maybeSave()) return false;
   notes_->clearNotes();
-  holder_->setProject(azure2::front::Project::Empty(QDir::current().filePath("untitled.azr").toStdString()));
+  holder_->setProject(azure2::front::Project::Empty(untitledPath().toStdString()));
   showProject(false);
   return true;
 }
@@ -1011,6 +1063,10 @@ void AZURESetup::showJobProgress(const QString &stage, qlonglong evaluation, qlo
     jobBar_->setRange(0, (int)std::min<qlonglong>(calls, 1000000000));
     jobBar_->setValue((int)std::min<qlonglong>(evaluation, 1000000000));
     jobLabel_->setText(tr("mcmc: step %1 of %2").arg(evaluation).arg(calls));
+    return;
+  }
+  if (stage == "extrapolate" || stage == "rate") {  // no data: an evaluation's chi-squared means nothing here
+    jobLabel_->setText(tr("%1: running").arg(stage));
     return;
   }
   QString text = tr("%1: evaluation %2, chi-squared %3").arg(stage).arg(evaluation).arg(objective, 0, 'g', 7);
