@@ -2,7 +2,7 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
-## 2026-11-28 (bug hunt before main) — `review/bughunt`: five fixes, independent checks, ASan/UBSan and fuzz runs
+## 2026-11-28 (bug hunt before main) — `review/bughunt`: seven fixes, independent checks, ASan/UBSan and fuzz runs
 
 On 478a45cd (= origin/dev = origin/feature/upgrade).  The PI's request: test the code itself for bugs before main.
 Not pushed.
@@ -28,6 +28,9 @@ Not pushed.
   by fuzzing); now one sentence with file:line, exit 1.  `tests/parameter_settings_nan` (d), (e).
 - `82b888fe` A UTF-8 byte-order mark in a project or data file is named in the refusal (the project's message said
   "no <config> section").  `tests/cli_route_exit`, `experiment_measurement`.
+- `86b25070` (from the GUI parity review) The rate's temperature file lost its last temperature when the file had
+  no final newline (while(!eof) loop); `tests/reaction_rate` (j).  `0eeb6fce` `--help` claimed a <config> key for
+  `--ec-table-nodes`; none exists (text only).  Not touched here: pyazr.snapshot.rebase_paths (review/parity fixes it).
 
 **Checked independently and found right** (scratch scripts under the session's work directory, not in the tree):
 two-level, two-channel Brune R-matrix in mpmath (alpha + 12C: two 1- levels with two alpha channels and a 2+ level,
@@ -39,7 +42,9 @@ AZUREOut and chiSquared.out byte-identical; converter on 377 real old projects (
 refused with a sentence, none crashed.
 
 **Sanitizers and fuzzing.** ASan+UBSan (GCC 13 from a conda env; the system GCC 11 has no libasan) over ctest -LE
-"slow|gui" (415 tests, pyazr in-process with the runtime preloaded): the findings above, nothing else.  TSan not run
+"slow|gui", pyazr in-process with the runtime preloaded: 295 of the 415 tests run (277, then after the fixes the four
+that failed and 18 more; the rest, mostly the web UI and rmfit tests, not run for time; two browser tests time out
+under the preloaded runtime): the findings above, nothing else.  TSan not run
 (no clang/libomp/archer here; GCC's libgomp makes TSan useless).  Mutation fuzzing under ASan: 600 format-3
 projects (--validate), 600 old projects (--convert), 600 calculations with a mutated project or data file, 450
 mutated parameter files: one crash (the <parameterSettings> row), no hang, no ASan report.
