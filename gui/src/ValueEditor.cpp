@@ -146,6 +146,14 @@ QString NumbersOf(const QLineEdit *e) {
 
 }  // namespace
 
+QString PlainDoc(const std::string &doc) {
+  QString s = QString::fromStdString(doc);
+  const QRegularExpression reference(
+      "\\s*\\((?:[^()]*\\b(?:section|sections)\\s+[0-9][^()]*|[^()]*\\.md[^()]*)\\)");
+  s.remove(reference);
+  return s;
+}
+
 QString PlainHint(const std::string &grammar) {
   const QString g = Q(grammar).trimmed();
   if (g.isEmpty()) return g;

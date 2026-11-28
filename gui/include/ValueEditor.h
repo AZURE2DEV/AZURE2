@@ -124,6 +124,9 @@ QStringList RecordNamesOfKinds(const ProjectHolder *holder, const std::vector<st
 /// "<word>" as the word, anything with alternatives or optional parts ("fixed|fit [prior ...]") as "" (the grammar
 /// stays in the expert view's tips and the text mode).
 QString PlainHint(const std::string &grammar);
+/// A schema doc as a form shows it: without the references to the design notes ("(section 3.4)", "(section 3.8, F20)",
+/// "(docs/upgrade/x.md)"), which say nothing to a user.
+QString PlainDoc(const std::string &doc);
 /// The text with each number written with more than 12 significant digits shown with 12 (shortest form: "5.5" for
 /// "5.4999999999999997", "0.3" for "0.30000000000000004"); other tokens as they are.  Display only (qt_gui.md 19.9).
 QString RoundedNumbers(const QString &text);

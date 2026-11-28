@@ -1096,6 +1096,7 @@ void LevelsTab::reset() {
     loading_ = true;
     QTimer::singleShot(0, this, &LevelsTab::finishLoading);
   }
+  setStatus(QString());  // the last edit's line belongs to the project before
   pairsModel->removeRows(0, pairsModel->getPairs().size(), QModelIndex());
   levelsModel->removeRows(0, levelsModel->getLevels().size(), QModelIndex());
   channelsModel->removeRows(0, channelsModel->getChannels().size(), QModelIndex());

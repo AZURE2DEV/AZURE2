@@ -98,6 +98,19 @@ QVariant ChannelsModel::data(const QModelIndex &index, int role) const {
 }
 
 QVariant ChannelsModel::headerData(int section, Qt::Orientation orientation, int role) const {
+  if (role == Qt::ToolTipRole && orientation == Qt::Horizontal) {
+    // what a newcomer asks of the columns, in one line each
+    switch (section) {
+      case 0: return tr("Fixed in a fit");
+      case 3: return tr("Channel spin s");
+      case 4: return tr("Orbital angular momentum l (a photon channel: its multipolarity)");
+      case 6: return tr("The channel's number: a partial width Γ (eV) above the pair's threshold, an ANC C "
+                        "(fm^-1/2) below it, a photon width Γ (eV); the sign is the amplitude's");
+      case MeaningColumn: return tr("What the value is, and its unit");
+      case RatioColumn: return tr("θ² = γ²/γ_W²: the reduced width in units of the Wigner limit");
+      default: return QVariant();
+    }
+  }
   if (role != Qt::DisplayRole) return QVariant();
   if (orientation == Qt::Horizontal) {
     switch (section) {
@@ -116,7 +129,7 @@ QVariant ChannelsModel::headerData(int section, Qt::Orientation orientation, int
       case 6:
         return tr("Value");
       case MeaningColumn:
-        return tr("Is");
+        return tr("Meaning");
       case RatioColumn:
         return tr("\u03b8\u00b2");
       default:

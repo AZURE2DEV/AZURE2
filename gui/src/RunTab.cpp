@@ -204,6 +204,7 @@ RunTab::RunTab(QWidget *parent) : QWidget(parent) {
 
   progress_ = new QLabel;
   progress_->setObjectName("runProgress");
+  progress_->setWordWrap(true);
   trace_ = new ChiSquaredTrace;
   trace_->hide();
   QHBoxLayout *progressRow = new QHBoxLayout;
@@ -215,7 +216,8 @@ RunTab::RunTab(QWidget *parent) : QWidget(parent) {
   log_->setReadOnly(true);
   log_->setMaximumBlockCount(20000);
   log_->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-  log_->setLineWrapMode(QPlainTextEdit::NoWrap);
+  // wrapped: an engine message is one long line, and its end says what to do (a newcomer does not scroll sideways)
+  log_->setLineWrapMode(QPlainTextEdit::WidgetWidth);
   new LogHighlighter(log_->document());
 
   total_ = new QLabel(tr("No run yet."));
@@ -320,6 +322,11 @@ void RunTab::commandChanged() {
     QString label = name.mid(2).replace('-', ' ');
     label[0] = label[0].toUpper();
     const QString kept = kept_.value(option);
+    // one of two ways (the rate's temperatures: a file, or min, max and step): "required" alone on all four read as
+    // if each were needed
+    const QString required = o.instead.empty()                                  ? tr("required")
+                             : QString::fromStdString(o.instead).contains("file") ? tr("required, or a file")
+                                                                                  : tr("or min, max, step");
     QWidget *editor = nullptr;
     if (option == "--rate-entrance=" || option == "--rate-exit=") {
       // the pairs of the project in place of a typed key (the exit: -1, the total radiative capture, too)
@@ -346,7 +353,7 @@ void RunTab::commandChanged() {
       QSpinBox *spin = new QSpinBox;
       const double low = std::max(Low(o), -1e9), high = std::min(High(o), 2e9);
       spin->setRange((int)low - 1, (int)high);
-      spin->setSpecialValueText(o.required ? tr("required") : tr("default %1").arg(o.defaultValue));
+      spin->setSpecialValueText(o.required ? required : tr("default %1").arg(o.defaultValue));
       if (!unit.isEmpty()) spin->setSuffix(" " + unit);
       spin->setValue(kept.isEmpty() ? spin->minimum() : kept.toInt());
       editor = spin;
@@ -358,14 +365,14 @@ void RunTab::commandChanged() {
       spin->setSingleStep(high - low > 100 ? 1 : 0.1);
       spin->setProperty("low", low);
       spin->setProperty("lowOpen", o.lowOpen);
-      spin->setSpecialValueText(o.required ? tr("required") : tr("default %1").arg(o.defaultValue));
+      spin->setSpecialValueText(o.required ? required : tr("default %1").arg(o.defaultValue));
       if (!unit.isEmpty()) spin->setSuffix(" " + unit);
       spin->setValue(kept.isEmpty() ? spin->minimum() : kept.toDouble());
       spin->setMinimumWidth(fontMetrics().horizontalAdvance("M") * 9);
       editor = spin;
     } else {
       QLineEdit *edit = new QLineEdit(kept);
-      edit->setPlaceholderText(o.required ? tr("required") : tr("none"));
+      edit->setPlaceholderText(o.required ? required : tr("none"));
       QWidget *host = new QWidget;
       QHBoxLayout *h = new QHBoxLayout(host);
       h->setContentsMargins(0, 0, 0, 0);
@@ -590,6 +597,10 @@ void RunTab::showOutcome(const RunOutcome &outcome) {
     if (totalPoints > 0)
       text += tr(" over %1 points (chi-squared/N = %2)").arg(totalPoints).arg(outcome.totalChiSquared / totalPoints, 0, 'g', 6);
     total_->setText(text);
+  } else if (outcome.exitCode == 0 && outcome.command == "rate") {
+    total_->setText(tr("The reaction rate is in the Plot tab."));
+  } else if (outcome.exitCode == 0 && outcome.command == "extrapolate") {
+    total_->setText(tr("The segments without data are in the Plot tab."));
   } else {
     total_->setText(outcome.exitCode == 0 ? tr("The run wrote no chi-squared.") : tr("No result: the run failed."));
   }
@@ -598,5 +609,7 @@ void RunTab::showOutcome(const RunOutcome &outcome) {
   plotButton_->setEnabled(!outcome.outputFiles.isEmpty());
   QString end = outcome.exitCode == 0 ? tr("The run ended.") : tr("The run failed (exit %1).").arg(outcome.exitCode);
   if (outcome.stopped) end += tr("  It was stopped on request.");
+  if (outcome.exitCode != 0 && !outcome.firstError.isEmpty()) end += "  " + outcome.firstError;
   progress_->setText(end);
+  progress_->setToolTip(outcome.firstError);
 }
