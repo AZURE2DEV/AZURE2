@@ -409,6 +409,18 @@ struct Option {
 };
 std::vector<Option> Options();
 
+/// The program's options that set a switch of the run with a value (support::SwitchTable, kind numbers: a file, a
+/// folder or a whole number; "--refine-quadrature=K"), for this run only, never written into the project.
+struct RunSwitch {
+  std::string option;  ///< "--refine-quadrature=" (the option up to and with its '=')
+  std::string value;   ///< what the option takes: "FILE", "DIR" or "K"/"N" (a whole number)
+  bool whole = false;  ///< a whole number from `low` to `high` (high < low: no upper bound)
+  long low = 0, high = 0;
+  std::string unset;   ///< what holds without it ("8", "~/.azure2/coulomb_table.bin")
+  std::string what;    ///< one line: what it sets
+};
+std::vector<RunSwitch> RunSwitches();
+
 /// The fitters of this build (the rows of Fitters()): name, its switch ("" for the default MIGRAD), its doc.
 struct Fitter {
   std::string name;
@@ -802,6 +814,15 @@ bool ReadParameterErrors(const std::string &path, std::vector<ParameterInterval>
 /// Absolute paths and the output and checks directories (the copy's own) are kept.  `changed` gets "record.field:
 /// old -> new" per path rewritten.  False with `why` (the project as it was) when a value would not read back.
 bool RebasePaths(Project &project, const std::string &newDirectory, std::vector<std::string> *changed, std::string &why);
+
+/// A fit's values written into the project (the Fitting tab's "Take the Fitted Values as the New Start"): the free
+/// parameters of the parameter file `parameterFile` (a param.sav of a fit of the SAVED project file), by name, put
+/// into the <levels> rows and the record fields they come from, by the implementation pyazr's save_fit uses
+/// (PlaceLevelValues and PlaceFitValues, api/include/SaveFit.h; norms and the other nuisances at their fitted values).
+/// Edits `project` in memory (modified, not saved), section by section.  False with `why` and the project unchanged
+/// when the file lacks a free parameter, a level value has no row, or the project has free THM coherent backgrounds
+/// (pyazr's save_fit writes those).  `summary` says what was written.
+bool WriteFittedValues(Project &project, const std::string &parameterFile, std::string &summary, std::string &why);
 
 /// AZURE2 --convert-params: a parameter file (param.sav, param.par) of the old project `oldProject` with the parameter
 /// names of that project's format-3 conversion (convert::ConvertParameterFile), written to `to`, which must not

@@ -32,6 +32,11 @@ class RecordExtras : public QSplitter {
   void addWidgetPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse = {});
   /// The sub-tabs shown again (after an edit of what a panel's `inUse` reads, another project).
   void refresh();
+  /// Set a panel's `inUse` after it was added.
+  void setWidgetPanelInUse(QWidget *panel, std::function<bool()> inUse);
+  /// Whether a panel's sub-tab is shown (in either view); bring it to the front.
+  bool widgetPanelShown(QWidget *panel) const;
+  void showWidgetPanel(QWidget *panel);
   void setExpertMode(bool on);
   QTabWidget *tabs() const { return tabs_; }
   /// Whether the panel's sub-tab is shown (the tests).

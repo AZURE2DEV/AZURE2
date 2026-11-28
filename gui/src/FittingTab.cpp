@@ -127,12 +127,17 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
     QString why;
     if (!readFitted(fittedFile(), why)) QMessageBox::warning(this, tr("Fitted values"), why);
   });
+  // the fit's values into the project's levels and records (Save keeps them): front::WriteFittedValues, the
+  // implementation pyazr's save_fit uses (qt_gui.md section 21)
   QPushButton *take = new QPushButton(tr("&Take the Fitted Values as the New Start"));
-  take->setObjectName("takeFitted");
+  take->setObjectName("writeFitted");
   takeButton_ = take;
-  take->setToolTip(tr("Copy the last fit's param.sav beside the project (as <i>name</i>.start.sav) and start the next "
-                      "run from it (--parameter-file).  The project's own values are not changed."));
-  connect(take, &QPushButton::clicked, this, [this]() {
+  connect(take, &QPushButton::clicked, this, &FittingTab::writeFittedRequested);
+  // the earlier way, without a change of the project: the next run started from a copy of param.sav (expert view)
+  QPushButton *start = new QPushButton(tr("Start the Next Run from param.sav"));
+  start->setObjectName("takeFitted");
+  startButton_ = start;
+  connect(start, &QPushButton::clicked, this, [this]() {
     QString why;
     if (!takeFittedAsStart(fittedFile(), why)) QMessageBox::warning(this, tr("New start"), why);
   });
@@ -140,6 +145,7 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
   tableButtons->addWidget(read);
   tableButtons->addWidget(fitted);
   tableButtons->addWidget(take);
+  tableButtons->addWidget(start);
   tableButtons->addStretch(1);
   QWidget *tablePage = new QWidget;
   QVBoxLayout *tableLayout = new QVBoxLayout(tablePage);
@@ -184,11 +190,12 @@ void FittingTab::updateFittedButtons() {
   const QString none = tr("No fit has written %1 yet.").arg(QFileInfo(fittedFile()).fileName());
   fittedButton_->setEnabled(have);
   takeButton_->setEnabled(have);
+  startButton_->setEnabled(have);
   fittedButton_->setToolTip(have ? tr("The values and errors of the last fit's param.sav, beside the start values.") : none);
-  takeButton_->setToolTip(have ? tr("Copy the last fit's param.sav beside the project (as <i>name</i>.start.sav) and "
-                                    "start the next run from it (--parameter-file).  The project's own values are not "
-                                    "changed.")
-                               : none);
+  takeButton_->setToolTip(have ? tr("Write the last fit's values into the levels and records (Save keeps them)") : none);
+  startButton_->setToolTip(have ? tr("Copy param.sav beside the project and start the next run from it "
+                                     "(--parameter-file); the project is not changed")
+                                : none);
 }
 
 void FittingTab::setRunning(bool running) { running_ = running; }
@@ -233,6 +240,7 @@ void FittingTab::updateExpertRows() {
     }
     return false;
   };
+  startButton_->setVisible(expert_);
   pages_->setTabVisible(pages_->indexOf(parameterSettings_), expert_ || inUse("parameterSettings"));
   pages_->setTabVisible(pages_->indexOf(mcmc_), expert_ || inUse("mcmc"));
 }

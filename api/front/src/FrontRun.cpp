@@ -245,6 +245,25 @@ std::string UnitOfHelp(const std::string &help) {
 
 }  // namespace
 
+std::vector<RunSwitch> RunSwitches() {
+  std::vector<RunSwitch> out;
+  for (const support::SwitchRow &r : support::SwitchTable()) {
+    const std::string option = r.option ? r.option : "";
+    const std::size_t eq = option.find('=');
+    if (eq == std::string::npos) continue;  // a flag or no option
+    RunSwitch s;
+    s.option = option.substr(0, eq + 1);
+    s.value = option.substr(eq + 1);
+    s.whole = r.type == support::SwitchType::kInteger;
+    s.low = r.low;
+    s.high = r.high;
+    s.unset = r.unset;
+    s.what = r.what;
+    out.push_back(s);
+  }
+  return out;
+}
+
 std::vector<Option> Options() {
   std::vector<Option> out;
   for (const RunQuestion &q : RunQuestions()) {

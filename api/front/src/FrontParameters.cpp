@@ -6,6 +6,7 @@
 #include "azure2/support/ClassicNumeric.h"
 
 #include <cmath>
+#include <map>
 #include <cstdio>
 #include <fstream>
 #include <limits>
@@ -18,6 +19,7 @@
 #include "CompoundSystem.h"
 #include "JGroup.h"
 #include "PPair.h"
+#include "SaveFit.h"
 #include "azure2/experiment/LevelEdits.h"
 #include "Config.h"
 #include "ECAmplitudeCache.h"
@@ -168,6 +170,67 @@ bool ReadParameters(const std::string &projectFile, const std::string &scratchDi
     why = std::string("the engine could not set up the project: ") + e.what();
     return false;
   }
+  return true;
+}
+
+bool WriteFittedValues(Project &project, const std::string &parameterFile, std::string &summary, std::string &why) {
+  const support::ClassicNumericScope numeric;
+  std::vector<ParameterValue> fitted;
+  if (!ReadParameterFile(parameterFile, fitted, why)) return false;
+  std::map<std::string, double> byName;
+  for (const ParameterValue &v : fitted) byName[v.name] = v.value;
+  const azure2::support::ExtendedPrecisionScope fpPrecision;
+  gsl_set_error_handler(&GSLException::GSLErrorHandler);
+  std::ostringstream notes;
+  Config config(notes);
+  config.configfile = project.Path();
+  config.paramMask |= Config::USE_API;
+  if (config.ReadConfigFile() < 0) {
+    why = project.Path() + " cannot be set up: " + notes.str();
+    return false;
+  }
+  config.ResolveMatrixRoute();
+  std::string text;
+  try {
+    InitializeECAmplitudeCache(config);
+    AZUREAPI api(config);
+    if (api.Initialize() != 0) {
+      why = "the engine could not set up " + project.Path() + ": " + notes.str();
+      return false;
+    }
+    const std::vector<bool> fixed = api.params_fixed();
+    vector_r free;
+    for (std::size_t i = 0; i < fixed.size(); i++) {
+      if (fixed[i]) continue;
+      const auto it = byName.find(api.params_names((int)i));
+      if (it == byName.end()) {
+        why = parameterFile + " has no value of the free parameter " + api.params_names((int)i) +
+              " (a fit of another version of the project?)";
+        return false;
+      }
+      free.push_back(it->second);
+    }
+    for (std::size_t i = 0; i < fixed.size(); i++)
+      if (!fixed[i] && api.GetParameterRecords()[i].Row().key == std::string("cbkg")) {
+        why = "the project has free THM coherent backgrounds: pyazr's Session.save_fit writes them";
+        return false;
+      }
+    const FitPlacement placed = PlaceFitValues(api, project.Text(), project.Directory(), free, true);
+    if (!placed.unplaced.empty()) {
+      why = "a fitted value has no row of <levels>: " + placed.unplaced.front();
+      return false;
+    }
+    text = placed.text;
+    summary = std::to_string(placed.levelValues) + " level value(s) and " + std::to_string(placed.nuisances) +
+              " other value(s) written";
+  } catch (const std::exception &e) {
+    why = std::string("the fitted values could not be written: ") + e.what();
+    return false;
+  }
+  // section by section, so that the document stays the file's (an unchanged section keeps its lines)
+  Project result = Project::FromText(text, project.Path());
+  for (const std::string &s : result.Sections())
+    if (result.SectionBody(s) != project.SectionBody(s)) project.SetSectionBody(s, result.SectionBody(s));
   return true;
 }
 

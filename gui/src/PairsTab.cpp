@@ -124,6 +124,14 @@ PairsTab::PairsTab(QWidget *parent) :
   buttonBox->addWidget(duplicateButton, 0, 3);
   buttonBox->addItem(new QSpacerItem(28, 28), 0, 2);
   buttonBox->addWidget(massButton, 0, 4);
+  // the way to a pair's potential in standard view while the Potential panel is hidden (qt_gui.md section 21)
+  potentialButton_ = new QPushButton(tr("Add Potential..."));
+  potentialButton_->setObjectName("addPotential");
+  potentialButton_->setToolTip(tr("A nuclear potential for the selected pair"));
+  potentialButton_->setEnabled(false);
+  potentialButton_->hide();
+  connect(potentialButton_, &QPushButton::clicked, this, &PairsTab::potentialRequested);
+  buttonBox->addWidget(potentialButton_, 0, 5);
   // buttonBox->addWidget(infoButton[0],0,3);
   buttonBox->setColumnStretch(0, 0);
   buttonBox->setColumnStretch(1, 0);
@@ -149,13 +157,29 @@ PairsTab::PairsTab(QWidget *parent) :
 
 void PairsTab::addExtraPanel(const QString &title, RecordsPanel *panel) { extras->addPanel(title, panel); }
 
-void PairsTab::setExpertMode(bool on) { extras->setExpertMode(on); }
+void PairsTab::setExpertMode(bool on) {
+  extras->setExpertMode(on);
+  refreshExtras();
+}
 
 void PairsTab::addExtraPanel(const QString &title, QWidget *panel, bool first, std::function<bool()> inUse) {
   extras->addWidgetPanel(title, panel, first, inUse);
 }
 
-void PairsTab::refreshExtras() { extras->refresh(); }
+void PairsTab::refreshExtras() {
+  extras->refresh();
+  if (inUsePanel_) potentialButton_->setVisible(!extras->widgetPanelShown(inUsePanel_));
+}
+
+void PairsTab::setExtraPanelInUse(QWidget *panel, std::function<bool()> inUse) {
+  inUsePanel_ = panel;
+  extras->setWidgetPanelInUse(panel, inUse);
+  refreshExtras();
+}
+
+bool PairsTab::extraPanelShown(QWidget *panel) const { return extras->widgetPanelShown(panel); }
+
+void PairsTab::showExtraPanel(QWidget *panel) { extras->showWidgetPanel(panel); }
 
 void PairsTab::reset() {
   pairsModel->removeRows(0, pairsModel->numPairs(), QModelIndex());
@@ -381,9 +405,11 @@ void PairsTab::updateButtons(const QItemSelection &selection) {
   if (!indexes.isEmpty()) {
     deleteButton->setEnabled(true);
     duplicateButton->setEnabled(true);
+    potentialButton_->setEnabled(true);
   } else {
     deleteButton->setEnabled(false);
     duplicateButton->setEnabled(false);
+    potentialButton_->setEnabled(false);
   }
 }
 

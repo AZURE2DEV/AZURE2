@@ -45,6 +45,22 @@ void RecordExtras::addWidgetPanel(const QString &title, QWidget *panel, bool fir
   refresh();
 }
 
+void RecordExtras::setWidgetPanelInUse(QWidget *panel, std::function<bool()> inUse) {
+  const int i = widgetPanels_.indexOf(panel);
+  if (i < 0) return;
+  widgetInUse_[i] = inUse;
+  refresh();
+}
+
+bool RecordExtras::widgetPanelShown(QWidget *panel) const {
+  const int at = tabs_->indexOf(panel);
+  return at >= 0 && tabs_->isTabVisible(at) && !tabs_->isHidden();
+}
+
+void RecordExtras::showWidgetPanel(QWidget *panel) {
+  if (widgetPanelShown(panel)) tabs_->setCurrentWidget(panel);
+}
+
 void RecordExtras::setExpertMode(bool on) {
   expert_ = on;
   for (RecordsPanel *p : panels_) p->setExpertMode(on);
@@ -87,8 +103,6 @@ void RecordExtras::showEvent(QShowEvent *event) {
   if (!saved.isEmpty() && restoreState(saved)) return;
   // the content first: the panels below get a quarter of the height (an empty one less), dragged larger when needed
   // (a panel of its own, the Potential panel, needs the room: 5 parts of 7, as before the splitter)
-  bool big = false;  // a panel of its own shown
-  for (QWidget *w : widgetPanels_) big = big || tabs_->isTabVisible(tabs_->indexOf(w));
-  const int lower = !big ? std::min(height() / 4, 220) : height() * 5 / 7;
+  const int lower = widgetPanels_.isEmpty() ? std::min(height() / 4, 220) : height() * 5 / 7;
   setSizes({height() - lower, lower});
 }

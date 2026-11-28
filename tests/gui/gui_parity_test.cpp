@@ -14,10 +14,13 @@
 //  (e) the reaction rate of a rate run in the Plot tab (T9 against N_A<sigma v>), and the band of a curve through zero
 //      on a log axis drawn as separate pieces (BandRuns: wedges across the panel before);
 //  (f) the Pairs tab's Potential panel hidden in standard view while the project has no potential record, shown in
-//      expert view and for a project with one;
+//      expert view and for a project with one; "Add Potential..." beside Duplicate shows it in standard view;
 //  (g) short texts: the channels table's "Meaning" column and its tips, the forms' docs without "(section 3.4)", the
 //      old-project question short with the engine's message under its details, the rate's temperatures "required,
 //      or a file"; a failed run's first error in the status bar.
+//  (h) "Take the Fitted Values as the New Start" writes the fit into the project (front::WriteFittedValues, the code
+//      pyazr's save_fit uses): fit T1_start, take the values, save, reopen, calculate: the fit's chi-squared;
+//  (i) Runtime Options' six run options (expert view only) reach the run's command line.
 // PASS/FAIL per check; exit 1 on a failure.  First run: review/parity, 2026-11-28; (b) to (g) fail on 478a45cd.
 #include <cmath>
 #include <filesystem>
@@ -51,6 +54,7 @@
 #include <QTimer>
 
 #include "AZURESetup.h"
+#include "azure2/front/Engine.h"
 #include "AddPairDialog.h"
 #include "ChannelsModel.h"
 #include "FittingTab.h"
@@ -364,6 +368,21 @@ int main(int argc, char **argv) {
     Spin(500);
     Check(hiddenT1 && shownExpert && shown(),
           "(f) the Potential panel: hidden for T1 in standard view, shown in expert view and for T3 (a potential record)");
+    // a newcomer's way to a potential in standard view: "Add Potential..." beside Duplicate shows the panel
+    const fs::path t1 = CopyProject(source / "tests/upgrade/T1/T1.azr", work / "pot1");
+    w.open(QString::fromStdString(t1.string()));
+    Spin(500);
+    QPushButton *add = w.getPairsTab()->findChild<QPushButton *>("addPotential");
+    const bool offered = add && !add->isHidden() && !shown();
+    w.getPairsTab()->getPairsView()->selectRow(0);
+    Spin(100);
+    QTimer::singleShot(300, [&]() {  // the record pop-up of the new potential: closed unwritten
+      if (QDialog *d = qobject_cast<QDialog *>(QApplication::activeModalWidget())) d->reject();
+    });
+    if (add) add->click();
+    Spin(500);
+    Check(offered && shown() && add->isHidden(),
+          "(f) standard view, no potential: Add Potential... offered; clicked, the panel shows (and the button goes)");
   }
 
   // (g) short texts
@@ -415,6 +434,73 @@ int main(int argc, char **argv) {
     const QString status = w.statusBar()->currentMessage();
     Check(status.startsWith("The run failed") && status.contains("el_lab090"),
           "(g) a failed run says why in the status bar: " + S(status.left(160)));
+  }
+
+  // (h) the fit's values into the project: fit, take them, save, reopen, calculate gives the fit's chi-squared
+  {
+    const fs::path t1 = CopyProject(source / "tests/upgrade/T1/T1_start.azr", work / "write");
+    w.open(QString::fromStdString(t1.string()));
+    Spin(500);
+    for (QSpinBox *sp : w.getFittingTab()->findChildren<QSpinBox *>())
+      if (sp->toolTip().contains("--max-calls")) sp->setValue(400);
+    const bool fitted = RunAndWait(w, "fit");
+    const double fitChi = azure2::front::ReadLastRun(w.holder()->project()).totalChiSquared;
+    const std::string before = w.holder()->project().Text();
+    QString why;
+    const bool written = w.writeFittedValues(false, why);
+    const bool changed = w.holder()->project().Text() != before && w.holder()->project().Modified() && w.isWindowModified();
+    const bool saved = written && w.writeProjectFile(w.holder()->path(), why);
+    w.open(QString::fromStdString(t1.string()));
+    Spin(500);
+    // the parameter file of the fit is no start of the next run: the project's own values are
+    w.getRunTab()->presetOption("--parameter-file=", "");
+    const bool ran = RunAndWait(w, "calculate");
+    const double again = azure2::front::ReadLastRun(w.holder()->project()).totalChiSquared;
+    Check(fitted && written && changed && saved && ran && std::fabs(again - fitChi) <= 1e-6 * fitChi,
+          "(h) fit, take the values, save, reopen, calculate: chi2 " + std::to_string(again) + " = the fit's " +
+              std::to_string(fitChi) + " " + S(why));
+  }
+
+  // (i) the run's own options of Runtime Options (expert view): each reaches the run's command line
+  {
+    QStringList started;
+    QObject::connect(&w, &AZURESetup::startWorker, [&](const QString &, const QStringList &options, const QString &, int) {
+      started = options;
+    });
+    w.setRunSwitch("--fold-depth-steps=", "16");
+    w.setRunSwitch("--refine-quadrature=", "2");
+    w.setRunSwitch("--ec-table-nodes=", "60");
+    w.setRunSwitch("--coulomb-table=", "/nonexistent/table.bin");
+    w.setRunSwitch("--srim-data-dir=", "/nonexistent/srim");
+    w.setRunSwitch("--options-file=", "opts.txt");
+    const QStringList asked = w.runSwitchOptions();
+    std::ofstream(fs::path(QFileInfo(w.holder()->path()).absolutePath().toStdString()) / "opts.txt") << "\n";
+    RunAndWait(w, "calculate");
+    bool all = asked.size() == 6;
+    for (const QString &o : asked) all = all && started.contains(o);
+    Check(all, "(i) the six run options on the run's command line: " + S(started.join(" ")));
+    for (const auto &l : AZURESetup::runSwitchLabels()) w.setRunSwitch(l.first, QString());
+    // the dialog: the six fields in expert view only
+    auto fields = [&]() {
+      int n = -1;
+      QTimer::singleShot(300, [&]() {
+        QWidget *d = QApplication::activeModalWidget();
+        n = 0;
+        if (d)
+          for (QWidget *c : d->findChildren<QWidget *>())
+            n += c->objectName().startsWith("runSwitch_");
+        if (QDialog *dd = qobject_cast<QDialog *>(d)) dd->reject();
+      });
+      QMetaObject::invokeMethod(&w, "editOptions");
+      return n;
+    };
+    w.setExpertMode(false);
+    const int standard = fields();
+    w.setExpertMode(true);
+    const int expert = fields();
+    w.setExpertMode(false);
+    Check(standard == 0 && expert == 6, "(i) Runtime Options: the six fields in expert view (" + std::to_string(expert) +
+                                             "), none in standard view (" + std::to_string(standard) + ")");
   }
 
   std::cout << (failures ? "FAILED: " : "ok: ") << failures << " failure(s)" << std::endl;

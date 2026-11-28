@@ -1,6 +1,8 @@
 // The main window: tabs, menus, the run's worker thread (docs/upgrade/qt_gui.md).  Files: AZURESetupFile.cpp.
 #include "AZURESetup.h"
 
+#include <map>
+
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
@@ -22,6 +24,7 @@
 #include <QMimeData>
 #include <QProgressBar>
 #include <QStackedWidget>
+#include <QSpinBox>
 #include <QStatusBar>
 #include <QToolBar>
 #include <QLineEdit>
@@ -131,14 +134,7 @@ AZURESetup::AZURESetup() {
     hooks.maxL = [this]() { return levelsTab->maxL(); };
     levelsTab->setMaxOrbitalMomentumSource([this]() { return keyMaxOrbitalMomentum(); });
     potentialPanel_ = new PotentialPanel(holder_, hooks);
-    // an expert option while the project has no potential record (on or switched off): qt_gui.md section 21
-    pairsTab->addExtraPanel(tr("Potential"), potentialPanel_, true, [this]() {
-      return !holder_->project().Records("potentials").empty() || !holder_->project().RecordsOff("potentials").empty();
-    });
-    connect(holder_, &ProjectHolder::opened, pairsTab, &PairsTab::refreshExtras);
-    connect(holder_, &ProjectHolder::sectionEdited, pairsTab, [this](const QString &section) {
-      if (section == "potentials") pairsTab->refreshExtras();
-    });
+    pairsTab->addExtraPanel(tr("Potential"), potentialPanel_, true);
     auto showPair = [this]() {
       const QModelIndexList rows = pairsTab->getPairsView()->selectionModel()->selectedRows();
       const QList<PairsData> pairs = pairsTab->getPairsModel()->getPairs();
@@ -170,6 +166,28 @@ AZURESetup::AZURESetup() {
                        tr("Isospin-labelled levels: a level of one ID over the nuclei of an isospin "
                           "multiplet, its isospin, the Coulomb shifts and mixing, the reference and factors.")));
 
+  // the Potential panel an expert option while the project has no potential record (on or switched off) and no one
+  // asked for one; the Pairs tab's "Add Potential..." shows it in standard view (qt_gui.md section 21)
+  pairsTab->setExtraPanelInUse(potentialPanel_, [this]() {
+    return potentialAsked_ || !holder_->project().Records("potentials").empty() ||
+           !holder_->project().RecordsOff("potentials").empty();
+  });
+  auto potentialShown = [this]() { pairsTab->refreshExtras(); };
+  connect(holder_, &ProjectHolder::opened, pairsTab, [this, potentialShown]() {
+    potentialAsked_ = false;
+    potentialShown();
+  });
+  connect(holder_, &ProjectHolder::sectionEdited, pairsTab, [potentialShown](const QString &section) {
+    if (section == "potentials") potentialShown();
+  });
+  connect(pairsTab, &PairsTab::potentialRequested, this, [this, potentialShown]() {
+    potentialAsked_ = true;
+    potentialShown();
+    pairsTab->showExtraPanel(potentialPanel_);
+    if (potentialPanel_->createButton() && potentialPanel_->createButton()->isEnabled()) potentialPanel_->createButton()->click();
+  });
+  potentialShown();
+
   segmentsTab = new SectionsTab(holder_, SegmentsParts());
   effectsTab = new SectionsTab(holder_, EffectsParts());
   potentialTab = new SectionsTab(holder_, PotentialParts());
@@ -180,6 +198,10 @@ AZURESetup::AZURESetup() {
   connect(runTab, &RunTab::runRequested, this, &AZURESetup::SaveAndRun);
   connect(fittingTab, &FittingTab::startFileChosen, this,
           [this](const QString &file) { runTab->presetOption("--parameter-file=", file); });
+  connect(fittingTab, &FittingTab::writeFittedRequested, this, [this]() {
+    QString why;
+    if (!writeFittedValues(true, why) && !why.isEmpty()) QMessageBox::warning(this, tr("Fitted values"), why);
+  });
   connect(fittingTab, &FittingTab::parametersRequested, this, [this]() {
     QString why;
     if (running_) why = tr("a run is in progress");
@@ -721,9 +743,66 @@ void AZURESetup::editDirs() {
   if (dialog.exec() == QDialog::Accepted) PythonTools::setInterpreter(python->text());
 }
 
+QList<QPair<QString, QString>> AZURESetup::runSwitchLabels() {
+  // the program's options of a run that no other control gives (qt_gui.md section 21), in the dialog's order
+  return {{"--coulomb-table=", tr("Coulomb table file")},     {"--srim-data-dir=", tr("SRIM data folder")},
+          {"--refine-quadrature=", tr("Quadrature refinement")}, {"--fold-depth-steps=", tr("Fold depth steps")},
+          {"--ec-table-nodes=", tr("EC table nodes per decade")}, {"--options-file=", tr("Options file")}};
+}
+
+void AZURESetup::setRunSwitch(const QString &option, const QString &value) {
+  if (value.isEmpty()) runSwitches_.remove(option);
+  else runSwitches_[option] = value;
+}
+
+QStringList AZURESetup::runSwitchOptions() const {
+  QStringList out;
+  for (const auto &l : runSwitchLabels())
+    if (runSwitches_.contains(l.first)) out << l.first + runSwitches_.value(l.first);
+  return out;
+}
+
 void AZURESetup::editOptions() {
   ConfigDialog dialog(holder_, tr("Runtime Options"), {}, {"Checks", "Directories", "File"}, this);
-  dialog.exec();
+  // the run's own options (not project keys, not kept after the window closes): expert view, or shown while one is set
+  QMap<QString, QWidget *> editors;
+  if (expertMode() || !runSwitches_.isEmpty()) {
+    std::map<std::string, azure2::front::RunSwitch> table;
+    for (const azure2::front::RunSwitch &s : azure2::front::RunSwitches()) table[s.option] = s;
+    for (const auto &l : runSwitchLabels()) {
+      const auto it = table.find(l.first.toStdString());
+      if (it == table.end()) continue;
+      const azure2::front::RunSwitch &s = it->second;
+      QWidget *editor = nullptr;
+      const QString value = runSwitches_.value(l.first);
+      if (s.whole) {
+        QSpinBox *spin = new QSpinBox;
+        spin->setRange((int)s.low - 1, s.high >= s.low ? (int)s.high : 100000);
+        // "ecTableNodesPerDecade (50)": the number only
+        QString unset = QString::fromStdString(s.unset);
+        const QRegularExpressionMatch m = QRegularExpression("\\(([^()]*)\\)$").match(unset);
+        if (m.hasMatch()) unset = m.captured(1);
+        spin->setSpecialValueText(tr("default (%1)").arg(unset));
+        spin->setValue(value.isEmpty() ? spin->minimum() : value.toInt());
+        editor = spin;
+      } else {
+        QLineEdit *edit = new QLineEdit(value);
+        edit->setPlaceholderText(tr("default"));
+        editor = edit;
+      }
+      editor->setObjectName("runSwitch_" + l.first.mid(2).chopped(1));
+      editor->setToolTip(QString::fromStdString(s.what) + tr(" (%1; this window's runs only)").arg(l.first + QString::fromStdString(s.value)));
+      dialog.addMachineRow(l.second + ":", editor);
+      editors.insert(l.first, editor);
+    }
+  }
+  if (dialog.exec() != QDialog::Accepted) return;
+  for (auto it = editors.constBegin(); it != editors.constEnd(); ++it) {
+    if (QSpinBox *spin = qobject_cast<QSpinBox *>(it.value()))
+      setRunSwitch(it.key(), spin->value() == spin->minimum() ? QString() : QString::number(spin->value()));
+    else if (QLineEdit *edit = qobject_cast<QLineEdit *>(it.value()))
+      setRunSwitch(it.key(), edit->text().trimmed());
+  }
 }
 
 void AZURESetup::validate() {

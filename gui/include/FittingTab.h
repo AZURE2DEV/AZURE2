@@ -67,6 +67,8 @@ class FittingTab : public QWidget {
   void startFileChosen(const QString &file);
   /// The table is asked for: the window saves the project and calls readParameters.
   void parametersRequested();
+  /// "Take the Fitted Values as the New Start": the window writes param.sav's values into the project.
+  void writeFittedRequested();
 
  public slots:
   void reload();
@@ -88,6 +90,7 @@ class FittingTab : public QWidget {
   QTabWidget *pages_ = nullptr;
   QPushButton *fittedButton_ = nullptr;
   QPushButton *takeButton_ = nullptr;
+  QPushButton *startButton_ = nullptr;
   bool running_ = false;
   void updateExpertRows();
   void updateFittedButtons();

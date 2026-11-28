@@ -91,6 +91,41 @@ void AZURESetup::convertProject() {
   if (!convertOldProject(from, to, report) && !report.isEmpty()) QMessageBox::warning(this, tr("Not converted"), report);
 }
 
+bool AZURESetup::writeFittedValues(bool ask, QString &why) {
+  if (running_) {
+    why = tr("a run is in progress");
+    return false;
+  }
+  const QString fitted = fittingTab->fittedFile();
+  if (!QFileInfo::exists(fitted)) {
+    why = tr("no fit has written %1 yet").arg(fitted);
+    return false;
+  }
+  if (ask && QMessageBox::question(this, tr("Fitted values"),
+                                   tr("Write the last fit's values into the levels and records?  The project is saved "
+                                      "first; the new values are kept when you save again.")) != QMessageBox::Yes)
+    return false;
+  // the session reads the file: what the window holds is saved first (as before a run)
+  if (QFileInfo(holder_->path()).fileName() == "untitled.azr" || !writeProjectFile(holder_->path(), why)) {
+    if (why.isEmpty()) why = tr("the project has no file yet");
+    return false;
+  }
+  std::string summary, reason;
+  if (!azure2::front::WriteFittedValues(holder_->project(), fitted.toStdString(), summary, reason)) {
+    why = QString::fromStdString(reason);
+    return false;
+  }
+  // every tab reads what changed: the levels, the records' norms and nuisances
+  QString ignored;
+  loadLevels(ignored);
+  for (const auto &section : azure2::front::RecordSections()) emit holder_->sectionEdited(QString::fromStdString(section.first));
+  emit holder_->sectionEdited("levels");
+  updateTitle();
+  statusBar()->showMessage(tr("The fitted values are in the project (%1); Save keeps them.").arg(QString::fromStdString(summary)),
+                           15000);
+  return true;
+}
+
 void AZURESetup::convertParameterFile() {
   if (!hasProject_ || running_) return;
   const QString dir = holder_->directory();
@@ -316,12 +351,12 @@ void AZURESetup::saveAs() {
 }
 
 bool AZURESetup::maybeSave() {
-  if (!hasProject_) return true;  // the start page's empty project holds nothing of the user's
-  if (!holder_->project().Modified() && !levelsDirty_) return true;
   // a new project nobody has touched yet holds nothing to save (it asked "Save the changes?" on closing it)
   if (!levelsDirty_ && QFileInfo(holder_->path()).fileName() == "untitled.azr" &&
       holder_->project().Text() == azure2::front::Project::Empty(holder_->path().toStdString()).Text())
     return true;
+  if (!hasProject_) return true;  // the start page's empty project holds nothing of the user's
+  if (!holder_->project().Modified() && !levelsDirty_) return true;
   const QMessageBox::StandardButton answer =
       QMessageBox::question(this, tr("Unsaved changes"), tr("Save the changes to %1?").arg(holder_->path()),
                             QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
@@ -358,7 +393,7 @@ bool AZURESetup::startRun(QString &why) {
     if (!dir.isEmpty()) QDir(holder_->directory()).mkpath(dir);
   }
   const QString command = runTab->command();
-  const QStringList options = runTab->options() + fittingTab->programOptions(command);
+  const QStringList options = runTab->options() + fittingTab->programOptions(command) + runSwitchOptions();
   running_ = true;
   updateActions();
   jobLabel_->setText(tr("%1: starting").arg(command));
