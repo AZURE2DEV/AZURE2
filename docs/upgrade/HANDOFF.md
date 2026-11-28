@@ -34,6 +34,11 @@ the message could name the cause).  (4) `ThmFormFactor` in `src/ThmFunc.cpp` loo
 model uses `Site::GetThmFormFactor`).  (5) The sign of internal against external capture stays a convention not
 checked against a potential model (`conventions.rst`, "Not established").
 
+**Checks.**  `ctest -LE slow -j4`: 428/429, the one failure `upgrade_predictions` (the new examples were not yet in
+`tests/upgrade/predictions.txt`; regenerated, 31 added lines, then passing); `tests/run_tests.sh`: 194/194;
+`gui_casual` (the examples open in the window); CLI and pyazr runs of every example.  Not run: `ctest -L slow`, the
+other gui tests, sanitizers.
+
 ## 2026-11-28 (potential GUI review, part 2) — `review/potgui`: the PI's "Yes to all"
 
 **Done.**  `--validate` (and pyazr's, the facade's, the panel's validation) warns of a level on a state of a
