@@ -623,3 +623,48 @@ because the engine also searches the whole file for them.
 - `thm_options_dialog_test.cpp`: Model page and ThmSettings parse/compose; engine accepts the GUI's block.
 - `thm_workspace_test.cpp`: experiments, channels, line shape, spectator window, distortion, exit angle,
   Diagnostics against the engine; untouched workspace saves byte for byte.
+
+## 16. Parity of the program's functions in the Qt window (2026-11-28, agent rev-parity)
+
+The list above checks the web page against the old Qt program.  This section checks the returned Qt program
+(qt_gui.md) against what the program can do, from the code: the commands and options (`src/RunRequest.cpp`,
+`src/Fitters.cpp`, `io::ConfigKeys`), the sections and record kinds (`tests/schema/schema_v3.json`), the output files
+(`reference/output_files.rst`) and pyazr's command line and functions.  C complete, E complete in expert view, P
+partial, T only listed or as text, A absent; "before" is 478a45cd, "after" the review (qt_gui.md section 21).
+
+| Group | Item | Where | Before | After |
+|---|---|---|---|---|
+| Commands | calculate, fit, extrapolate | Calculate tab, tool bar, Run menu | C | C |
+| | minos | Calculate tab | E | E (its intervals now shown) |
+| | rate | Calculate tab | P (no result shown) | C (Plot tab) |
+| | mcmc | MCMC tab | C | C |
+| | --validate | Validate (F7), Diagnostics | C | C |
+| | --convert | File > Convert an Old Project, Open | P (no --answers, --strict, --json-report; a repair dialog instead) | P |
+| | --convert-params | File > Convert an Old Parameter File... | A | C |
+| | --describe, --print-predictions, --schema | (Overview summarises) | A | A |
+| | --build-coulomb-table | Run > Build the Coulomb Table... | P (default path only) | P |
+| Options | --parameter-file, --covariance-band, --delta-chi2, rate pairs and temperatures, --threads | Calculate tab | C | C |
+| | --scale-covariance, --capture-amplitudes | Calculate tab | E | E |
+| | sampler options | MCMC tab | C | C |
+| | fitters, --max-calls, --refreeze-covariance | Fitting Settings | C / E / E | C / E / E |
+| | physics and numerics flags (--use-brune, --no-transform, ...) | Configure > Runtime Options (as `<config>` keys) | P (no one-run override) | P |
+| | --coulomb-table=FILE, --srim-data-dir, --options-file, --refine-quadrature, --fold-depth-steps, --ec-table-nodes, diagnostic switches | none (environment variables) | A | A |
+| `<config>` | the 11 positional entries and every key of `io::ConfigKeys` | Configure menu (drawn from the table), Fitting Settings (priorCovariance) | C | C |
+| Sections | `<levels>` | Pairs, Levels and Channels | C | C |
+| | `<thm>`, `<parameterSettings>`, `<mcmc>` | THM tab, Fitting Settings, MCMC tab (and text pages) | C | C |
+| | `<data>`, `<extrapolations>`, `<targets>`, `<potentials>`, `<channelRadii>`, `<gammaDecays>`, `<isospin>` | record panels drawn from the schema (17 kinds) | C | C |
+| | `<modelData>` | Segments > Model Data | E | E |
+| Outputs | chiSquared.out, fitStatus.out | Calculate tab, Overview | C | C |
+| | param.sav | Fitting Settings | P (by hand; cut column; a fixed parameter's step shown as an error) | C |
+| | AZUREOut_*.out / .extrap / .band | Plot tab | C | C |
+| | reactionrates.out | Plot tab | T | C |
+| | param.errors (MINOS) | Fitting Settings | T | C |
+| | samples.mcmc | MCMC tab | C | C |
+| | covariance.out, covarianceModel.out, parameters.out, normalizations.out, cross_section_grid.dat, ... | Calculate tab's file list | T | T |
+| pyazr | endf write, endf to-project, endf summary, import exfor, import ensdf | Tools menu (expert view) | P (fewer options; output in the log) | P |
+| | ui (samplers, band jobs) | Tools > Open the Web Page | C | C |
+| | Session.save_fit (a fit's values into a project) | none | A | A (decision: section 21) |
+| | uncertainty_bands, rate bands, priors and covariance builders, model averaging, resonance search | none | A | A |
+
+Counts over the 31 rows: before C 14, E 3, P 6, T 3, A 5; after C 19, E 3, P 4, T 1, A 4 (rate, --convert-params,
+param.sav, reactionrates.out and param.errors complete).

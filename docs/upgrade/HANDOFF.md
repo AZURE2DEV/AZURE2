@@ -2,6 +2,29 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (agent rev-parity) — `review/parity`: every function in the window, a newcomer's walk-through, misuse
+
+The PI: functionality parity in the Qt window, newcomer friendly, bug free, "do not have too much text".  Inventory
+of the program against the window: `qt_parity.md` section 16 (31 rows: C 14 -> 19, P 6 -> 4, T 3 -> 1, A 5 -> 4).
+Walk-through and misuse driven by a scripted copy of the screenshot harness (scratch `work/rev-parity/drive/`, scripts
+`work/rev-parity/scripts/w1..w6`, screenshots `work/rev-parity/shots/`); findings and changes: `qt_gui.md` section 21.
+
+- **Facade** (`api/front/src/FrontParity.cpp`): `RebasePaths`, `ReadReactionRates`, `ReadParameterErrors`,
+  `ConvertParameterFile`; `Parameter::description`; `ChannelAtLevel` no longer throws for a pair without a radius
+  (it ended the window); a calculation's progress is named by its command.  Test `api_front_parity`.
+- **Window**: Save As rebases the paths (a newcomer's first project failed with E_DATA_FILE); new project in the
+  documents folder; the Fitting tab fills itself and shows a fit's values and MINOS's intervals; the rate in the Plot
+  tab; band polygons split on a log axis; documentation per tab opens the user guide; the Potential panel an expert
+  option while unused; the pair dialog refuses a decimal comma and a missing radius; short texts.  Test `gui_parity`;
+  `gui_polish`'s first pair dialog types a radius.
+- **For the engine/pyazr agent** (not fixed here): `ReactionRate` reads a temperature file with `while (!eof)` +
+  `getline`, so the last temperature of a file without a final newline is dropped silently (`src/ReactionRate.cpp`);
+  `AZURE2 --help` says `--ec-table-nodes` acts "over the <config> key", but `io::ConfigKeys` has no such key;
+  `pyazr.snapshot.rebase_paths` rewrites only fields of type path, not the paths inside a structured value or grid
+  (a reference cross section, an energy grid file, a UDR file), so `save_fit` into another folder breaks them.
+- **For the PI**: writing a fit's values into the project from the window needs `save_fit`'s logic in C++ (shared by
+  pyazr and the facade); the window's minimum width is about 1000 px.
+
 ## 2026-11-27/28 (fold depth steps) — `feature/upgrade-fold`: the target's depth integral on its own panels, default 8
 
 **2026-11-28: the default is 8** (the PI: "Set to 8", after the tail measurements, `energy_grid.md` section 3.4 "Why 8
