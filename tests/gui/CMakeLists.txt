@@ -83,3 +83,13 @@ add_executable(gui_potential_test gui_potential_test.cpp)
 target_link_libraries(gui_potential_test PRIVATE AZURESetupLib)
 add_test(NAME gui_potential COMMAND gui_potential_test ${CMAKE_SOURCE_DIR} ${AZURE2_QT_SHOTS}/u9-potential)
 set_tests_properties(gui_potential PROPERTIES LABELS gui TIMEOUT 900 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")
+
+# The window's review of 2026-11-28 (docs/upgrade/qt_gui.md section 21): the documentation of each tab, a project
+# saved into another folder, a pair without a radius, the Fitting tab after a fit, the rate in the Plot tab, the
+# Potential panel in standard view, short texts.  Needs Qt 6's Test module (keys typed into the levels' add bar).
+if(Qt6Test_FOUND)
+  add_executable(gui_parity_test gui_parity_test.cpp)
+  target_link_libraries(gui_parity_test PRIVATE AZURESetupLib Qt6::Test)
+  add_test(NAME gui_parity COMMAND gui_parity_test ${CMAKE_SOURCE_DIR} ${AZURE2_QT_SHOTS}/parity)
+  set_tests_properties(gui_parity PROPERTIES LABELS gui TIMEOUT 900 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")
+endif()
