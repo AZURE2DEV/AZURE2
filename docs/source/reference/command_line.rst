@@ -925,7 +925,7 @@ run and machine (value, source):``: the threads in force (``--threads=N``,
    * - ``AZURE2_EC_TABLE_NODES``
      - ``--ec-table-nodes=N``
      - numbers
-     - nodes per decade of the external-capture tables, over ``ecTableNodesPerDecade``
+     - nodes per decade of the external-capture tables (default 50; no ``<config>`` key sets it)
    * - ``AZURE2_SWAP_COUPLING_ORDER``
      - ``--swap-coupling-order``
      - numbers

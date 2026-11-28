@@ -35,7 +35,7 @@ constexpr std::array<SwitchRow, kSwitchCount> kTable = {{
      "panels per Gaussian width of a target's depth integral with a spread (0..1000; 0: the node intervals)",
      kManual, "--fold-depth-steps=K", 0, 1000},
     {Switch::kEcTableNodes, "AZURE2_EC_TABLE_NODES", T::kInteger, "ecTableNodesPerDecade (50)", K::kNumbers,
-     "nodes per decade of the external-capture tables, over the <config> key", kManual, "--ec-table-nodes=N", 1, 0},
+     "nodes per decade of the external-capture tables (default 50; no <config> key sets it)", kManual, "--ec-table-nodes=N", 1, 0},
     {Switch::kSwapCouplingOrder, "AZURE2_SWAP_COUPLING_ORDER", T::kFlag, "off", K::kNumbers,
      "couples the two particle spins of a channel spin the other way round (a convention test)",
      kManual, "--swap-coupling-order", 1, 0},
