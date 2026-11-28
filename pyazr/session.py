@@ -548,6 +548,26 @@ class Session(
         return basis_of(self.options)
 
     @engine_call
+    def refresh_x_errors(self, x=None):
+        """x errors (a data set's ``energy_error``): refresh the effective variances at the free vector ``x``.
+
+        Each point of a data set with an energy uncertainty sigma_E is weighted by sqrt(dy^2 + V_x), V_x the
+        variance of the prediction over a Gaussian of width sigma_E (three-point rule; user guide "Energy
+        uncertainties of the data").  V_x is frozen: the session takes it at its values when first evaluated, and it
+        changes only here (and between the passes of ``fit_with_engine``), so ``objective()``, its gradient and its
+        rows are those of fixed errors.  A fit outside the engine (scipy, iminuit, rmfit) repeats: minimise,
+        ``refresh_x_errors(x_best)``, minimise again, until the chi-squared stops changing.
+
+        x : the free fit vector (default: the session's values).
+        Returns a dict: ``data_sets``, ``points``, ``coarse`` (points where sigma_E is comparable to the structure of
+        the model, warning W_ENERGY_ERROR_COARSE), ``largest_ratio``, ``first_coarse``, ``largest_contribution``
+        (largest sqrt(V_x)/dy).  All zero without x errors.  The per-point values are
+        ``evaluate(x).data[i].extra["energy_error"]``, ``["x_error"]`` and ``["effective_error"]``.
+        """
+        v = np.zeros(0) if x is None else np.asarray(x, float).ravel()
+        return dict(self._engine.refresh_x_errors(v))
+
+    @engine_call
     def refreeze_covariance(self):
         """Data covariances with ``relvector`` terms: forget the model frozen for them.
 

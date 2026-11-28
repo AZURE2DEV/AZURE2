@@ -80,7 +80,9 @@ double LogProbability(AZUREAPI &api, const vector_r &free);
 py::tuple SamplerLogProbability(AZUREAPI &api, const vector_r &x0, const vector_r &x);
 // pybind_fit.cpp: the engine's fitters on the session (fit_with_engine), StopRequest, fitters()
 py::dict FitWithEngineDict(AZUREAPI &api, const std::string &method, bool minos, const std::vector<double> &x0,
-                           unsigned int maxCalls, const py::object &progress, const py::object &stop);
+                           unsigned int maxCalls, const py::object &progress, const py::object &stop,
+                           int xErrorPasses);
+py::dict RefreshXErrorsDict(AZUREAPI &api, const vector_r &x);
 void BindFit(py::module_ &m);
 py::dict SampleWithEngineDict(AZUREAPI &api, const py::kwargs &options);  // pybind_sampler.cpp: the engine's sampler
 std::string ReadProjectText(const std::string &path);  // pybind_project.cpp: the bytes of a project file
@@ -482,8 +484,13 @@ class Session {
   }
   std::vector<std::string> objective_term_names() const { return api_->ObjectiveTermNames(); }
   py::dict fit_with_engine(const std::string &method, bool minos, const std::vector<double> &x0, unsigned int maxCalls,
-                           const py::object &progress, const py::object &stop) {
-    return FitWithEngineDict(*api_, method, minos, x0, maxCalls, progress, stop);
+                           const py::object &progress, const py::object &stop, int xErrorPasses) {
+    return FitWithEngineDict(*api_, method, minos, x0, maxCalls, progress, stop, xErrorPasses);
+  }
+  py::dict refresh_x_errors(const py::array_t<double, py::array::forcecast> &x) {
+    vector_r v = to_vector(x);
+    if (!v.empty()) expect_free(v, "refresh_x_errors");
+    return RefreshXErrorsDict(*api_, v);
   }
   py::dict sample_with_engine(const py::kwargs &options) { return SampleWithEngineDict(*api_, options); }
   double log_prob_rwa(const py::array_t<double, py::array::forcecast> &p) {
@@ -902,6 +909,9 @@ PYBIND11_MODULE(_azure2, m) {
            "RWA parameters (empty without one); their squared sum is the prior's chi2 term.")
       .def("prior_covariance_names", &Session::prior_covariance_names,
            "The prior covariance's parameter names, in its row order (fixed ones marginalized); empty without one.")
+      .def("refresh_x_errors", &Session::refresh_x_errors, PrecisionGuard(), py::arg("x"),
+           "x errors: the effective variances refreshed at the free vector x (empty: the session's values) and frozen "
+           "there; a dict of what the refresh found.")
       .def("refreeze_covariance", &Session::refreeze_covariance,
            "Data covariances: forget the model frozen for the relvector terms; the next chi2 evaluation "
            "freezes it at its parameters.  Returns the number of covariance groups with relvector terms.")
@@ -922,7 +932,7 @@ PYBIND11_MODULE(_azure2, m) {
            "The objective as least-squares rows (sum r^2 = the objective) and, with jacobian, their Jacobian; the "
            "free columns listed in skip are not finite-differenced (left zero).")
       .def("fit_with_engine", &Session::fit_with_engine, PrecisionGuard(), py::arg("method"), py::arg("minos"),
-           py::arg("x0"), py::arg("max_calls"), py::arg("progress"), py::arg("stop"),
+           py::arg("x0"), py::arg("max_calls"), py::arg("progress"), py::arg("stop"), py::arg("x_error_passes") = 3,
            "The program's fit on the session (pyazr/session_fit.py): a row of fitters(), without the GIL.")
       .def("sample_with_engine", &Session::sample_with_engine, PrecisionGuard(),
            "The program's ensemble sampler on the session (pybind_sampler.cpp: its keywords), without the GIL.")

@@ -8,7 +8,9 @@ namespace experiment {
 const std::vector<std::pair<std::string, std::string>> &AxisRoles() {
   static const std::vector<std::pair<std::string, std::string>> roles = {
       {"E_lab", "energy"}, {"E_cm", "energy"}, {"E_decay", "energy"},
-      {"theta_lab", "angle"}, {"theta_cm", "angle"}};
+      {"theta_lab", "angle"}, {"theta_cm", "angle"},
+      // sigma_E of each row for the data set's energy_error (x errors, XErrors.h): read only with `energy_error column`
+      {"energy_error", "energy"}};
   return roles;
 }
 

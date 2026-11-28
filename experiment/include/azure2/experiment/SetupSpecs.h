@@ -58,6 +58,19 @@ struct ValueScale {
 };
 
 /*!
+ * The x error of a data set's rows (the field energy_error; XErrors.h): an uncertainty sigma_E of each point's energy
+ * in the frame of the energy column, from a column of the data file, a constant or a fraction of the energy.  None
+ * (the default, and every project without the field) leaves the objective as it was, bit for bit.
+ */
+struct XErrorSpec {
+  enum class Source { None, Column, Constant, Percent };
+  Source source = Source::None;
+  /// Column: MeV per unit of the column; Constant: sigma_E in MeV; Percent: sigma_E / E (a fraction, not per cent).
+  double value = 0.0;
+  int extraColumn = -1;  ///< Column: its place among the columns after the fourth (0 = the fifth column)
+};
+
+/*!
  * How a row of a data file becomes a point (format 3: the units of the column roles, the unit of the values, the
  * frame of the energy column; experiment/DataRows.h, RowToEngine, applied where the points are made).  The identity
  * leaves every number's bits as read, and every old line has it.
@@ -69,6 +82,7 @@ struct ColumnConversion {
   bool relativistic = false;                ///< the run's kinematics (energyCM)
   double angle = 1.0;      ///< deg per unit of the angle column (1 for an order column)
   double value = 1.0;      ///< engine units of the quantity per unit of the value and error columns
+  XErrorSpec xError;       ///< the rows' energy uncertainty (DataRow::energyError); not part of Identity()
   bool Identity() const { return energy == 1.0 && !energyCM && angle == 1.0 && value == 1.0; }
 };
 

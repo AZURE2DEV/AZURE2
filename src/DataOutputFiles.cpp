@@ -43,6 +43,20 @@ struct SigmaAndS {
   double Sigma(double v, const Unit &point) const { return modelIsS ? v / scale / Conversion(point) : v; }
   double S(double v, const Unit &point) const { return modelIsS ? v / scale : v * Conversion(point); }
 };
+
+/// The three columns a data set with x errors adds after the nine of a row (EffectiveVariance.h): sigma_E in the
+/// file's frame (MeV; c.m., or lab for the lab file), the x contribution sqrt(W) and the effective error sqrt(dy^2 + W)
+/// in the error column's units (the data's frame and normalisation as the error column beside them).
+void WriteXErrorColumns(std::ostream &out, const Segment &segment, const SegmentState &state, const Unit &point, int row,
+                        double dataNorm, const SigmaAndS &columns, bool lab) {
+  const double toFile = lab ? (segment.XErrorInCM() ? point.GetLabEnergy() / point.GetCMEnergy() : 1.0)
+                            : (segment.XErrorInCM() ? 1.0 : point.GetCMEnergy() / point.GetLabEnergy());
+  const double frame = lab ? 1.0 : Segment::Jacobian(state, 0, row);
+  const double w = state.xVariance.empty() ? 0.0 : state.xVariance[(std::size_t)row];
+  out << std::setw(18) << std::scientific << segment.XError(row) * toFile << std::setw(18) << std::scientific
+      << columns.Sigma(std::sqrt(w) * frame * dataNorm, point) << std::setw(18) << std::scientific
+      << columns.Sigma(segment.FitError(state, row) * frame * dataNorm, point);
+}
 }  // namespace
 
 static void WriteNaturalDecomposition(WorkingCopy &data, const Config &configure, const azure2::Results &results, bool isExtrap,
@@ -233,8 +247,9 @@ void WorkingCopy::WriteSegmentFiles(const Config &configure, const azure2::Resul
             out << std::setw(18) << std::scientific << columns.Sigma(segment->CMValue(State(*segment), row) * dataNorm, *point)
                 << std::setw(18) << std::scientific << columns.Sigma(segment->CMError(State(*segment), row) * dataNorm, *point)
                 << std::setw(18) << std::scientific << columns.S(segment->CMValue(State(*segment), row) * dataNorm, *point)
-                << std::setw(18) << std::scientific << columns.S(segment->CMError(State(*segment), row) * dataNorm, *point)
-                << std::endl;
+                << std::setw(18) << std::scientific << columns.S(segment->CMError(State(*segment), row) * dataNorm, *point);
+            if (segment->HasXError()) WriteXErrorColumns(out, *segment, State(*segment), *point, row, dataNorm, columns, false);
+            out << std::endl;
           } else
             out << std::endl;
           if (bandOut) {
@@ -275,8 +290,9 @@ void WorkingCopy::WriteSegmentFiles(const Config &configure, const azure2::Resul
             out << std::setw(18) << std::scientific << columns.Sigma(segment->LabValue(row) * dataNorm, *point)
                 << std::setw(18) << std::scientific << columns.Sigma(segment->LabError(row) * dataNorm, *point)
                 << std::setw(18) << std::scientific << columns.S(segment->LabValue(row) * dataNorm, *point)
-                << std::setw(18) << std::scientific << columns.S(segment->LabError(row) * dataNorm, *point)
-                << std::endl;
+                << std::setw(18) << std::scientific << columns.S(segment->LabError(row) * dataNorm, *point);
+            if (segment->HasXError()) WriteXErrorColumns(out, *segment, State(*segment), *point, row, dataNorm, columns, true);
+            out << std::endl;
           } else
             out << std::endl;
           if (bandOut) {

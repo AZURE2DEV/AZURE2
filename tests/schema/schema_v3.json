@@ -255,6 +255,53 @@
      ],
      "doc": "a term of the energy shift; terms add"
     },
+    "energy_error": {
+     "title": "x error",
+     "type": "structured",
+     "grammar": "column | constant <number> <energy unit> | percent <number > 0>",
+     "required": false,
+     "rare": true,
+     "alternatives": [
+      {
+       "keyword": "column",
+       "parts": [],
+       "doc": "sigma_E from the data file's energy_error[<unit>] column (the energy column's frame)"
+      },
+      {
+       "keyword": "constant",
+       "parts": [
+        {
+         "name": "sigma",
+         "keyword": false,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": false,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "positive": true,
+         "doc": "sigma_E in the energy column's frame"
+        }
+       ],
+       "doc": "one sigma_E for every point"
+      },
+      {
+       "keyword": "percent",
+       "parts": [
+        {
+         "name": "value",
+         "keyword": false,
+         "type": "number",
+         "grammar": "<number > 0>",
+         "optional": false,
+         "positive": true,
+         "doc": "sigma_E / E in per cent"
+        }
+       ],
+       "doc": "sigma_E = value/100 x E"
+      }
+     ],
+     "doc": "point-to-point energy uncertainty sigma_E, added to the y error as the variance of the model over it (effective variance; a common offset is a shift, beam spread and target thickness are the beam's and target's effects); left out: none"
+    },
     "covariance": {
      "title": "Covariance file",
      "type": "path",
@@ -1027,6 +1074,7 @@
     "norm": "an extrapolation has no normalization (F20)",
     "shift": "an extrapolation has no energy shift (F20)",
     "covariance": "an extrapolation has no data (F20)",
+    "energy_error": "an extrapolation has no data, hence no x errors (F20)",
     "energy_window": "the grid is the extrapolation's energy range (F20)",
     "angle_window": "the grid is the extrapolation's angle range (F20)"
    },
@@ -4314,6 +4362,9 @@
   "theta_cm": {
    "unit": "angle"
   },
+  "energy_error": {
+   "unit": "energy"
+  },
   "order": {
    "unit": null
   },
@@ -4679,6 +4730,14 @@
   "E_LAB_JACOBIAN_AT_LIMIT": {
    "severity": "error",
    "meaning": "a laboratory-frame differential datum at the kinematic maximum lab angle, where dOmega_lab/dOmega_cm is 0 and the lab-frame model diverges (set-up)"
+  },
+  "E_ENERGY_ERROR": {
+   "severity": "error",
+   "meaning": "the energy_error (x error) of a data set: 'column' without an energy_error[<unit>] column, a THM, beta-delayed or covariance data set, or a row whose energy uncertainty is negative or not a number"
+  },
+  "W_ENERGY_ERROR_COARSE": {
+   "severity": "warning",
+   "meaning": "a data set's energy error comparable to the structure of the model, max |f(E +- sqrt3 sigma) - f(E)| > 0.3 f(E): the three-point effective variance is approximate there (run)"
   },
   "E_POTENTIAL_TWICE": {
    "severity": "error",

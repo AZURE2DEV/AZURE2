@@ -37,13 +37,15 @@ py::array_t<double> ArrayOf(const std::vector<double> &v) {
 }  // namespace
 
 py::dict FitWithEngineDict(AZUREAPI &api, const std::string &method, bool minos, const std::vector<double> &x0,
-                           unsigned int maxCalls, const py::object &progress, const py::object &stopObject) {
+                           unsigned int maxCalls, const py::object &progress, const py::object &stopObject,
+                           int xErrorPasses) {
   StopRequest *stop = stopObject.is_none() ? nullptr : stopObject.cast<StopRequest *>();
   AZUREAPI::EngineFitRequest request;
   request.method = method;
   request.minos = minos;
   request.x0 = x0;
   request.maxCalls = maxCalls;
+  request.xErrorPasses = xErrorPasses;
   StopRequest own;
   StopRequest *request_stop = stop ? stop : &own;
   request.stop = &request_stop->flag;
@@ -128,7 +130,26 @@ py::dict FitWithEngineDict(AZUREAPI &api, const std::string &method, bool minos,
   d["minos_validity"] = mv;
   d["outcome"] = FitOutcome(r);
   d["notices"] = r.notices;
+  d["x_error_passes"] = r.xErrorPasses;
+  d["x_error_last_change"] = r.xErrorLastChange;
   d["log"] = fit.log;
+  return d;
+}
+
+// Session.refresh_x_errors: the x errors' effective variances refreshed at the free vector x (EffectiveVariance.h).
+py::dict RefreshXErrorsDict(AZUREAPI &api, const vector_r &x) {
+  XVarianceRefresh r;
+  {
+    EngineCallScope engine;
+    r = api.RefreshXVariances(x);
+  }
+  py::dict d;
+  d["data_sets"] = r.dataSets;
+  d["points"] = r.points;
+  d["coarse"] = r.coarse;
+  d["largest_ratio"] = r.largestRatio;
+  d["first_coarse"] = r.firstCoarse;
+  d["largest_contribution"] = r.largestContribution;
   return d;
 }
 

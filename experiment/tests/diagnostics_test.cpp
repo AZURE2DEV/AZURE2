@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "azure2/experiment/XErrors.h"
 #include "azure2/experiment/GammaDecay.h"
 #include "azure2/experiment/LayerChecks.h"
 #include "azure2/experiment/ModelDatum.h"
@@ -497,6 +498,13 @@ int main() {
     check("E_STOPPING_RANGE: the energy, the projectile and the library's reason", okR);
     if (okR) tested.insert(r.code);
   }
+  {
+    const Diagnostic w = EnergyErrorCoarse("data set #7 at E_lab = 0.12 MeV", 3, 0.532);
+    const bool okW = w.code == "W_ENERGY_ERROR_COARSE" && w.severity == Severity::Warning && w.found == "0.532" &&
+                     w.message.find("data set #7") != std::string::npos;
+    check("W_ENERGY_ERROR_COARSE: a warning with where, how many and the ratio (the engine's refresh makes it)", okW);
+    if (okW) tested.insert(w.code);
+  }
   // the build checks need <levels> pairs and data files: their cases are in build_test.cpp (Schema::Build; the
   // <isospin> codes in isospin_test.cpp);
   // E_UNKNOWN_PAIR and E_AMBIGUOUS_PAIR have a case in both (a datum's pair above, a data set's reaction there)
@@ -512,7 +520,8 @@ int main() {
                                             "E_UNKNOWN_SECTION", "E_UNREAD_LINE",
                                             "E_CONFIG_OPTIONS_CONTRADICT", "E_SO_TWO_SPINS", "E_SO_ZERO_SPIN",
                                             "E_SO_RELATIVISTIC", "E_SO_THM", "E_SO_NEEDS_J", "E_SO_NO_TERM",
-                                            "E_STOPPING_PROJECTILE", "E_STOPPING_ACTIVE", "E_STOPPING_SCALE_CONFLICT"};
+                                            "E_STOPPING_PROJECTILE", "E_STOPPING_ACTIVE", "E_STOPPING_SCALE_CONFLICT",
+                                            "E_ENERGY_ERROR"};
   for (const DiagnosticCode &c : DiagnosticCodes())
     if (!buildCodes.count(c.code)) check(std::string(c.code) + " has a case here", tested.count(c.code) == 1);
 

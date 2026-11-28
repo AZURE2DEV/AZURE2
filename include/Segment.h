@@ -12,6 +12,7 @@
 #include "azure2/experiment/Measurement.h"
 #include "azure2/experiment/SetupSpecs.h"
 #include "azure2/physics/SpinObservable.h"
+#include "azure2/inference/EffectiveVariance.h"
 
 namespace azure2 {
 namespace experiment {
@@ -155,6 +156,23 @@ class Segment {
   /// 0, i): computed for display (the written c.m. data columns, the API's c.m. data), never stored.
   double CMValue(const SegmentState &state, int i) const { return LabValue(i) * Jacobian(state, 0, i); }
   double CMError(const SegmentState &state, int i) const { return LabError(i) * Jacobian(state, 0, i); }
+  // ---- x errors (EffectiveVariance.h): an energy uncertainty sigma_E of each row (the field energy_error)
+  bool HasXError() const { return columns_.xError.source != azure2::experiment::XErrorSpec::Source::None; }
+  /// sigma_E of row i (MeV, in the frame of the energy column: XErrorInCM)
+  double XError(int i) const { return measurement_->rows->energyError[i]; }
+  bool XErrorInCM() const { return columns_.energyCM; }
+  /// The lab-energy offset (MeV) of the outer node `side` (-1, +1) of row i: E_lab(E + side sqrt3 sigma_E) - E_lab,
+  /// the node taken in the energy column's frame.
+  double XErrorProbe(int side, int i) const { return side < 0 ? xProbeLow_[i] : xProbeHigh_[i]; }
+  /// The probes of every row from its sigma_E (Fill; src/EffectiveVariance.cpp).
+  void SetXErrorProbes(const azure2::experiment::MeasurementRows &rows);
+  /// The error the objective divides row i's residual by: dy as read, or with x errors sqrt(dy^2 + W_i), W_i the
+  /// effective variance frozen in `state` (SegmentState::xVariance; the datum's units).
+  double FitError(const SegmentState &state, int i) const {
+    // a row with dy = 0 stays out of the chi^2 (chi_squared.rst), x errors or not
+    return (state.xVariance.empty() || LabError(i) == 0.0) ? LabError(i)
+                                                           : azure2::inference::EffectiveError(LabError(i), state.xVariance[i]);
+  }
   /// What ConvertRowToCM does with a lab angle beyond the kinematic maximum: stop (at load: the value is not
   /// converted), or convert the value at the load-time angle (an energy shift moved the point there mid-fit).
   enum class BeyondRange { Stop, Convert };
@@ -636,6 +654,7 @@ class Segment {
   std::shared_ptr<const azure2::experiment::Measurement> measurement_;  ///< GetMeasurement (shared by every copy)
   std::string datafile_;
   azure2::experiment::ColumnConversion columns_;  ///< the rows of datafile_ into the engine's units and frame (format 3)
+  std::vector<double> xProbeLow_, xProbeHigh_;  ///< XErrorProbe, set by Fill
   OperationType segmentOperationType_;
 };
 

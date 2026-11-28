@@ -477,6 +477,29 @@ int main() {
     std::ofstream("build_test_cov.txt") << "file build_test_data.dat 1\ndiagonal 0.01\n";
     check("a readable covariance file covering the data file builds", BuildText(Data(cov), false, true).diagnostics.empty());
   }
+  // x errors (energy_error, XErrors.h): the spec of each source, and the refusals E_ENERGY_ERROR
+  {
+    std::ofstream("build_test_xerr.dat") << "0.3 0 1.0 0.1 2.0\n0.5 0 1.0 0.1 3.0\n";
+    const std::string col = Set(Set(kDataset, "file", "    file build_test_xerr.dat"), "columns",
+                                "    columns        E_lab[MeV] _ value error energy_error[keV]");
+    const BuiltProject b = BuildText(Data(col + "    energy_error   column\n"), false, true);
+    const XErrorSpec &x = b.data.datasets.items.empty() ? XErrorSpec() : b.data.datasets.items[0].spec.columns.xError;
+    check("energy_error column: the fifth column, keV", b.Ok() && x.source == XErrorSpec::Source::Column && x.extraColumn == 0 &&
+                                                          std::fabs(x.value - 1e-3) < 1e-18);
+    const BuiltProject c = BuildText(Data(kDataset + "    energy_error   constant 2 keV\n"));
+    const XErrorSpec &y = c.data.datasets.items.empty() ? XErrorSpec() : c.data.datasets.items[0].spec.columns.xError;
+    check("energy_error constant 2 keV: 0.002 MeV", c.Ok() && y.source == XErrorSpec::Source::Constant && std::fabs(y.value - 0.002) < 1e-18);
+    const BuiltProject p = BuildText(Data(kDataset + "    energy_error   percent 0.5\n"));
+    const XErrorSpec &z = p.data.datasets.items.empty() ? XErrorSpec() : p.data.datasets.items[0].spec.columns.xError;
+    check("energy_error percent 0.5: the fraction 0.005", p.Ok() && z.source == XErrorSpec::Source::Percent && std::fabs(z.value - 0.005) < 1e-18);
+    check("no energy_error: none", BuildText(Data(kDataset)).data.datasets.items[0].spec.columns.xError.source == XErrorSpec::Source::None);
+    ExpectOne("E_ENERGY_ERROR", BuildText(Data(kDataset + "    energy_error   column\n")));  // no energy_error column
+    std::ofstream("build_test_cov.txt") << "file build_test_data.dat 1\ndiagonal 0.01\n";
+    ExpectOne("E_ENERGY_ERROR", BuildText(Data(Set(kDataset, "norm", "    norm 1 fixed") + "    covariance build_test_cov.txt\n"
+                                               "    energy_error   constant 2 keV\n"), false, true));
+    std::ofstream("build_test_xerr.dat") << "0.3 0 1.0 0.1 2.0\n0.5 0 1.0 0.1 -3.0\n";  // a negative sigma
+    ExpectOne("E_ENERGY_ERROR", BuildText(Data(col + "    energy_error   column\n"), false, true));
+  }
   // the final state of external capture (FinalStates.h, the set-up's rule): g+16O (pair 4) with external capture
   {
     LevelTables t = Pairs();

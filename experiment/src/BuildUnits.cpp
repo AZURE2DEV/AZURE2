@@ -94,12 +94,15 @@ bool DataColumns(Context &c, const ValidatedRecord &r, const Columns &cols, cons
   for (std::size_t i = 1; ok && i < cols.roles.size(); i++) {
     const ColumnRole &role = cols.roles[i];
     const std::string expected = i == 1 ? secondRole : i == 2 ? "value" : i == 3 ? "error" : i == 4 ? "window_lo" : i == 5 ? "window_hi" : "_";
-    if (role.role != expected && !(i >= 4 && role.role == "_") && !(i == 1 && role.role == "_" && expected == "_")) ok = false;
+    // the energy_error column (x errors) may stand in any place after the fourth (XErrors.h)
+    if (role.role != expected && !(i >= 4 && (role.role == "_" || role.role == "energy_error")) &&
+        !(i == 1 && role.role == "_" && expected == "_"))
+      ok = false;
   }
   if (!ok) {
     c.Error(codes::kNotBuilt, r, "columns",
             std::string("this engine reads the columns ") + (beta ? "E_decay" : "E_lab|E_cm") + " " + secondRole +
-                " value error[ window_lo window_hi], in this order ('from_file' and other orders: the format-3 reading "
+                " value error[ window_lo window_hi][ energy_error], in this order ('from_file' and other orders: the format-3 reading "
                 "of data files, step 3d)");
     return false;
   }

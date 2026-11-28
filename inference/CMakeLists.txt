@@ -51,10 +51,13 @@ endif()
 #   linear_profile           the line s m + a_0 + a_1 E + a_2 E^2 by hand (0-3 terms), chi2 against a scan, a singular
 #                            normal matrix, s <= 0, the profiled norm against a scan and by hand,
 #                            ThmProfileDerivative against central differences
+#   effective_variance       the three-point effective variance of an x error by hand: linear, a parabola, a
+#                            constant, the structure ratio, the effective error
 # (Sources named in full: repo_consistency checks that every tests/*_test.cpp is named here.)
 foreach(_src parameter_kinds_test.cpp level_parameter_layout_test.cpp parameter_index_map_test.cpp
              posterior_support_test.cpp gaussian_prior_test.cpp prior_covariance_test.cpp term_list_test.cpp
-             diagonal_priors_test.cpp abundance_priors_test.cpp park_wall_test.cpp linear_profile_test.cpp)
+             diagonal_priors_test.cpp abundance_priors_test.cpp park_wall_test.cpp linear_profile_test.cpp
+             effective_variance_test.cpp)
   string(REPLACE "_test.cpp" "" _t ${_src})
   add_executable(inference_${_t}_test tests/${_src})
   target_link_libraries(inference_${_t}_test PRIVATE azure2_inference)

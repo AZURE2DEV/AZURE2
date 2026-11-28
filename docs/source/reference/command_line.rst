@@ -549,6 +549,13 @@ Available Options
        2026-10-31 the limit was a fixed 50,000 and reaching it was silent.
        ``N`` is a whole number from 0 to 10\ :sup:`9`; anything else, or the
        flag without ``=N``, stops the run (exit 2).
+   * - ``--x-error-passes=N``
+     - With energy errors (the field ``energy_error`` of a data set,
+       :doc:`../user_guide/x_errors`): the most fit passes, each minimising
+       with the effective variances frozen at its start and refreshing them at
+       its end point, until the refreshed chi-squared changes by less than 0.1
+       (default 3).  ``N`` is a whole number from 1 to 100; anything else stops
+       the run (exit 2).  Ignored without energy errors.
    * - ``--refreeze-covariance[=N]``
      - For data covariances with ``relvector`` terms, whose model is frozen at
        the first evaluation of a run (the fit's starting point): rerun MIGRAD

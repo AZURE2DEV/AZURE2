@@ -435,6 +435,7 @@ int Segment::Fill(const CompoundSystem *compound, WorkingCopy *theData, const Co
     return -1;
   }
   this->SetMeasurementRows(*theData, rows, provenance, false);
+  if (this->HasXError()) this->SetXErrorProbes(*rows);
   const PPair *entrancePair = compound->GetPair(compound->GetPairNumFromKey(this->GetEntranceKey()));
   const PPair *exitPair = compound->GetPairFromKey(this->GetExitKey());  // nullptr for total capture (-1)
   for (int i = 0; i < this->NumPoints(); i++) {

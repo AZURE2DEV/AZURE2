@@ -65,10 +65,14 @@ Unit::SubGridSpec MakeSubGridSpec(const AdaptiveIntegrationGrid::GridConfig &gc,
 /// energy the support was laid out at, the integration floor, and for a data set whose shift is active its c.m. shift
 /// at the start values and its reach.
 void SetShiftLayout(Unit::SubGridSpec &spec, const std::vector<Segment> &segments, const Segment &segment,
-                    const SegmentState &state, const Unit &point, double floor) {
+                    const SegmentState &state, const Unit &point, double floor, int row) {
   spec.centreEnergy = point.GetCMEnergy();
   spec.floorEnergy = floor;
-  spec.shifted = azure2::HasEnergyShift(segment);
+  // x errors: a refresh moves the point to its outer nodes (EffectiveVariance.h); its support is planned to reach them
+  if (segment.HasXError())
+    spec.probeReach = std::max(std::fabs(segment.XErrorProbe(-1, row)), std::fabs(segment.XErrorProbe(1, row))) *
+                      spec.stoppingConversion;
+  spec.shifted = azure2::HasEnergyShift(segment) || spec.probeReach > 0.0;
   if (!spec.shifted) return;
   spec.startShift = azure2::PointShift(segment, state, point.GetOriginalEnergy(), spec.stoppingConversion);
   spec.shiftReach = azure2::ShiftReach(segments, segment, state, point.GetOriginalEnergy(), spec.stoppingConversion,
@@ -612,7 +616,8 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
       spec.supportThickness = targetThickness;
       spec.thm = support.thm;
       spec.timeOfFlight = support.udr != nullptr;
-      SetShiftLayout(spec, Draft().GetSegments(), segment, State(segment), *point, minSubEnergy);
+      SetShiftLayout(spec, Draft().GetSegments(), segment, State(segment), *point, minSubEnergy,
+                     (int)(point - term.GetPoints(*this).begin()));
       // Every folded point is a support of the shared mesh; a pair without an E_x frame has no place on it.
       if (!OnSharedMesh(segment, entrance, exit)) {
         configure.outStream << "ERROR: " << what << ": its points are folded (a target, beam or detector effect), but its"

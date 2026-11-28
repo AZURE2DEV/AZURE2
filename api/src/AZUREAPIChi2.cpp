@@ -56,6 +56,7 @@ static std::vector<const Segment *> AllSegments(WorkingCopy *ld) {
 }
 
 void AZUREAPI::FillFromFullRWA(const vector_r &full) {
+  EnsureXVariances();
   const CompoundSystem *lc = compound();
   WorkingCopy *ld = data();
   lc->FillCompoundFromParams(full, state());
@@ -149,6 +150,23 @@ vector_r AZUREAPI::CalculateResidualsRWA(const vector_r &params) {
   // Data covariance: whitened data rows, w = W r per group, so that sum w^2 is the chi-squared.
   if (data()->Data().HasCovariance()) data()->WhitenResidualRows(res, nullptr, 0);
   return res;
+}
+
+XVarianceRefresh AZUREAPI::RefreshXVariances(const vector_r &x) {
+  if (!HasXErrors(data()->Data())) return XVarianceRefresh();
+  const vector_r full = x.empty() ? all_rwa_ : MapPackedToFull(x, all_rwa_, fixed_);
+  const XVarianceRefresh r = ::RefreshXVariances(*data(), compound(), state(), inputs(), configure(), full);
+  ReportXVarianceRefresh(r, configure());
+  return r;
+}
+
+void AZUREAPI::EnsureXVariances() {
+  if (!HasXErrors(data()->Data())) return;
+  for (const Segment &s : data()->Data().GetSegments())
+    if (s.HasXError() && data()->State(s).xVarianceAt.empty()) {
+      RefreshXVariances({});
+      return;
+    }
 }
 
 int AZUREAPI::RefreezeCovariance() {

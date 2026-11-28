@@ -160,6 +160,8 @@ constexpr const char *kStoppingRange = "E_STOPPING_RANGE";
 constexpr const char *kReferenceTable = "E_REFERENCE_TABLE";
 // A laboratory-frame differential datum at the kinematic maximum lab angle, refused by the engine's set-up (Frames.h)
 constexpr const char *kLabJacobianAtLimit = "E_LAB_JACOBIAN_AT_LIMIT";
+constexpr const char *kEnergyError = "E_ENERGY_ERROR";
+constexpr const char *kEnergyErrorCoarse = "W_ENERGY_ERROR_COARSE";
 // Hybrid potentials (`potential` records: BuildPotentials; the old block in a format-3 file: ReadFormat3Project)
 constexpr const char *kPotentialTwice = "E_POTENTIAL_TWICE";
 constexpr const char *kPotentialPairKind = "E_POTENTIAL_PAIR_KIND";

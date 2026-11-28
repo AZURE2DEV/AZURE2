@@ -42,6 +42,14 @@ struct SegmentState {
   Equation shiftFn;
   std::vector<double> shiftFnValues, lastShiftFnValues;
   double thickness = 0.0;             ///< sample thickness of a transmission or yield segment (atoms/barn)
+  /// x errors (EffectiveVariance.h): W_i of each row, the variance of the prediction over the row's sigma_E in the
+  /// datum's units (squared), frozen between refreshes (RefreshXVariances); empty without x errors (dy as read).
+  std::vector<double> xVariance;
+  /// The outer node a refresh's copy evaluates (-1, +1; 0 the points' own energies): added to the energy shift of
+  /// every point (Segment::UpdatePointEnergyWithShift, Segment::XErrorProbe).
+  int energyProbe = 0;
+  /// The full parameter vector xVariance was taken at (fit basis, Minuit order).
+  std::vector<double> xVarianceAt;
   std::vector<TermState> terms;       ///< term 0 the segment's own, k its k-th leaf
 };
 

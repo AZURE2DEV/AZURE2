@@ -48,6 +48,7 @@ FitControl ProgramProgress::Control(const Config &configure) const {
   control.maxCalls = configure.maxCalls;
   control.callLimitSource = " (--max-calls)";
   control.refreezePasses = configure.refreezeCovariance;
+  control.xErrorPasses = configure.xErrorPasses;
   control.log = &configure.outStream;
   return control;
 }

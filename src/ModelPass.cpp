@@ -365,7 +365,7 @@ bool ModelPointBackward(WorkingCopy &data, const Segment &segment, int pointInde
 
 Residual PointResidual(const WorkingCopy &data, const Segment &segment, int i, const Results &results, double norm) {
   return DataResidual(segment.GetPoints(data)[i].GetModelValue(results), Segment::Jacobian(data.State(segment), 0, i),
-                      segment.LabValue(i), segment.LabError(i), norm);
+                      segment.LabValue(i), segment.FitError(data.State(segment), i), norm);
 }
 
 double ModelInDataFrame(const WorkingCopy &data, const Segment &segment, int i, double model) {

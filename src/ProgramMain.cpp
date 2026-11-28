@@ -105,6 +105,8 @@ static void parseOptions(const std::vector<std::string> &arguments, Config &conf
       configure.refreezeCovariance = 5;
     else if (it->compare(0, 22, "--refreeze-covariance=") == 0)
       configure.refreezeCovariance = (int)azure2::OptionWholeNumber(*it, "--refreeze-covariance=", 0, 1000);
+    else if (azure2::OptionIs(*it, "--x-error-passes="))  // also given bare: an error, never the default
+      configure.xErrorPasses = (int)azure2::OptionWholeNumber(*it, "--x-error-passes=", 1, 100);
     else if (azure2::OptionIs(*it, "--max-calls="))  // also given bare: an error, never the default
       configure.maxCalls = (unsigned int)azure2::OptionWholeNumber(*it, "--max-calls=", 0, 1000000000L);
     else if (*it == "--covariance-band")
