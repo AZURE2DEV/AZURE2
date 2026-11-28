@@ -583,6 +583,20 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
       double startEnergy = 0.0, endEnergy = 0.0;
       azure2::experiment::EffectSupport(targetEffect->Kernels(), targetEffect->KernelParametersFor(configure), support,
                                         startEnergy, endEnergy);
+      // The kernels' supports stop at the integration floor (TargetEffect::minIntegrationEnergy, 1 keV c.m.; a
+      // time-of-flight window is not clipped): a support whose lower edge the floor lifted above its upper edge has no
+      // node where the kernel is non-zero, and its fold returned 0 with nothing said (a neutron point at thermal
+      // energies with a beam spread or free-gas Doppler broadening: tests/fold_below_floor).  Refused, not computed
+      // wrongly.
+      if (endEnergy > startEnergy) {
+        configure.outStream << "ERROR: " << what << ", the point at E_lab = " << point->GetLabEnergy()
+                            << " MeV: the energies its " << (segment.IsTHM() ? "resolution" : "target, beam or detector")
+                            << " effect reaches (up to E_cm = " << startEnergy << " MeV) lie at or below the floor of the"
+                            << " folded points' grids, E_cm = " << minSubEnergy << " MeV (1 keV above the entrance"
+                            << " threshold), so the fold has no node to average.  Take the effect off this data set"
+                            << " (a point this close to threshold is calculated at its own energy without it)." << std::endl;
+        return -1;
+      }
       // AZURE_REFINE_QUADRATURE=k: k times the smooth intervals and the points per width
       const int numPoints = targetEffect->NumSubPoints() * configure.refineQuadrature;
       AdaptiveIntegrationGrid::GridConfig gridConfig;
