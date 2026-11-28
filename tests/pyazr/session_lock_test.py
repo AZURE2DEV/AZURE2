@@ -10,6 +10,11 @@
 (b) Two threads on one session of T1 at once -- one calling ``evaluate(x)`` twice, the other ``objective()``'s
     value and gradient, rows, and rows with their Jacobian -- each at its own point, get what each gets alone, bit
     for bit.  (Without the lock two threads on one engine crash the process or mix their points.)
+(c) A session freed by the garbage collector at an allocation inside the capture of the engine's text
+    (``pyazr.engine_text.held``, which holds a lock there) does not stop the process, whether the session was closed
+    before or not: ``Session.__del__`` takes no lock.  (It called ``close()``, which waited for the lock its own
+    thread held; a temporary directory on NFS, where ``tempfile.TemporaryFile`` allocates enough for a collection,
+    hung every such process.)  Run in a child process with a time limit.
 
 Run: python3 tests/pyazr/session_lock_test.py
 """
@@ -19,6 +24,7 @@ import inspect
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -183,6 +189,39 @@ try:
         check("evaluate twice beside the objective's value, gradient, rows and Jacobian at once: each thread's values alone, "
               "bit for bit", all(same(r, alone[i]) for i in range(2) for r in got.get(i, [[]])),
               {i: [differing(r, alone[i]) for r in got.get(i, [])] for i in range(2)})
+
+    # (c) the collector frees a session inside held()'s locked section: a child process, because a failure is a hang
+    child = r"""
+import gc, sys, tempfile
+sys.path.insert(0, sys.argv[1])
+from pyazr import Session, engine_text
+s = Session(sys.argv[2])
+if sys.argv[3] == "closed":
+    s.close()
+ring = [s]
+ring.append(ring)   # reachable through a cycle only: the collector frees it
+del s, ring
+gc.disable()
+real = tempfile.TemporaryFile
+def collecting(*a, **k):
+    gc.collect()    # the collection at the allocation inside the locked section
+    return real(*a, **k)
+tempfile.TemporaryFile = collecting
+with engine_text.held():
+    pass
+with engine_text.held():
+    pass
+print("through")
+"""
+    for state in ("open", "closed"):
+        try:
+            done = subprocess.run([sys.executable, "-c", child, ROOT, os.path.join(tmp, "T1", "T1.azr"), state],
+                                  capture_output=True, text=True, timeout=120)
+            check(f"(c) a session ({state}) freed by the collector inside the capture: the process goes on",
+                  done.returncode == 0 and "through" in done.stdout, (done.returncode, done.stderr[-400:]))
+        except subprocess.TimeoutExpired:
+            check(f"(c) a session ({state}) freed by the collector inside the capture: the process goes on", False,
+                  "no answer in 120 s: Session.__del__ waits for a lock its thread holds")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
