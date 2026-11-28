@@ -11,6 +11,10 @@
 #   (b) the same with the fit_error field of a <parameterSettings> line set to "nan": the run completes with the same
 #       total; (c) with "inf": the same.
 # dev 2363ada: (b) and (c) terminate before any output.
+#   (d) a field that is no number ("level" in place of the fit error, as two swapped fields leave it) and (e) a
+#       nuisance flag "x": refused with one sentence naming the line (exit 1, "Calculation was aborted."), no
+#       std::terminate.  Before 2026-11-28 both ended by std::terminate ("custom_stod: no digits found in input",
+#       std::stoi), exit 134, with no message of the program.
 #
 #   ./tests/parameter_settings_nan/check.sh path/to/AZURE2
 
@@ -51,6 +55,26 @@ t="$(total withnan)"
 if near "$t" "$want"; then ok "(b) fit_error = nan in <parameterSettings>: the run completes with the same total ($t)"; else bad "(b) fit_error = nan: total '$t' (expected $want); log: $(grep -i 'invalid_argument\|terminate\|custom_stod' "$WORK/withnan/run.log" | sed -n 1p)"; fi
 t="$(total withinf)"
 if near "$t" "$want"; then ok "(c) fit_error = inf: the run completes with the same total ($t)"; else bad "(c) fit_error = inf: total '$t' (expected $want)"; fi
+
+# model_field NAME K TOKEN: field K from the end of the settings line replaced by TOKEN
+model_field() {
+  mkdir -p "$WORK/$1/output" "$WORK/$1/checks"
+  cp -r "$BASE/data" "$WORK/$1/"
+  awk -v old="$LINE" -v k="$2" -v tok="$3" '{ sub(/\r$/, "") } $0 == old { $(NF - k) = tok } { print }' "$BASE/13N.azr" > "$WORK/$1/t.azr"
+}
+model_field word 3 level; model_field flag 2 x
+for case in "d word" "e flag"; do
+  set -- $case
+  (cd "$WORK/$2" && run_limited 900 "$AZURE2_BIN" calculate --no-gui t.azr > run.log 2>&1)
+  rc=$?
+  log="$(cat "$WORK/$2/run.log")"
+  if [ "$rc" = 1 ] && grep -q "^ERROR: t.azr:[0-9]*: the <parameterSettings> row 'Level 1 Channel 1 Width (eV) .*' does not read" <<< "$log" &&
+     grep -q "Calculation was aborted" <<< "$log" && ! grep -q "terminate called" <<< "$log"; then
+    ok "($1) an unreadable field ($2): refused with the line, exit 1"
+  else
+    bad "($1) an unreadable field ($2): exit $rc; $(grep -E 'ERROR|terminate|what' <<< "$log" | tr '\n' ' ' | cut -c1-200)"
+  fi
+done
 
 if [ "$failures" -ne 0 ]; then echo "$failures check(s) FAILED"; exit 1; fi
 echo "all checks passed"

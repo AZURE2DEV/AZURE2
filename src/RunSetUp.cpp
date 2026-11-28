@@ -5,6 +5,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 
 #include "AdaptiveExtrapolation.h"
@@ -146,7 +147,12 @@ int SetUpObjective(ProgramRun &run) {
   // Create ParameterLimitsManager and apply settings
   run.configure.outStream << "Applying parameter settings with Parameter Manager..." << std::endl;
   run.limits.reset(new ParameterLimitsManager(&run.configure, run.compound.get(), run.state, run.inputs, run.data, &run.params));
-  run.limits->ReadParameterSettings();
+  try {
+    run.limits->ReadParameterSettings();
+  } catch (const std::runtime_error &e) {  // a row that does not read (ParameterLimitsManager::ReadParameterSettings)
+    run.configure.outStream << "ERROR: " << e.what() << std::endl << std::endl << "Calculation was aborted." << std::endl;
+    return -1;
+  }
   run.limits->ApplyAllParameterSettings(run.params);
 
   // Warn once if a level has a radiative width comparable to its particle width,
