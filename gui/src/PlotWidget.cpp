@@ -73,6 +73,22 @@ void Marker(QPainter &p, int shape, QPointF c, double r) {
 
 }  // namespace
 
+QList<QPair<int, int>> PlotWidget::BandRuns(const PlotSeries &s, bool logX, bool logY) {
+  QList<QPair<int, int>> out;
+  int start = -1;
+  const int n = std::min(s.modelX.size(), std::min(s.bandLow.size(), s.bandHigh.size()));
+  for (int i = 0; i <= n; i++) {
+    const bool ok = i < n && std::isfinite(s.modelX[i]) && std::isfinite(s.bandHigh[i]) && std::isfinite(s.bandLow[i]) &&
+                    (!logY || s.bandHigh[i] > 0) && (!logX || s.modelX[i] > 0);
+    if (ok && start < 0) start = i;
+    if (!ok && start >= 0) {
+      if (i - 1 > start) out << qMakePair(start, i - 1);
+      start = -1;
+    }
+  }
+  return out;
+}
+
 PlotWidget::PlotWidget(QWidget *parent) : QWidget(parent) {
   setObjectName("plotWidget");
   setMinimumSize(320, 240);
@@ -347,16 +363,20 @@ void PlotWidget::render(QPainter &p, const QRect &area, bool onScreen) const {
                      QPointF(mapX(s.modelX[0], r), mapY(s.bandHigh[0], r, view_, logY_)));
         }
       } else {
-        QPolygonF poly;
-        for (int i = 0; i < s.modelX.size(); i++)
-          if (usable(s.modelX[i], s.bandHigh[i])) poly << QPointF(mapX(s.modelX[i], r), mapY(s.bandHigh[i], r, view_, logY_));
-        for (int i = s.modelX.size() - 1; i >= 0; i--) {
-          const double low = logY_ && !(s.bandLow[i] > 0) ? view_.top() : s.bandLow[i];
-          if (usable(s.modelX[i], low)) poly << QPointF(mapX(s.modelX[i], r), mapY(low, r, view_, logY_));
-        }
+        // one polygon per run of points whose upper edge can be drawn (on a log axis a value <= 0 cannot): a polygon
+        // over a gap joined the edges across it (a phase shift through 0 drew wedges across the panel)
         p.setPen(Qt::NoPen);
         p.setBrush(shade);
-        p.drawPolygon(poly);
+        for (const QPair<int, int> &run : BandRuns(s, logX_, logY_)) {
+          QPolygonF poly;
+          for (int i = run.first; i <= run.second; i++)
+            poly << QPointF(mapX(s.modelX[i], r), mapY(s.bandHigh[i], r, view_, logY_));
+          for (int i = run.second; i >= run.first; i--) {
+            const double low = logY_ && !(s.bandLow[i] > 0) ? view_.top() : s.bandLow[i];
+            poly << QPointF(mapX(s.modelX[i], r), mapY(low, r, view_, logY_));
+          }
+          p.drawPolygon(poly);
+        }
         p.setBrush(Qt::NoBrush);
       }
     }

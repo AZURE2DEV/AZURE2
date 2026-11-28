@@ -51,6 +51,11 @@ class PlotTab : public QWidget {
   /// A curve's own colour and marker (0 circle, 1 square, 2 diamond, 3 triangle, 4 inverted triangle), in place of
   /// the palette's next; an invalid colour returns the curve to the palette.  The lists' context menu sets them.
   void setCurveStyle(const QString &record, const QColor &color, int marker);
+  /// The reaction rate of the last `rate` run (reactionrates.out): shown in its own list when there is one; drawn
+  /// alone (T9 against N_A<sigma v>, log y) when checked.  selectRate checks it (after a rate run).
+  bool hasRate() const;
+  void selectRate();
+  QListWidget *rateList() const { return rateList_; }
 
  public slots:
   /// Read the last run's curves again (after a run, after opening a project) and redraw.
@@ -64,6 +69,9 @@ class PlotTab : public QWidget {
   ProjectHolder *holder_;
   azure2::front::Curves curves_;
   QListWidget *dataList_, *extrapList_;
+  QListWidget *rateList_ = nullptr;
+  QWidget *rateBox_ = nullptr;
+  azure2::front::RateTable rates_;
   QComboBox *xAxis_;
   QRadioButton *ySigma_, *yS_;
   QCheckBox *logX_, *logY_, *band_, *residuals_, *legend_;

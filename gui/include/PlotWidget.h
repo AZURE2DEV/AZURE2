@@ -3,6 +3,7 @@
 
 #include <QColor>
 #include <QList>
+#include <QPair>
 #include <QRectF>
 #include <QString>
 #include <QStringList>
@@ -41,6 +42,9 @@ class PlotWidget : public QWidget {
 
  public:
   explicit PlotWidget(QWidget *parent = nullptr);
+  /// The runs [first, last] of a series' points (two or more) whose band can be drawn: finite, and on a log axis with
+  /// x > 0 and an upper edge > 0; one polygon each.
+  static QList<QPair<int, int>> BandRuns(const PlotSeries &s, bool logX, bool logY);
   void setSeries(const QList<PlotSeries> &series);
   const QList<PlotSeries> &series() const { return series_; }
   void setAxisTitles(const QString &x, const QString &y);
