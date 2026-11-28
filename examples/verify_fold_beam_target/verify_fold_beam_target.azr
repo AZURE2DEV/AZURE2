@@ -1,0 +1,80 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none #Compond Nucleus Check
+none #Boundary Condition Check
+none #Data Check
+none #Lo-Matrix and Penetrability Check
+none #Legendre Polynomial Check
+none #Coulomb Amplitudes Check
+none #Reaction Pathway Check
+none #Angular Distributions Check
+format=3
+</config>
+<levels>
+0.5 1 0.4953 1 1 1 1 0 1 1 1 84 0.5 1 0 1 0 1.007276 15.99053 1 8 0.599607 0.599607 0 0 0.0 0 5 5.5857 0 0
+0.5 1 0.4953 1 1 3 1 2 1 1 1 0 1 1 0.5 1 0.4953 0 17.0021 0 9 0.599607 0 0 0 0.0 10 0 0 0 1
+
+0.5 -1 1.599607 1 1 1 1 2 2 1 1 100 0.5 1 0 1 0 1.007276 15.99053 1 8 0.599607 0.599607 0 0 0.0 0 5 5.5857 0 0
+0.5 -1 1.599607 1 1 3 1 2 2 1 1 0.1 1 1 0.5 1 0.4953 0 17.0021 0 9 0.599607 0 0 0 0.0 10 0 0 0 1
+
+1.5 -1 30 1 1 1 1 2 3 1 1 1e-06 0.5 1 0 1 0 1.007276 15.99053 1 8 0.599607 0.599607 0 0 0.0 0 5 5.5857 0 0
+1.5 -1 30 1 1 3 1 2 3 1 1 0 1 1 0.5 1 0.4953 0 17.0021 0 9 0.599607 0 0 0 0.0 10 0 0 0 1
+
+0.5 1 30 1 1 1 1 0 4 1 1 1e-06 0.5 1 0 1 0 1.007276 15.99053 1 8 0.599607 0.599607 0 0 0.0 0 5 5.5857 0 0
+0.5 1 30 1 1 3 1 2 4 1 1 0 1 1 0.5 1 0.4953 0 17.0021 0 9 0.599607 0 0 0 0.0 10 0 0 0 1
+
+</levels>
+<data>
+dataset beam_only
+    reaction       16O(p,g)17F[0.4953]
+    quantity       sigma
+    unit           b
+    file           data/beam_only.dat
+    columns        E_lab[MeV] _ value error
+    energy_window  0 5 MeV
+    norm           1 fixed
+    beam           beam
+    quadrature     points 20 width_multiplier 5 per_width 200
+
+dataset layer_only
+    reaction       16O(p,g)17F[0.4953]
+    quantity       sigma
+    unit           b
+    file           data/layer_only.dat
+    columns        E_lab[MeV] _ value error
+    energy_window  0 5 MeV
+    norm           1 fixed
+    target         layer
+    quadrature     points 20 width_multiplier 5 per_width 200
+
+dataset beam_layer
+    reaction       16O(p,g)17F[0.4953]
+    quantity       sigma
+    unit           b
+    file           data/beam_layer.dat
+    columns        E_lab[MeV] _ value error
+    energy_window  0 5 MeV
+    norm           1 fixed
+    target         layer
+    beam           beam
+    quadrature     points 20 width_multiplier 5 per_width 200
+</data>
+<extrapolations>
+extrapolation bare
+    reaction       16O(p,g)17F[0.4953]
+    quantity       sigma
+    unit           b
+    energies       range 1.040 1.100 MeV lab step 0.000001
+</extrapolations>
+<targets>
+target layer
+    kind           layer
+    active         16O
+    areal_density  1e18 atoms/cm2 fixed
+    stopping       formula "a0" a0=1e-20 MeV*cm2/atom
+    straggling     none
+beam beam
+    spread         0.002 MeV lab
+</targets>

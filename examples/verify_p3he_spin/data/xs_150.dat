@@ -1,0 +1,7 @@
+# xs at theta_cm = 150 deg: truth_elastic.py (m-scheme, mpmath; independent of AZURE2)
+# E_lab(MeV) theta_cm(deg) value error  [b/sr, error 1 %]
+2 150 0.125634164818 0.00125634
+4 150 0.0912500945613 0.000912501
+6 150 0.0692605838214 0.000692606
+8 150 0.0693592286797 0.000693592
+10 150 0.0714335866262 0.000714336

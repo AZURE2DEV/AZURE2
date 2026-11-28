@@ -6,8 +6,9 @@ Horse Method (THM) segment: its data are the half-off-energy-shell (HOES)
 excitation function :math:`A(x,c)B` extracted from a three-body reaction
 :math:`a + A \to c + B + s` with :math:`a = x + s`. The entrance pair carries
 the binding energy :math:`B_{xs}` of the transferred particle in the optional
-32nd field of its channel lines (the optional 33rd is the ``gammaIsRWA``
-flag, which can only follow it). ``THMMatrixFunc::CalculateTHMCrossSection``
+32nd field of its channel lines, always followed by the 33rd, the ``gammaIsRWA``
+flag (0 or 1): a line of 32 numbers reads its last one as the field
+``e1`` (``io/src/LevelRowText.cpp``), not as :math:`B_{xs}`. ``THMMatrixFunc::CalculateTHMCrossSection``
 evaluates
 
 .. math::

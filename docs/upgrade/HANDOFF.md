@@ -2,6 +2,43 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (independent physics checks) — `review2/physchk`: verification examples, gradient kinds, invariance
+
+The PI: "go on with missing checks ... Solve bugs", and "Collect these examples as test and examples for users".  On
+2631b3d8.  Not pushed.  No pinned number moved; no engine code changed.
+
+**Seven verification examples** (`examples/verify_*`, start page group "Verification", `getting_started/examples.rst`),
+each run by `tests/verification_examples/check.sh` (14 s) against an independent calculation:
+
+| example | against | agreement |
+|---|---|---|
+| `verify_alpha12c_brune` | mpmath Brune R-matrix (the bug hunt's scratch check, tidied): σ(α,α₁), inverse reaction, elastic with Coulomb | 1e-9 |
+| `verify_pp_identical` | m-scheme amplitude, identical fermions (`truth_elastic.py`) | 1e-11 |
+| `verify_p3he_spin` | m-scheme amplitude, channel spins 0 and 1, dσ/dΩ and A_y | 1e-9 |
+| `verify_ec_e1_p16o` | golden rule (`tests/ec_m1_exact/truth.py`); tables, `--no-ec-table`, 10 nodes; ANC² scaling; narrow-resonance strength with EC on | 2e-7 / 2e-6 / 6e-7; 4e-10; 7e-4 |
+| `verify_thm_hoes` | the HOES formula (Tumino 2021 eqs. 50-51), two interfering levels | 4e-8 (shape; absolute scale equal too) |
+| `verify_fold_beam_target` | brute-force folds of a 100 eV resonance (beam, layer, both; K = 0, 8, 200) | 6e-5 |
+| `verify_rate_narrow` | narrow-resonance rate formula (Iliadis 2007) | 1.2e-4 |
+
+Also: `tests/gradient_kinds/check.sh` (analytic gradient vs FD for the kinds no check covered: an RWA width in the
+Brune, Park and formal bases; a photon width with EC and the ANC free, Brune and Park; THM widths and a free coherent
+background) and `tests/data_invariance/check.sh` (T1, T2: data files reversed, a data set split in two, keV/mb/µb
+units: χ² unchanged).  Mutations seen failing are in the commit messages.
+
+**Findings (no code changed).**  (1) The elastic observables are those of channel functions carrying i^l (no factor
+i^{l−l′} in the partial-wave amplitude); `conventions.rst` said "carry no i^l" and is corrected.  (2) A fold of a
+resonance narrower than the beam with `quadrature ... per_width 50` is off by up to 3e-4 (per_width 200 or
+`--refine-quadrature=4`: 3e-5); a resonance exactly at the 5σ beam cut: 1.3e-4 (known open item).  (3) A THM entrance
+line with 32 numbers reads B_xs as e1 and the data set is then refused with E_UNKNOWN_PAIR (doc sentence corrected;
+the message could name the cause).  (4) `ThmFormFactor` in `src/ThmFunc.cpp` looks unused (a second copy of M_l; the
+model uses `Site::GetThmFormFactor`).  (5) The sign of internal against external capture stays a convention not
+checked against a potential model (`conventions.rst`, "Not established").
+
+**Checks.**  `ctest -LE slow -j4`: 428/429, the one failure `upgrade_predictions` (the new examples were not yet in
+`tests/upgrade/predictions.txt`; regenerated, 31 added lines, then passing); `tests/run_tests.sh`: 194/194;
+`gui_casual` (the examples open in the window); CLI and pyazr runs of every example.  Not run: `ctest -L slow`, the
+other gui tests, sanitizers.
+
 ## 2026-11-28 (potential GUI review, part 2) — `review/potgui`: the PI's "Yes to all"
 
 **Done.**  `--validate` (and pyazr's, the facade's, the panel's validation) warns of a level on a state of a

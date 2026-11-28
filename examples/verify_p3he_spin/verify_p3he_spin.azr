@@ -1,0 +1,99 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none #Compond Nucleus Check
+none #Boundary Condition Check
+none #Data Check
+none #Lo-Matrix and Penetrability Check
+none #Legendre Polynomial Check
+none #Coulomb Amplitudes Check
+none #Reaction Pathway Check
+none #Angular Distributions Check
+includeAllJPi=1
+maxOrbitalMomentum=3
+format=3
+</config>
+<levels>
+2 -1 4.000000 1 1 1 2 2 1 1 0 6e+06 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+2 -1 4.000000 1 1 1 2 6 1 1 0 200000 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+
+0 -1 6.000000 1 1 1 2 2 2 1 0 8e+06 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+
+1 -1 7.000000 1 1 1 0 2 3 1 0 1e+07 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+1 -1 7.000000 1 1 1 2 2 3 1 0 -4e+06 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+
+0 1 20.000000 1 1 1 0 0 4 1 0 1e+07 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+
+1 1 20.000000 1 1 1 2 0 5 1 0 1e+07 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+1 1 20.000000 1 1 1 2 4 5 1 0 3e+06 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+
+2 1 15.000000 1 1 1 0 4 6 1 0 5e+06 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+2 1 15.000000 1 1 1 2 4 6 1 0 5e+06 0.5 1 0.5 1 0 1.00782503224 3.01602932197 1 2 0.0 0.0 0 0 0.0 0 4.9 5.585694689 -4.25525 0
+
+</levels>
+<data>
+dataset xs_30
+    reaction       3He(p,p)3He
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/xs_30.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    angle_window   30 30 deg
+    norm           1 fixed
+
+dataset ay_30
+    reaction       3He(p,p)3He
+    quantity       analyzing_power
+    unit           1
+    file           data/ay_30.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    angle_window   30 30 deg
+    norm           1 fixed
+
+dataset xs_90
+    reaction       3He(p,p)3He
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/xs_90.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    angle_window   90 90 deg
+    norm           1 fixed
+
+dataset ay_90
+    reaction       3He(p,p)3He
+    quantity       analyzing_power
+    unit           1
+    file           data/ay_90.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    angle_window   90 90 deg
+    norm           1 fixed
+
+dataset xs_150
+    reaction       3He(p,p)3He
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/xs_150.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    angle_window   150 150 deg
+    norm           1 fixed
+
+dataset ay_150
+    reaction       3He(p,p)3He
+    quantity       analyzing_power
+    unit           1
+    file           data/ay_150.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0 20 MeV
+    angle_window   150 150 deg
+    norm           1 fixed
+</data>
+<extrapolations>
+</extrapolations>
+<targets>
+</targets>
