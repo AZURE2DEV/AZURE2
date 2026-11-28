@@ -42,6 +42,13 @@ Notes on Data Files
   and text, and the segment is dropped with the usual *Could Not Fill Segment*
   warning rather than silently skipped -- a mangled row is a corrupt file, not
   a comment.
+- **Energy uncertainty column** (format 3): a data set whose ``columns`` name a
+  role ``energy_error[<unit>]`` after the fourth column, e.g. ``columns
+  E_lab[MeV] _ value error energy_error[keV]``, has a point-to-point energy
+  uncertainty per row in the frame of its energy column.  The column is read
+  only when the data set says ``energy_error column`` (otherwise it is ignored);
+  :doc:`../user_guide/x_errors`.  A negative or non-numeric value is refused
+  (``E_ENERGY_ERROR``).
 - **Angle column**: must always be present, even for angle-integrated data. In
   that case the angle is a dummy value and is not used in the calculation.
 - **Sorting**: data may be entered in any order. However, for plotting purposes
