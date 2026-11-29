@@ -306,11 +306,12 @@ int WorkingCopy::Fill(const Config &configure, const CompoundSystem *compound, c
             // Fill the segment with data first
             if (Draft().GetSegment(Draft().NumSegments())->Fill(compound, this, configure) == -1) {
               if (covarianceError_ || kinematicsError_) return -1;  // its own ERROR line is the run's last
-              // Never skipped: before 2026-11-28 a data line that did not read ("1,5", "1e") dropped the whole data
-              // set with a WARNING and the run ended with exit 0 on the others (tests/run_input_refusals (d)).
-              configure.outStream << "ERROR: data set #" << Draft().NumSegments()
-                                  << " could not be read from its file (above); the run is refused." << std::endl;
-              return -1;
+              // A data line that did not read ("1,5", "1e"; named above with its file and line number): the data set
+              // is left out with this warning and the run goes on with the others (the owner's word of 2026-11-29;
+              // tests/run_input_refusals (d)).  --validate refuses such a file.
+              configure.outStream << "WARNING: Could Not Fill Segment #" << Draft().NumSegments()
+                                  << " from file." << std::endl;
+              this->DeleteLastSegment();
             } else if (Draft().GetSegment(Draft().NumSegments())->NumPoints() == 0) {
               configure.outStream << "WARNING: Segment #" << numTotalSegments
                                   << " is empty and will not be used." << std::endl;

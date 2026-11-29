@@ -17,8 +17,9 @@
 #   (b) an empty temperature file (only a comment): refused, exit 1;
 #   (c) the range: --temperature-min=0, max < min, step 0 with max > min: refused before the set-up, exit 2;
 #       max = min with step 0: one temperature;
-#   (d) T1 with the angle of one data line written "1,5": calculate refused (exit 1) naming the line, no AZUREOut.
-# Before the fixes (a), (b) and (d) gave exit 0, (c) max < min exit 134 and the others exit 0.
+#   (d) T1 with the angle of one data line written "1,5": calculate names the line, leaves that data set out with a
+#       warning and goes on with the others (exit 0; the owner's word of 2026-11-29).
+# Before the fixes (a) and (b) gave exit 0, (c) max < min exit 134 and the others exit 0.
 #
 #   ./tests/run_input_refusals/check.sh path/to/AZURE2
 
@@ -96,8 +97,9 @@ f="$(ls "$D/data" | sed -n 1p)"
 edited "$T1/data/$f" "$D/data/$f" awk 'NR == 3 { $2 = "1,5" } { print }'
 log="$(cd "$D" && $RUN "$AZURE2_BIN" calculate T1.azr < /dev/null 2>&1)"
 rc=$?
-if [ "$rc" -eq 1 ] && grep -q "Cannot parse line 3 of data/$f" <<< "$log" && ! grep -q AZUREOut <<< "$(ls "$D/output")"; then
-  ok "(d) a data line with the angle '1,5': the run is refused naming the line, no AZUREOut"
+if [ "$rc" -eq 0 ] && grep -q "Cannot parse line 3 of data/$f" <<< "$log" && grep -q "WARNING: Could Not Fill Segment" <<< "$log" \
+   && grep -q AZUREOut <<< "$(ls "$D/output")"; then
+  ok "(d) a data line with the angle '1,5': the line is named, the data set left out with a warning, the others calculated"
 else
   bad "(d) a data line with the angle '1,5': exit $rc, $(grep -m2 -E 'ERROR|WARNING' <<< "$log" | tr '\n' ' ')"
 fi
