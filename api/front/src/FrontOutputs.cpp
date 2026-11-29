@@ -214,6 +214,8 @@ Curves ReadCurves(const Project &project) {
           p.dataError = extrapolation ? kNaN : at(6);
           p.dataS = extrapolation ? kNaN : at(7);
           p.dataSError = extrapolation ? kNaN : at(8);
+          p.energyError = extrapolation || r.size() < 12 ? kNaN : at(9);  // x errors: 12 columns (DataOutputFiles.cpp)
+          p.effectiveError = extrapolation || r.size() < 12 ? kNaN : at(11);
           p.band = band && bandBlocks[block][i].size() > 6 ? bandBlocks[block][i][4] : kNaN;
           p.bandS = band && bandBlocks[block][i].size() > 6 ? bandBlocks[block][i][6] : kNaN;
           c.points.push_back(p);

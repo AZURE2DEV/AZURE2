@@ -74,6 +74,14 @@ value (1 % and 0.01 for the spin projects). ``tests/verification_examples/check.
      - the reaction rate of a narrow resonance; the narrow-resonance formula (``AZURE2 rate``, see its README)
      - 1.2 × 10⁻⁴
 
+Energy uncertainties of the data (synthetic)
+--------------------------------------------
+
+``x_errors_synthetic`` holds synthetic 12C(p,γ)13N data made from test project T1's parameters at beam energies
+scattered by σ\ :sub:`E` = 2 keV, with the energy uncertainty in a fifth column: ``x_errors_synthetic.azr`` reads it
+(``energy_error column``), ``x_errors_off.azr`` does not (χ²/N 0.64 against 3.38 at the stored parameters).  The
+folder's ``README.md`` and :doc:`../user_guide/x_errors`.
+
 THM (HOES) fits
 ---------------
 

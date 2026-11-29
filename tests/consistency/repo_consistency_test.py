@@ -893,6 +893,13 @@ def tracked_files():
         return sorted(found)
 
 
+# check 61: an example's output/ and checks/ are a run's products: git tracks only their .keep (a run of the example
+# once committed its output files).
+for rel in tracked_files():
+    parts = rel.split("/")
+    if len(parts) >= 4 and parts[0] == "examples" and parts[2] in ("output", "checks") and parts[-1] != ".keep":
+        problems.append(f"{rel}: a run's output is tracked; examples keep only {parts[2]}/.keep (check 61)")
+
 machine_path_hits = set()
 for rel in tracked_files():
     if rel in MACHINE_PATH_FREE_FILES:

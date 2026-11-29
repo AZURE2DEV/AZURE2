@@ -62,6 +62,7 @@ AZUREAPI::EngineFit AZUREAPI::FitWithEngine(const EngineFitRequest &request) {
   FitControl control;
   control.maxCalls = request.maxCalls;
   control.refreezePasses = configure().refreezeCovariance;
+  control.xErrorPasses = request.xErrorPasses;
   control.progress = request.progress;
   control.stop = request.stop;
   control.log = &log;

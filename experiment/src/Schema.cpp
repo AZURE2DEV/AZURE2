@@ -185,6 +185,7 @@ struct Forms {
       isotope, isotopeSum, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
   FormSpec branching, remainder, mixing, decaySign;
   FormSpec reference;
+  FormSpec xError;
 };
 
 Forms MakeForms() {
@@ -204,6 +205,10 @@ Forms MakeForms() {
                                                                   "unit), cross section"),
                            OptionalKw("unit", Spec(ValueType::Unit, "cross_section"), "unit of the cross-section column", "b")},
                           "a tabulated reference cross section (ratio_to_reference)")}};
+  f.xError = {{Keyword("column", {}, "sigma_E from the data file's energy_error[<unit>] column (the energy column's frame)"),
+               Keyword("constant", {Pos("sigma", PositiveWithUnit("energy"), "sigma_E in the energy column's frame")},
+                       "one sigma_E for every point"),
+               Keyword("percent", {Pos("value", PositiveNum(), "sigma_E / E in per cent")}, "sigma_E = value/100 x E")}};
   f.function = {{Unkeyed({Pos("expression", Spec(ValueType::Formula), "x = E_lab of the point in MeV"),
                           Pos("unit", Spec(ValueType::Unit, "energy"))},
                          "a shift term function(x) in the stated unit; its parameters are 'param' fields")}};
@@ -393,6 +398,10 @@ RecordKind DatasetKind() {
                                    Condition::Of(Condition::AngleAxis), "rows outside are not used"),
                       Req("norm", "Normalization", norm, "the normalization nuisance, or the name of a shared normalization record"),
                       Repeatable(Opt("shift", "Energy shift", Structured(f.shift), "a term of the energy shift; terms add")),
+                      Rare(Opt("energy_error", "x error", Structured(f.xError),
+                               "point-to-point energy uncertainty sigma_E, added to the y error as the variance of the "
+                               "model over it (effective variance; a common offset is a shift, beam spread and target "
+                               "thickness are the beam's and target's effects); left out: none")),
                       Opt("covariance", "Covariance file", Spec(ValueType::Path),
                           "the covariance of the points (and of the other data sets the file names), a text file of "
                           "blocks, diagonals and vectors relative to the project (data_formats.rst, Data Covariance "
@@ -451,6 +460,7 @@ RecordKind ExtrapolationKind() {
                {"norm", "an extrapolation has no normalization (F20)"},
                {"shift", "an extrapolation has no energy shift (F20)"},
                {"covariance", "an extrapolation has no data (F20)"},
+               {"energy_error", "an extrapolation has no data, hence no x errors (F20)"},
                {"energy_window", "the grid is the extrapolation's energy range (F20)"},
                {"angle_window", "the grid is the extrapolation's angle range (F20)"}};
   return k;

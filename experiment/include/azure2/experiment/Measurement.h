@@ -29,6 +29,9 @@ struct MeasurementRows {
   std::vector<double> value, error;   ///< the quantity's engine unit (b, b/sr, 1, deg); error after a covariance file
   std::vector<double> binLow, binHigh;  ///< MeV lab, columns 5-6 of the file; NaN without them
   std::vector<int> record;            ///< 1-based data row in the file (comments, blanks not counted); 0 for a grid
+  /// sigma_E of each row (MeV, in the frame of the energy column: lab, or c.m. for an E_cm column) when the data set
+  /// has x errors (ColumnConversion::xError, XErrors.h); empty otherwise.
+  std::vector<double> energyError;
   int Size() const { return (int)energy.size(); }
   /// Append one row.
   void Add(double e, double a, double y, double dy, double lo, double hi, int rec);
@@ -71,6 +74,8 @@ struct DataRow {
   double energy, angle, value, error;
   double binLow, binHigh;  ///< NaN without columns 5-6
   int record;
+  /// sigma_E (MeV, the energy column's frame) with x errors (ColumnConversion::xError); NaN without them
+  double energyError = std::numeric_limits<double>::quiet_NaN();
 };
 
 /*!
@@ -97,7 +102,8 @@ struct DataRowProblem {
     NotParsed,       ///< not a comment and not four numbers (the engine's reader stops there)
     TooFewColumns,   ///< fewer numeric columns than the data set's column roles name
     NotAnOrder,      ///< an angular-coefficient row whose second column is no Legendre order 0-20
-    RefusedKept      ///< a row inside the window the caller's check refuses (a non-positive error, a variance)
+    RefusedKept,     ///< a row inside the window the caller's check refuses (a non-positive error, a variance)
+    BadEnergyError   ///< a row inside the window whose energy uncertainty (x errors) is negative or not a number
   };
   Kind kind = Kind::NotParsed;
   int line = 0;    ///< 1-based physical line of the file

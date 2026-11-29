@@ -40,6 +40,18 @@
               "project": "tests/upgrade/T3/T3_start.azr"
             }
           ]
+        },
+        {
+          "reaction": "¹²C(p,γ)¹³N",
+          "source": "synthetic, from T1",
+          "what": "energy uncertainties of the data points (x errors)",
+          "project": "examples/x_errors_synthetic/x_errors_synthetic.azr",
+          "variants": [
+            {
+              "what": "the same data without x errors",
+              "project": "examples/x_errors_synthetic/x_errors_off.azr"
+            }
+          ]
         }
       ]
     },

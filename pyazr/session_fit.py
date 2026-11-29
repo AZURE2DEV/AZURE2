@@ -49,7 +49,10 @@ class EngineFitResult:
     (the crossing was found), ``at_limit`` (the scan reached the parameter's limit), ``call_limit`` (it ran out of
     calls), ``new_minimum`` (it found a lower point: the fit was not at its minimum); ``notices`` what the caller
     should know, one sentence each (a fallback to another fitter, a setting the fitter ignored such as ``max_calls``
-    on LM, the best point kept at a call limit); ``log`` the fitter's lines.
+    on LM, the best point kept at a call limit); ``log`` the fitter's lines.  With x errors (a data set's
+    ``energy_error``) ``x_error_passes`` is the number of fit passes that ran, each with the effective variances
+    frozen at its start, and ``x_error_last_change`` the change of the chi-squared when the last pass's variances
+    were refreshed at its end point (0 and NaN without x errors).
     """
     method: str
     x: np.ndarray
@@ -69,6 +72,8 @@ class EngineFitResult:
     minos_valid: Dict[str, Dict[str, Dict[str, bool]]] = field(default_factory=dict)
     notices: List[str] = field(default_factory=list)
     log: str = field(repr=False, default="")
+    x_error_passes: int = 0
+    x_error_last_change: float = float("nan")
 
 
 def _stop_request(stop, progress):
@@ -114,7 +119,8 @@ class SessionFit:
     """Mixed into :class:`pyazr.Session`: uses its ``_engine``, ``mode`` and ``parameters``."""
 
     @engine_call
-    def fit_with_engine(self, method="migrad", minos=False, x0=None, max_calls=None, progress=None, stop=None):
+    def fit_with_engine(self, method="migrad", minos=False, x0=None, max_calls=None, progress=None, stop=None,
+                        x_error_passes=3):
         """The program's fit on this session's objective, through the engine's own fitters.
 
         Parameters
@@ -138,6 +144,9 @@ class SessionFit:
         stop : a :data:`StopRequest` or a ``threading.Event``; set from another thread, the fit ends at the best point
             it has seen with status ``"stopped"`` (the evaluations running then finish; every later call returns at
             once) and no covariance.
+        x_error_passes : with x errors (a data set's ``energy_error``), the most fit passes (``--x-error-passes``,
+            default 3): each minimises with the effective variances frozen at its start, then refreshes them at its end
+            point; the passes stop when the refreshed chi-squared changes by less than 0.1.  Ignored without x errors.
 
         Returns an :class:`EngineFitResult`.  Writes no file (``save_fit`` and ``write_outputs`` do) and does
         not change the session's parameter values; the session's evaluation buffer holds the end point's model
@@ -163,9 +172,12 @@ class SessionFit:
         calls = 0 if max_calls is None else int(max_calls)
         if calls < 0:
             raise ValueError("max_calls must be a whole number >= 0 (None: no limit).")
+        passes = int(x_error_passes)
+        if passes < 1:
+            raise ValueError("x_error_passes must be a whole number >= 1.")
         request, record, finish = _stop_request(stop, progress)
         try:
-            out = self._engine.fit_with_engine(method, bool(minos), start, calls, record, request)
+            out = self._engine.fit_with_engine(method, bool(minos), start, calls, record, request, passes)
             fixed = np.asarray(self._engine.params_fixed(), bool)
         except ValueError as e:  # the engine's refusal (std::invalid_argument)
             raise EngineError(str(e)) from e
@@ -203,4 +215,6 @@ class SessionFit:
                                names=names, x_full=x_full,
                                covariance_from_hesse=bool(out["covariance_from_hesse"]),
                                fell_back_to_migrad=bool(out["fell_back_to_migrad"]), outcome=out["outcome"],
-                               minos_valid=valid, notices=list(out["notices"]), log=out["log"])
+                               minos_valid=valid, notices=list(out["notices"]), log=out["log"],
+                               x_error_passes=int(out["x_error_passes"]),
+                               x_error_last_change=float(out["x_error_last_change"]))

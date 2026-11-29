@@ -114,6 +114,8 @@ const std::vector<DiagnosticCode> &DiagnosticCodes() {
       {kReferenceTable, E, "the reference table of a ratio_to_reference record: unreadable, not increasing in energy, a value <= 0, or not covering an energy of the data set or grid (build)"},
       {kStoppingRange, E, "a target's stopping asked for at an energy outside its range: SRIM's above 1e7 keV/u, or a table's ends (set-up)"},
       {kLabJacobianAtLimit, E, "a laboratory-frame differential datum at the kinematic maximum lab angle, where dOmega_lab/dOmega_cm is 0 and the lab-frame model diverges (set-up)"},
+      {kEnergyError, E, "the energy_error (x error) of a data set: 'column' without an energy_error[<unit>] column, a THM, beta-delayed or covariance data set, or a row whose energy uncertainty is negative or not a number"},
+      {kEnergyErrorCoarse, Severity::Warning, "a data set's energy error comparable to the structure of the model, max |f(E +- sqrt3 sigma) - f(E)| > 0.3 f(E): the three-point effective variance is approximate there (run)"},
       {kPotentialTwice, E, "two potential records for one pair"},
       {kPotentialPairKind, E, "a potential record on a photon or beta pair (a potential belongs to a particle pair)"},
       {kPotentialWave, E, "a wave field of a potential record: background without boundary, boundary, subtract, capture or an interior charge without background, an interior charge without capture interior, only bound_state with a background or without a capture interior in the potential, a width with a Woods-Saxon term, a radius or diffuseness with a Gaussian term, one (l, J) twice, or an interior background in the partial wave of an external capture's final state"},

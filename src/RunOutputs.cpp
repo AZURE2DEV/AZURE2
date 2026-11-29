@@ -36,6 +36,9 @@ void FinalEvaluation(ProgramRun &run) {
   double chiSquared = 0.0;
   {
     AZUREProfile::ScopedReport profileReport(run.configure.profile, (run.configure.paramMask & Config::PERFORM_FIT) ? "final evaluation" : "calculation");
+    // x errors (EffectiveVariance.h): a calculation takes the effective variances at its parameters (a fit has them
+    // at its end point already)
+    run.objective->EnsureXVariancesAt(run.params.GetMinuitParams().Params());
     chiSquared = (*run.objective)(run.params.GetMinuitParams().Params());
   }
   if (run.configure.paramMask & Config::CALCULATE_WITH_DATA) {

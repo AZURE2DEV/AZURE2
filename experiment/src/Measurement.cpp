@@ -5,6 +5,8 @@
 #include <sstream>
 
 #include "azure2/experiment/DataLine.h"
+#include "azure2/experiment/Units.h"
+#include "azure2/experiment/XErrors.h"
 
 namespace azure2 {
 namespace experiment {
@@ -29,6 +31,16 @@ RowWindow WindowOf(const DatasetSpec &spec) {
   w.maxAngle = spec.maxA;
   return w;
 }
+
+namespace {
+// sigma_E of a row as written (XErrors.h), before the row is taken to engine units; NaN without x errors.
+double RowSigma(const ColumnConversion &columns, const DataLine &line) {
+  if (columns.xError.source == XErrorSpec::Source::None) return std::numeric_limits<double>::quiet_NaN();
+  std::vector<double> raw;
+  for (int k = 0; k < line.numExtra(); k++) raw.push_back(line.extra(k));
+  return RowXError(columns.xError, Rescale(line.energy(), columns.energy), raw);
+}
+}  // namespace
 
 bool IsLegendreOrder(double k) { return !(k < 0.0 || k > 20.0 || std::fabs(k - std::round(k)) > 1.0e-9); }
 
@@ -59,8 +71,10 @@ bool ReadMeasurementRows(std::istream &in, const std::string &file, const RowWin
     }
     record++;
     provenance.rowsRead = record;
+    const double sigma = RowSigma(columns, line);
     line.ToEngineUnits(columns);
     DataRow row{line.energy(), line.angle(), line.crossSection(), line.error(), kNaN, kNaN, record};
+    row.energyError = sigma;
     if (line.numExtra() >= 2) {
       row.binLow = line.extra(0);
       row.binHigh = line.extra(1);
@@ -76,11 +90,22 @@ bool ReadMeasurementRows(std::istream &in, const std::string &file, const RowWin
       }
     }
     if (!window.Contains(row.energy, row.angle)) continue;
+    if (columns.xError.source != XErrorSpec::Source::None) {
+      const std::string why = XErrorRefusal(row.energyError);
+      if (!why.empty()) {
+        std::ostringstream m;
+        m << "ERROR: line " << lineNumber << " of " << file << " (data row " << record << "): " << why
+          << " (energy_error of the data set; E_ENERGY_ERROR).";
+        error = m.str();
+        return false;
+      }
+    }
     if (keep && !keep(row)) {
       error.clear();
       return false;
     }
     rows.Add(row.energy, row.angle, row.value, row.error, row.binLow, row.binHigh, row.record);
+    if (columns.xError.source != XErrorSpec::Source::None) rows.energyError.push_back(row.energyError);
     provenance.rowsKept++;
     if (!(row.energy >= provenance.minEnergy)) provenance.minEnergy = row.energy;
     if (!(row.energy <= provenance.maxEnergy)) provenance.maxEnergy = row.energy;
@@ -159,8 +184,10 @@ DataRowCheck CheckDataRows(std::istream &in, const std::string &file, const RowW
                   std::to_string(roleColumns);
       add(p);
     }
+    const double sigma = RowSigma(columns, line);
     line.ToEngineUnits(columns);
     DataRow row{line.energy(), line.angle(), line.crossSection(), line.error(), kNaN, kNaN, record};
+    row.energyError = sigma;
     if (line.numExtra() >= 2) {
       row.binLow = line.extra(0);
       row.binHigh = line.extra(1);
@@ -183,6 +210,21 @@ DataRowCheck CheckDataRows(std::istream &in, const std::string &file, const RowW
     out.provenance.rowsKept++;
     if (!(row.energy >= out.provenance.minEnergy)) out.provenance.minEnergy = row.energy;
     if (!(row.energy <= out.provenance.maxEnergy)) out.provenance.maxEnergy = row.energy;
+    if (columns.xError.source != XErrorSpec::Source::None) {
+      const std::string bad = XErrorRefusal(row.energyError);
+      if (!bad.empty()) {
+        DataRowProblem p;
+        p.kind = DataRowProblem::Kind::BadEnergyError;
+        p.line = lineNumber;
+        p.record = record;
+        std::ostringstream e;
+        e << row.energyError;
+        p.found = e.str();
+        p.message = where(lineNumber, 0) + " (data row " + std::to_string(record) + "): " + bad;
+        add(p);
+        continue;
+      }
+    }
     const std::string why = checkKept ? checkKept(row) : std::string();
     if (!why.empty()) {
       DataRowProblem p;

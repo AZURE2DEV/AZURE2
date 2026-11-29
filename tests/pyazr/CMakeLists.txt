@@ -1379,3 +1379,11 @@ add_test(NAME pyazr_record_fit
                  ${CMAKE_CURRENT_SOURCE_DIR}/record_fit_test.py)
 # 466 to 538 s on the macOS runner (2026-11-24): the limit, a guard against a hang, is 1800 s.
 set_tests_properties(pyazr_record_fit PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77 TIMEOUT 1800)
+
+# x errors (a data set's energy_error): the record's round trip, the session's per-point values, CLI = pyazr with the
+# option on, the variances frozen until refreshed, the fit's passes (tests/upgrade/T1).
+add_test(NAME pyazr_x_errors
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/x_errors_test.py)
+set_tests_properties(pyazr_x_errors PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>"
+                     SKIP_RETURN_CODE 77)

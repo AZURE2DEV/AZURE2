@@ -158,7 +158,7 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
     Unit *pt = seg->GetPoint(*ld, pid + 1);
     if (!pt) return 0.0;
     double norm = ld->State(*seg).norm;
-    const double dataval = seg->LabValue(pid), labErr = seg->LabError(pid), jac = Segment::Jacobian(ld->State(*seg), 0, pid);
+    const double dataval = seg->LabValue(pid), labErr = seg->FitError(ld->State(*seg), pid), jac = Segment::Jacobian(ld->State(*seg), 0, pid);
     const azure2::Residual res = azure2::DataResidual(model, jac, dataval, labErr, norm);
     const double r = res.difference, err = res.error;
     if (err == 0.0) return 0.0;

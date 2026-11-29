@@ -108,8 +108,10 @@ void Segment::UpdatePointEnergyWithShift(WorkingCopy &data, int t, int i, const 
     Unit *point = &TermPoints(data, t)[i];
     if (point && (!floored || point->GetOriginalEnergy() > 0)) {
       double originalEnergy = point->GetOriginalEnergy();
-      double shiftedEnergy = floored ? ShiftedEnergy(originalEnergy, TotalEnergyShift(state, originalEnergy))
-                                     : originalEnergy + TotalEnergyShift(state, originalEnergy);
+      double shift = TotalEnergyShift(state, originalEnergy);
+      // a refresh of the x errors evaluates the outer nodes E_lab(E +- sqrt3 sigma_E) on a copy (EffectiveVariance.h)
+      if (state.energyProbe != 0) shift += XErrorProbe(state.energyProbe, i);
+      double shiftedEnergy = floored ? ShiftedEnergy(originalEnergy, shift) : originalEnergy + shift;
 
       // Set the shifted energy
       point->SetLabEnergy(shiftedEnergy);

@@ -4,6 +4,7 @@
 // value.  A new point output is one row of PointOutputs(); pyazr.kinds()["data_outputs"] lists the rows and
 // Evaluation.data[i].extra holds those that apply to a data set.
 #include <algorithm>
+#include <cmath>
 
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -95,6 +96,30 @@ const std::vector<PointOutput> &PointOutputs() {
        "6.13-6.14) at the point's energy, as the LIST record orders them (a list per point; empty for a folded point)",
        true, [](const Segment &s, const CompoundSystem &nuc) { return ChargedElastic(s, nuc); },
        [](const PointView &v) { return NuclearAmplitudeCoefficients(v.point, v.results); }},
+      {"energy_error", "MeV", "a data set with x errors (energy_error)",
+       "sigma_E of the point in the c.m. frame (the c.m. energy's uncertainty; the data set gives it in its energy "
+       "column's frame)",
+       false, [](const Segment &s, const CompoundSystem &) { return s.HasXError(); },
+       [](const PointView &v) {
+         const double f = v.segment.XErrorInCM() ? 1.0 : v.point.GetCMEnergy() / v.point.GetLabEnergy();
+         return std::vector<double>{v.segment.XError(v.row) * f};
+       }},
+      {"x_error", "model", "a data set with x errors (energy_error)",
+       "the x contribution sqrt(V_x) of the point, c.m. like `errors`: the spread of the prediction over sigma_E in the "
+       "datum's units and normalisation, frozen at the last refresh (Session.refresh_x_errors)",
+       false, [](const Segment &s, const CompoundSystem &) { return s.HasXError(); },
+       [](const PointView &v) {
+         const SegmentState &st = v.data.State(v.segment);
+         const double w = st.xVariance.empty() ? 0.0 : st.xVariance[(std::size_t)v.row];
+         return std::vector<double>{std::sqrt(w) * Segment::Jacobian(st, 0, v.row)};
+       }},
+      {"effective_error", "model", "a data set with x errors (energy_error)",
+       "the error the chi^2 divides by, sqrt(dy^2 + V_x), c.m. like `errors`",
+       false, [](const Segment &s, const CompoundSystem &) { return s.HasXError(); },
+       [](const PointView &v) {
+         const SegmentState &st = v.data.State(v.segment);
+         return std::vector<double>{v.segment.FitError(st, v.row) * Segment::Jacobian(st, 0, v.row)};
+       }},
       {"nucleus_terms", "model", "a sample of several compound nuclei",
        "the abundance-weighted term of each compound nucleus of the sample (a list per point, the nuclei's order)",
        true, [](const Segment &s, const CompoundSystem &) { return s.IsNatural(); },

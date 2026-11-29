@@ -1,6 +1,7 @@
 // The command mcmc from its set-up on (SamplerRun.h): the start vector in the sampling basis, the priors of the
 // project's <mcmc> section, the table of the free parameters, the sampler and its run.  Called by the program
 // (runMCMC, src/AZURE2.cpp) and by a session (api/src/AZUREAPISampler.cpp): one definition of what a run is.
+#include "EffectiveVariance.h"
 #include "SamplerRun.h"
 
 #include <cctype>
@@ -96,6 +97,15 @@ SamplerOutcome RunSampler(const Config &configure, WorkingCopy *data, const Comp
                           const SamplerHooks &hooks, std::vector<std::vector<double>> &samples) {
   // What the sampler's walkers are evaluated on (idle levels and working copies).
   SamplerStates walkerPool;
+
+  // x errors (EffectiveVariance.h): the effective variances are frozen at the sampler's start, before any walker copies
+  // the working copy, and held for the whole chain (the posterior is that of fixed errors; no ln sigma term).
+  if (HasXErrors(data->Data())) {
+    const XVarianceRefresh r = RefreshXVariances(*data, compound, state, inputs, configure, params.GetMinuitParams().Params());
+    ReportXVarianceRefresh(r, configure);
+    configure.outStream << "x errors: the sampler holds the effective variances of " << r.points
+                        << " point(s) frozen at its start point for the whole chain." << std::endl;
+  }
 
   // Extract initial parameter values (only non-fixed parameters)
   std::vector<double> initialParams;

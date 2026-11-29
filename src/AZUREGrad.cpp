@@ -622,7 +622,7 @@ bool ComputeResidualJacobian(const CompoundSystem *compound, const LevelState &s
 
   // r = (model/J - data*n)/(err*n) (DataResidual); d r/d model = 1/(err*n*J) yields d r/d(E,gamma) directly.
   auto fitBarOf = [&](const azure2::GradPoint &m, double) {
-    const double denom = m.segment->LabError(m.pointIdx) * norm[m.segNum];
+    const double denom = m.segment->FitError(data->State(*m.segment), m.pointIdx) * norm[m.segNum];
     return (denom != 0.0) ? 1.0 / denom / Segment::Jacobian(data->State(*m.segment), 0, m.pointIdx) : 0.0;
   };
   const AMatrixFunc::FreeMask mask = BuildFreeMask(compound, pmap);
@@ -637,7 +637,7 @@ bool ComputeResidualJacobian(const CompoundSystem *compound, const LevelState &s
       const int row = rowOf[m.segNum][m.pointIdx];
       if (row < 0) continue;
       const double n = norm[m.segNum];
-      const double labErr = m.segment->LabError(m.pointIdx), jac = Segment::Jacobian(data->State(*m.segment), 0, m.pointIdx);
+      const double labErr = m.segment->FitError(data->State(*m.segment), m.pointIdx), jac = Segment::Jacobian(data->State(*m.segment), 0, m.pointIdx);
       const azure2::Residual res = azure2::DataResidual(models[k], jac, m.segment->LabValue(m.pointIdx), labErr, n);
       residuals[row] = res.Pull();
       double *out = jacobian.data() + (size_t)row * nCols;

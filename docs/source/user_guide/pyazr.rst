@@ -344,6 +344,14 @@ the data set's points), ``sum(r[d.rows]**2)`` the whitened rows'; both add up to
 terms the model in them is frozen at the first evaluation; ``azr.refreeze_covariance()`` makes the next evaluation
 freeze it again at its parameters (fit, refreeze, evaluate at the fit, fit again).
 
+Energy uncertainties of the data (a data set's ``energy_error``, :doc:`x_errors`) enter as frozen effective
+variances: the session takes them at its values when first evaluated, and ``s.refresh_x_errors(x)`` takes them at
+``x`` (a dict: ``data_sets``, ``points``, ``coarse``, ``largest_ratio``, ``first_coarse``, ``largest_contribution``).
+``objective()``, its gradient and its rows are those of fixed errors between two refreshes; a fit outside the engine
+(scipy, iminuit, rmfit) repeats minimise, ``refresh_x_errors(x_best)``, minimise until the chi-squared stops changing.
+Per point, ``s.evaluate(x).data[i].extra`` holds ``energy_error`` (sigma_E, c.m. MeV), ``x_error`` (sqrt(V_x)) and
+``effective_error`` (sqrt(dy^2 + V_x)), c.m. like ``errors``.
+
 ``f.residuals_and_jacobian`` computes the level-energy, reduced-width and normalization columns for roughly the cost
 of two forward evaluations, which makes Gauss-Newton and Levenberg-Marquardt fits cheap.
 
@@ -504,7 +512,8 @@ MIGRAD stops early).  For walls at every bound in a sampler, wrap ``log_prob`` i
 The engine's own fitters
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-``s.fit_with_engine(method="migrad", minos=False, x0=None, max_calls=None, progress=None, stop=None)`` runs the
+``s.fit_with_engine(method="migrad", minos=False, x0=None, max_calls=None, progress=None, stop=None,
+x_error_passes=3)`` runs the
 program's fit on the session: the same table of fitters and the same functions as ``AZURE2`` (``migrad``,
 ``migrad-gradient``, ``lm``, ``nlopt`` where built; ``gsl-lm``, removed on 2026-11-18, is refused with the
 fitters to use instead; ``pyazr.kinds()["fitters"]``, :doc:`fitting`, "The

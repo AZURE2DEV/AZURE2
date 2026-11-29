@@ -620,9 +620,11 @@ bool CheckDataFile(Context &c, const ValidatedRecord &r, const DatasetSpec &d, s
       c.Warn(codes::kDataError, r, "file", p.message, p.found);
       continue;
     }
-    const char *code = kept ? codes::kCovarianceFile
+    const bool sigma = p.kind == DataRowProblem::Kind::BadEnergyError;
+    const char *code = kept    ? codes::kCovarianceFile
+                       : sigma ? codes::kEnergyError
                        : p.kind == DataRowProblem::Kind::TooFewColumns ? codes::kDataFile : codes::kDataRow;
-    ErrorFound(c, code, r, kept ? "covariance" : "file", p.message, p.found);
+    ErrorFound(c, code, r, kept ? "covariance" : sigma ? "energy_error" : "file", p.message, p.found);
     ok = false;
   }
   if (check.problemsNotListed > 0) {
@@ -805,6 +807,7 @@ bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &
     }
     if (const Value *w = r.Get("thm_weight")) c.out_.thm.datasetWeights.push_back({d.key, w->word});
   }
+  ok = build::XErrorInto(c, r, cols ? &cols->columns : nullptr, d) && ok;
   // the data file last: the window, the column conversion and the covariance file are known
   if (ok && cols && m.active && c.opt_.readDataFiles) ok = CheckDataFile(c, r, d, cols->columns.roles.size());
   return ok;

@@ -34,3 +34,9 @@ build-gui/
 pyazr/_azure2*.so
 pyazr/_azure2*.dylib
 pyazr/_azure2*.pyd
+
+# A run of an example writes into its output/ and checks/; only their .keep is tracked (consistency check 61).
+examples/*/output/*
+examples/*/checks/*
+!examples/*/output/.keep
+!examples/*/checks/.keep

@@ -141,7 +141,8 @@ MeshSupport PlannedShiftSupport(const MeshSupport &nominal, const Unit::SubGridS
   // G the largest dL of the three samples c_i - R_i, c_i, c_i + R_i plus their spread; dL is the target's thickness
   // change, or for a kernel whose support follows the energy the drop of its low edge.  The high edge b_i + Delta +
   // dH(Delta) lies below b_i + c_i + R_i + H, H bound in the same way (0 for a kernel that is a translation above).
-  const double R = spec.shiftReach;
+  // the reach of a fit's shift and, with x errors, the outer nodes of a refresh (Unit::SubGridSpec::probeReach)
+  const double R = spec.shiftReach + spec.probeReach;
   const SupportChange at = change(centre);
   double largestLow = at.low, smallestLow = at.low, largestHigh = at.high, smallestHigh = at.high;
   if (R > 0.0)
@@ -155,8 +156,8 @@ MeshSupport PlannedShiftSupport(const MeshSupport &nominal, const Unit::SubGridS
   const double growth = largestLow + (largestLow - smallestLow);
   const double growthHigh = largestHigh + (largestHigh - smallestHigh);
   MeshSupport s = nominal;
-  s.low = nominal.low + centre - spec.shiftReach - growth;
-  s.high = nominal.high + centre + spec.shiftReach + growthHigh;
+  s.low = nominal.low + centre - R - growth;
+  s.high = nominal.high + centre + R + growthHigh;
   const double floor = spec.floorEnergy + spec.frameShift;
   if (s.low <= floor) {
     s.low = floor;

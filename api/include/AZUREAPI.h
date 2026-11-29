@@ -6,6 +6,7 @@
 #include "azure2/physics/PotentialWaveFunction.h"
 #include "AZUREMain.h"
 #include "CompoundSystemSetUp.h"
+#include "EffectiveVariance.h"
 
 #include "Constants.h"
 #include "AZUREGrad.h"
@@ -315,6 +316,15 @@ class AZUREAPI {
   int RefreezeCovariance();
 
   /*!
+   * x errors (EffectiveVariance.h): the effective variances of the points refreshed at the free vector `x` (fit basis;
+   * empty: the session's values) and frozen there for every later evaluation.  A session takes them at its values when
+   * first evaluated (EnsureXVariances); fit_with_engine refreshes them between its passes.  What the refresh found.
+   */
+  XVarianceRefresh RefreshXVariances(const vector_r &x);
+  /// The session's variances taken at its values if they were never taken (after the set-up or a rebuild).
+  void EnsureXVariances();
+
+  /*!
    * Prior parameter covariance (<config> priorCovariance=, PriorCovariance.h): the whitened residuals
    * r = L^-1 (p - mu) at the given non-fixed RWA parameters, one per prior parameter (empty without the key, or in
    * extrapolation mode).  r.r is the prior's chi2 term, pyazr's penalties()["prior_covariance"]; it is NOT part of
@@ -530,6 +540,7 @@ class AZUREAPI {
     bool minos = false;            ///< MINOS after the fit (rows with minos)
     vector_r x0;                   ///< the free start vector (fit basis); empty: the session's values
     unsigned int maxCalls = 0;     ///< MIGRAD's and NLopt's call limit; 0: none
+    int xErrorPasses = 3;          ///< with x errors: the most fit passes (FitControl::xErrorPasses)
     FitProgressSink progress;      ///< every progress record (thread-safe); may be empty
     const std::atomic<bool> *stop = nullptr;  ///< the caller's stop request
   };

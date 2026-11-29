@@ -107,6 +107,7 @@ void printHelp() {
             << std::setw(25) << std::left << "\t--schema-out=FILE:" << std::setw(0) << "As --schema, written to FILE: to a temporary file beside it, renamed over FILE when whole; on an error FILE is unchanged (exit 1)." << std::endl
             << std::setw(25) << std::left << "\t--build-coulomb-table[=FILE]:" << std::setw(0) << "Build the Coulomb table (about 5 min on 4 threads, 88 MB; FILE as for --coulomb-table) and exit." << std::endl
             << std::setw(25) << std::left << "\t--refreeze-covariance[=N]:" << std::setw(0) << "Refit up to N times (default 5) with relvector covariance terms re-frozen at the fitted parameters." << std::endl
+            << std::setw(25) << std::left << "\t--x-error-passes=N:" << std::setw(0) << "With energy errors (energy_error of a data set): at most N fit passes, each with the effective variances frozen at its start (default 3)." << std::endl
             << FitterSwitchesHelp()
             << std::setw(25) << std::left << "\t--covariance-band:" << std::setw(0) << "An option of a command (above); in an options file it applies to every command." << std::endl
             << std::setw(25) << std::left << "\t--scale-covariance:" << std::setw(0) << "An option of a command (above); in an options file it applies to every command." << std::endl

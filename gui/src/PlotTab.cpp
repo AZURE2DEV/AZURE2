@@ -418,8 +418,15 @@ void PlotTab::draw() {
           ps.dataX << xv;
           ps.dataY << d;
           ps.dataError << e;
+          // a data set's x error (sigma_E, energy units of the file): a horizontal bar on an energy axis only
+          ps.dataXError << (x == 2 ? NAN : p.energyError);
+          // the residual is the term of the chi-squared: over the effective error sqrt(dy^2 + V_x) with x errors (the
+          // vertical bar stays dy); in the S column the same error times the row's S conversion, dataSError/dataError
+          double re = e;
+          if (std::isfinite(p.effectiveError) && p.dataError > 0)
+            re = useS ? p.effectiveError * (p.dataSError / p.dataError) : p.effectiveError;
           ps.residualX << xv;
-          ps.residual << (e > 0 ? (d - model) / e : NAN);
+          ps.residual << (re > 0 ? (d - model) / re : NAN);
         }
       }
       // the curve is drawn in the order of x (a data set's rows follow its file)

@@ -277,6 +277,7 @@ everything that can be chosen is chosen.  This section is the design of the form
 | path | line and "Browse..." (relative to the project) | |
 | grid | drop-down of the grid kinds, then lo, hi, unit, frame, step or points (+ log), or the list, or the file | `GridKinds()`, `Frames()` |
 | columns | a row of columns, each a role drop-down and a unit drop-down for an axis role; "+"/"-"; "from the file" check box | `ColumnRoles()` |
+| a data set's x error (`energy_error`, `XErrorEditor`) | one row, shown although rare: drop-down none / file column / constant / percent, the number, an energy unit (for "file column" the unit of the `energy_error[<unit>]` role it adds to the columns); one tooltip; the Plot tab draws horizontal bars of the output's sigma_E | `alternatives`, `ColumnRoles()` |
 | reaction | entrance and exit pair drop-downs (the pairs of `<levels>`; the exit pairs of the same compound nucleus, and total capture) | `Pairs`, `ReactionLabel`, `ReactionPairs` |
 | quantity | drop-down of the quantities with their titles | `Quantities(kind)` |
 | number list, composition, spin, nucleus, pair, text | a line | |

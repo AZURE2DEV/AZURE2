@@ -21,6 +21,7 @@ class Config;
 class WorkingCopy;
 class CompoundSystem;
 class ParameterLimitsManager;
+struct XVarianceRefresh;
 
 /// What a fitter's evaluations run on and leave behind, owned by whoever runs the fitter (the program's run, a
 /// session's fit, a sweep of an adaptive grid, a test) and lent to it as its azure2::Results are: the evaluations
@@ -262,6 +263,16 @@ class AZURECalc : public ROOT::Minuit2::FCNGradientBase {
    * the caller.
    */
   static void NoteRefusedTrialPoint(const Config &config, const std::exception &refusal);
+
+  /*!
+   * The x errors' frozen effective variances (EffectiveVariance.h) refreshed at the full vector `p` on data(), with the
+   * run's warning if any; the idle pooled copies and the output copy are dropped so that later evaluations copy the
+   * new values.  Called between fit passes and before a calculation, never inside an evaluation.  Returns what the
+   * refresh found (nothing without x errors).
+   */
+  XVarianceRefresh RefreshXVariances(const vector_r &p);
+  /// The same only when the frozen variances were taken at another vector than `p`.
+  void EnsureXVariancesAt(const vector_r &p);
 
   /*!
    * Returns a reference to the Config structure.

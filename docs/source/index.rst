@@ -42,6 +42,7 @@ A. M. Lane and R. G. Thomas, *Reviews of Modern Physics* **30**, 257 (1958).
    user_guide/experimental_effects
    user_guide/fitting
    user_guide/chi_squared
+   user_guide/x_errors
    user_guide/covariance_builder
    user_guide/prior_builder
    user_guide/calculate

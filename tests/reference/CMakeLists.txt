@@ -283,3 +283,10 @@ add_executable(migrad_seed_test migrad_seed_test.cpp)
 target_link_libraries(migrad_seed_test PRIVATE AZURE2Core)
 
 add_test(NAME migrad_seed COMMAND migrad_seed_test)
+
+# The effective variance of a datum with an energy uncertainty (x errors, inference/EffectiveVariance.h): the
+# three-point rule against dense quadrature of the Gaussian variance for a linear model, a sub-barrier cross section
+# and a Breit-Wigner, and where the rule degrades (the warning W_ENERGY_ERROR_COARSE).
+add_executable(effective_variance_reference_test effective_variance_reference_test.cpp)
+target_link_libraries(effective_variance_reference_test PRIVATE azure2_inference)
+add_test(NAME effective_variance_reference COMMAND effective_variance_reference_test)

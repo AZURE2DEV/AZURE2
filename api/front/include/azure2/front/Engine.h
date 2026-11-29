@@ -552,6 +552,12 @@ struct CurvePoint {
   double modelS = 0;      ///< the calculated value in the S-factor column (MeV b)
   double data = 0, dataError = 0, dataS = 0, dataSError = 0;  ///< data sets only (NaN for an extrapolation)
   double band = 0, bandS = 0;  ///< 1 sigma of `model`, `modelS` from the .band file of the run (NaN without one)
+  /// sigma_E (MeV) of a data set with x errors (field energy_error): the row's 10th column, in the frame of `energy`
+  /// (the file's 12 columns: sigma_E, sqrt(V_x), the effective error); NaN for a row of 9 columns
+  double energyError = 0;
+  /// the effective error sqrt(dy^2 + V_x) the chi-squared divides by (the 12th column, units of `dataError`); NaN for
+  /// a row of 9 columns, where the chi-squared divides by `dataError`
+  double effectiveError = 0;
 };
 /// One data set or extrapolation of the project as the last run wrote it.
 struct Curve {

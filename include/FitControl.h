@@ -60,6 +60,9 @@ struct FitControl {
                                              ///< 0: none
   std::string callLimitSource;               ///< appended to the limit in messages: " (--max-calls)" in the program
   int refreezePasses = 0;                    ///< MIGRAD reruns with a re-frozen relvector data covariance
+  /// The most fit passes with x errors (EffectiveVariance.h, RunFitter): each minimises with the effective variances
+  /// frozen at its start, then refreshes them at its end point; 1 = no repetition.
+  int xErrorPasses = 3;
   FitProgressSink progress;                  ///< every progress record; may be empty
   FitCheckpoint checkpoint;                  ///< the program's intermediate files; empty in a session
   const std::atomic<bool> *stop = nullptr;   ///< the caller's stop request; nullptr: none
@@ -103,6 +106,8 @@ struct FitResult {
   bool fellBackToMigrad = false;      ///< LM: no analytic Jacobian, MIGRAD (numerical) ran instead
   std::shared_ptr<ROOT::Minuit2::FunctionMinimum> minimum;  ///< MIGRAD's state, for HESSE and MINOS
   BandCovariance leastSquaresBand;    ///< LM: the band block of (J^T J + priors)^-1; empty: none
+  int xErrorPasses = 0;               ///< with x errors: the fit passes that ran (RunFitter); 0 without x errors
+  double xErrorLastChange = std::numeric_limits<double>::quiet_NaN();  ///< |chi^2 refreshed - chi^2 frozen| of the last
 };
 
 /// The outcome of `result` in the words every fitter shares (fitStatus.out's status): converged (FitResult::converged),

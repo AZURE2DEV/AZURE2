@@ -75,6 +75,7 @@ void Config::Reset() {
   useHybridMethod = false;  // Default to disabled
   potentials = azure2::experiment::HybridPotentialSettings();
   refreezeCovariance = 0;
+  xErrorPasses = 3;
   maxCalls = 0;
   thm = ThmOptions();
   useCoulombTable = true;   // the universal Coulomb table where it covers a channel (--no-coulomb-table)

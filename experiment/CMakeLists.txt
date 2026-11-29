@@ -38,6 +38,7 @@ add_library(azure2_experiment STATIC
   src/Frames.cpp
   src/DataRows.cpp
   src/Measurement.cpp
+  src/XErrors.cpp
   src/CovarianceFile.cpp
   src/FinalStates.cpp
   src/Grids.cpp

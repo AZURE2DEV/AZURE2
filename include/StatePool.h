@@ -35,6 +35,12 @@ class StatePool {
     }
     return make();
   }
+  /// Forget every idle value (a refresh of what the copies were made from, as the x errors' frozen variances,
+  /// EffectiveVariance.h): the next Take makes a fresh copy.  Called between fit passes, when no evaluation runs.
+  void Clear() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    while (!idle_.empty()) idle_.pop();
+  }
   /// Back to the idle ones; the next Take returns it with what the last evaluation left in it.
   void Give(std::unique_ptr<Values> values) {
     if (!values) return;

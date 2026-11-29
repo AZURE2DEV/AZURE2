@@ -80,6 +80,9 @@ bool ValueUnit(Context &c, const ValidatedRecord &r, ReactionSpec &spec, ColumnC
 /// The column layout of a data set's file and the conversion of its rows (DatasetSpec::columns): units of the energy
 /// and angle roles, an E_cm column taken to E_lab with the entrance pair's masses.  Returns false after an error.
 bool DataColumns(Context &c, const ValidatedRecord &r, const Columns &cols, const std::string &secondRole, DatasetSpec &d);
+/// The field energy_error (x errors, XErrors.h) into d.columns.xError, with the refusals of E_ENERGY_ERROR (after the
+/// covariance and thm fields are read); true without the field.
+bool XErrorInto(Context &c, const ValidatedRecord &r, const Columns *cols, DatasetSpec &d);
 /// The data set's energy window in lab MeV (the frame and unit of its energy column), after DataColumns.
 void EnergyWindow(const ValidatedRecord &r, DatasetSpec &d);
 

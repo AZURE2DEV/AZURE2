@@ -340,6 +340,14 @@ the project itself:
   span, unit and frame, and a step or a number of points;
 * a data file's columns are one list of roles per column, with the unit of an
   energy or angle column;
+* a data set's ``x error`` (``energy_error``) is a list, none, file column,
+  constant or percent, and its number: an energy uncertainty per point added
+  to the y error and drawn as horizontal bars in the Plot tab (whose
+  residuals are then over the effective error, the terms of the chi-squared;
+  the vertical bar stays the y error), for
+  point-to-point energy scatter (a common calibration offset of a whole data
+  set is an energy shift; beam spread and target thickness are experimental
+  effects; :doc:`x_errors`);
 * a file is a line with ``Browse...``, relative to the project.
 
 The quantity of a data set, an extrapolation or a model datum decides which of

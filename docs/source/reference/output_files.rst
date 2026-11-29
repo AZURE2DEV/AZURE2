@@ -267,6 +267,25 @@ Nine columns:
    * - 9
      - Data center-of-mass S-factor uncertainty (MeV b or MeV b/sr)
 
+A data set with energy errors (the field ``energy_error``,
+:doc:`../user_guide/x_errors`) has three more columns on its rows; the rows of
+every other data set keep nine:
+
+.. list-table::
+   :widths: 10 90
+   :header-rows: 1
+
+   * - Col.
+     - Description
+   * - 10
+     - :math:`\sigma_E` of the point, c.m. MeV (``.out`` of the lab frame: lab MeV)
+   * - 11
+     - the x contribution :math:`\sqrt{V_x}` in the units and frame of column 7
+       (the spread of the prediction over :math:`\sigma_E`, frozen at the last refresh)
+   * - 12
+     - the effective error :math:`\sqrt{\sigma_y^2 + V_x}` the chi-squared divides
+       by, in the units of column 7
+
 When multiple segments share the same entrance and exit particle pairs, their
 data are written to the same file in the order they appear in the **Segments**
 tab, separated by a double blank line.

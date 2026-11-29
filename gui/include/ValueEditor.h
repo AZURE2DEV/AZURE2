@@ -52,6 +52,8 @@ class PieceEditor : public QWidget {
   /// Choose sensible first values (a new record): the first word, unit, record or reaction; a dimensionless
   /// nuisance 1, fixed.
   virtual void prefill() {}
+  /// The value is left out (an editor whose choices include "none", as the x error's): the field is then not written.
+  virtual bool isEmpty() const { return false; }
  signals:
   void changed();
 };
@@ -76,6 +78,8 @@ class FieldEditor : public QWidget {
   bool isUsed() const;
   bool textMode() const { return textMode_; }
   void setTextMode(bool on);
+  /// Show `text` by the widgets as an edit (another field's widget changed this one, as the x error the columns).
+  void replaceText(const QString &text);
   /// Type `text` into the field's text line, as the user would (an edit; the field shows as text).
   void typeText(const QString &text);
   /// The message under the field ("" none): the parser's, or the validator's after Apply.

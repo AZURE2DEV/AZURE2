@@ -22,6 +22,7 @@ struct PlotSeries {
   QColor color;
   int marker = 0;  ///< 0 circle, 1 square, 2 diamond, 3 triangle, 4 inverted triangle
   QVector<double> dataX, dataY, dataError;
+  QVector<double> dataXError;  ///< beside dataX: the half-width of a horizontal bar (a data set's sigma_E); empty or NaN: none
   QVector<double> modelX, modelY;
   QVector<double> bandLow, bandHigh;  ///< beside modelX, the model -+ 1 sigma
   QVector<double> residualX, residual;  ///< (data - model) / error, for the lower panel
@@ -29,7 +30,8 @@ struct PlotSeries {
 
 /*!
  * The Plot tab's drawing (docs/upgrade/qt_gui.md section 5): a plot drawn with QPainter, so that every GUI build has
- * it without a plotting library.  Linear or logarithmic axes with decade ticks, data with error bars, the calculated
+ * it without a plotting library.  Linear or logarithmic axes with decade ticks, data with error bars (horizontal ones
+ * too where a data set has x errors), the calculated
  * curve (a single point drawn as a marker), the band as a shaded area, a legend, and a panel of normalised residuals
  * below.  Zoom: drag a rectangle with the left button, or turn the wheel about the cursor (Ctrl: x only, Shift: y
  * only); pan: drag with the right or middle button, or Shift + left; double-click or resetZoom() returns to the whole
@@ -62,6 +64,8 @@ class PlotWidget : public QWidget {
   QRectF view() const { return view_; }
   /// The number of data points drawn (finite and, on a log axis, positive), for the tests.
   int dataPointsDrawn() const;
+  /// The number of horizontal error bars drawn (a finite x error > 0 on a point drawn), for the tests.
+  int xErrorBarsDrawn() const;
   /// Draw the whole plot into `p` over `area`: on white (a file) or, `onScreen`, in the widget's palette.
   void render(QPainter &p, const QRect &area, bool onScreen = false) const;
   /// Where the legend is drawn in the widget (empty without one), and whether it is below the axes (the tests).
