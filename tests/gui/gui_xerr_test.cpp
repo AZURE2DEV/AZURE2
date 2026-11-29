@@ -16,6 +16,8 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
+#include <algorithm>
 
 #include <QApplication>
 #include <QComboBox>
@@ -234,6 +236,37 @@ int main(int argc, char **argv) {
   Check(values && worst < 1e-3, "(c) cap_g0: a horizontal bar on each of its " + std::to_string(g0 ? g0->dataX.size() : 0) +
                                     " points, half-width 3 keV c.m. (worst relative " + std::to_string(worst) + ")");
   Check(g1 && !g1->dataX.isEmpty() && Finite(g1->dataXError) == 0, "(c) cap_g1: none");
+  {
+    // the residual panel shows the terms of the chi-squared: (data - model) / the effective error (column 12 of the
+    // run's AZUREOut rows of cap_g0, its first block); the vertical bar stays the y error (column 7)
+    std::ifstream out(work / "T1" / "output" / "AZUREOut_aa=1_R=2.out");
+    std::vector<std::vector<double>> rows;
+    for (std::string line; std::getline(out, line);) {
+      std::istringstream in(line);
+      std::vector<double> r;
+      for (double v; in >> v;) r.push_back(v);
+      if (r.empty()) {
+        if (!rows.empty()) break;
+        continue;
+      }
+      rows.push_back(r);
+    }
+    double worstResidual = 0, worstBar = 0;
+    bool differs = false;
+    const bool shape = g0 && rows.size() == (std::size_t)g0->residual.size() && rows.size() == (std::size_t)g0->dataError.size() &&
+                       !rows.empty() && rows[0].size() == 12;
+    if (shape)
+      for (std::size_t i = 0; i < rows.size(); i++) {
+        const double eff = (rows[i][5] - rows[i][3]) / rows[i][11], plain = (rows[i][5] - rows[i][3]) / rows[i][6];
+        worstResidual = std::max(worstResidual, std::fabs(g0->residual[(int)i] - eff) / std::max(1e-12, std::fabs(eff)));
+        worstBar = std::max(worstBar, std::fabs(g0->dataError[(int)i] / rows[i][6] - 1));
+        differs = differs || std::fabs(eff - plain) > 1e-6 * std::fabs(plain);
+      }
+    Check(shape && worstResidual < 1e-9 && differs,
+          "(c) cap_g0's residuals are (data - model)/effective error, not over dy (worst relative " +
+              std::to_string(worstResidual) + ")");
+    Check(shape && worstBar < 1e-12, "(c) its vertical bars stay the y error");
+  }
   plotTab->selectRecords({"cap_g1"});
   Spin(50);
   const int barsG1 = plot->xErrorBarsDrawn();

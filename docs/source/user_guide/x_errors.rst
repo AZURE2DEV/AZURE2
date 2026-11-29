@@ -36,7 +36,9 @@ With ``column`` the data set's ``columns`` name the role, e.g. ``columns E_lab[M
 energy_error[keV]``; without the field such a column is not read.  Refused (``E_ENERGY_ERROR``): ``column`` without
 the column, a negative or non-numeric :math:`\sigma_E`, THM data, beta-delayed spectra, and a data set with a
 covariance file (put the scatter into the covariance file instead).  The window's Segments tab has an *x error*
-control for the same field (:doc:`graphical_interface`); pyazr edits it as any field
+control for the same field (:doc:`graphical_interface`), and its Plot tab draws :math:`\sigma_E` as horizontal bars and
+the residuals over :math:`\sigma_\mathrm{eff}` (pyazr's and the web page's residuals are the engine's, over
+:math:`\sigma_\mathrm{eff}` too); pyazr edits it as any field
 (``project.set("cap_g0", energy_error="constant 3 keV")``).
 
 How V_x is computed
