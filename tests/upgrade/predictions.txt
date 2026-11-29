@@ -64,6 +64,10 @@ data thm_lc2008_hoes_bkgsub: thm_sigma(1->2)
 data thm_lc2010_hoes_authbkg: thm_sigma(1->2)
 data mak78: sigma(1->2)
 data amsel67: dsdo_cm(1->2)
+== examples/x_errors_synthetic/x_errors_off.azr
+data capture: sigma(1->2)
+== examples/x_errors_synthetic/x_errors_synthetic.azr
+data capture: sigma(1->2)
 == tests/13N/13N.azr
 data artemov: sigma(1->2)
 data seagrave: sigma(1->2)

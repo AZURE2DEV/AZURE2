@@ -2,6 +2,45 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-29 — `feature/upgrade-xerr`: x errors of the data (energy uncertainties as effective variance)
+
+The PI (2026-11-28): x errors as quadrature contributions to the y errors, model dependent, cheap, also in the GUI;
+the design (three-point variance, frozen in fit passes) approved.  User guide `x_errors.rst`.
+
+**Done.**  Format-3 field `energy_error` of a dataset (`column` | `constant <v> <unit>` | `percent <p>`; column role
+`energy_error[<unit>]`, any place after the fourth; off by default) -> `XErrorSpec` in `ColumnConversion`
+(`experiment/XErrors.h`, `MeasurementRows::energyError`), refusals `E_ENERGY_ERROR`, run warning
+`W_ENERGY_ERROR_COARSE` (structure ratio > 0.3).  Arithmetic `inference/EffectiveVariance.h`.  Engine: the frozen W_i in
+`SegmentState::xVariance`, the residual's error `Segment::FitError` (PointResidual and the four gradient/row sites);
+refresh `src/EffectiveVariance.cpp` (a clone evaluated at the vector and with `SegmentState::energyProbe` -1/+1, the
+points moved by `Segment::XErrorProbe` in `UpdatePointEnergyWithShift`; folded supports planned to reach the probes,
+`SubGridSpec::probeReach` in `PlannedShiftSupport`), `AZURECalc::RefreshXVariances` (drops the pooled copies,
+`StatePool::Clear`).  Passes in `RunFitter` (`Fitters.cpp`, tolerance 0.1, `--x-error-passes=N`, default 3;
+`FitResult::xErrorPasses`, `xErrorLastChange`); `FinalEvaluation` refreshes a calculation; `RunSampler` freezes at its
+start.  AZUREOut rows of such a data set: columns 10-12.  pyazr: `Session.refresh_x_errors`, `fit_with_engine(
+x_error_passes=)`, `EngineFitResult.x_error_passes/x_error_last_change`, extras `energy_error`, `x_error`,
+`effective_error`; a session refreshes lazily at its values (`AZUREAPI::EnsureXVariances` in `FillFromFullRWA`).
+Window: the Segments form's row *x error* (none / file column / constant / percent, one tooltip; `gui/src/XErrorEditor.cpp`), the Plot tab's horizontal bars from column 10 (facade `FrontOutputs.cpp`), test `gui_xerr` (also under LC_ALL=de_DE.utf8 and an empty HOME).  Example `examples/x_errors_synthetic` (synthetic).  Tests: `inference_effective_variance`,
+`effective_variance_reference`, `tests/x_errors/check.sh`, `pyazr_x_errors`, build/diagnostics cases.
+
+**Measured.**  Per evaluation unchanged (T1 1.4/1.5 ms, T2 one folded data set 31.7/31.8 ms, OMP 1); a refresh 3-4
+evaluations.  Folded data: the probe's V_x equals two runs with fixed shifts -+sqrt3 sigma to 1e-8 (T2 s01_int_thin,
+scratch).  Synthetic study (60 replicas, scratch `work/xerr/study/`): numbers in `x_errors.rst`.
+
+**Differs from the design (said to the PI's delegate).**  (1) The outer nodes are not points of the shared plan of
+every evaluation: they are evaluated only at a refresh, on a copy, through the energy-shift path; the folded points'
+mesh supports are widened at set-up to hold them, so there is no re-planning and no interpolation (error 0 against
+direct evaluation by construction).  (2) The frozen quantity is W = V_x/n^2 (the datum's units), so the error scales
+with the norm as dy does and the norm's analytic derivative is unchanged; the fixed point equals that of freezing V_x.
+(3) With true energy scatter the width is biased by (sigma/Gamma)^2 (the data are, on average, the folded model);
+frozen weights are unbiased only on the method's own model.  (4) MCMC: frozen at the start (contained); no live
+variance.  (5) Refused with a covariance file and for THM and beta-delayed data.
+
+**Run.**  `ctest -LE slow` (j2, OMP 2): all pass after two fixes in this branch (`refresh_x_errors` listed in `SESSION_NOT_SERVED`; four lines for the new example in `tests/upgrade/predictions.txt`, added by `--write`, no line changed); `tests/run_tests.sh` (OMP 4) 192 passed, 0 failed; `golden.py T1 T3` ok (largest difference 0); T1 outputs byte for byte the unmodified engine's (2631b3d8 build).  Not run: `ctest -L slow`, `tools/runall.sh` over the whole tree.
+
+**Open.**  The Plot tab's residual panel still divides by the y error alone.  rmfit's own least-squares loop does not run passes (it sees the session's frozen values; the recipe is in
+`pyazr.rst`).  Angle uncertainties: not built (`angle_error` would be a second `XErrorSpec`).
+
 ## 2026-11-28 (potential GUI review, part 2) — `review/potgui`: the PI's "Yes to all"
 
 **Done.**  `--validate` (and pyazr's, the facade's, the panel's validation) warns of a level on a state of a

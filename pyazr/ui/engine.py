@@ -35,6 +35,8 @@ SESSION_NOT_SERVED = {
         "refreeze_covariance nuclear_potential nuclear_potentials",
     "the engine's own ensemble sampler: the page's sampler job runs emcee on the objective (web_ui.md)":
         "sample_with_engine",
+    "x errors: the session refreshes its frozen effective variances itself, and fit_with_engine between its passes "
+    "(x_errors.rst); a route of its own is not needed": "refresh_x_errors",
     "the server owns sessions: lifecycle": "close is_alive",
     "later steps of web_ui.md section 11 (the Nucleus and Physics tabs)":
         "level_scheme nuclei mass_number basis ec_integrals prior_covariance_residuals prior_covariance_names "
