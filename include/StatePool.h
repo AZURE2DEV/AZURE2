@@ -4,6 +4,7 @@
 // a walker's state and inputs, or a working copy with its buffer (WorkingData.h).  Owned by whoever runs the fitter
 // or the sampler, as its azure2::Results are, and lent to it, so that the evaluations (const methods) take and give
 // back values that are not the evaluator's own.
+#include <cstddef>
 #include <memory>
 #include <mutex>
 #include <stack>
@@ -34,6 +35,11 @@ class StatePool {
       return values;
     }
     return make();
+  }
+  /// How many values are idle now (the tests).
+  std::size_t Idle() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return idle_.size();
   }
   /// Back to the idle ones; the next Take returns it with what the last evaluation left in it.
   void Give(std::unique_ptr<Values> values) {

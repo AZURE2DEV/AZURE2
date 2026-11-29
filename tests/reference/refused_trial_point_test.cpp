@@ -221,6 +221,34 @@ int main(int argc, char **argv) {
   } catch (const std::exception &e) {
     check("the start vector after the refusals evaluates", false, std::string("exception: ") + e.what());
   }
+  // A trial point taken nearly as far, not refused: a shift of -0.65 MeV (20 keV of the 0.6 MeV beam left below the
+  // layer) plans the mesh again with about 2e5 slots against the run's 945, 250 MB a copy.  Kept idle, every copy
+  // that evaluated such a point held it for the rest of the fit (four threads: 1.09 GB, 0.86 GB after twenty
+  // evaluations at the start vector).  Now the copy is freed when it is given back (OversizedWorkingCopy) and the
+  // next evaluation clones the master copy: the same chi-squared bit for bit.
+  {
+    vector_r q = p;
+    q[shift] = -0.65;
+    std::unique_ptr<WorkingCopy> wild(m.data->Clone());
+    LevelState ls(m.state);
+    azure2::Results r;
+    m.compound->FillCompoundFromParams(q, ls);
+    wild->FillEnergyShiftsFromParams(q, r, m.compound, &ls, &m.inputs, &m.cfg);
+    const bool big = OversizedWorkingCopy(*wild, *m.data);
+    check("a -0.65 MeV shift plans an oversized mesh (" + std::to_string(wild->NumSlots()) + " slots against " +
+              std::to_string(m.data->NumSlots()) + ")",
+          big);
+    wild.reset();
+    const std::size_t idleBefore = m.fitterStates.idleData.Idle();
+    calc(q);
+    const std::size_t idleAfter = m.fitterStates.idleData.Idle();
+    check("its copy is freed, not kept idle (" + std::to_string(idleBefore) + " idle before, " +
+              std::to_string(idleAfter) + " after)",
+          idleBefore >= 1 && idleAfter == idleBefore - 1);
+    const double again = calc(p);
+    check("the start vector afterwards, on a new copy: the same chi2 bit for bit", again == reference,
+          Hex(again) + " vs " + Hex(reference));
+  }
   std::printf(failures ? "refused_trial_point: %d FAILED\n" : "refused_trial_point: all passed\n", failures);
   return failures ? 1 : 0;
 }
