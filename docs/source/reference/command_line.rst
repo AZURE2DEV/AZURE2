@@ -126,14 +126,18 @@ The options of the commands:
        radiative capture), different from the entrance.
    * - ``--temperature-file``
      - ``=FILE``: the rate's temperatures, GK, one per line; required unless
-       the three options below are given.
+       the three options below are given.  Blank lines and lines starting with
+       ``#`` are skipped; any other line is one number T9 > 0, or the run is
+       refused naming the line (exit 1), as is a file without a temperature.
    * - ``--temperature-min``
-     - ``=T``: the lowest temperature, GK (with ``--temperature-max`` and
-       ``--temperature-step``, without ``--temperature-file``).
+     - ``=T``: the lowest temperature, GK, above 0 (with ``--temperature-max``
+       and ``--temperature-step``, without ``--temperature-file``).
    * - ``--temperature-max``
-     - ``=T``: the highest temperature, GK.
+     - ``=T``: the highest temperature, GK, at least ``--temperature-min``.
    * - ``--temperature-step``
-     - ``=T``: the temperature step, GK.
+     - ``=T``: the temperature step, GK: above 0 and at most 10^6 steps, or 0
+       with ``--temperature-max`` equal to ``--temperature-min`` (one
+       temperature).
    * - ``--walkers``
      - ``=N``: the sampler's walkers, 2 to 1000.
    * - ``--steps``
@@ -670,10 +674,13 @@ lines (:doc:`../user_guide/older_projects`)::
 ``--validate``, ``--describe`` and ``--print-predictions`` end with the same
 message and exit 3.  A project file that cannot be
 opened prints ``Could not open <file>.  Check that file exists.`` and exits
-with -1 (255 on POSIX systems); so does a project whose output or checks
-directory (the second and third lines of ``<config>``) does not exist
-(``Could not find output directory: <dir>. Check that it exists.``, and the
-same for the checks directory), before anything is calculated.  Before November 2026 it exited with 0 in every case on
+with -1 (255 on POSIX systems), and so does a run whose output or checks
+directory is missing or whose output directory it cannot write into
+(``ERROR: cannot write into the output directory ...``: no permission, a
+read-only disk), before anything is calculated.  A run that could not write a
+result file whole (a full disk, a file-size limit) names each such file in an
+``ERROR: <file> could not be written completely ...`` line and exits with 1;
+the file is incomplete.  Before November 2026 it exited with 0 in every case on
 ``dev``, and with -1 (255 on POSIX systems) after a failed run on the ``thm``
 branch.
 

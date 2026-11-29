@@ -256,6 +256,12 @@ class Config {
   /// The same for a holder of the run's log that has no Config at hand (set-up records keep the pointer); a null
   /// log answers true every time.
   static bool FirstTimeIn(const std::shared_ptr<NoteLog> &log, const std::string &key);
+  /// A result file the run could not write whole (a full disk, a file-size limit, a directory gone): an ERROR line,
+  /// once per file, kept in the run's log printedOnce; the run then ends with exit 1 (RunProgram asks
+  /// OutputWriteFailed).  Before 2026-11-28 such a run ended with exit 0 and cut files (tests/output_dir_access (d)).
+  void ReportWriteFailure(const std::string &file) const;
+  /// True when ReportWriteFailure was called in this run.
+  bool OutputWriteFailed() const;
   /// The run's per-thread scratch (RunScratch.h): what the external-capture integrals and the THM vertex boundary keep
   /// between calls, keyed by everything it depends on.  Owned by the run, never process-wide; copies of a Config share
   /// it.  Made by the constructor, not touched by Reset().

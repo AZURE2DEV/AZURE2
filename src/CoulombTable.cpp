@@ -558,13 +558,48 @@ bool CoulombTable::Load(const std::string &path, std::string &error) {
     error = path + ": damaged header";
     return false;
   }
+  // The header must describe the file: finite axes with a positive spacing, and exactly the values the rest of the
+  // file holds.  A damaged header (lmax or a node count of 2^30) used to overflow the int sizes below to a few or no
+  // values: the table "loaded" and the first lookup read outside it (segmentation fault), or the allocation threw
+  // std::bad_alloc in the middle of the set-up (tests/reference/coulomb_table_build_test.cpp, damaged headers).
+  for (const Axis &a : axes)
+    if (!std::isfinite(a.x0) || !std::isfinite(a.dx) || !(a.dx > 0.0) || !std::isfinite(a.x0 + a.dx * (a.n - 1))) {
+      error = path + ": damaged header (axis)";
+      return false;
+    }
+  if (!std::isfinite(etaRhoMax_)) {
+    error = path + ": damaged header (eta*rho limit)";
+    return false;
+  }
+  {
+    const std::streamoff start = in.tellg();
+    in.seekg(0, std::ios::end);
+    const std::streamoff end = in.tellg();
+    in.seekg(start);
+    // the number of doubles the header promises, in unsigned 64-bit arithmetic with a check on each product
+    const unsigned long long sheets = (static_cast<unsigned long long>(lmax) + 1ULL) * NKIND;
+    const unsigned long long cells = static_cast<unsigned long long>(axes[0].n) * static_cast<unsigned long long>(axes[1].n);
+    if (!in || start < 0 || end < start) {
+      error = path + ": cannot be read to its end";
+      return false;
+    }
+    const unsigned long long values = static_cast<unsigned long long>(end - start) / sizeof(double);
+    if (sheets > values / cells || sheets * cells > values) {
+      error = path + ": truncated (its header asks for more values than the file holds)";
+      return false;
+    }
+    if (sheets * cells * sizeof(double) != static_cast<unsigned long long>(end - start)) {
+      error = path + ": damaged (the file is longer than its header says)";
+      return false;
+    }
+  }
   lMax_ = lmax;
   eta_ = axes[0];
   rho_ = axes[1];
   generator_ = gen;
   sheets_.assign((lMax_ + 1) * NKIND, Sheet());
   for (Sheet &s : sheets_) {
-    s.f.resize(eta_.n * rho_.n);
+    s.f.resize(static_cast<std::size_t>(eta_.n) * static_cast<std::size_t>(rho_.n));
     in.read(reinterpret_cast<char *>(s.f.data()), s.f.size() * sizeof(double));
   }
   if (!in) {

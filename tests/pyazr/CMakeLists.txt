@@ -1037,6 +1037,13 @@ add_test(NAME pyazr_project
                  ${CMAKE_CURRENT_SOURCE_DIR}/project_test.py)
 set_tests_properties(pyazr_project PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
 
+# Project.save writes the whole file or leaves the old one: a write that fails part way (a file-size limit standing in
+# for a full disk) raises and keeps the old bytes; permission bits and a symbolic link are kept.
+add_test(NAME pyazr_project_save
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/project_save_test.py)
+set_tests_properties(pyazr_project_save PROPERTIES SKIP_RETURN_CODE 77 ENVIRONMENT "OMP_NUM_THREADS=1")
+
 # save_fit of a format-3 project with norms="fitted" (the fitted nuisances written into their records), a changed
 # potential of a format-1/2 project refused with the conversion command, a record's matching radius and step.
 add_test(NAME pyazr_save_fit_format3

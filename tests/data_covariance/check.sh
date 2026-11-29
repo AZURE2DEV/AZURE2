@@ -15,7 +15,11 @@
 #       fixed (fit.azr: norms, shifts and abundances free, one minimum) to the same chi2;
 #   (f) broken inputs stop the run with an ERROR: wrong record count, a data file missing from
 #       the header, overlapping windows on one file, a matrix that is not positive definite, an
-#       asymmetric block, a covariance file on an extrapolation (refused by validation: an extrapolation has no data).
+#       asymmetric block, a covariance file on an extrapolation (refused by validation: an extrapolation has no data);
+#   (g) the sampler freezes the relvector model at the start point, as a calculation does: covarianceModel.out of an
+#       mcmc run on rel.azr is that of the calculation (c), and the samples of 1 and 3 sampler threads are byte for
+#       byte the same.  Before 2026-11-28 the model was frozen at whichever walker of the parallel initial ensemble
+#       was evaluated first (a walker of the spread ball, chosen by the scheduling).
 #
 #   ./tests/data_covariance/check.sh path/to/AZURE2
 
@@ -169,6 +173,25 @@ broken b_asym calculate "an asymmetric block" "not symmetric" \
   sh -c "printf 'block 2\\n1 2\\n0 1e-3 2e-3 0\\n' >> cov_dense.txt"
 broken b_test extrapolate "a covariance file on an extrapolation" "E_FIELD_NOT_APPLICABLE.*an extrapolation has no data" \
   sed -i.bak 's|^</extrapolations>|extrapolation x_cov\n    reaction       12C(p,p)12C\n    quantity       dsigma_domega\n    unit           b/sr\n    energies       range 0.5 2.0 MeV lab step 0.1\n    angles         list 60 deg lab\n    covariance     cov_dense.txt\n</extrapolations>|' t.azr
+
+# ---- (g) the sampler's frozen model ----------------------------------------------------------------------
+for t in 1 3; do
+  run "mcmc$t" rel mcmc "--walkers=8 --steps=100 --parameter-spread=0.5 --energy-spread=0.5 --sampler-threads=$t --basis=physical --overwrite-samples"
+done
+if [ -s "$WORK/mcmc1/output/samples.mcmc" ] && [ -s "$WORK/mcmc3/output/samples.mcmc" ] &&
+   cmp -s "$WORK/mcmc1/output/samples.mcmc" "$WORK/mcmc3/output/samples.mcmc"; then
+  ok "mcmc on the relvector model: the samples of 1 and 3 sampler threads are the same"
+else
+  bad "mcmc on the relvector model: samples of 1 and 3 sampler threads differ or are missing (see $WORK/mcmc*/run.log)"
+fi
+for t in 1 3; do
+  if [ -s "$WORK/rel/output/covarianceModel.out" ] &&
+     cmp -s "$WORK/rel/output/covarianceModel.out" "$WORK/mcmc$t/output/covarianceModel.out"; then
+    ok "mcmc ($t sampler threads) freezes the relvector model at the start point (covarianceModel.out = the calculation's)"
+  else
+    bad "mcmc ($t sampler threads): covarianceModel.out is not the calculation's (frozen at another point)"
+  fi
+done
 
 echo
 if [ "$failures" -eq 0 ]; then echo "data_covariance: all checks passed"; else echo "data_covariance: $failures check(s) FAILED"; fi

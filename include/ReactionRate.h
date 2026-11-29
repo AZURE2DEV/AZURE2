@@ -72,7 +72,8 @@ class ReactionRate {
   /// Reaction rate on the temperature grid, writing reactionrates.out.
   void CalculateRates();
   /// As above, on temperatures read from a file.
-  void CalculateFileRates();
+  /// False, with an ERROR line, for a temperature file that cannot be read or holds a line that is no temperature.
+  bool CalculateFileRates();
   /*!
    * Writes the rates to an output file.
    */

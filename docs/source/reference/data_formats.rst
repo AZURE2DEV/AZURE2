@@ -39,9 +39,9 @@ Notes on Data Files
   comments and are ignored, so a data file may carry a header describing its
   provenance and units. Any other line must have at least the four numeric
   columns; a line that does not parse is reported with its file, line number
-  and text, and the segment is dropped with the usual *Could Not Fill Segment*
-  warning rather than silently skipped -- a mangled row is a corrupt file, not
-  a comment.
+  and text, and the run is refused (exit 1) -- a mangled row is a corrupt file,
+  not a comment.  (Before November 2026 the run dropped the data set with a
+  *Could Not Fill Segment* warning and went on with the others.)
 - **Energy uncertainty column** (format 3): a data set whose ``columns`` name a
   role ``energy_error[<unit>]`` after the fourth column, e.g. ``columns
   E_lab[MeV] _ value error energy_error[keV]``, has a point-to-point energy

@@ -296,8 +296,7 @@ ReportedWidth ReportWidth(double W_MeV) {
 void WriteParametersOut(const CompoundSystem &compound, const LevelState &state, const ObservedLevelTable &table,
                         const Config &configure) {
   namespace phys = azure2::physics;
-  char filename[256];
-  snprintf(filename, sizeof(filename), "%sparameters.out", configure.outputdir.c_str());
+  const std::string filename = configure.outputdir + "parameters.out";
   std::ofstream out;
   out.open(configure.OpenPath(filename));
   if (out) {
@@ -391,8 +390,7 @@ void WriteParametersOut(const CompoundSystem &compound, const LevelState &state,
  * from it the two energy dependences differ at second order in T0/m0.
  */
 void WriteRelativisticOut(const CompoundSystem &compound, const ObservedLevelTable &table, const Config &configure) {
-  char filename[256];
-  snprintf(filename, sizeof(filename), "%srelativistic.out", configure.outputdir.c_str());
+  const std::string filename = configure.outputdir + "relativistic.out";
   std::ofstream out(configure.OpenPath(filename));
   if (!out) {
     configure.outStream << "Could not save relativistic.out file." << std::endl;

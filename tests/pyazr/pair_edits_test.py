@@ -132,6 +132,24 @@ try:
           [(c["pair"], c["l"], c["s"]) for c in got] == [(2, 2, 0.5), (3, 1, 1.5)], str(got))
     got = q.allowed_channels(0.5, 1, pairs=[1])
     check("1/2+ of pair 1 only: l = 0", [(c["pair"], c["l"], c["s"]) for c in got] == [(1, 0, 0.5)], str(got))
+    for bad in (float("nan"), float("inf"), 1e300):
+        try:
+            q.allowed_channels(bad, 1)
+            words = "no refusal"
+        except ValueError as e:  # FormatError is a ValueError
+            words = str(e)
+        except Exception as e:  # noqa: BLE001 -- the kind of a wrong refusal is what is checked
+            words = f"{type(e).__name__}: {e}"
+        check(f"J = {bad}: refused with the words of a spin (found 2026-11-28 by fuzzing: 'cannot convert float NaN')",
+              "multiple of 1/2" in words or "2J" in words, words)
+    try:
+        q.allowed_channels(0.5, 1, l_max=2**31)
+        words = "no refusal"
+    except ValueError as e:
+        words = str(e)
+    except Exception as e:  # noqa: BLE001
+        words = f"{type(e).__name__}: {e}"
+    check("l_max = 2^31: refused naming l_max (was the binding's 'incompatible function arguments')", "l_max = 2147483648" in words, words)
     b = Project(empty, os.path.join(tmp, "b.azr"))
     kb = b.add_pair(kind="beta", light=dict(J=0.5, parity=1, Z=-1, mass=0.000548579909), heavy=dict(J=1, parity=1,
                     Z=6, mass=12.0), separation_energy=0.0)

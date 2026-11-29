@@ -72,7 +72,7 @@ std::vector<RunQuestion> MakeQuestions() {
       Row("--temperature-file", K::kFile, "FILE", "the rate's temperatures, GK, one per line")
           .Commands(kRate).When(W::kTemperaturesFromFile).RequiredOr(kRange).Into(&RunRequest::temperatureFile),
       Row("--temperature-min", K::kNumber, "T", "the rate's lowest temperature, GK")
-          .Commands(kRate).When(W::kTemperaturesInRange).RequiredOr("--temperature-file").AtLeast(0.)
+          .Commands(kRate).When(W::kTemperaturesInRange).RequiredOr("--temperature-file").Above(0.)
           .Into(&RunRequest::temperatureMin),
       Row("--temperature-max", K::kNumber, "T", "the rate's highest temperature, GK")
           .Commands(kRate).When(W::kTemperaturesInRange).RequiredOr("--temperature-file").AtLeast(0.)
@@ -113,6 +113,14 @@ std::vector<RunQuestion> MakeQuestions() {
 }
 
 bool BothPairsDiffer(const RunRequest &r) { return r.rateEntrance != r.rateExit; }
+// The rate's grid (temperatures from the minimum, maximum and step): before 2026-11-28 a maximum below the minimum
+// ended the program in std::terminate (a vector of negative size), and a step that is 0 with max > min gave one
+// temperature silently; a step that makes more than a million temperatures is refused too (std::bad_alloc).
+bool MaxNotBelowMin(const RunRequest &r) { return r.temperaturesFromFile || r.temperatureMax >= r.temperatureMin; }
+bool StepMakesGrid(const RunRequest &r) {
+  if (r.temperaturesFromFile || r.temperatureMax == r.temperatureMin) return true;
+  return r.temperatureStep > 0. && (r.temperatureMax - r.temperatureMin) / r.temperatureStep <= 1.e6;
+}
 
 /// The option of `q` as written with its value ("--walkers=N", "--covariance-band").
 std::string Written(const RunQuestion &q) {
@@ -295,6 +303,12 @@ const std::vector<RunRule> &RunRules() {
   static const std::vector<RunRule> rules = {
       {"--rate-entrance", "--rate-exit", &BothPairsDiffer, "Cannot calculate rate for elastic scattering.",
        "Give two different pair keys: --rate-entrance=N --rate-exit=M (-1: the total radiative capture)."},
+      {"--temperature-min", "--temperature-max", &MaxNotBelowMin, "the highest temperature is below the lowest.",
+       "Give --temperature-max at least --temperature-min."},
+      {"--temperature-step", "--temperature-max", &StepMakesGrid,
+       "the step does not make a grid from the lowest to the highest temperature (0, or more than 10^6 steps).",
+       "Give a step > 0 (at most 10^6 steps between --temperature-min and --temperature-max), or a maximum equal to "
+       "the minimum for one temperature."},
   };
   return rules;
 }

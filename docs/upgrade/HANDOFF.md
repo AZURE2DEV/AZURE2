@@ -172,6 +172,58 @@ numbers are prepared on their own branches for the PI's word (`review2/sl-refuse
   `ctest -L gui` 11/11 under `LC_ALL=de_DE.utf8` and with an empty HOME; docs_build and repo_consistency in ctest.
   Not run: `ctest -L slow`, the sanitizer build, macOS/Windows.
 
+## 2026-11-29 (robustness checks before main) — `review2/robust`: the checks the bug hunt left, nine fixes
+
+On 2631b3d8 (the merged review/parity).  The PI's words of 2026-11-28: "go on with missing checks ... Solve bugs."
+Not pushed.  Scripts, logs and harnesses in the session's scratch `work/rev2-robust/` (nothing of it in the tree).
+
+**Fixed (each with a test seen failing first, or the sanitizer run that showed it).**
+- `e9e0d90c` A damaged Coulomb table (header written over, file cut) is refused with a reason; a node count or l_max
+  of 2^30 overflowed int sizes, the table loaded empty and the first lookup segfaulted.  `coulomb_table_build`.
+- `5950f544` File names in 256-byte buffers (AZUREOut, param.*, parameters.out, ...): a project ~230 bytes deep lost
+  its AZUREOut files with exit 0.  A read-only output directory is refused before the calculation; a write that fails
+  part way (a full disk) names the file and exits 1 (`Config::ReportWriteFailure`).  `tests/output_dir_access`.
+- `fc677c31` An intEC.dat cut by a failed write is named and gets no signature.  `tests/output_dir_access` (e).
+- `6bda6d2c` pyazr `Project.save` writes a new file and renames it (a failed write left the project cut short).
+  `pyazr_project_save`.
+- `7b6814a9` The sampler freezes the relvector covariance model at the start point (it froze it at a random walker of
+  the parallel initial ensemble: the posterior depended on the thread count).  `tests/data_covariance` (g).
+- `f9e6aefd` A run in the window frees its engine objects; RunProgram's deliberate leak stays the command line's only
+  (natural_neon x4 through the facade in one process: 824 MB -> 294 MB).  LeakSanitizer in the window's stop stress.
+- `b2892990` pyazr: a spin or a limit out of range (nan, inf, 1e300, 2^31) is refused with words (was a Python or
+  binding error).  `pyazr_pair_edits` (c).
+- `1ab08c08` The rate's temperature file (a bad line was dropped, "1,5" read as 1, T9 <= 0 gave NaN), its range
+  (max < min: std::terminate; min 0: NaN) and a data line that does not read (the data set was dropped with a WARNING,
+  exit 0: the old debt of this file) are refused.  `tests/run_input_refusals`.
+- `01203281` The Levels tab read past the pairs list (QList::at) while a project with fewer pairs was being opened:
+  ASan heap-buffer-overflow in 8 of the 11 gui tests; now 11/11 clean under ASan+UBSan.
+
+**Checked and found right.**  Facade (`front::Run`) against the CLI: calculate of the 27 regression projects, 158
+output files byte-identical.  Threads: the 27 projects with 1, 2, 4 threads (and repeats) byte-identical; fit 1 vs 2
+vs 4 identical but param.fit (the documented snapshot of "the point being evaluated"); mcmc 1/2/4 sampler threads
+identical.  SIGINT/SIGTERM during calculate and fit of 13N, intEC.dat cut by hand, a data file changed with the cache
+reused (energy: the signature refuses it; value: reused, same result): every rerun equals a clean run.  The window:
+66 start/stop cycles (calculate, fit, mcmc; Stop at random within 0-25 s) on 13N in a non-ASCII path, no hang, the
+final calculate = the CLI's chi2; 30 cycles under ASan.  pyazr and the CLI in blank/non-ASCII project, data and output
+paths.  ctest -LE slow under de_DE.utf8: 430/430 (6 pyazr-2 rmfit tests skipped by design).  ctest -L slow: 72 passed,
+51 skipped by design, 2 failed (below).  run_tests.sh (OMP 4): 193/193.  ASan+UBSan: 75 of the 136 tests the bug hunt
+had not run (web UI, GUI, engine units; the two browser tests and fold_memory fail by time or memory measurement under
+ASan only); fuzzing under ASan: the facade's parse/apply calls 1500 cases, pyazr's entry points 900, data files of
+every kind 200, options files 150, temperature files 50 (release).
+
+**Left for the PI** (reproducers and patches in the scratch `proposals/`).
+- `pyazr_examples_slow`, row fit_engine, pins "462.273511"; every build here, the base 2631b3d8 too, prints 462.273510
+  (1, 2, 4 threads, with and without the Coulomb table).  A pinned number: not changed.
+- `pyazr_wheel` fails while an in-tree `_azure2` module exists (the build's default PYAZR_OUTPUT_DIR); passes without.
+- Not run under ASan: 46 rmfit tests (Python), 10 skill tests, check_skills(_unit), repo_consistency, tools_runall,
+  docs_build.
+- GSL's error handler swapped without a lock from the rate's OpenMP threads (formal race, no effect today):
+  `proposals/gslquiet_rate_lm.patch`, not committed (no test can show it without TSan).
+- From reading the parallel code, no reproducer yet: an exception other than GSLException can leave an OpenMP region
+  (std::terminate; in the window the whole process); a NaN EC amplitude is replaced from a cache other threads still
+  fill (`--no-ec-table` only); the Overview's set-up thread may copy intEC.dat while a run rewrites it; a Coulomb table
+  rebuilt in the window is not reloaded until restart; a pyazr Session has no guard against two Python threads.
+
 ## 2026-11-28 (potential GUI review, part 2) — `review/potgui`: the PI's "Yes to all"
 
 **Done.**  `--validate` (and pyazr's, the facade's, the panel's validation) warns of a level on a state of a
