@@ -25,7 +25,12 @@ QVariant ChannelsModel::data(const QModelIndex &index, int role) const {
     if (index.column() == 1)
       return channel.levelIndex;
     else if (index.column() == 2) {
-      PairsData pair = pairsModel->getPairs().at(channel.pairIndex);
+      // A channel whose pair is not (yet) in the pairs model -- the moment between the pairs and the channels of a
+      // newly opened project with fewer pairs -- has no label; QList::at read past the list (AddressSanitizer,
+      // heap-buffer-overflow in gui_levels, gui_forms, gui_polish, 2026-11-29).
+      const QList<PairsData> pairs = pairsModel ? pairsModel->getPairs() : QList<PairsData>();
+      if (channel.pairIndex < 0 || channel.pairIndex >= pairs.size()) return QString();
+      PairsData pair = pairs.at(channel.pairIndex);
       if (channel.reducedWidth != 0.)
         return QString("<center><font style='font-weight:bold;'>%1</font></center>").arg(pairsModel->getParticleLabel(pair));
       else
