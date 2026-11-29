@@ -461,6 +461,14 @@ def main(argv=None):
                 out = subprocess.run([site.submit_cmd(), os.path.basename(path)], cwd=case["_base"], capture_output=True, text=True)
                 print(out.stdout.strip(), out.stderr.strip())
         return
+    # Score on the engine the case is pinned to (the one `run` writes into the job script): rmfit loads pyazr from
+    # $AZURE2_ROOT, so a shell without it scores on ~/AZURE2 -- a pyazr 3 case then fails, and a case pinned to another
+    # pyazr 2 build would score on the wrong engine without a word (2026-11-28, 13N_tier0_p3).
+    import rmfit
+    want = case["reference"].get("azure2_root") or os.path.expanduser("~/AZURE2")
+    if os.path.realpath(rmfit.AZURE2_ROOT) != os.path.realpath(want):
+        sys.exit(f"rmfit.bench score: case {case['name']} is pinned to {want}, but rmfit loaded pyazr from "
+                 f"{rmfit.AZURE2_ROOT}; set AZURE2_ROOT={want} and PYTHONPATH=<R-matrix>:{want} (as the run's job script does)")
     runs = a.runs or [k for k, v in case["runs"].items() if os.path.exists(os.path.join(case["_base"], v["dir"], "ledger.sqlite"))]
     rows = [score_run(case, r, review_missing=a.review) for r in runs]
     print_rows(rows)
