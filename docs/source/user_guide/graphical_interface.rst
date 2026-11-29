@@ -601,8 +601,8 @@ for the file as it stands; a fixed parameter shows no error), and after a
 Values as the New Start`` saves the project, then writes the last fit's values
 into it: the level energies and widths into ``<levels>``, the norms and the other
 fitted nuisances into their records, by the code ``pyazr``'s ``Session.save_fit``
-uses; the project is modified and ``Save`` keeps the values (a project with free
-THM coherent backgrounds is left to ``save_fit``). In the expert view ``Start the
+uses, THM coherent backgrounds into their ``<thm>`` experiments included; the
+project is modified and ``Save`` keeps the values. In the expert view ``Start the
 Next Run from param.sav`` copies ``param.sav`` to ``<project>.start.sav`` and
 gives it to the next run as ``--parameter-file`` without changing the project.
 

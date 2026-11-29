@@ -417,28 +417,21 @@ def write_cbkg(self, model, values):
     so the snapshot reads back as the fit.  ``values`` is the full
     parameter vector in the session's order (the cbkg entries are not
     transformed).  Each parameter's experiment, combination and coefficient
-    come from its record (:attr:`Parameter.thm_experiment` ...)."""
+    come from its record (:attr:`Parameter.thm_experiment` ...); the text is the engine's
+    (``_azure2.place_coherent_values``, api/include/SaveFit.h), which the Qt window's
+    "Take the Fitted Values" calls too."""
     cb = [(i, p) for i, p in enumerate(self.parameters) if p.kind == "cbkg"]
     if not cb:
         return
-    names = list((model.thm() or {"experiments": {}})["experiments"])
-    for name in names:
-        combos = {}
-        for i, p in cb:
-            if p.thm_experiment != name:
-                continue
-            key = (p.thm_jpi, str(p.thm_exit_key), p.thm_channels)
-            combos.setdefault(key, {})[p.thm_term] = (float(values[i]),
-                                                      bool(self._fixed[i]))
-        if not combos:
-            continue
-        terms = []
-        for (jpi, exit_key, chans), v in combos.items():
-            n = 4 if 2 in v or 3 in v else 2
-            vals = ",".join(repr(v.get(k, (0.0, False))[0])
-                            + ("f" if v.get(k, (0.0, False))[1] else "")
-                            for k in range(n))
-            terms.append(f"{jpi}:{exit_key}:{chans}"
-                         + (":linear" if n == 4 else "") + "=" + vals)
-        # the engine's canonical text of the terms, written by the engine into the experiment's line
-        model.set_thm_experiment(name, cbackground=_engine_module().parse_thm_cbackground(";".join(terms))[1])
+    rows = [(p.thm_experiment, p.thm_jpi, int(p.thm_exit_key), p.thm_channels, int(p.thm_term), float(values[i]),
+             bool(self._fixed[i])) for i, p in cb]
+    try:
+        text = _engine_module().place_coherent_values(model.to_bytes(), rows)
+    except ValueError as err:
+        from .project import FormatError
+        raise FormatError(f"<thm> cbackground: {err}") from None
+    why = _engine_module().check_format3_thm(text)
+    if why:
+        from .project import FormatError
+        raise FormatError(f"<thm> cbackground: {why}")
+    model._doc = _engine_module().Document.parse(text)

@@ -830,10 +830,10 @@ bool RebasePaths(Project &project, const std::string &newDirectory, std::vector<
 /// A fit's values written into the project (the Fitting tab's "Take the Fitted Values as the New Start"): the free
 /// parameters of the parameter file `parameterFile` (a param.sav of a fit of the SAVED project file), by name, put
 /// into the <levels> rows and the record fields they come from, by the implementation pyazr's save_fit uses
-/// (PlaceLevelValues and PlaceFitValues, api/include/SaveFit.h; norms and the other nuisances at their fitted values).
-/// Edits `project` in memory (modified, not saved), section by section.  False with `why` and the project unchanged
-/// when the file lacks a free parameter, a level value has no row, or the project has free THM coherent backgrounds
-/// (pyazr's save_fit writes those).  `summary` says what was written.
+/// (PlaceLevelValues and PlaceFitValues, api/include/SaveFit.h; norms and the other nuisances at their fitted values,
+/// THM coherent backgrounds into their <thm> experiments, PlaceCoherentValues).  Edits `project` in memory (modified,
+/// not saved), section by section.  False with `why` and the project unchanged when the file lacks a free parameter
+/// or a level value has no row.  `summary` says what was written.
 bool WriteFittedValues(Project &project, const std::string &parameterFile, std::string &summary, std::string &why);
 
 /// AZURE2 --convert-params: a parameter file (param.sav, param.par) of the old project `oldProject` with the parameter

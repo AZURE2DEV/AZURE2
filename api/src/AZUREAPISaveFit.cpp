@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -12,6 +13,8 @@
 #include "CompoundSystem.h"
 #include "JGroup.h"
 #include "PPair.h"
+#include "ThmBlockEdits.h"
+#include "ThmExperiment.h"
 #include "azure2/experiment/LevelEdits.h"
 #include "azure2/experiment/ProjectReader.h"
 #include "azure2/experiment/ValueText.h"
@@ -63,6 +66,57 @@ std::string PlaceLevelValues(const std::string &projectText, const std::vector<L
   return doc.Write();
 }
 
+std::string PlaceCoherentValues(const std::string &projectText, const std::vector<CoherentValue> &values) {
+  if (values.empty()) return projectText;
+  // per experiment (in the order first named), per combination (J^pi, exit key, channels; in the order first named),
+  // the value and fixed flag of each term given
+  struct Combination {
+    std::string jpi, channels;
+    int exitKey = 0;
+    std::map<int, std::pair<double, bool>> terms;
+  };
+  std::vector<std::pair<std::string, std::vector<Combination>>> experiments;
+  for (const CoherentValue &v : values) {
+    auto e = std::find_if(experiments.begin(), experiments.end(), [&](const auto &x) { return x.first == v.experiment; });
+    if (e == experiments.end()) e = experiments.insert(experiments.end(), {v.experiment, {}});
+    auto c = std::find_if(e->second.begin(), e->second.end(), [&](const Combination &x) {
+      return x.jpi == v.jpi && x.exitKey == v.exitKey && x.channels == v.channels;
+    });
+    if (c == e->second.end()) c = e->second.insert(e->second.end(), Combination{v.jpi, v.channels, v.exitKey, {}});
+    c->terms[v.term] = {v.value, v.fixed};
+  }
+  io::Document doc = io::Document::Parse(projectText);
+  for (const auto &e : experiments) {
+    std::string text;
+    for (const Combination &c : e.second) {
+      const int n = (c.terms.count(2) || c.terms.count(3)) ? 4 : 2;
+      std::string vals;
+      for (int k = 0; k < n; k++) {
+        const auto t = c.terms.find(k);
+        char number[40];
+        std::snprintf(number, sizeof number, "%.17g", t == c.terms.end() ? 0.0 : t->second.first);
+        vals += (k ? "," : "") + std::string(number) + (t != c.terms.end() && t->second.second ? "f" : "");
+      }
+      text += (text.empty() ? "" : ";") + c.jpi + ":" + std::to_string(c.exitKey) + ":" + c.channels +
+              (n == 4 ? ":linear" : "") + "=" + vals;
+    }
+    // the engine's canonical text of the terms (as pyazr wrote it through parse_thm_cbackground)
+    std::vector<ThmExperiment::CoherentTerm> terms;
+    const std::string refused = ParseThmCoherentBackground(text, terms);
+    if (!refused.empty()) throw std::invalid_argument("experiment[" + e.first + "] cbackground: " + refused);
+    const io::Document::Section *s = doc.Find("thm");
+    if (!s || s->close == io::Document::Section::npos)
+      throw std::invalid_argument("the project has no closed <thm> section for experiment[" + e.first + "]");
+    const std::vector<std::string> body = doc.Body(*s);
+    std::vector<ThmLineEdit> edits;
+    std::string why;
+    if (!ThmExperimentEdits(body, e.first, "cbackground", FormatThmCoherentBackground(terms), ThmChange::Set, edits, why))
+      throw std::invalid_argument("experiment[" + e.first + "]: " + why);
+    doc.ReplaceLines(s->open + 1, s->close, ApplyThmLineEdits(body, edits));
+  }
+  return doc.Write();
+}
+
 FitPlacement PlaceFitValues(AZUREAPI &api, const std::string &projectText, const std::string &projectDir,
                             const vector_r &free, bool fittedNorms) {
   FitPlacement out;
@@ -109,7 +163,25 @@ FitPlacement PlaceFitValues(AZUREAPI &api, const std::string &projectText, const
   }
   const std::string placed = PlaceLevelValues(projectText, values, out.unplaced, out.levelValues);
   if (!out.unplaced.empty()) return out;
-  io::Document doc = io::Document::Parse(placed);
+  // the THM coherent backgrounds into their experiments, at the fit's values (not transformed)
+  std::vector<CoherentValue> coherent;
+  for (std::size_t i = 0; i < records.size() && i < full.size(); i++) {
+    const ParameterRecord &r = records[i];
+    if (r.Row().key != std::string("cbkg")) continue;
+    const JGroup *g = nuc->GetJGroup(r.jGroup);
+    const AChannel *in = g->GetChannel(r.channel), *exit = g->GetChannel(r.exitChannel);
+    CoherentValue v;
+    v.experiment = r.thmExperiment;
+    v.jpi = ThmSpinText(g->GetJ()) + (g->GetPi() > 0 ? "+" : "-");
+    v.exitKey = nuc->GetPair(exit->GetPairNum())->GetPairKey();
+    v.channels = ThmSpinText(in->GetS()) + "," + std::to_string(in->GetL()) + "," + ThmSpinText(exit->GetS()) + "," +
+                 std::to_string(exit->GetL());
+    v.term = r.thmTerm;
+    v.value = full[i];
+    v.fixed = fixed[i];
+    coherent.push_back(v);
+  }
+  io::Document doc = io::Document::Parse(PlaceCoherentValues(placed, coherent));
 
   // the nuisances into the record fields they come from (Project._write_parameter_values)
   std::map<std::string, double> nuisances;
@@ -117,7 +189,8 @@ FitPlacement PlaceFitValues(AZUREAPI &api, const std::string &projectText, const
     std::size_t k = 0;
     for (std::size_t i = 0; i < records.size(); i++) {
       const bool isFree = !fixed[i];
-      if (fittedNorms && isFree) nuisances[api.params_names((int)i)] = free[k];
+      // a coherent background is written into <thm> above, not into a record field
+      if (fittedNorms && isFree && records[i].Row().key != std::string("cbkg")) nuisances[api.params_names((int)i)] = free[k];
       if (!fittedNorms && records[i].Row().key == std::string("abundance")) nuisances[api.params_names((int)i)] = want[i];
       if (isFree) k++;
     }

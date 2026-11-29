@@ -439,6 +439,22 @@ void BindNuclearPart(py::module_ &m) {
       "states 0 keeps it): (the new text, [\"name (why)\" of each free value with no row]; the text is b'' then).  The "
       "one implementation of pyazr's save_fit and the Qt window's Write the Fitted Values into the Project.");
   m.def(
+      "place_coherent_values",
+      [](const std::string &text, const std::vector<std::tuple<std::string, std::string, int, std::string, int, double, bool>> &values) {
+        std::vector<CoherentValue> v;
+        for (const auto &x : values)
+          v.push_back({std::get<0>(x), std::get<1>(x), std::get<2>(x), std::get<3>(x), std::get<4>(x), std::get<5>(x), std::get<6>(x)});
+        try {
+          return py::bytes(PlaceCoherentValues(text, v));
+        } catch (const std::invalid_argument &e) {
+          throw py::value_error(e.what());
+        }
+      },
+      py::arg("text"), py::arg("values"),
+      "A fit's THM coherent-background values [(experiment, J^pi, exit key, channels, term, value, fixed)] written into "
+      "the cbackground= of their <thm> experiments (PlaceCoherentValues, api/include/SaveFit.h): the new text; "
+      "ValueError when the <thm> section refuses it.  pyazr's save_fit and the Qt window share it.");
+  m.def(
       "merge_level_rows",
       [](const std::vector<const io::Document *> &members) {
         const ex::MergedLevelRows r = ex::MergeLevelRows(members);
