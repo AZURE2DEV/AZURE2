@@ -2,6 +2,25 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-29 (example gallery) — `review2/physchk`: R-matrix by example, a published THM level scheme, the gallery
+
+The PI: the examples in the documentation with PRC-style figures; more THM examples that reproduce published results;
+other educational R-matrix examples.  No engine number moved; one message changed.
+
+- `docs/source/examples/gallery.rst`: one entry per example (a table, a figure), figures by
+  `tools/make_example_figures.py` (style `tools/prcstyle.py`) from the examples' own runs, PNGs committed.
+- `examples/rmatrix_single_level`, `rmatrix_interference_sign`, `rmatrix_coulomb_hard_sphere`,
+  `rmatrix_thick_target_step` (synthetic, each against a truth.py) and `thm_f19pa0_indelicato2017` (Indelicato et
+  al. 2017, Table 2: the seven Γ_α0 reproduced at a_α = 5.76 fm); `tests/verification_examples/check.sh` (j)-(n).
+- E_UNKNOWN_PAIR names a 32-number <levels> line whose last number was meant as B_xs (`tests/thm_binding_field`).
+- User guide: `per_width 200` for a resonance much narrower than the beam.
+- THM papers in the library: only Indelicato 2017 and La Cognata 2015 (19F(p,α)), Tumino 2018 (an example already),
+  Tumino 2021 (review; Table 1 is the 18F(p,α) level scheme with no number to reproduce), Tumino 2023 (pp scattering
+  length).  Oliva's 17O analysis is a thesis, not in the library.  La Cognata 2015 has no parameter table of its own.
+  Not done: digitised or EXFOR data for these (allowed late in the session); a scattering-length example.
+- A one-level two-channel case with Γ_α1 = 20 keV has no R-matrix equivalent (1 − ΣΓS′/2P < 0): the engine warns and
+  computes with |γ²| a σ a factor 2–15 below the Breit–Wigner of the input widths (the open item of the bug hunt).
+
 ## 2026-11-28 (independent physics checks) — `review2/physchk`: verification examples, gradient kinds, invariance
 
 The PI: "go on with missing checks ... Solve bugs", and "Collect these examples as test and examples for users".  On
