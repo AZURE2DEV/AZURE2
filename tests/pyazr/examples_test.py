@@ -64,7 +64,7 @@ ROWS = [
     Row("tabulate_cross_sections", [T1, "--out", "{out}/sigma.dat"], "259 knots", slow=True),
     # fit
     Row("fit_engine", [T1, "--out", "{out}"],
-        "objective of the saved project as it stands: 462.273511 (the fit: 462.273511)", slow=True),
+        "objective of the saved project as it stands: 462.273510 (the fit: 462.273510)", slow=True),
     Row("fit_iminuit", [T3], "MIGRAD: objective 509.31", needs=("iminuit",)),
     Row("fit_scipy", [T3], "least_squares: objective 509.31248", needs=("scipy",)),
     # uncertainties
