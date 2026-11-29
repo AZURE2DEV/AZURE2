@@ -36,7 +36,8 @@
 #                               pull <= 1e-3, and scatteringLengths.out gives a0 = -18.17 fm (5e-4 fm)
 # Published THM level schemes:
 #   (n) thm_f19pa0_indelicato2017  Gamma_a0 of Table 2 of Indelicato et al., ApJ 845, 19 (2017) from its gamma_a0 at
-#                               a = 5.76 fm, within the table's rounding (half a unit of its last digit + 2 %)
+#                               a = 5.76 fm, within the table's rounding (half a unit of its last digit + 2 %): the
+#                               project table2.azr (Table 2 as published; the example's main project holds the fit)
 #
 # Each limit was seen to fail with an engine change in a scratch build (commit message).
 #
@@ -60,7 +61,7 @@ bad() { echo "  FAIL  $1"; failures=$((failures + 1)); }
 fresh() {
   rm -rf "$WORK/$1"
   mkdir -p "$WORK/$1/output" "$WORK/$1/checks"
-  cp "$EX/$2/$2.azr" "$WORK/$1/"
+  cp "$EX/$2"/*.azr "$WORK/$1/"
   [ -d "$EX/$2/data" ] && cp -r "$EX/$2/data" "$WORK/$1/"
   [ -f "$EX/$2/temperatures.dat" ] && cp "$EX/$2/temperatures.dat" "$WORK/$1/"
   return 0
@@ -182,7 +183,7 @@ a0=$(awk '$1 == 1 && $2 == "n+n" { print $5 }' "$WORK/q/output/scatteringLengths
 if awk -v a="$a0" 'BEGIN { exit !(a ~ /^ *[-+]?[0-9.]/ && (a + 18.17) ^ 2 <= 2.5e-7) }'; then ok "(q) a0 = $a0 fm (target -18.17 fm)"
 else bad "(q) a0 = '$a0' fm, target -18.17 fm"; fi
 
-fresh n thm_f19pa0_indelicato2017; run n thm_f19pa0_indelicato2017.azr extrapolate
+fresh n thm_f19pa0_indelicato2017; run n table2.azr calculate
 res=$(awk 'BEGIN { split("12.9570 38 0.5  13.0480 10 0.5  13.0950 164 0.5  13.2260 54 0.5  13.5290 70 5  13.5860 14 0.5  13.6420 19 0.5", t, " ");
                    for (i = 1; i <= 21; i += 3) { p[t[i]] = t[i + 1]; h[t[i]] = t[i + 2] } }
   /E_level/ { e = $6 } /R =  2/ { for (i = 1; i <= NF; i++) if ($i == "G") { v = $(i + 2); u = $(i + 3) }

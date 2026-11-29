@@ -189,8 +189,14 @@
         {
           "reaction": "¹⁹F(p,α₀)¹⁶O (THM levels)",
           "source": "Indelicato et al. 2017",
-          "what": "the published level scheme; Γ_α0 of its Table 2",
-          "project": "examples/thm_f19pa0_indelicato2017/thm_f19pa0_indelicato2017.azr"
+          "what": "Table 2's levels, the entrance amplitudes fitted to its digitised THM spectrum (Fig. 11)",
+          "project": "examples/thm_f19pa0_indelicato2017/thm_f19pa0_indelicato2017.azr",
+          "variants": [
+            {
+              "what": "Table 2 as published (no fit)",
+              "project": "examples/thm_f19pa0_indelicato2017/table2.azr"
+            }
+          ]
         }
       ]
     },

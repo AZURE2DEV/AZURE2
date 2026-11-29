@@ -70,8 +70,54 @@ The seven ²⁰Ne levels of Table 2 of Indelicato et al., Astrophys. J. **845**,
 with the THM cross section of its Fig. 11 **digitised** from the paper's raster image (folded with its 40 keV FWHM).
 **The α channel radius 5.76 fm is our choice, made to match Table 2's widths**: with it the seven Γ_α0 come out of the
 table's γ_α0 (keV, paper/AZURE2: 38/37.8, 10/10.0, 164/162.9, 54/53.7, 70/68.3, 14/14.2, 19/19.0). Assumed: a_p = 5 fm,
-s = 1, amplitudes as observed. **The digitised data do not reproduce (χ² 141/24)**: AZURE2 lets the five 2⁺ levels
-interfere in one level matrix, while the paper's HOES formula (its Eq. 4) is a one-level expression per resonance.
+s = 1, amplitudes as observed. Table 2 as published gives χ² 141/24 against the digitised data (AZURE2 lets the five 2⁺ levels interfere; the
+paper's HOES formula is one level per resonance), so the project keeps Table 2's energies and α₀ amplitudes and fits
+only the entrance amplitudes γ_p (the THM strengths), 13.642 MeV level fixed, relative signs of the 2⁺ levels scanned:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 16 10 24 26 24
+
+   * - E_x (MeV)
+     - J^π
+     - γ_p Table 2 (MeV^½)
+     - γ_p fitted (MeV^½)
+     - Γ_α0 after (keV)
+   * - 12.957
+     - 2⁺
+     - 0.110
+     - 0.151 ± 0.031
+     - 37.7
+   * - 13.048
+     - 4⁺
+     - 0.690
+     - 1.38 ± 0.36
+     - 8.4
+   * - 13.095
+     - 2⁺
+     - 0.140
+     - 0.152 ± 0.033
+     - 162.8
+   * - 13.226
+     - 3⁻
+     - 0.150
+     - 0.135 ± 0.067
+     - 53.8
+   * - 13.529
+     - 2⁺
+     - 0.0983
+     - −0.080 ± 0.018
+     - 68.4
+   * - 13.586
+     - 2⁺
+     - 0.0289
+     - −0.105 ± 0.024
+     - 14.1
+   * - 13.642
+     - 2⁺
+     - 0.051
+     - 0.051 (fixed)
+     - 19.0
 
 .. include:: gallery/thm_f19pa0_indelicato2017_table.rst
 
