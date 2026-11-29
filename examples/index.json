@@ -233,7 +233,7 @@
           "project": "examples/natural_neon/natural_neon.azr"
         },
         {
-          "reaction": "¹²C(p,γ)¹³N",
+          "reaction": "¹²C(p,γ)¹³N and ¹²C + p, the AZURE paper's fit",
           "source": "Azuma et al. 2010",
           "what": "the AZURE paper's Table I: S(25 keV), the ANC and its reduced width",
           "project": "examples/classic_12c_pg_azuma2010/classic_12c_pg_azuma2010.azr",
