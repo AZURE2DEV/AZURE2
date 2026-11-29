@@ -137,3 +137,22 @@ THM reaction): AZURE2's scattering length and the phase shift, which leaves the 
 
 .. figure:: gallery/rmatrix_scattering_length.png
    :width: 60%
+
+rmatrix_wigner_limit
+^^^^^^^^^^^^^^^^^^^^
+
+θ² = γ²/γ_W², γ_W² = 3ħ²/(2μa²) = 0.8355 MeV for α + ¹²C at 5 fm. A 1⁻ level asks for Γ_α0 = 200 keV and Γ_α1 = 20 keV
+1.2 MeV above the α₁ threshold: no reduced width reproduces the pair (1 − ΣΓS′/2P = −0.983). AZURE2 flags it
+(``W_WIDTHS_OUT_OF_REACH``) and computes with |γ²|: widths 67.4 and 6.74 keV, θ²(α₁) = 3.1 (red). Not on the start
+page: the window's start page offers only projects that open without a warning.
+
+.. list-table::
+   :widths: 30 70
+
+   * - against
+     - γ_W² in closed form; the warning from ``--validate``
+   * - result
+     - θ² above 1 for the out-of-reach channel only; the warning names that level only
+
+.. figure:: gallery/rmatrix_wigner_limit.png
+   :width: 60%

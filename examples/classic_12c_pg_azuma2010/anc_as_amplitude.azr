@@ -1,0 +1,37 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none #Compond Nucleus Check
+none #Boundary Condition Check
+none #Data Check
+none #Lo-Matrix and Penetrability Check
+none #Legendre Polynomial Check
+none #Coulomb Amplitudes Check
+none #Reaction Pathway Check
+none #Angular Distributions Check
+format=3
+</config>
+<levels>
+0.5 -1 0.0 1 1 1 1 2 1 1 1 1.8397427155 0.5 1 0 1 0 1.00782503 12.0 1 6 1.9435 1.9435 0 0 0.0 0 3.4 5.5857 0 0 0 1
+0.5 -1 0.0 1 1 2 1 2 1 1 1 0 1 1 0.5 -1 0.0 0 13.00573861 0 7 1.9435 0 0 0 0.0 10 0 0 0 1
+
+0.5 1 2.370 1 1 1 1 0 2 1 1 34100 0.5 1 0 1 0 1.00782503 12.0 1 6 1.9435 1.9435 0 0 0.0 0 3.4 5.5857 0 0
+0.5 1 2.370 1 1 2 1 2 2 1 1 -0.4762 1 1 0.5 -1 0.0 0 13.00573861 0 7 1.9435 0 0 0 0.0 10 0 0 0 1
+
+1.5 -1 3.500 1 1 1 1 2 3 1 1 57900 0.5 1 0 1 0 1.00782503 12.0 1 6 1.9435 1.9435 0 0 0.0 0 3.4 5.5857 0 0
+
+2.5 1 3.545 1 1 1 1 4 4 1 1 48300 0.5 1 0 1 0 1.00782503 12.0 1 6 1.9435 1.9435 0 0 0.0 0 3.4 5.5857 0 0
+
+</levels>
+<data>
+</data>
+<extrapolations>
+extrapolation sf
+    reaction       12C(p,g)13N
+    quantity       sfactor
+    unit           keV*b
+    energies       range 0.02 0.60 MeV cm step 0.005
+</extrapolations>
+<targets>
+</targets>

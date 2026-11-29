@@ -231,6 +231,18 @@
           "source": "eleven measurements",
           "what": "neutrons on natural neon: three compound nuclei, a natural target",
           "project": "examples/natural_neon/natural_neon.azr"
+        },
+        {
+          "reaction": "¹²C(p,γ)¹³N",
+          "source": "Azuma et al. 2010",
+          "what": "the AZURE paper's Table I: S(25 keV), the ANC and its reduced width",
+          "project": "examples/classic_12c_pg_azuma2010/classic_12c_pg_azuma2010.azr",
+          "variants": [
+            {
+              "what": "the ground state as the closed-form reduced width",
+              "project": "examples/classic_12c_pg_azuma2010/anc_as_amplitude.azr"
+            }
+          ]
         }
       ]
     }

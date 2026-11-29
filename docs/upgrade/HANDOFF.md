@@ -2,6 +2,23 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-29 (example gallery, part 3) — `review2/physchk`: the examples finished for the PI's morning
+
+- **c12c12_tumino2018 111.661 → 117.516 explained:** merge 3c6d0e9b (one fold grid, the PI's decision of 2026-11-12;
+  the project had `useAdaptiveGrid=0`) moved its THM data 61.02 → 66.90; f19_pag_thm and c12c12 lost their fixed
+  direct norms' priors by 82ac146a (D5, accepted by the PI).  Both approved: `examples.rst` re-measured,
+  `chi_squared.rst` corrected (a fixed norm pays no prior).
+- `thm_f19pa0_indelicato2017`: entrance amplitudes fitted to the digitised Fig. 11 (χ² 141.4 → 22.48 / 24), Table 2 kept
+  as `table2.azr`.
+- New: `classic_12c_pg_azuma2010` (Azuma et al. 2010 Table I: S(25 keV) 1.561 vs 1.61 ± 0.29; formal γ_p within the
+  table's errors; the ANC against its closed-form amplitude, the same S), `rmatrix_wigner_limit` (θ², a level out of
+  reach flagged; not on the start page: it opens with a warning by design); `x_errors_synthetic` in the gallery.
+- Citations checked on Crossref (17 data papers, Brune 2002, Paneru 2019); Su et al. 2025 and Nippert et al. 2025 not
+  found there (new-style APS DOIs), left as the files cite them.
+- EXFOR refused this machine (HTTP 403 from nds.iaea.org, `pyazr.sources.nds`): no EXFOR data fetched.
+- Not done: channel radius with and without a background pole; Tumino 2021 ¹⁸F(p,α)¹⁵O by digitising.
+- Gallery figures: the pull label no longer collides with the panel's y label (aligned labels, short texts).
+
 ## 2026-11-29 (example gallery, part 2) — `review2/physchk`: every example in the gallery
 
 - `docs/source/examples/gallery.rst`: an index (the regeneration command) of six pages by the start page's groups;

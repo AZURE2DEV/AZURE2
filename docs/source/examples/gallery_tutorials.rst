@@ -32,3 +32,27 @@ T3
 
 .. figure:: gallery/T3.png
    :width: 95%
+
+x_errors_synthetic
+^^^^^^^^^^^^^^^^^^
+
+Data with an energy uncertainty per point (synthetic: T1's ¹²C(p,γ)¹³N across the ½⁺ level, each point's beam energy
+scattered by σ_E = 2 keV, 4 % noise). Without the option the fit sees scatter it cannot explain; with ``energy_error
+column`` each point is weighted by the effective error √(σ_y² + V_x) (Orear, Am. J. Phys. 50, 912 (1982),
+doi:10.1119/1.12972), largest where the slope is steep (grey bars of the figure).
+
+.. list-table::
+   :widths: 40 30 30
+
+   * - project
+     - calculate: χ²/N
+     - fit: χ²/N (README)
+   * - ``x_errors_off.azr`` (column not read)
+     - 135.2/40
+     - 120.6/40
+   * - ``x_errors_synthetic.azr`` (x errors on)
+     - 25.7/40
+     - 23.2/40
+
+.. figure:: gallery/x_errors_synthetic.png
+   :width: 60%
