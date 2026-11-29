@@ -126,14 +126,18 @@ The options of the commands:
        radiative capture), different from the entrance.
    * - ``--temperature-file``
      - ``=FILE``: the rate's temperatures, GK, one per line; required unless
-       the three options below are given.
+       the three options below are given.  Blank lines and lines starting with
+       ``#`` are skipped; any other line is one number T9 > 0, or the run is
+       refused naming the line (exit 1), as is a file without a temperature.
    * - ``--temperature-min``
-     - ``=T``: the lowest temperature, GK (with ``--temperature-max`` and
-       ``--temperature-step``, without ``--temperature-file``).
+     - ``=T``: the lowest temperature, GK, above 0 (with ``--temperature-max``
+       and ``--temperature-step``, without ``--temperature-file``).
    * - ``--temperature-max``
-     - ``=T``: the highest temperature, GK.
+     - ``=T``: the highest temperature, GK, at least ``--temperature-min``.
    * - ``--temperature-step``
-     - ``=T``: the temperature step, GK.
+     - ``=T``: the temperature step, GK: above 0 and at most 10^6 steps, or 0
+       with ``--temperature-max`` equal to ``--temperature-min`` (one
+       temperature).
    * - ``--walkers``
      - ``=N``: the sampler's walkers, 2 to 1000.
    * - ``--steps``

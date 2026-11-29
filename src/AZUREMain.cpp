@@ -18,18 +18,19 @@ namespace {
 //  an energy dependent function.  As every data point must be reinitialized (new energy
 //  dependent terms calculated) the routine is slow.  This should be a tradeoff
 //  for good accuracy.
-void RunReactionRate(ProgramRun &run) {
+int RunReactionRate(ProgramRun &run) {
   const Config &configure = run.configure;
   configure.outStream << "Performing reaction rate calculation..." << std::endl;
   ReactionRate reactionRate(run.compound.get(), run.state, run.inputs, run.params.GetMinuitParams().Params(), configure,
                             configure.rateParams.entrancePair, configure.rateParams.exitPair);
-  if (configure.rateParams.useFile)
-    reactionRate.CalculateFileRates();
-  else
+  if (configure.rateParams.useFile) {
+    if (!reactionRate.CalculateFileRates()) return -1;  // the refusal is printed
+  } else
     reactionRate.CalculateRates();
   reactionRate.WriteRates();
   // The run's parameters are the rate's: the final transformation (parameters.out) reads them.
   run.state = reactionRate.State();
+  return 0;
 }
 
 }  // namespace
@@ -50,7 +51,7 @@ int AZUREMain::operator()() {
     run.fitterStates.reset();
     run.limits.reset();
   } else {
-    RunReactionRate(run);
+    if (RunReactionRate(run) != 0) return -1;
   }
 
   configure().outStream << "Performing final parameter transformation..." << std::endl;
