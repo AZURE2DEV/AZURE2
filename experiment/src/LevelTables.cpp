@@ -97,6 +97,20 @@ std::string UnknownPairMessage(const std::string &what) {
   return what + " is no pair of <levels> (particles and states); the pairs are listed";
 }
 
+std::string LightExcitationHint(const Particle &light, const Particle &heavy, const std::vector<PairInfo> &pairs) {
+  if (light.excited) return "";
+  for (const PairInfo &p : pairs)
+    if (p.kind == 0 && p.lightExcitation != 0.0 && p.lightZ == light.Z && p.lightA == light.A && p.heavyZ == heavy.Z &&
+        p.heavyA == heavy.A) {
+      std::ostringstream e;
+      e << p.lightExcitation;
+      return "; pair " + std::to_string(p.key) + " has its light particle at " + e.str() +
+             " MeV: the last number of a <levels> line of 32 numbers is the light particle's excitation e1, and a THM "
+             "binding energy B_xs is the 32nd of 33 numbers, followed by the gammaIsRWA flag (0 or 1)";
+    }
+  return "";
+}
+
 std::string AmbiguousPairMessage(const std::string &what, const std::vector<int> &keys, const std::string &remedy) {
   std::string list;
   for (int k : keys) list += (list.empty() ? "" : ", ") + std::to_string(k);

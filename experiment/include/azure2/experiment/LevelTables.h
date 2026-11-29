@@ -101,6 +101,10 @@ std::vector<int> PairsNamed(const Particle &light, const Particle &heavy, const 
 /// The messages of E_UNKNOWN_PAIR and E_AMBIGUOUS_PAIR (one wording for data sets and model data): `what` is the
 /// side of the reaction or the pair as written ("the entrance of 15N(p,g)16O"); `remedy` ends the second.
 std::string UnknownPairMessage(const std::string &what);
+/// The cause of an E_UNKNOWN_PAIR that a <levels> line of 32 numbers makes: a pair with the light particle and heavy
+/// particle named but the light particle excited (its last number read as e1, where a THM binding energy B_xs needs
+/// the gammaIsRWA flag after it).  Empty when no pair is like that.
+std::string LightExcitationHint(const Particle &light, const Particle &heavy, const std::vector<PairInfo> &pairs);
 std::string AmbiguousPairMessage(const std::string &what, const std::vector<int> &keys, const std::string &remedy);
 
 }  // namespace experiment

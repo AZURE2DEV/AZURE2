@@ -127,7 +127,8 @@ bool ResolvePair(Context &c, const ValidatedRecord &r, const std::string &labelF
   const std::vector<int> keys = PairsNamed(light, heavy, state, c.pairs_);
   const Value *given = keyField.empty() ? nullptr : r.Get(keyField);
   if (keys.empty()) {
-    c.Error(codes::kUnknownPair, r, labelField, UnknownPairMessage(what), PairListing(c.pairs_));
+    c.Error(codes::kUnknownPair, r, labelField, UnknownPairMessage(what) + LightExcitationHint(light, heavy, c.pairs_),
+            PairListing(c.pairs_));
     return false;
   }
   if (keys.size() == 1) {
