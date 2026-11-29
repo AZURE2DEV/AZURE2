@@ -159,10 +159,9 @@ error (``n15_lacognata2007``, ``li7_tumino2006``, ``li6_pizzone2011``,
 ``o18_lacognata2010``, ``f19_pag_thm``, ``c12c12_tumino2018``) holds its
 fitted value in the column and ``prior_centre 1``; the file alone gives the
 best-fit total (the "Total Chi-Squared" on the CLI, data plus priors), listed
-in the THM documentation ("Examples"). A fixed normalization pays its
-penalty too when it sits away from an explicit centre (``f19_pag_thm`` and
-``c12c12_tumino2018`` store fitted norms fixed), as it would after a
-``param.sav`` moved it. A shift's penalty is measured from 0 (or from its
+in the THM documentation ("Examples"). A fixed normalization pays no
+penalty: a fixed parameter is a constant, and its prior is not counted (``f19_pag_thm`` and
+``c12c12_tumino2018`` store fitted norms fixed, so their totals have no norm term). A shift's penalty is measured from 0 (or from its
 explicit centre), so writing fitted shifts into the column does not move it.
 
 Segments that share one normalization (``normgroup``, :doc:`segments`)

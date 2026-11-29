@@ -34,7 +34,11 @@ brackets where they differ. Every direct normalization with a quoted error
 holds its fitted value in the norm column and an explicit ``prior_centre 1``
 row (:ref:`nominal-norm`), so the file alone reproduces the fit and a refit
 is pulled to 1. Reproduced with the ``thm`` branch in October 2026 (one run
-of each: 11 s for 19F, 25 s for 12C+12C, the others a few seconds).
+of each: 11 s for 19F, 25 s for 12C+12C, the others a few seconds); re-measured on 2026-11-29: since then the one
+fold grid for every folded point (the key ``useAdaptiveGrid`` removed, the PI's decision of 2026-11-12) moved the THM
+data of ``c12c12_tumino2018``, which had the key at 0, from 61.02 to 66.90, and a fixed parameter pays no prior
+(decision D5 of the objective, accepted by the PI), so the fixed direct norms of ``f19_pag_thm`` and
+``c12c12_tumino2018`` add nothing (1.768 and 0.425 before). The other projects are as before within 1e-4.
 
 Verification projects
 ---------------------
@@ -113,7 +117,7 @@ THM (HOES) fits
        level at the LUNA widths, held fixed; an experiment line with a
        profiled linear background and the distorted-wave vertex with global
        optical potentials (``ancai06``, ``kd03:extrapolate``)
-     - 330.054 (329.692 + 0.362) / 161; THM 247.14 / 39
+     - 330.065 (329.703 + 0.362) / 161; THM 247.15 / 39
    * - ``o17_guardo2017_fit``
      - 17O(n,α)14C from 2H(17O,α14C)p; Guardo et al., PRC 95 (2017) 025807
      - genuine HOES yields: points below the neutron threshold, the f-wave
@@ -127,8 +131,8 @@ THM (HOES) fits
      - HOES and direct data together; ``kinematics=triple``; a profiled
        linear background; a fixed THM energy shift of −9.17 keV (lab); the
        driver example of "Model averaging"
-     - 79.408 (77.640 + 1.768) / 59; THM 54.17 / 28; direct norms stored
-       fixed
+     - 77.635 / 59; THM 54.16 / 28; direct norms stored fixed (a fixed
+       norm pays no prior)
    * - ``c12c12_tumino2018``
      - 12C(12C,α)20Ne and 12C(12C,p)23Na (α\ :sub:`0,1`, p\ :sub:`0,1`)
        from 12C(14N,α20Ne / p23Na)d at 30 MeV; THM: Tumino et al., Nature
@@ -138,14 +142,14 @@ THM (HOES) fits
        (``experiment[E1]`` with the three-body kinematics, named by the four THM data sets, so
        the line shape, :math:`R(E)` and the DW vertex can be switched on);
        an identical-boson entrance pair
-     - 112.086 (111.661 + 0.425) / 247; THM 61.02 / 192; direct norms
-       stored fixed
+     - 117.516 / 247; THM 66.90 / 192; direct norms stored fixed (a fixed
+       norm pays no prior)
    * - ``o17_guardo``
      - 17O(n,α)14C, the Guardo et al. 2017 points as first added to the
        repository
      - the original input: channel widths entered as reduced-width
        amplitudes (field 33) and no ``<thm>`` block (all defaults)
-     - 67.594 / 23
+     - 67.597 / 23
 
 On-shell-equivalent THM data
 ----------------------------

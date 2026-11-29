@@ -56,7 +56,7 @@ f19_pag_thm
 c12c12_tumino2018
 ^^^^^^^^^^^^^^^^^
 
-¹²C(¹²C,α)²⁰Ne and ¹²C(¹²C,p)²³Na (α₀,₁, p₀,₁) from ¹²C(¹⁴N,α²⁰Ne/p²³Na)d at 30 MeV: THM of Tumino et al., Nature 557, 687–690 (2018), doi:10.1038/s41586-018-0149-4, Fig. 1 (digitised), with Spillane et al. 2007 (EXFOR O1712002/3), Tan et al. 2024 (EXFOR C3048002/3), Nippert et al. 2025 and Jiang et al. 2018 (EXFOR C2288004). **The stored parameters give data χ² 117.516 with this build; :doc:`../getting_started/examples` states 111.661 (THM 61.02): the THM data sets moved from 61.02 to 66.90, the direct ones not.**
+¹²C(¹²C,α)²⁰Ne and ¹²C(¹²C,p)²³Na (α₀,₁, p₀,₁) from ¹²C(¹⁴N,α²⁰Ne/p²³Na)d at 30 MeV: THM of Tumino et al., Nature 557, 687–690 (2018), doi:10.1038/s41586-018-0149-4, Fig. 1 (digitised), with Spillane et al. 2007 (EXFOR O1712002/3), Tan et al. 2024 (EXFOR C3048002/3), Nippert et al. 2025 and Jiang et al. 2018 (EXFOR C2288004). The data χ² is 117.516 with this build: the one fold grid of 2026-11-12 (the project had ``useAdaptiveGrid=0``) moved the THM data from 61.02 to 66.90 (:doc:`../getting_started/examples`).
 
 .. include:: gallery/c12c12_tumino2018_table.rst
 
