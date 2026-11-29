@@ -26,11 +26,26 @@ assumes: the proton channel radius (5.0 fm), the channel spin of each proton wid
 amplitudes (taken as observed, Brune). Its S factor and rate (Tables 3, 4) contain a non-resonant part from NACRE and
 the direct data above 0.6 MeV, so they are not reproduced from Table 2 alone.
 
-**The THM data do not reproduce.** With Table 2 and these assumptions the digitised Fig. 11 gives χ² = 141.4 for 24
-points (the paper's curve follows the points). The largest pulls are at the 0.18 MeV and 0.73–0.77 MeV peaks, where
-AZURE2 is 3–4 times low: AZURE2 adds the five 2⁺ levels coherently in one level matrix, so they interfere (the deep
-minima of the S factor in the figure), while the paper's HOES formula (its Eq. 4) is a one-level, two-channel
-expression per resonance. The difference is the model, not the numbers; it was not tuned away.
+**The fit to the THM data.** With Table 2 as published (`table2.azr`) the digitised Fig. 11 gives χ² = 141.4 for 24
+points: AZURE2 adds the five 2⁺ levels coherently in one level matrix, while the paper's HOES formula (its Eq. 4) is
+one level per resonance. The main project therefore keeps every energy and α₀ amplitude of Table 2 and fits only what
+the THM data fix, the entrance amplitudes γ_p (the strength of each resonance in the HOES spectrum; the 13.642 MeV
+level's γ_p fixed as the reference, the scale profiled), with the 40 keV fold; the relative signs of the 2⁺ levels
+were scanned (16 combinations, the best kept):
+
+| E_x (MeV) | J^π | γ_p Table 2 (MeV^½) | γ_p fitted (MeV^½) | Γ_α0 AZURE2 after the fit (keV) |
+|---|---|---|---|---|
+| 12.957 | 2⁺ | 0.110 | 0.151 ± 0.031 | 37.7 |
+| 13.048 | 4⁺ | 0.690 | 1.38 ± 0.36 | 8.4 |
+| 13.095 | 2⁺ | 0.140 | 0.152 ± 0.033 | 162.8 |
+| 13.226 | 3⁻ | 0.150 | 0.135 ± 0.067 | 53.8 |
+| 13.529 | 2⁺ | 0.0983 | −0.080 ± 0.018 | 68.4 |
+| 13.586 | 2⁺ | 0.0289 | −0.105 ± 0.024 | 14.1 |
+| 13.642 | 2⁺ | 0.051 | 0.051 (fixed) | 19.0 |
+
+χ² = 22.48 for 24 points (MIGRAD, valid minimum; errors MIGRAD's). The α₀ amplitudes stay as Table 2 gives them;
+the observed Γ_α0 of the 4⁺ level drops from 10.0 to 8.4 keV because its large γ_p enters the Brune normalisation
+of the level (observed widths of one level are coupled); the others move by less than 1 %.
 
 **Run it.** Window: open `thm_f19pa0_indelicato2017.azr` (start page, Trojan Horse evaluations), Extrapolate. CLI:
 `AZURE2 extrapolate thm_f19pa0_indelicato2017.azr`. pyazr: `pyazr.Session("thm_f19pa0_indelicato2017.azr")`.

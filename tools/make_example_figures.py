@@ -427,6 +427,93 @@ def fig_rmatrix_scattering_length(binary):
     save(fig, "rmatrix_scattering_length")
 
 
+def fig_x_errors_synthetic(binary):
+    on = data_blocks(run(binary, "x_errors_synthetic", "calculate"))[0]
+    src = os.path.join(ROOT, "examples", "x_errors_synthetic")
+    work = tempfile.mkdtemp(prefix="gallery_xoff_")
+    atexit.register(shutil.rmtree, work, True)
+    shutil.copy(os.path.join(src, "x_errors_off.azr"), work)
+    shutil.copytree(os.path.join(src, "data"), os.path.join(work, "data"))
+    os.makedirs(os.path.join(work, "output"))
+    os.makedirs(os.path.join(work, "checks"))
+    subprocess.run([binary, "calculate", "--no-gui", "x_errors_off.azr"], cwd=work, stdin=subprocess.DEVNULL,
+                   capture_output=True, env=dict(os.environ, OMP_NUM_THREADS=os.environ.get("OMP_NUM_THREADS", "2")))
+    off = data_blocks(work)[0]
+    E, model, y, dy, sE, eff = on[:, 0], on[:, 3], on[:, 5], on[:, 6], on[:, 9], on[:, 11]
+    fig, (a, b, c) = plt.subplots(3, 1, figsize=(ps.COL_1, 4.4), sharex=True, gridspec_kw=dict(height_ratios=[2.4, 1, 1]))
+    fig.subplots_adjust(hspace=0.06)
+    a.errorbar(E * 1e3, y * 1e6, yerr=eff * 1e6, fmt="none", ecolor=ps.C["other"], elinewidth=2.2, zorder=1,
+               label=r"effective error $\sqrt{\sigma_y^2+V_x}$")
+    a.errorbar(E * 1e3, y * 1e6, yerr=dy * 1e6, xerr=sE * 1e3, fmt="o", ms=2.5, mfc="none", mew=0.6,
+               color=ps.C["data"], elinewidth=0.6, zorder=3, label=r"data, $\sigma_y$ and $\sigma_E$")
+    a.plot(E * 1e3, model * 1e6, "-", color=ps.C["gs"], lw=1.0, zorder=2, label="model")
+    a.set_ylabel(r"$\sigma$ ($\mu$b)")
+    ps.minor(a)
+    ps.legend_above(a, ncol=2)
+    b.plot(off[:, 0] * 1e3, (off[:, 3] - off[:, 5]) / off[:, 6], "o", ms=2.3, mfc="none", mew=0.6, color=ps.C["data"])
+    c.plot(E * 1e3, (model - y) / eff, "o", ms=2.3, mfc="none", mew=0.6, color=ps.C["data"])
+    for ax, t in ((b, "x errors off"), (c, "x errors on")):
+        ax.axhline(0, color=ps.C["bkg"], lw=0.6, ls=":")
+        ax.set_ylabel("pull", fontsize=8)
+        ax.set_ylim(-6, 6)
+        ps.label(ax, t, loc="upper right")
+        ps.minor(ax)
+    c.set_xlabel(r"$E$ (keV, c.m.)")
+    fig.align_ylabels([a, b, c])
+    save(fig, "x_errors_synthetic")
+
+
+def fig_classic_12c_pg_azuma2010(binary):
+    w = run(binary, "classic_12c_pg_azuma2010", "extrapolate")
+    c = blocks(os.path.join(w, "output", "AZUREOut_aa=1_R=2.extrap"))[0]
+
+    def no_anc(work):  # the ground state's ANC set to 0: no subthreshold contribution, no external capture
+        p_ = os.path.join(work, "classic_12c_pg_azuma2010.azr")
+        txt = open(p_).read().replace("0.5 -1 0.0 1 1 1 1 2 1 1 1 1.87 ", "0.5 -1 0.0 1 1 1 1 2 1 1 1 0 ")
+        open(p_, "w").write(txt)
+    c0 = blocks(os.path.join(run(binary, "classic_12c_pg_azuma2010", "extrapolate", extra=no_anc), "output",
+                             "AZUREOut_aa=1_R=2.extrap"))[0]
+    fig, a = plt.subplots(figsize=(ps.COL_1, 2.8))
+    a.plot(c[:, 0] * 1e3, c[:, 4] * 1e3, "-", color=ps.C["gs"], lw=1.1, label="Table I (AZURE2)")
+    a.plot(c0[:, 0] * 1e3, c0[:, 4] * 1e3, "--", color=ps.C["sum"], lw=1.0, label="ground-state ANC = 0")
+    a.errorbar([25], [1.61], [0.29], fmt="s", ms=4, mfc="none", color=ps.C["data"], label="Azuma et al. 2010, S(25 keV)")
+    a.set_yscale("log")
+    a.set_ylim(0.3, 200)
+    a.set_xlabel(r"$E$ (keV, c.m.)")
+    a.set_ylabel(r"$S(E)$ (keV b)")
+    ps.legend_above(a, ncol=2)
+    save(fig, "classic_12c_pg_azuma2010")
+
+
+def fig_rmatrix_wigner_limit(binary):
+    w = run(binary, "rmatrix_wigner_limit", "extrapolate")
+    mu = 4.00260325413 * 12 / 16.00260325413 * 931.49410242
+    gw = 3 * 197.3269804 ** 2 / (2 * mu * 25)
+    labels, th = [], []
+    e = None
+    for line in open(os.path.join(w, "output", "parameters.out")):
+        t = line.split()
+        if "E_level" in line:
+            e = "%s\n%.1f" % (t[2], float(t[5]))
+        elif t[:1] == ["R"]:
+            g = float(t[t.index("g_int") + 2])
+            labels.append("%s\n%s" % (e.replace("1.0-", "1$^-$").replace("2.0+", "2$^+$").replace("3.0-", "3$^-$")
+                                       .replace("0.0+", "0$^+$"), r"$\alpha_0$" if t[2] == "1" else r"$\alpha_1$"))
+            th.append(g * g / gw)
+    fig, a = plt.subplots(figsize=(ps.COL_1, 2.6))
+    x = np.arange(len(th))
+    colors = [ps.C["gs"] if v > 1 else ps.C["sum"] for v in th]
+    a.bar(x, th, color=colors, width=0.6)
+    a.axhline(1, color=ps.C["data"], lw=0.8, ls="--")
+    a.text(len(th) - 0.5, 1.05, "Wigner limit", ha="right", va="bottom", fontsize=7)
+    a.set_xticks(x)
+    a.set_xticklabels(labels, fontsize=6.5)
+    a.set_yscale("log")
+    a.set_ylabel(r"$\theta^2=\gamma^2/\gamma_W^2$")
+    a.tick_params(axis="x", which="minor", bottom=False, top=False)
+    save(fig, "rmatrix_wigner_limit")
+
+
 def published(binary, name, height_per_row=1.75, xlabels=None, logs=None, folder=None):
     """A project with published data: every data set in its own panel (data x norm with their errors, the model as a
     curve from Session.model_curve, else at the points) over a panel of residuals (f - y n)/(dy n), all from pyazr at
@@ -468,7 +555,7 @@ def published(binary, name, height_per_row=1.75, xlabels=None, logs=None, folder
     ncol = 1 if n <= 2 else 2
     nrow = (n + ncol - 1) // ncol
     fig = plt.figure(figsize=(ps.COL_1 if ncol == 1 else ps.COL_2, 0.6 + height_per_row * nrow))
-    gs = fig.add_gridspec(nrow * 3, ncol, height_ratios=[1.2, 2.6, 1] * nrow, hspace=0.0, wspace=0.34)
+    gs = fig.add_gridspec(nrow * 3, ncol, height_ratios=[1.2, 2.6, 1.3] * nrow, hspace=0.0, wspace=0.34)
     marks = ["o", "s", "^", "v", "D", "<", ">", "p"]
     rows = []
     for k, group in enumerate(panels):
@@ -510,14 +597,18 @@ def published(binary, name, height_per_row=1.75, xlabels=None, logs=None, folder
         if len(group) > 1:
             a.legend(fontsize=6, loc="best", handlelength=1.0)
         a.tick_params(labelbottom=False)
-        lab = "HOES (arb. units)" if d0.name in thm else ylab.get(d0.quantity, d0.unit or "")
+        lab = "HOES (arb.)" if d0.name in thm else ylab.get(d0.quantity, d0.unit or "")
         if scale != 1.0:
             lab = lab.replace("(", r"($10^{%d}$ " % round(math.log10(scale)), 1) if "(" in lab else lab
-        a.set_ylabel(lab, fontsize=8)
+        a.set_ylabel(lab, fontsize=7.5)
         b.axhline(0, color=ps.C["bkg"], lw=0.6, ls=":")
         lim = max(3.0, float(np.nanmax(np.abs(np.concatenate([d.residuals for d in group])))) * 1.15)
         b.set_ylim(-lim, lim)
-        b.set_ylabel("pull", fontsize=8)
+        t = 2 if lim < 5 else int(lim / 2)
+        b.set_yticks([-t, 0, t])
+        b.tick_params(axis="y", labelsize=7)
+        b.set_ylabel("pull", fontsize=7)
+        fig.align_ylabels([a, b])
         ps.minor(b)
         b.set_xlabel((xlabels or {}).get(d0.name, r"$\theta$ (deg, c.m.)" if fixed_e else r"$E$ (MeV, c.m.)"),
                      fontsize=8, labelpad=1)
@@ -564,6 +655,9 @@ FIGURES = {
     "rmatrix_formal_vs_brune": fig_rmatrix_formal_vs_brune,
     "rmatrix_gamow_window": fig_rmatrix_gamow_window,
     "rmatrix_scattering_length": fig_rmatrix_scattering_length,
+    "x_errors_synthetic": fig_x_errors_synthetic,
+    "classic_12c_pg_azuma2010": fig_classic_12c_pg_azuma2010,
+    "rmatrix_wigner_limit": fig_rmatrix_wigner_limit,
 }
 for _n in PUBLISHED:
     FIGURES[_n] = (lambda nm: (lambda b: published(b, nm)))(_n)

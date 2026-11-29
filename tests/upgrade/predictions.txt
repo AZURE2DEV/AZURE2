@@ -18,6 +18,10 @@ extrapolation x9: sigma(6->2)
 extrapolation x10: sigma(6->3)
 extrapolation x11: sigma(6->4)
 extrapolation x12: sigma(6->5)
+== examples/classic_12c_pg_azuma2010/anc_as_amplitude.azr
+extrapolation sf: 1000*S(0)*sigma(1->2)
+== examples/classic_12c_pg_azuma2010/classic_12c_pg_azuma2010.azr
+extrapolation sf: 1000*S(0)*sigma(1->2)
 == examples/f19_pag_thm/f19_pag_thm.azr
 data thm_su2025: thm_sigma(1->6)
 data juna_zhang2022: sigma(1->6)
@@ -85,6 +89,12 @@ data a0a1: sigma(1->2)
 extrapolation curve: sigma(1->2)
 == examples/rmatrix_thick_target_step/rmatrix_thick_target_step.azr
 data yield: sigma(1->3)
+== examples/rmatrix_wigner_limit/rmatrix_wigner_limit.azr
+extrapolation curve: sigma(1->2)
+== examples/thm_f19pa0_indelicato2017/table2.azr
+data thm_fig11: thm_sigma(1->2)
+extrapolation hoes: thm_sigma(1->2)
+extrapolation sfactor: S(0)*sigma(1->2)
 == examples/thm_f19pa0_indelicato2017/thm_f19pa0_indelicato2017.azr
 data thm_fig11: thm_sigma(1->2)
 extrapolation hoes: thm_sigma(1->2)

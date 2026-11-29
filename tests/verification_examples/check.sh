@@ -34,9 +34,18 @@
 #   (p) rmatrix_gamow_window    S = E sigma exp(2 pi eta) of the golden-rule capture                   pull <= 0.02
 #   (q) rmatrix_scattering_length  the 1S0 phase of a level built for a = -18.17 fm, r0 = 2.80 fm (Tumino et al. 2023)
 #                               pull <= 1e-3, and scatteringLengths.out gives a0 = -18.17 fm (5e-4 fm)
+#   (t) rmatrix_wigner_limit    --validate names W_WIDTHS_OUT_OF_REACH for the 1- level only; theta^2 = gamma^2/gamma_W^2
+#                               (amplitudes of parameters.out, gamma_W^2 = 3 hbar^2/(2 mu a^2) here) above 1 only there
+# A classic direct case:
+#   (r) classic_12c_pg_azuma2010  12C(p,g)13N with the parameters of Table I of Azuma et al., Phys. Rev. C 81, 045805
+#                               (2010): S(25 keV) within the paper's 1.61 +- 0.29 keV b, and the formal amplitudes AZURE2
+#                               derives from the physical widths (--no-brune, param.par) within Table I's errors
+#   (s) the ground state entered by its ANC and by the amplitude 1.8397427155 MeV^1/2 of the closed form gamma^2 =
+#       X/(1 - X dS/dE) (truth.py, mpmath Whittaker): the same S factor (1e-7 relative)
 # Published THM level schemes:
 #   (n) thm_f19pa0_indelicato2017  Gamma_a0 of Table 2 of Indelicato et al., ApJ 845, 19 (2017) from its gamma_a0 at
-#                               a = 5.76 fm, within the table's rounding (half a unit of its last digit + 2 %)
+#                               a = 5.76 fm, within the table's rounding (half a unit of its last digit + 2 %): the
+#                               project table2.azr (Table 2 as published; the example's main project holds the fit)
 #
 # Each limit was seen to fail with an engine change in a scratch build (commit message).
 #
@@ -60,7 +69,7 @@ bad() { echo "  FAIL  $1"; failures=$((failures + 1)); }
 fresh() {
   rm -rf "$WORK/$1"
   mkdir -p "$WORK/$1/output" "$WORK/$1/checks"
-  cp "$EX/$2/$2.azr" "$WORK/$1/"
+  cp "$EX/$2"/*.azr "$WORK/$1/"
   [ -d "$EX/$2/data" ] && cp -r "$EX/$2/data" "$WORK/$1/"
   [ -f "$EX/$2/temperatures.dat" ] && cp "$EX/$2/temperatures.dat" "$WORK/$1/"
   return 0
@@ -182,7 +191,36 @@ a0=$(awk '$1 == 1 && $2 == "n+n" { print $5 }' "$WORK/q/output/scatteringLengths
 if awk -v a="$a0" 'BEGIN { exit !(a ~ /^ *[-+]?[0-9.]/ && (a + 18.17) ^ 2 <= 2.5e-7) }'; then ok "(q) a0 = $a0 fm (target -18.17 fm)"
 else bad "(q) a0 = '$a0' fm, target -18.17 fm"; fi
 
-fresh n thm_f19pa0_indelicato2017; run n thm_f19pa0_indelicato2017.azr extrapolate
+fresh r classic_12c_pg_azuma2010; run r classic_12c_pg_azuma2010.azr extrapolate
+res=$(awk 'NF >= 5 && $1 > 0.0249 && $1 < 0.0251 { s = $5 * 1000; n++ } END { if (n != 1) { print "points " n; exit }
+  d = s - 1.61; if (d < 0) d = -d; printf "%.4f%s", s, (d <= 0.29 ? "" : " > paper 1.61 +- 0.29") }' "$WORK/r/output/AZUREOut_aa=1_R=2.extrap" 2>&1)
+case "$res" in *">"*|points*|"") bad "(r) S(25 keV) = $res keV b" ;; *) ok "(r) S(25 keV) = $res keV b (Azuma et al. 2010: 1.61 +- 0.29)" ;; esac
+run r classic_12c_pg_azuma2010.azr calculate --no-brune
+res=$(awk 'BEGIN { split("width_1_1 1.84 0.24 width_2_1 2.83 0.12 width_3_1 0.570 0.008 width_4_1 2.38 0.08", t, " ")
+                   for (i = 1; i <= 12; i += 3) { p[t[i]] = t[i + 1]; e[t[i]] = t[i + 2] } }
+  ($1 in p) { n++; d = $2 - p[$1]; if (d < 0) d = -d; if (d > e[$1]) { print $1 " " $2 " against " p[$1] " +- " e[$1]; exit } }
+  END { if (n != 4) print "amplitudes " n }' "$WORK/r/output/param.par" 2>&1)
+if [ -z "$res" ]; then ok "(r) formal amplitudes within Table I's errors (1.84, 2.83, 0.570, 2.38 MeV^1/2)"; else bad "(r) $res"; fi
+fresh s classic_12c_pg_azuma2010; run s anc_as_amplitude.azr extrapolate
+res=$(paste "$WORK/r/output/AZUREOut_aa=1_R=2.extrap" "$WORK/s/output/AZUREOut_aa=1_R=2.extrap" 2>/dev/null | awk '
+  NF >= 10 { n++; r = $5 / $(5 + NF / 2) - 1; if (r < 0) r = -r; if (r > m) m = r }
+  END { if (n < 100) { print "points " n; exit }; printf "%.2e%s", m, (m <= 1e-7 ? "" : " > 1e-7") }')
+case "$res" in *">"*|points*|"") bad "(s) ANC against its closed-form amplitude: $res" ;; *) ok "(s) ANC against its closed-form amplitude: S equal to $res" ;; esac
+
+fresh t rmatrix_wigner_limit
+v=$(cd "$WORK/t" && "$AZURE2_BIN" --validate rmatrix_wigner_limit.azr 2>&1)
+nw=$(grep -c "W_WIDTHS_OUT_OF_REACH" <<< "$v")
+if [ "$nw" = 1 ] && grep -q "the 1- level at E_x = 16 MeV" <<< "$v"; then ok "(t) --validate: W_WIDTHS_OUT_OF_REACH for the 1- level at 16 MeV only"
+else bad "(t) --validate gave $nw W_WIDTHS_OUT_OF_REACH: $(grep W_WIDTHS <<< "$v" | head -c 200)"; fi
+run t rmatrix_wigner_limit.azr extrapolate
+res=$(awk 'BEGIN { mu = 4.00260325413 * 12 / 16.00260325413 * 931.49410242; gw = 3 * 197.3269804 ^ 2 / (2 * mu * 25) }
+  /E_level/ { e = $6 } /R =/ { for (i = 1; i <= NF; i++) if ($i == "g_int") g = $(i + 2); t = g * g / gw; n++
+    if ((t > 1) != (e == "16.0000" && $3 == 2)) { print "level " e " channel " $3 " theta^2 " t; exit }
+    if (t > 1) big = t }
+  END { if (n != 6) print "channels " n; else if (!(big > 1)) print "no theta^2 above 1" }' "$WORK/t/output/parameters.out" 2>&1)
+if [ -z "$res" ]; then ok "(t) theta^2 above the Wigner limit only for the out-of-reach channel"; else bad "(t) $res"; fi
+
+fresh n thm_f19pa0_indelicato2017; run n table2.azr calculate
 res=$(awk 'BEGIN { split("12.9570 38 0.5  13.0480 10 0.5  13.0950 164 0.5  13.2260 54 0.5  13.5290 70 5  13.5860 14 0.5  13.6420 19 0.5", t, " ");
                    for (i = 1; i <= 21; i += 3) { p[t[i]] = t[i + 1]; h[t[i]] = t[i + 2] } }
   /E_level/ { e = $6 } /R =  2/ { for (i = 1; i <= NF; i++) if ($i == "G") { v = $(i + 2); u = $(i + 3) }
