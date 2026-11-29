@@ -7,6 +7,7 @@ docs/upgrade/pyazr_on_records.md, "Edits of the nuclear part".  The engine owns 
 or by J^pi and E_x, a channel by pair key and (l, s), an entry by its name), applies the replacements the engine
 returns to the project's document and lets :meth:`Project._apply` validate the project as it would stand.
 """
+import math
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
@@ -193,7 +194,13 @@ def _level_address(level):
 
 
 def _two_s(s):
+    # a spin that is no finite number is refused with the words of the others (round() said "cannot convert float NaN
+    # to integer" or raised OverflowError before 2026-11-28)
+    if not math.isfinite(float(s)):
+        raise ValueError(f"a channel spin is a multiple of 1/2, not {s}")
     two = round(2 * float(s))
+    if abs(two) >= 2**31:  # the engine's int: a larger one failed in the binding ("incompatible function arguments")
+        raise ValueError(f"a channel spin is a multiple of 1/2 below 2^30, not {s}")
     if abs(2 * float(s) - two) > 1e-9:
         raise ValueError(f"a channel spin is a multiple of 1/2, not {s}")
     return int(two)
@@ -359,6 +366,10 @@ class NuclearPart:
 
         The pairs of every compound nucleus are taken; a level has the channels of one nucleus (``pairs`` chooses
         them).  :class:`pyazr.FormatError` for a J or parity out of range, a negative limit or an unknown key."""
+        for name, v in (("l_max", l_max), ("multipolarity_max", multipolarity_max),
+                        ("multipolarities_max", multipolarities_max), ("parity", parity)):
+            if not -2**31 <= int(v) < 2**31:  # the binding's int; a larger one failed as "incompatible function arguments"
+                raise ValueError(f"allowed channels: {name} = {v} is out of range")
         found = _engine_call("allowed channels", _engine_module().allowed_channels, self._doc, _two_s(J), int(parity),
                              l_max=int(l_max), multipolarity_max=int(multipolarity_max),
                              multipolarities_max=int(multipolarities_max),
