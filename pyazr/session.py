@@ -205,7 +205,11 @@ class Session(
             self.configure()
 
     def __del__(self):
-        self.close()
+        # Not close(): close() holds the session's lock and the capture of the engine's text (pyazr.engine_text.held),
+        # and the garbage collector may free a session -- open or closed -- at an allocation inside held()'s own
+        # locked section; held() then waited there for the lock its thread held (a hang, 2026-11-28).  An object that
+        # is being freed has no caller in the engine, so the engine is released without either lock.
+        self.__dict__["_sess"] = None
 
     def __enter__(self):
         return self
