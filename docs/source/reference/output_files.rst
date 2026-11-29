@@ -41,7 +41,11 @@ ones its record asks for. ``pyazr``'s ``Session(file, extrapolations=True,
 parameter_file=path)`` does the same.
 
 ``param.par`` and ``param.sav`` hold one row per parameter, ``name value
-error``, after a first line ``#parametrization`` with the basis 0, 1 or 2
+error``, the value with 17 significant digits (which read back to the same
+double: a calculation from a fit's ``param.sav`` gives the fit's final
+chi-squared to every printed digit; before 2026-11-28 the value had 8, and a fit
+stopped away from its minimum moved by up to a few parts in 10^6 when
+recalculated), after a first line ``#parametrization`` with the basis 0, 1 or 2
 (standard, Brune, Park; :doc:`command_line`, "Brune and Park
 parametrizations"), a comment line to positional readers such as
 ``numpy.loadtxt``. The rows are

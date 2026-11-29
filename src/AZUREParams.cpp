@@ -1,6 +1,9 @@
 #include "AZUREParams.h"
 #include <cmath>
 #include <cstdlib>
+#include <iomanip>
+#include <limits>
+#include <ostream>
 #include <sstream>
 #include <stdexcept>
 #include "Config.h"
@@ -218,25 +221,30 @@ void AZUREParams::WriteUserParameters(const Config &configure, bool fitParameter
   std::ofstream out;
   out.open(configure.OpenPath(filename));
   if (out) {
-    out.precision(7);
-    // First line: which amplitudes the file holds (standard, Brune or Park
-    // reduced widths differ by level-dependent factors).  Written as a
-    // '#'-prefixed pseudo-parameter: numpy.loadtxt skips it as a comment, so
-    // scripts that read the file by row position are unaffected; readers that
-    // key on the first column see an unknown name; older AZURE2 binaries
-    // parse it as a parameter no model has and ignore it.
-    out << std::setw(20) << "#parametrization"
-        << std::scientific << std::setw(20) << (double)BasisForConfig(configure)
-        << std::scientific << std::setw(20) << 0.0 << std::endl;
-    for (int i = 0; i < GetMinuitParams().Params().size(); i++) {
-      out << std::setw(20) << GetMinuitParams().GetName(i)
-          << std::scientific << std::setw(20) << GetMinuitParams().Value(i)
-          << std::scientific << std::setw(20) << GetMinuitParams().Error(i) << std::endl;
-    }
+    WriteParameterLines(out, BasisForConfig(configure));
     out.flush();
     out.close();
   } else
     configure.outStream << "Could not save param.par file." << std::endl;
+}
+
+void AZUREParams::WriteParameterLines(std::ostream &out, int basis) const {
+  // First line: which amplitudes the file holds (standard, Brune or Park
+  // reduced widths differ by level-dependent factors).  Written as a
+  // '#'-prefixed pseudo-parameter: numpy.loadtxt skips it as a comment, so
+  // scripts that read the file by row position are unaffected; readers that
+  // key on the first column see an unknown name; older AZURE2 binaries
+  // parse it as a parameter no model has and ignore it.
+  out.precision(7);
+  out << std::setw(20) << "#parametrization" << std::scientific << std::setw(25) << (double)basis << std::scientific
+      << std::setw(20) << 0.0 << std::endl;
+  // The value with max_digits10 significant digits (scientific: one before the point), the step with 8.
+  const int valueDigits = std::numeric_limits<double>::max_digits10 - 1;
+  for (int i = 0; i < GetMinuitParams().Params().size(); i++) {
+    out << std::setw(20) << GetMinuitParams().GetName(i) << std::scientific << std::setprecision(valueDigits)
+        << std::setw(25) << GetMinuitParams().Value(i) << std::setprecision(7) << std::setw(20)
+        << GetMinuitParams().Error(i) << std::endl;
+  }
 }
 
 int AZUREParams::BasisForConfig(const Config &configure) {
