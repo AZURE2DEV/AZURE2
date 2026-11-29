@@ -69,6 +69,24 @@
           "source": "area rule (Iliadis 2007)",
           "what": "the thick-target yield step of a narrow resonance",
           "project": "examples/rmatrix_thick_target_step/rmatrix_thick_target_step.azr"
+        },
+        {
+          "reaction": "α + ¹²C → α₁ + ¹²C(7.654), formal parameters",
+          "source": "Lane and Thomas 1958, Brune 2002",
+          "what": "formal against observed parameters: the same cross section",
+          "project": "examples/rmatrix_formal_vs_brune/rmatrix_formal_vs_brune.azr"
+        },
+        {
+          "reaction": "¹⁶O(p,γ)¹⁷F, S factor",
+          "source": "Iliadis 2007",
+          "what": "S factor, penetrability and the Gamow window",
+          "project": "examples/rmatrix_gamow_window/rmatrix_gamow_window.azr"
+        },
+        {
+          "reaction": "Coulomb-free p + p (¹S₀)",
+          "source": "Tumino et al. 2023",
+          "what": "a level that carries a scattering length and effective range",
+          "project": "examples/rmatrix_scattering_length/rmatrix_scattering_length.azr"
         }
       ]
     },

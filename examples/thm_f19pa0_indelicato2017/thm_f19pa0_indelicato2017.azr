@@ -36,6 +36,17 @@ format=3
 
 </levels>
 <data>
+dataset thm_fig11
+    reaction       19F(p,a)16O
+    quantity       sigma
+    unit           arbitrary
+    file           data/thm_fig11.dat
+    columns        E_cm[MeV] _ value error
+    energy_window  0 1.0 MeV
+    norm           profiled
+    beam           resolution
+    quadrature     points 50 width_multiplier 5 per_width 50
+    thm            global
 </data>
 <extrapolations>
 extrapolation hoes
@@ -52,4 +63,8 @@ extrapolation sfactor
     energies       range 0.05 1.0 MeV cm step 0.001
 </extrapolations>
 <targets>
+beam resolution
+    # the experimental resolution of Indelicato et al. (2017), section 6: 40 keV FWHM in E_cm, sigma = 17.0 keV c.m.
+    # = 17.9 keV in the p + 19F lab energy
+    spread         0.0179 MeV lab
 </targets>

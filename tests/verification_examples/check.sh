@@ -29,6 +29,11 @@
 #   (k) rmatrix_interference_sign  two levels, the other relative sign                                pull <= 1e-4
 #   (l) rmatrix_coulomb_hard_sphere  hard-sphere + Coulomb partial-wave sum, no level                 pull <= 1e-4
 #   (m) rmatrix_thick_target_step  thick-target yield across a narrow resonance (one-level integral)  pull <= 0.2
+#   (o) rmatrix_formal_vs_brune  formal parameters (use_brune=0, transform=0) against the observed-parameter truth
+#                                                                                                       pull <= 0.05
+#   (p) rmatrix_gamow_window    S = E sigma exp(2 pi eta) of the golden-rule capture                   pull <= 0.02
+#   (q) rmatrix_scattering_length  the 1S0 phase of a level built for a = -18.17 fm, r0 = 2.80 fm (Tumino et al. 2023)
+#                               pull <= 1e-3, and scatteringLengths.out gives a0 = -18.17 fm (5e-4 fm)
 # Published THM level schemes:
 #   (n) thm_f19pa0_indelicato2017  Gamma_a0 of Table 2 of Indelicato et al., ApJ 845, 19 (2017) from its gamma_a0 at
 #                               a = 5.76 fm, within the table's rounding (half a unit of its last digit + 2 %)
@@ -165,6 +170,17 @@ fresh l rmatrix_coulomb_hard_sphere; run l rmatrix_coulomb_hard_sphere.azr calcu
 pulls l "(l) hard-sphere + Coulomb scattering, no level" 1e-4 93
 fresh m rmatrix_thick_target_step; run m rmatrix_thick_target_step.azr calculate
 pulls m "(m) thick-target yield across a narrow resonance" 0.2 13
+
+fresh o rmatrix_formal_vs_brune; run o rmatrix_formal_vs_brune.azr calculate
+pulls o "(o) formal parameters reproduce the observed-parameter cross section" 0.05 41
+fresh p rmatrix_gamow_window; run p rmatrix_gamow_window.azr calculate
+pulls p "(p) the S factor of the golden-rule capture" 0.02 7
+
+fresh q rmatrix_scattering_length; run q rmatrix_scattering_length.azr calculate
+pulls q "(q) the 1S0 phase shift of a level built for a and r0" 1e-3 40
+a0=$(awk '$1 == 1 && $2 == "n+n" { print $5 }' "$WORK/q/output/scatteringLengths.out" 2>/dev/null)
+if awk -v a="$a0" 'BEGIN { exit !(a ~ /^ *[-+]?[0-9.]/ && (a + 18.17) ^ 2 <= 2.5e-7) }'; then ok "(q) a0 = $a0 fm (target -18.17 fm)"
+else bad "(q) a0 = '$a0' fm, target -18.17 fm"; fi
 
 fresh n thm_f19pa0_indelicato2017; run n thm_f19pa0_indelicato2017.azr extrapolate
 res=$(awk 'BEGIN { split("12.9570 38 0.5  13.0480 10 0.5  13.0950 164 0.5  13.2260 54 0.5  13.5290 70 5  13.5860 14 0.5  13.6420 19 0.5", t, " ");

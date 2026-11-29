@@ -89,7 +89,8 @@ def ratio_panel(ax, blks, xcol=0, xlabel="", scale=None, labels=None):
     """(model - truth)/error per point, the agreement in units of the data error, for every block."""
     marks = ["o", "s", "^", "v", "D", "<", ">"]
     allv = np.concatenate([(b[:, 3] - b[:, 5]) / b[:, 6] for b in blks])
-    s = scale or 10.0 ** math.floor(math.log10(max(np.max(np.abs(allv)), 1e-300)))
+    big = float(np.max(np.abs(allv)))
+    s = scale or (10.0 ** math.floor(math.log10(big)) if big > 0 else 1.0)
     for i, b in enumerate(blks):
         ax.plot(b[:, xcol], (b[:, 3] - b[:, 5]) / b[:, 6] / s, marks[i % len(marks)], ms=2.5, mfc="none", mew=0.6,
                 color=ps.C["data"], label=None if labels is None else labels[i])
@@ -354,7 +355,197 @@ def fig_thm_f19pa0_indelicato2017(binary):
     ps.label(b, "(b) on-shell S factor", loc="upper left")
     for ex in (12.957, 13.048, 13.095, 13.226, 13.529, 13.586, 13.642):
         a.axvline(ex - 12.8435, color=ps.C["bkg"], lw=0.5, ls=":")
-    save(fig, "thm_f19pa0_indelicato2017")
+    save(fig, "thm_f19pa0_indelicato2017_curves")
+
+
+def fig_rmatrix_formal_vs_brune(binary):
+    w = run(binary, "rmatrix_formal_vs_brune", "extrapolate")
+    c = blocks(os.path.join(w, "output", "AZUREOut_aa=1_R=2.extrap"))[0]
+    w2 = run(binary, "rmatrix_formal_vs_brune", "calculate")
+    d = data_blocks(w2)[0]
+    fig, a, r = two_panels(3.4)
+    a.plot(c[:, 0], c[:, 3], "-", color=ps.C["gs"], lw=1.0, label="formal parameters (AZURE2)")
+    a.plot(d[:, 0], d[:, 5], "o", ms=2.8, mfc="none", mew=0.7, color=ps.C["data"], label="observed parameters (mpmath)")
+    a.set_yscale("log")
+    a.set_ylim(1e-6, 0.2)
+    a.set_ylabel(r"$\sigma(\alpha,\alpha_1)$ (b)")
+    ps.legend_above(a, ncol=1)
+    ratio_panel(r, [d], xlabel=r"$E$ (MeV, c.m., $\alpha+^{12}$C)")
+    save(fig, "rmatrix_formal_vs_brune")
+
+
+def fig_rmatrix_gamow_window(binary):
+    w = run(binary, "rmatrix_gamow_window", "extrapolate")
+    c = blocks(os.path.join(w, "output", "AZUREOut_aa=1_R=3.extrap"))[0]
+    w2 = run(binary, "rmatrix_gamow_window", "calculate")
+    d = data_blocks(w2)[0]
+    E = c[:, 0]
+    mu = M_P * M_16O / (M_P + M_16O) * 931.49410242
+    eta = 8 / 137.035999084 * np.sqrt(mu / (2 * E))
+    fig, (a, b, r) = plt.subplots(3, 1, figsize=(ps.COL_1, 4.4), sharex=True, gridspec_kw=dict(height_ratios=[1.4, 1.4, 0.8]))
+    fig.subplots_adjust(hspace=0.06)
+    a.plot(E, c[:, 3], "-", color=ps.C["sum"], lw=1.0, label=r"$\sigma$")
+    a.set_yscale("log")
+    a.set_ylabel(r"$\sigma$ (b)")
+    ax2 = a.twinx()
+    for T9, ls_ in ((0.5, "--"), (2.0, "-.")):
+        kT = 8.617333262e-11 * T9 * 1e9
+        g = np.exp(-E / kT - 2 * np.pi * eta)
+        ax2.plot(E, g / g.max(), ls_, color=ps.C["alt"], lw=0.9, label=r"Gamow window $T_9$=%g" % T9)
+    ax2.set_ylim(0, 1.05)
+    ax2.set_ylabel(r"$e^{-E/kT-2\pi\eta}$ (norm.)", fontsize=8)
+    h1, l1 = a.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    a.legend(h1 + h2, l1 + l2, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=7)
+    b.plot(E, c[:, 4] * 1000, "-", color=ps.C["gs"], lw=1.0, label="AZURE2")
+    b.plot(d[:, 0], d[:, 7] * 1000, "o", ms=3, mfc="none", mew=0.7, color=ps.C["data"], label=r"$E\sigma e^{2\pi\eta}$, golden rule")
+    b.set_ylabel(r"$S(E)$ (keV b)")
+    b.legend(fontsize=7, loc="upper right")
+    ps.minor(b)
+    ratio_panel(r, [d], xlabel=r"$E$ (MeV, c.m.)")
+    r.set_xlim(0.05, 3.05)
+    a.set_ylim(1e-14, 1e-4)
+    save(fig, "rmatrix_gamow_window")
+
+
+def fig_rmatrix_scattering_length(binary):
+    w = run(binary, "rmatrix_scattering_length", "extrapolate")
+    c = blocks(os.path.join(w, "output", "AZUREOut_aa=1_R=1.extrap"))[0]
+    w2 = run(binary, "rmatrix_scattering_length", "calculate")
+    d = data_blocks(w2)[0]
+    e, ere = read_data(os.path.join(ROOT, "examples", "rmatrix_scattering_length", "data", "ere.dat"))
+    a0 = [l.split()[4] for l in open(os.path.join(w2, "output", "scatteringLengths.out")) if l.split()[:2] == ["1", "n+n"]]
+    fig, a, r = two_panels(3.4)
+    a.plot(c[:, 0] * 2, c[:, 3], "-", color=ps.C["gs"], lw=1.0, label="R-matrix level (AZURE2)")
+    a.plot(d[:, 0] * 2, d[:, 5], "o", ms=2.6, mfc="none", mew=0.7, color=ps.C["data"], label="R-matrix level (mpmath)")
+    a.plot(e, ere, "--", color=ps.C["sum"], lw=1.0, label=r"$-1/a_0 + r_0k^2/2$")
+    a.set_ylabel(r"$\delta(^1S_0)$ (deg)")
+    ps.minor(a)
+    ps.legend_above(a, ncol=2)
+    ps.label(a, r"$a_0$ = %.4f fm (AZURE2)" % float(a0[0]), loc="lower right")
+    ratio_panel(r, [np.column_stack([d[:, 0] * 2, d[:, 1:]])], xlabel=r"$E_{\rm lab}$ (MeV)")
+    save(fig, "rmatrix_scattering_length")
+
+
+def published(binary, name, height_per_row=1.75, xlabels=None, logs=None, folder=None):
+    """A project with published data: every data set in its own panel (data x norm with their errors, the model as a
+    curve from Session.model_curve, else at the points) over a panel of residuals (f - y n)/(dy n), all from pyazr at
+    the stored parameters; writes the figure and gallery/<name>_table.rst (a list-table of the data sets: N, chi^2,
+    norm, chi^2/N)."""
+    import pyazr  # the engine module (PYAZR_ENGINE_DIR)
+    src = os.path.join(ROOT, folder or os.path.join("examples", name))
+    work = tempfile.mkdtemp(prefix="gallery_%s_" % name)
+    atexit.register(shutil.rmtree, work, True)
+    for item in os.listdir(src):
+        if item in ("output", "checks"):
+            continue
+        s_ = os.path.join(src, item)
+        (shutil.copytree if os.path.isdir(s_) else shutil.copy)(s_, os.path.join(work, item))
+    os.makedirs(os.path.join(work, "output"))
+    os.makedirs(os.path.join(work, "checks"))
+    thm, cur = set(), None
+    for line in open(os.path.join(work, name + ".azr")):
+        t = line.split()
+        if t[:1] == ["dataset"]:
+            cur = t[1]
+        elif not t or t[0].startswith("<"):
+            cur = None
+        elif t[:1] == ["thm"] and cur:
+            thm.add(cur)
+    ylab = {"sigma": r"$\sigma$ (b)", "dsigma_domega": r"$d\sigma/d\Omega$ (b/sr)", "sfactor": "S (MeV b)"}
+    sess = pyazr.Session(os.path.join(work, name + ".azr"), cwd=work)
+    ev = sess.evaluate()
+    data = [d for d in ev.data if d.n > 0]
+    # data sets of three points or fewer of one quantity share a panel (single direct points of c12c12, say)
+    panels, few = [], {}
+    for d in data:
+        if d.n <= 3 and d.name not in thm:
+            few.setdefault(d.quantity, []).append(d)
+        else:
+            panels.append([d])
+    panels += list(few.values())
+    n = len(panels)
+    ncol = 1 if n <= 2 else 2
+    nrow = (n + ncol - 1) // ncol
+    fig = plt.figure(figsize=(ps.COL_1 if ncol == 1 else ps.COL_2, 0.6 + height_per_row * nrow))
+    gs = fig.add_gridspec(nrow * 3, ncol, height_ratios=[1.2, 2.6, 1] * nrow, hspace=0.0, wspace=0.34)
+    marks = ["o", "s", "^", "v", "D", "<", ">", "p"]
+    rows = []
+    for k, group in enumerate(panels):
+        r, c = divmod(k, ncol)
+        a = fig.add_subplot(gs[3 * r + 1, c])
+        b = fig.add_subplot(gs[3 * r + 2, c], sharex=a)
+        d0 = group[0]
+        fixed_e = np.ptp(d0.energies) < 1e-9 and np.ptp(d0.angles) > 0
+        ally = np.concatenate([d.values * d.norm for d in group])
+        pos = ally[ally > 0]
+        log = (logs or {}).get(d0.name)
+        if log is None:
+            log = len(group) == 1 and len(pos) == len(ally) and pos.max() / pos.min() > 50
+        scale = 1.0 if log or not len(pos) else 10.0 ** math.floor(math.log10(np.max(np.abs(ally))))
+        for j, d in enumerate(group):
+            x = d.angles if fixed_e else d.energies
+            y, dy = d.values * d.norm / scale, d.errors * d.norm / scale
+            a.errorbar(x, y, dy, fmt=marks[j % len(marks)], ms=2.4, mfc="none", mew=0.6, color=ps.C["data"],
+                       elinewidth=0.6, zorder=3, label=d.name if len(group) > 1 else None)
+            if len(group) == 1:
+                try:
+                    cv = sess.model_curve(d.name, points=150)
+                    for br in cv.branches:
+                        xs = (cv.angles if fixed_e else cv.energies)[br.start:br.stop]
+                        a.plot(xs, cv.model[br.start:br.stop] / scale, "-", color=ps.C["gs"], lw=0.9, zorder=2)
+                except Exception:  # not one function of one variable: the model at its points
+                    o = np.argsort(x)
+                    a.plot(x[o], d.model[o] / scale, "-", color=ps.C["gs"], lw=0.9, zorder=2)
+            else:
+                a.plot(x, d.model / scale, "_", ms=9, mew=1.2, color=ps.C["gs"], zorder=4)
+            b.plot(x, d.residuals, marks[j % len(marks)], ms=2.0, mfc="none", mew=0.5, color=ps.C["data"])
+            rows.append((d.name, d.n, d.chi2, d.norm))
+        if log:
+            a.set_yscale("log")
+        else:
+            ps.minor(a)
+        title = d0.name if len(group) == 1 else "single direct points"
+        a.set_title(title, fontsize=7, pad=2, loc="left")
+        if len(group) > 1:
+            a.legend(fontsize=6, loc="best", handlelength=1.0)
+        a.tick_params(labelbottom=False)
+        lab = "HOES (arb. units)" if d0.name in thm else ylab.get(d0.quantity, d0.unit or "")
+        if scale != 1.0:
+            lab = lab.replace("(", r"($10^{%d}$ " % round(math.log10(scale)), 1) if "(" in lab else lab
+        a.set_ylabel(lab, fontsize=8)
+        b.axhline(0, color=ps.C["bkg"], lw=0.6, ls=":")
+        lim = max(3.0, float(np.nanmax(np.abs(np.concatenate([d.residuals for d in group])))) * 1.15)
+        b.set_ylim(-lim, lim)
+        b.set_ylabel("pull", fontsize=8)
+        ps.minor(b)
+        b.set_xlabel((xlabels or {}).get(d0.name, r"$\theta$ (deg, c.m.)" if fixed_e else r"$E$ (MeV, c.m.)"),
+                     fontsize=8, labelpad=1)
+    save(fig, name)
+    total = sum(r_[2] for r_ in rows)
+    lines = [".. list-table::", "   :header-rows: 1", "   :widths: 40 12 18 14 16", "",
+             "   * - data set", "     - N", "     - chi^2", "     - norm", "     - chi^2/N"]
+    for nm, nn, ch, no in rows:
+        lines += ["   * - ``%s``" % nm, "     - %d" % nn, "     - %.4g" % ch, "     - %.4g" % no, "     - %.3g" % (ch / nn)]
+    nn = sum(r_[1] for r_ in rows)
+    lines += ["   * - all (data)", "     - %d" % nn, "     - %.6g" % total, "     -", "     - %.3g" % (total / nn)]
+    levels = sess.level_scheme.levels
+    jpi = []
+    for lv in levels:
+        t = "%g%s" % (lv.J, "+" if lv.parity > 0 else "-")
+        if t not in jpi:
+            jpi.append(t)
+    radii = ", ".join("%g" % p.channel_radius for p in sess.pairs if not p.is_photon)
+    model = ("Model at the stored parameters: %d levels (J^pi %s); particle channel radii %s fm (pairs in key order); "
+             "data chi^2 %.6g for %d points (%s)." % (len(levels), " ".join(jpi), radii, total, nn,
+                                                      "``AZURE2 calculate``, this build"))
+    with open(os.path.join(OUT, name + "_table.rst"), "w") as fh:
+        fh.write(model + "\n\n" + "\n".join(lines) + "\n")
+    sess.close()
+
+
+PUBLISHED = ["thm_f19pa0_indelicato2017", "o17_guardo2017_fit", "o17_guardo", "o18_lacognata2008", "o18_lacognata2010", "f19_pag_thm",
+             "c12c12_tumino2018", "n15_lacognata2007", "li7_tumino2006", "li6_pizzone2011"]
 
 
 FIGURES = {
@@ -369,8 +560,15 @@ FIGURES = {
     "rmatrix_interference_sign": fig_rmatrix_interference_sign,
     "rmatrix_coulomb_hard_sphere": fig_rmatrix_coulomb_hard_sphere,
     "rmatrix_thick_target_step": fig_rmatrix_thick_target_step,
-    "thm_f19pa0_indelicato2017": fig_thm_f19pa0_indelicato2017,
+    "thm_f19pa0_indelicato2017_curves": fig_thm_f19pa0_indelicato2017,
+    "rmatrix_formal_vs_brune": fig_rmatrix_formal_vs_brune,
+    "rmatrix_gamow_window": fig_rmatrix_gamow_window,
+    "rmatrix_scattering_length": fig_rmatrix_scattering_length,
 }
+for _n in PUBLISHED:
+    FIGURES[_n] = (lambda nm: (lambda b: published(b, nm)))(_n)
+for _n in ("T1", "T2", "T3"):  # the tutorials: tests/upgrade/T<n>/T<n>.azr
+    FIGURES[_n] = (lambda nm: (lambda b: published(b, nm, folder=os.path.join("tests", "upgrade", nm))))(_n)
 
 
 def main():

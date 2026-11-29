@@ -44,7 +44,8 @@ golden-rule integral, brute-force quadrature or a closed formula; the folder's `
 references). A calculation of the file alone reproduces them: the χ² is that agreement, with errors of 10⁻³ of each
 value (1 % and 0.01 for the spin projects). ``tests/verification_examples/check.sh`` runs them all, with the
 ``rmatrix_*`` projects (one point each a student should see: a single level against the Breit–Wigner formula, the sign
-of two interfering levels, Coulomb and hard-sphere scattering, the thick-target yield step) and
+of two interfering levels, Coulomb and hard-sphere scattering, the thick-target yield step, formal against observed
+parameters, the Gamow window, a scattering length) and
 ``thm_f19pa0_indelicato2017`` (a published THM level scheme). Each has a short entry with a figure in
 :doc:`../examples/gallery`.
 

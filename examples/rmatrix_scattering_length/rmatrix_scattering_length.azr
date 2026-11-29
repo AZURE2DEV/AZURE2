@@ -1,0 +1,45 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none
+none
+none
+none
+none
+none
+none
+none
+use_brune=0
+transform=0
+format=3
+</config>
+<levels>
+0 1 0.786068842365773 1 1 1 0 0 1 1 1 2.08729168033867 0.5 1 0.5 1 0 1.007276 1.007276 0 0 0 0 0 0 0.0 0 4.0 0 0 0 0 1
+
+</levels>
+<data>
+dataset phase
+    reaction       1n(n,n)1n
+    quantity       phase_shift
+    unit           deg
+    J              0
+    l              0
+    s              0
+    file           data/phase.dat
+    columns        E_lab[MeV] _ value error
+    energy_window  0 10 MeV
+    norm           1 fixed
+</data>
+<extrapolations>
+extrapolation curve
+    reaction       1n(n,n)1n
+    quantity       phase_shift
+    unit           deg
+    J              0
+    l              0
+    s              0
+    energies       range 0.02 5.0 MeV lab step 0.02
+</extrapolations>
+<targets>
+</targets>
