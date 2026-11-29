@@ -225,6 +225,16 @@ int main(int argc, char **argv) {
     Spin(20);
     Check(lm->getLevels().size() == numLevels + 1 && levels->statusLabel()->text().contains("1 keV"),
           "add bar: a 5/2- level 0.5 keV from another refused (the engine's 1 keV)");
+    // an absurd energy: the engine's photon width goes as E^(2L+1), finite in double precision for L <= 10 (the tab's
+    // largest multipolarity) only below 4.4e14 MeV, so the tab takes |E_x| <= 1e14 MeV (before 2026-11-28: 1e300 taken)
+    for (const char *absurd : {"1e300", "-2e14"}) {
+      e->clear();
+      QTest::keyClicks(e, absurd);
+      QTest::keyClick(e, Qt::Key_Return);
+      Spin(20);
+      Check(lm->getLevels().size() == numLevels + 1 && levels->statusLabel()->text().contains("within +-1e14 MeV"),
+            std::string("add bar: ") + absurd + " MeV refused (" + levels->statusLabel()->text().toStdString() + ")");
+    }
     e->clear();
   }
   {
@@ -236,6 +246,9 @@ int main(int argc, char **argv) {
     EditCell(levelsView, levels->getLevelsProxy()->mapFromSource(lm->index(row, 4)), "seven");
     Check(LevelRow(levels, 2.5, -1, 7.75) == row && levels->statusLabel()->text().contains("not a number"),
           "in place: 'seven' refused, the energy unchanged");
+    EditCell(levelsView, levels->getLevelsProxy()->mapFromSource(lm->index(row, 4)), "1e300");
+    Check(LevelRow(levels, 2.5, -1, 7.75) == row && levels->statusLabel()->text().contains("within +-1e14 MeV"),
+          "in place: 1e300 MeV refused in one sentence, the energy unchanged");
     // J^pi in place: the editor's spin box and parity toggle, Enter
     levelsView->setFocus();
     levelsView->setCurrentIndex(levels->getLevelsProxy()->mapFromSource(lm->index(row, 2)));
