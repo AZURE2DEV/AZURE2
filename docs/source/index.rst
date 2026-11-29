@@ -61,6 +61,7 @@ A. M. Lane and R. G. Thomas, *Reviews of Modern Physics* **30**, 257 (1958).
    :maxdepth: 2
    :caption: Examples
 
+   examples/gallery
    examples/natural_neon
    examples/ratio_to_rutherford
    examples/spin_orbit_potential

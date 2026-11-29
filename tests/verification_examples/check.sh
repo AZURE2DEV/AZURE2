@@ -24,6 +24,14 @@
 #                               quadrature, with --fold-depth-steps 0, 8 (default) and 200            pull <= 0.2
 #   (i) verify_rate_narrow      the reaction rate at T9 = 2, 3, 5 against the narrow-resonance formula
 #                               N_A (2 pi hbar^2/(mu kT))^{3/2} (omega gamma/hbar) exp(-E_R/kT)        (5e-4 relative)
+# R-matrix by example (examples/rmatrix_*), each against its truth.py:
+#   (j) rmatrix_single_level    one level = the Breit-Wigner with Gamma(E) and Delta(E)               pull <= 1e-4
+#   (k) rmatrix_interference_sign  two levels, the other relative sign                                pull <= 1e-4
+#   (l) rmatrix_coulomb_hard_sphere  hard-sphere + Coulomb partial-wave sum, no level                 pull <= 1e-4
+#   (m) rmatrix_thick_target_step  thick-target yield across a narrow resonance (one-level integral)  pull <= 0.2
+# Published THM level schemes:
+#   (n) thm_f19pa0_indelicato2017  Gamma_a0 of Table 2 of Indelicato et al., ApJ 845, 19 (2017) from its gamma_a0 at
+#                               a = 5.76 fm, within the table's rounding (half a unit of its last digit + 2 %)
 #
 # Each limit was seen to fail with an engine change in a scratch build (commit message).
 #
@@ -148,6 +156,26 @@ res=$(awk 'NR > 1 && NF >= 2 {
     r = $2 / t - 1; if (r < 0) r = -r; if (r > m) m = r }
   END { if (n != 3) { print "points " n; exit }; printf "%.2e%s", m, (m <= 5e-4 ? "" : " > 5e-4") }' "$WORK/i/output/reactionrates.out" 2>/dev/null)
 case "$res" in *">"*|points*|"") bad "(i) narrow-resonance rate: $res" ;; *) ok "(i) narrow-resonance rate at T9 = 2, 3, 5 to $res" ;; esac
+
+fresh j rmatrix_single_level; run j rmatrix_single_level.azr calculate
+pulls j "(j) one level against the Breit-Wigner with Gamma(E), Delta(E)" 1e-4 41
+fresh k rmatrix_interference_sign; run k rmatrix_interference_sign.azr calculate
+pulls k "(k) two interfering levels, the other relative sign" 1e-4 41
+fresh l rmatrix_coulomb_hard_sphere; run l rmatrix_coulomb_hard_sphere.azr calculate
+pulls l "(l) hard-sphere + Coulomb scattering, no level" 1e-4 93
+fresh m rmatrix_thick_target_step; run m rmatrix_thick_target_step.azr calculate
+pulls m "(m) thick-target yield across a narrow resonance" 0.2 13
+
+fresh n thm_f19pa0_indelicato2017; run n thm_f19pa0_indelicato2017.azr extrapolate
+res=$(awk 'BEGIN { split("12.9570 38 0.5  13.0480 10 0.5  13.0950 164 0.5  13.2260 54 0.5  13.5290 70 5  13.5860 14 0.5  13.6420 19 0.5", t, " ");
+                   for (i = 1; i <= 21; i += 3) { p[t[i]] = t[i + 1]; h[t[i]] = t[i + 2] } }
+  /E_level/ { e = $6 } /R =  2/ { for (i = 1; i <= NF; i++) if ($i == "G") { v = $(i + 2); u = $(i + 3) }
+    if (u == "MeV") v *= 1000; if (u == "eV") v /= 1000
+    if (!(e in p)) { print "level " e; exit } n++; d = v - p[e]; if (d < 0) d = -d
+    if (d > h[e] + 0.02 * p[e]) { print "E_x " e ": " v " keV against " p[e] " keV"; exit } }
+  END { if (n != 7) print "levels " n }' "$WORK/n/output/parameters.out" 2>&1)
+if [ -z "$res" ] && [ -s "$WORK/n/output/parameters.out" ]; then ok "(n) Indelicato 2017 Table 2: the seven Gamma_a0 from gamma_a0 at a = 5.76 fm"
+else bad "(n) Indelicato 2017 Table 2: $res"; fi
 
 echo
 if [ "$failures" -eq 0 ]; then echo "verification_examples: all checks passed"; else echo "verification_examples: $failures FAILED"; fi

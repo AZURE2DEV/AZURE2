@@ -44,6 +44,35 @@
       ]
     },
     {
+      "title": "R-matrix by example (synthetic, each against a closed form)",
+      "entries": [
+        {
+          "reaction": "α + ¹²C → α₁ + ¹²C(7.654)",
+          "source": "Breit–Wigner (Lane and Thomas 1958)",
+          "what": "one level: energy-dependent widths and level shift",
+          "project": "examples/rmatrix_single_level/rmatrix_single_level.azr"
+        },
+        {
+          "reaction": "α + ¹²C → α₁ + ¹²C(7.654), two levels",
+          "source": "mpmath R-matrix",
+          "what": "the relative sign of two interfering levels",
+          "project": "examples/rmatrix_interference_sign/rmatrix_interference_sign.azr"
+        },
+        {
+          "reaction": "p + ¹²C (no levels)",
+          "source": "partial-wave sum",
+          "what": "hard-sphere and Coulomb scattering, Coulomb–nuclear interference",
+          "project": "examples/rmatrix_coulomb_hard_sphere/rmatrix_coulomb_hard_sphere.azr"
+        },
+        {
+          "reaction": "¹⁶O(p,γ)¹⁷F, thick target",
+          "source": "area rule (Iliadis 2007)",
+          "what": "the thick-target yield step of a narrow resonance",
+          "project": "examples/rmatrix_thick_target_step/rmatrix_thick_target_step.azr"
+        }
+      ]
+    },
+    {
       "title": "Verification (each against an independent calculation)",
       "entries": [
         {
@@ -126,6 +155,12 @@
               "project": "examples/o17_guardo/o17_guardo.azr"
             }
           ]
+        },
+        {
+          "reaction": "¹⁹F(p,α₀)¹⁶O (THM levels)",
+          "source": "Indelicato et al. 2017",
+          "what": "the published level scheme; Γ_α0 of its Table 2",
+          "project": "examples/thm_f19pa0_indelicato2017/thm_f19pa0_indelicato2017.azr"
         }
       ]
     },
