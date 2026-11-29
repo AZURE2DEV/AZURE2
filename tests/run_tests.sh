@@ -98,12 +98,20 @@ if [ -n "$newer_src" ]; then
 fi
 echo
 
+# A test directory that holds a file `local_only` is not run by the CI (GitHub sets GITHUB_ACTIONS): the owner's word
+# of 2026-11-29, the CI already takes long.  Everywhere else it runs like the others.
+local_only_skipped() {
+  [ -n "${GITHUB_ACTIONS:-}" ] && [ -f "$1/local_only" ] || return 1
+  echo "SKIP $(basename "$1"): local only (not run by the CI)"
+}
+
 pass=0
 fail=0
 
 for project_dir in "$REPO_ROOT"/tests/*/; do
   azr="$(find "$project_dir" -maxdepth 1 -name '*.azr' | sed -n 1p)"
   [ -n "$azr" ] || continue
+  local_only_skipped "${project_dir%/}" && continue
 
   name="$(basename "$project_dir")"
   expected="$project_dir/expected/chiSquared.out"
@@ -220,6 +228,7 @@ done
 # Its log is check.log: a directory with an .azr as well (18O_p_a_thm) keeps
 # the project's run.log from the loop above.
 for check in "$REPO_ROOT"/tests/*/check.sh; do
+  local_only_skipped "$(dirname "$check")" && continue
   name="$(basename "$(dirname "$check")")"
   if [ ! -x "$check" ]; then
     echo "WARNING: $name/check.sh is not executable; not run"

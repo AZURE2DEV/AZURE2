@@ -92,7 +92,7 @@ run there too. Before pushing:
    `grep -P`); macOS runs BSD tools. awk and perl are portable.
 3. A pyazr test imports numpy and pyazr inside its skip guard
    (`try: ... except: print("skip: ..."); sys.exit(77)`).
-4. CI runs `ctest -LE "slow|browser"` on Linux and `ctest -LE "slow|browser|long"` on Windows and macOS (the
+4. CI runs `ctest -LE "slow|browser|local"` on Linux and `ctest -LE "slow|browser|local|long"` on Windows and macOS (the
    owner's answer of 2026-11-18: everything on Linux, a shorter set elsewhere; the physics regression scripts run
    on all three). A test that takes minutes gets `LABELS slow` in `tests/pyazr/CMakeLists.txt`; run
    `ctest -L slow` locally (the longest, `park_gradient`, takes about 40 min) when the pyazr or engine paths
@@ -100,6 +100,12 @@ run there too. Before pushing:
    listed in that file, 87 min on the macOS runner in all): Linux runs it, Windows and macOS do not. Give it
    only to a test whose area has another test that stays in the short set, and re-measure from the run's
    notice of the 15 slowest tests. `ctest -N -L long` lists them, `ctest -N -LE long` the rest.
+
+5. The owner's word of 2026-11-29: the CI already takes long, so the tests added that day are not run by it.
+   A ctest test has the label `local` (the `foreach(local_test ...)` at the end of its `CMakeLists.txt`); a
+   `tests/<name>/` directory holds a file `local_only`, which `tests/run_tests.sh` skips where `GITHUB_ACTIONS`
+   is set. `ctest -LE slow` and `./tests/run_tests.sh` on a workstation run them all: run both before a push.
+   Ask the owner before adding a new test to the CI's set.
 
 Job logs need a GitHub token; annotations are public but capped at 10 per step.
 Pushing a change to `.github/workflows/` needs the token's `workflow` scope.
@@ -118,7 +124,7 @@ right, stop and ask.
 ```bash
 ./tests/run_tests.sh build/src/AZURE2              # all regression projects + check.sh
 ctest --test-dir build -LE slow --output-on-failure   # what Linux CI runs, less browser
-ctest --test-dir build -LE "slow|browser|long"          # what Windows and macOS CI run
+ctest --test-dir build -LE "slow|browser|local|long"    # what Windows and macOS CI run
 ctest --test-dir build -R pyazr_norm_group -V      # one test, full output
 python3 tests/pyazr/norm_group_test.py             # pyazr tests also run directly
 tests/norm_groups/check.sh build/src/AZURE2        # one check.sh directly

@@ -1405,3 +1405,11 @@ add_test(NAME pyazr_x_errors
                  ${CMAKE_CURRENT_SOURCE_DIR}/x_errors_test.py)
 set_tests_properties(pyazr_x_errors PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>"
                      SKIP_RETURN_CODE 77)
+
+# Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
+# `ctest -LE slow` on a workstation runs them.
+foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors)
+  if(TEST ${local_test})
+    set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
+  endif()
+endforeach()

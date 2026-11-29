@@ -177,7 +177,7 @@ jobs:
           export QT_QPA_PLATFORM=offscreen
           rc=0
           ctest --test-dir build -R '^api_front$' --output-on-failure --timeout 900 2>&1 | tee gui-tests.log || rc=1
-          ctest --test-dir build -L gui --output-on-failure --timeout 1800 2>&1 | tee -a gui-tests.log || rc=1
+          ctest --test-dir build -L gui -LE local --output-on-failure --timeout 1800 2>&1 | tee -a gui-tests.log || rc=1
           if [ "$rc" -ne 0 ]; then
             BAD="$(grep -E '^ *[0-9]+ - .*\((Failed|Timeout|SEGFAULT|Subprocess|Exception|Not Run)' gui-tests.log | sed 's/^ *[0-9]* - //' | paste -sd ' ' - || true)"
             echo "::error::gui-${{ matrix.name }}: tests failed: ${BAD:-see gui-tests.log}"

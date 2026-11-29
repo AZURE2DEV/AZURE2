@@ -290,3 +290,11 @@ add_test(NAME migrad_seed COMMAND migrad_seed_test)
 add_executable(effective_variance_reference_test effective_variance_reference_test.cpp)
 target_link_libraries(effective_variance_reference_test PRIVATE azure2_inference)
 add_test(NAME effective_variance_reference COMMAND effective_variance_reference_test)
+
+# Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
+# `ctest -LE slow` on a workstation runs them.
+foreach(local_test refused_trial_point effective_variance_reference)
+  if(TEST ${local_test})
+    set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
+  endif()
+endforeach()

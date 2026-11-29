@@ -42,3 +42,11 @@ if(BUILD_TESTING)
   # 320 s in five runs of 2026-11-24.
   set_tests_properties(api_front PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" TIMEOUT 1200)
 endif()
+
+# Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
+# `ctest -LE slow` on a workstation runs them.
+foreach(local_test api_front_parity)
+  if(TEST ${local_test})
+    set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
+  endif()
+endforeach()

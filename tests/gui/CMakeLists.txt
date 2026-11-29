@@ -101,3 +101,11 @@ add_executable(gui_xerr_test gui_xerr_test.cpp)
 target_link_libraries(gui_xerr_test PRIVATE AZURESetupLib)
 add_test(NAME gui_xerr COMMAND gui_xerr_test ${CMAKE_SOURCE_DIR} ${AZURE2_QT_SHOTS}/xerr)
 set_tests_properties(gui_xerr PROPERTIES LABELS gui TIMEOUT 900 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")
+
+# Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
+# `ctest -LE slow` on a workstation runs them.
+foreach(local_test gui_parity gui_xerr)
+  if(TEST ${local_test})
+    set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
+  endif()
+endforeach()

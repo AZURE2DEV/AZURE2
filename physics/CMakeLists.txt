@@ -285,3 +285,11 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(physics_potential_wave_function_test PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_test(NAME physics_potential_wave_function COMMAND physics_potential_wave_function_test)
+
+# Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
+# `ctest -LE slow` on a workstation runs them.
+foreach(local_test physics_potential_wave_function)
+  if(TEST ${local_test})
+    set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
+  endif()
+endforeach()

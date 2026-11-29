@@ -343,9 +343,10 @@ jobs:
           # 4 cores; the tests set OMP_NUM_THREADS=2 and declare PROCESSORS where they need more.
           JOBS=1
           [ "${{ matrix.name }}" != "macos" ] || JOBS=2
-          # The labels left out: slow and browser everywhere; long too on Windows and macOS (Linux runs it).
-          EXCLUDE="slow|browser"
-          [ "${{ matrix.name }}" = "linux" ] || EXCLUDE="slow|browser|long"
+          # The labels left out: slow, browser and local everywhere; long too on Windows and macOS (Linux runs it).
+          # local: the tests added on 2026-11-29, which the owner keeps out of the CI (it already takes long).
+          EXCLUDE="slow|browser|local"
+          [ "${{ matrix.name }}" = "linux" ] || EXCLUDE="slow|browser|local|long"
           echo "unit tests: ctest -LE \"$EXCLUDE\", $JOBS at a time"
           "${LIMIT[@]}" ctest --test-dir build --output-on-failure --timeout 2400 -j "$JOBS" -LE "$EXCLUDE" 2>&1 \
             | tee unit-tests.log || rc=$?
