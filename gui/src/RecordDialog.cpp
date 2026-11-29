@@ -19,6 +19,7 @@
 
 #include "ProjectHolder.h"
 #include "ValueEditor.h"
+#include "XErrorEditor.h"
 
 namespace front = azure2::front;
 
@@ -205,7 +206,7 @@ void RecordDialog::build(const QString &chosenQuantity, const QMap<QString, QStr
     if (Q(f.key) == Q(info->includeField) && !given(f.key)) wanted = false;  // the table's "Use" box
     if (!wanted) continue;
     FieldEditor *e = new FieldEditor(f, context);
-    e->setToolTip(Tip(f));
+    e->setToolTip(IsXErrorField(f) ? XErrorToolTip() : Tip(f));
     editors_ << e;
     const bool required = (f.required && f.appliesWhen.empty()) || (rule && rule->required && !rule->conditional);
     fields_->addRow(Title(f) + (required ? " *" : ""), e);
@@ -243,6 +244,8 @@ void RecordDialog::build(const QString &chosenQuantity, const QMap<QString, QStr
       });
     if (key == fileKey_) connect(x.editor, &FieldEditor::changed, this, [this]() { showFile(); });
   }
+  for (FieldEditor *e : editors_)
+    if (IsXErrorField(e->field())) LinkXErrorColumns(e, columnsKey_.isEmpty() ? nullptr : fieldEditor(columnsKey_), k);
   rebuilding_ = false;
   showFile();
   // a quantity prefilled that requires fields: its rows too

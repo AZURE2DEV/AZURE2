@@ -1,4 +1,5 @@
 #include "ValueEditor.h"
+#include "XErrorEditor.h"
 #include "ExpertMode.h"
 
 #include <QCheckBox>
@@ -1527,7 +1528,8 @@ FieldEditor::FieldEditor(const front::FieldInfo &field, const EditorContext &con
   QWidget *row = new QWidget;
   QHBoxLayout *h = Row(row);
   const bool optional = !field.required;
-  if (optional && NeedsUseSwitch(field.value)) {
+  const bool xError = IsXErrorField(field);  // its drop-down has "none": no use switch (XErrorEditor.h)
+  if (optional && NeedsUseSwitch(field.value) && !xError) {
     use_ = new QCheckBox;
     use_->setToolTip(tr("Give this field (else it is left out%1)")
                          .arg(field.defaultText.empty() ? QString() : tr(": %1").arg(Q(field.defaultText))));
@@ -1536,7 +1538,7 @@ FieldEditor::FieldEditor(const front::FieldInfo &field, const EditorContext &con
   }
   EditorContext pieceContext = context;
   pieceContext.defaultText = optional ? field.defaultText : std::string();
-  piece_ = MakePieceEditor(field.value, pieceContext, optional);
+  piece_ = xError ? new XErrorEditor(field.value) : MakePieceEditor(field.value, pieceContext, optional);
   textEdit_ = new QLineEdit;
   textEdit_->setPlaceholderText(Q(field.grammar));
   textEdit_->setVisible(false);
@@ -1610,6 +1612,7 @@ QString FieldEditor::text() const {
   if (!isUsed()) return QString();
   if (textMode_) return edited_ ? textEdit_->text().trimmed() : original_;
   if (!edited_) return original_;
+  if (piece_->isEmpty()) return QString();
   return Q(front::ValueText(field_.value, piece_->get()));
 }
 
@@ -1653,6 +1656,13 @@ void FieldEditor::setTextMode(bool on) {
   textToggle_->blockSignals(true);
   textToggle_->setChecked(on);
   textToggle_->blockSignals(false);
+}
+
+void FieldEditor::replaceText(const QString &text) {
+  setText(text);
+  edited_ = true;
+  check();
+  emit changed();
 }
 
 void FieldEditor::typeText(const QString &text) {

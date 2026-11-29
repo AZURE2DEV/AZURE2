@@ -39,6 +39,7 @@
 #include "RecordDialog.h"
 #include "RecordTableModel.h"
 #include "ValueEditor.h"
+#include "XErrorEditor.h"
 
 namespace front = azure2::front;
 
@@ -804,7 +805,7 @@ FieldEditor *RecordsPanel::makeEditor(const front::FieldInfo &field, const QStri
   context.kind = shown_.kind;
   context.quantity = [this]() { return quantityText(); };
   FieldEditor *e = new FieldEditor(field, context);
-  e->setToolTip(ToolTip(field));
+  e->setToolTip(IsXErrorField(field) ? XErrorToolTip() : ToolTip(field));
   e->setText(text);
   editors_[Q(field.key)] << e;
   connect(e, &FieldEditor::changed, this, [this]() {
@@ -831,7 +832,8 @@ void RecordsPanel::addFieldRows(const front::KindInfo &kind, const front::Record
   for (const front::Field &x : record.fields)
     if (x.key == field.key) values << Q(x.value);
   QLabel *label = new QLabel(DisplayTitle(field.title) + (field.required ? " *" : ""));
-  label->setToolTip(ToolTip(field));
+  const bool xError = IsXErrorField(field);  // one row, always shown, one tooltip (XErrorEditor.h)
+  label->setToolTip(xError ? XErrorToolTip() : ToolTip(field));
   QWidget *row = nullptr;
   if (field.repeatable) {
     QWidget *host = new QWidget;
@@ -875,7 +877,7 @@ void RecordsPanel::addFieldRows(const front::KindInfo &kind, const front::Record
   form->addRow(label, row);
   if (!fieldRows_.contains(key)) fieldRows_.insert(key, {form, label, row, field});
   if (field.byQuantity) quantityRows_.insert(key, {form, label, row, field});
-  if (field.rare && values.isEmpty()) {
+  if (field.rare && values.isEmpty() && !xError) {
     rareRows_ << label << row;
     label->setVisible(everyField_->isChecked());
     row->setVisible(everyField_->isChecked());
@@ -922,7 +924,7 @@ void RecordsPanel::buildForm(const front::Record &record) {
       std::vector<const front::FieldInfo *> members;
       for (const front::FieldInfo &m : kind->fields)
         if (m.group == f.key) members.push_back(&m);
-      if (IsSimple(f) && members.empty()) {
+      if ((IsSimple(f) || IsXErrorField(f)) && members.empty()) {
         addFieldRows(*kind, record, basic, f, false);
         continue;
       }
@@ -955,6 +957,12 @@ void RecordsPanel::buildForm(const front::Record &record) {
     unknown.type = unknown.value.type = "text";
     addFieldRows(kind ? *kind : front::KindInfo(), record, basic, unknown, false);
   }
+  // the x error and the columns it may read (a role energy_error[<unit>])
+  for (auto it = editors_.begin(); it != editors_.end(); ++it)
+    if (!it.value().isEmpty() && IsXErrorField(it.value().first()->field()))
+      for (auto c = editors_.begin(); c != editors_.end(); ++c)
+        if (!c.value().isEmpty() && c.value().first()->field().value.type == "columns")
+          LinkXErrorColumns(it.value().first(), c.value().first(), record.kind);
   formLayout_->insertWidget(1, preview_ = new KernelView([this](const QString &user, double e) { setPreviewPoint(user, e); }));
   updatePreview();
   formLayout_->addStretch(1);

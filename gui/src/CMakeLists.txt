@@ -21,7 +21,7 @@ set(AZURESETUP_SOURCES
     PotentialPanel.cpp
     ChooseFileButton.cpp RichTextDelegate.cpp InfoDialog.cpp InTabDocs.cpp AboutAZURE2Dialog.cpp
     AzureTheme.cpp FileDialogPolicy.cpp StartPage.cpp NotesBar.cpp CoulombTableUi.cpp ConvertRepairDialog.cpp RecordExtras.cpp
-    PhysicsTab.cpp PhysicsSessionPages.cpp PhysicsForms.cpp PhysicsWorker.cpp HeatmapWidget.cpp
+    PhysicsTab.cpp PhysicsSessionPages.cpp PhysicsForms.cpp PhysicsWorker.cpp HeatmapWidget.cpp XErrorEditor.cpp
     AZURESetup.qrc ShellIcons.qrc)
 
 # The Overview page and the watch of the project's files (docs/upgrade/qt_gui.md sections 15 and 16).
