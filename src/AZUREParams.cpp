@@ -213,19 +213,16 @@ bool AZUREParams::ApplyUserParameterFile(const std::string &filename, const std:
  */
 
 void AZUREParams::WriteUserParameters(const Config &configure, bool fitParameters) {
-  char filename[256];
-  if (fitParameters)
-    snprintf(filename, sizeof(filename), "%sparam.sav", configure.outputdir.c_str());
-  else
-    snprintf(filename, sizeof(filename), "%sparam.par", configure.outputdir.c_str());
+  const std::string filename = configure.outputdir + (fitParameters ? "param.sav" : "param.par");
   std::ofstream out;
   out.open(configure.OpenPath(filename));
   if (out) {
     WriteParameterLines(out, BasisForConfig(configure));
     out.flush();
     out.close();
+    if (out.fail()) configure.ReportWriteFailure(filename);
   } else
-    configure.outStream << "Could not save param.par file." << std::endl;
+    configure.ReportWriteFailure(filename);  // said "Could not save param.par file." for param.sav too
 }
 
 void AZUREParams::WriteParameterLines(std::ostream &out, int basis) const {
@@ -267,8 +264,7 @@ const char *AZUREParams::BasisName(int basis) {
  */
 
 void AZUREParams::WriteParameterErrors(const std::vector<std::pair<double, double>> &errors, const Config &configure) {
-  char filename[256];
-  snprintf(filename, sizeof(filename), "%sparam.errors", configure.outputdir.c_str());
+  const std::string filename = configure.outputdir + "param.errors";
   std::ofstream out;
   out.open(configure.OpenPath(filename));
   if (out) {

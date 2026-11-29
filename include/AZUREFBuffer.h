@@ -20,24 +20,15 @@ class AZUREFBuffer {
    */
   AZUREFBuffer(int entranceKey, int exitKey, std::string outputdir, bool isExtrap, bool isAngDist) :
     isAngDist_(isAngDist) {
-    char filename[256];
+    // the name as a std::string: a 256-byte buffer cut the path of a project more than about 230 bytes deep (the
+    // directory is the resolved, absolute one), and the file went nowhere (tests/output_dir_access (b))
     entrancekey_ = entranceKey;
     exitkey_ = exitKey;
-    if (exitkey_ == -1) {
-      if (!isExtrap)
-        snprintf(filename, sizeof(filename), "%sAZUREOut_aa=%d_TOTAL_CAPTURE.out", outputdir.c_str(), entranceKey);
-      else
-        snprintf(filename, sizeof(filename), "%sAZUREOut_aa=%d_TOTAL_CAPTURE.extrap", outputdir.c_str(), entranceKey);
-    } else {
-      if (!isExtrap)
-        snprintf(filename, sizeof(filename), "%sAZUREOut_aa=%d_R=%d.out", outputdir.c_str(), entranceKey, exitKey);
-      else {
-        if (!isAngDist)
-          snprintf(filename, sizeof(filename), "%sAZUREOut_aa=%d_R=%d.extrap", outputdir.c_str(), entranceKey, exitKey);
-        else
-          snprintf(filename, sizeof(filename), "%sAZUREOut_aa=%d_R=%d.acoeff", outputdir.c_str(), entranceKey, exitKey);
-      }
-    }
+    std::string filename = outputdir + "AZUREOut_aa=" + std::to_string(entranceKey);
+    if (exitkey_ == -1)
+      filename += isExtrap ? "_TOTAL_CAPTURE.extrap" : "_TOTAL_CAPTURE.out";
+    else
+      filename += "_R=" + std::to_string(exitKey) + (!isExtrap ? ".out" : isAngDist ? ".acoeff" : ".extrap");
     fbuffer_ = new std::filebuf;
     fbuffer_->open(filename, std::ios::out);
     assert(fbuffer_->is_open());

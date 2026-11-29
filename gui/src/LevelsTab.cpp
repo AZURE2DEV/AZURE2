@@ -836,9 +836,15 @@ void LevelsTab::updateDetails(const QItemSelection &selection) {
     var = channelsModel->data(i, Qt::EditRole);
     int pairIndex = var.toInt();
 
+    const QList<LevelsData> levels = levelsModel->getLevels();
+    const QList<PairsData> pairs = pairsModel->getPairs();
+    if (levelIndex < 0 || levelIndex >= levels.size() || pairIndex < 0 || pairIndex >= pairs.size()) {
+      channelDetails->hide();  // a channel of a level or pair not (yet) in the models (a project being opened)
+      return;
+    }
     ChannelsData channel = channelsModel->getChannels().at(index.row());
-    LevelsData level = levelsModel->getLevels().at(levelIndex);
-    PairsData pair = pairsModel->getPairs().at(pairIndex);
+    LevelsData level = levels.at(levelIndex);
+    PairsData pair = pairs.at(pairIndex);
 
     QString details = "";
     QTextStream stm(&details, QIODevice::Append);

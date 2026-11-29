@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -695,25 +696,46 @@ void ReactionRate::CalculateRates() {
  * Calculates the astrophysical reaction rates at temperatures from file.
  */
 
-void ReactionRate::CalculateFileRates() {
-  std::ifstream inFile(configure().OpenPath(configure().rateParams.temperatureFile).c_str());
+bool ReactionRate::CalculateFileRates() {
+  const std::string &file = configure().rateParams.temperatureFile;
+  std::ifstream inFile(configure().OpenPath(file).c_str());
   if (!inFile) {
-    configure().outStream << "Couldn't open temperature file." << std::endl;
-    return;
+    configure().outStream << "ERROR: cannot open the temperature file " << file << "." << std::endl;
+    return false;
   }
 
   std::vector<double> temps;
-  // Every line, the last one too when the file has no final newline (the loop on eof() dropped it).
+  // Every line, the last one too when the file has no final newline (the loop on eof() dropped it).  A line is one
+  // temperature T9 > 0 (GK); a blank line and a line starting with '#' are skipped.  Anything else is refused with its
+  // line: before 2026-11-28 a line that did not read ("nan", "1,5", a word, 1e400) was dropped without a word, the
+  // second number of a line was ignored, and T9 <= 0 gave a rate of NaN in reactionrates.out, all with exit 0.
   std::string line;
+  int lineNumber = 0;
   while (std::getline(inFile, line)) {
-    double temp = 0.;
+    lineNumber++;
     std::istringstream stm(line);
-    if (stm >> temp) temps.push_back(temp);
+    std::string first, more;
+    if (!(stm >> first) || first[0] == '#') continue;
+    char *end = nullptr;
+    const double temp = std::strtod(first.c_str(), &end);
+    const bool number = end && *end == '\0' && std::isfinite(temp);
+    if (!number || temp <= 0. || (stm >> more && more[0] != '#')) {
+      configure().outStream << "ERROR: " << file << " line " << lineNumber << ": '" << line
+                            << "' is not a temperature (one number T9 > 0 in GK per line; '#' starts a comment)."
+                            << std::endl;
+      return false;
+    }
+    temps.push_back(temp);
   }
   inFile.close();
+  if (temps.empty()) {
+    configure().outStream << "ERROR: the temperature file " << file << " holds no temperature." << std::endl;
+    return false;
+  }
 
   // Preserve the file ordering of the temperatures in the output.
   DispatchRateCalculation(temps, compound(), state_, inputs_, configure(), entranceKey(), exitKey(), rates_);
+  return true;
 }
 
 void ReactionRate::WriteRates() {

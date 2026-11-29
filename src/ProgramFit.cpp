@@ -161,8 +161,7 @@ void WriteFitStatus(const Config &configure, const FitterRow &fitter, const FitR
 
 // covariance_matrix.out of a MINOS run: the parameters, Minuit's covariance and correlation matrices.
 void WriteCovarianceMatrixFile(const Config &configure, AZUREParams &params, const ROOT::Minuit2::FunctionMinimum &min) {
-  char filename[256];
-  snprintf(filename, sizeof(filename), "%scovariance_matrix.out", configure.outputdir.c_str());
+  const std::string filename = configure.outputdir + "covariance_matrix.out";
   std::ofstream out;
   out.open(configure.OpenPath(filename));
   if (!out) {

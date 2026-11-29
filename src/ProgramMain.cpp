@@ -18,6 +18,7 @@
 #include "azure2/io/ConfigSection.h"
 #include "azure2/support/Environment.h"
 
+#include <memory>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -398,8 +399,12 @@ int RunProgram(Config &configure, const std::vector<std::string> &arguments, con
       //  one took 2.3-3.7 s of a natural_neon calculation (more with more threads)
       //  after every output file had been written.  No engine object holds a file
       //  or another resource its destructor would release; the OS reclaims the
-      //  memory.
+      //  memory.  A front end that runs the program in its own process and goes on (the window, through
+      //  front::Run: Config::observer is set) frees it when the run ends: each run of the window kept its whole
+      //  AZUREMain before 2026-11-28 (LeakSanitizer: 24 runs of T1 in the window, 14.8 MB; a large project's
+      //  millions of Units at every Calculate).
       AZUREMain *azureMain = new AZUREMain(configure);
+      std::unique_ptr<AZUREMain> ownedByFrontEnd(configure.observer ? azureMain : nullptr);
       configure.outStream << std::endl;
       startMessage(configure);
       try {
@@ -418,5 +423,7 @@ int RunProgram(Config &configure, const std::vector<std::string> &arguments, con
   // Cleanup caches
   CleanupECAmplitudeCache(configure);
 
+  // a result file that could not be written whole (Config::ReportWriteFailure) fails the run
+  if (returnValue == 0 && configure.OutputWriteFailed()) returnValue = 1;
   return returnValue != 0 ? 1 : 0;
 }

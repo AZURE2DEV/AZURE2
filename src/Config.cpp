@@ -12,7 +12,9 @@
 #include "azure2/io/ConfigSection.h"
 #include "azure2/io/Document.h"
 #include "azure2/io/ProjectFormat.h"
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <filesystem>
 #ifndef NO_STAT
 #include <sys/stat.h>
@@ -102,6 +104,20 @@ bool Config::FirstTimeIn(const std::shared_ptr<NoteLog> &log, const std::string 
   if (!log) return true;
   std::lock_guard<std::mutex> lock(log->mutex);
   return log->printed.insert(key).second;
+}
+
+void Config::ReportWriteFailure(const std::string &file) const {
+  FirstTime("output write failed");
+  if (FirstTime("output write failed: " + file))
+    outStream << "ERROR: " << file << " could not be written completely (is the disk full, or a file-size limit "
+                 "set?); it is incomplete."
+              << std::endl;
+}
+
+bool Config::OutputWriteFailed() const {
+  if (!printedOnce) return false;
+  std::lock_guard<std::mutex> lock(printedOnce->mutex);
+  return printedOnce->printed.count("output write failed") > 0;
 }
 
 void Config::Note(const std::string &line) const {
@@ -304,6 +320,26 @@ int Config::CheckForInputFiles() {
   if (outputdir.empty() || stat(OpenPath(outputdir).c_str(), &buffer) != 0) {  // an empty name: refused, as stat("")
     outStream << "Could not find output directory: " << outputdir << ". Check that it exists." << std::endl;
     return -1;
+  }
+  // The run writes every result there: a directory it cannot write into is refused now, not after the calculation
+  // (before 2026-11-28 a read-only output directory ran to the end, exit 0, and wrote nothing: some files said
+  // "Could not save", most nothing; tests/output_dir_access).  A file is made and removed, which also answers for
+  // access control lists and read-only mounts.
+  {
+    const std::string probe = OpenPath(outputdir) + "/.azure2-write-test";
+    bool writable = false;
+    {
+      std::ofstream test(probe.c_str());
+      writable = test && (test << "x") && test.flush();
+    }
+    std::remove(probe.c_str());
+    if (!writable) {
+      outStream << "ERROR: cannot write into the output directory " << outputdir
+                << " (no permission, a read-only disk, or not a directory).  Make it writable, or name another "
+                   "output directory in <config>."
+                << std::endl;
+      return -1;
+    }
   }
   if (checkdir.empty() || stat(OpenPath(checkdir).c_str(), &buffer) != 0) {
     outStream << "Could not find checks directory: " << checkdir << ". Check that it exists." << std::endl;

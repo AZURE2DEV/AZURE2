@@ -279,6 +279,14 @@ bool AZURECalcMCMC::RunMCMCSampling(int nwalkers, int nsteps, const std::vector<
     // The initial ensemble (evaluated first, so that the transformation
     // warnings of its walkers come before the report).
     int nFinite = 0;
+    // A data covariance with relvector terms freezes its model m at the residuals of the first evaluation
+    // (DataCovariance::Group::EnsureFactored).  That evaluation is made here, alone, at the start point, as a fit
+    // makes its first one at its start: before 2026-11-28 it was whichever walker of the parallel loop below came
+    // first, so the posterior depended on the thread count and the scheduling (tests/data_covariance (m)).
+    if (data_->Data().HasRelativeCovariance()) {
+      const azure2::support::ExtendedPrecisionScope fpPrecision;
+      (void)(useRWA ? LogLikelihood(initialParams) : LogLikelihoodPhysical(initialParams));
+    }
     {
       std::vector<double> startLogP(nwalkers, -std::numeric_limits<double>::infinity());
 #pragma omp parallel for num_threads(std::max(1, nthreads)) schedule(dynamic)

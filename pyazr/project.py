@@ -302,11 +302,9 @@ class Project(NuclearPart, ParameterSettings):
         if path is not None:
             self.path = os.path.abspath(path)
         data = self.to_bytes()
-        with open(self.path, "wb") as f:
-            f.write(data)
+        _write_whole(self.path, data)
         for rel, content in self._side_files.items():
-            with open(os.path.join(self.directory, rel), "wb") as f:
-                f.write(content)
+            _write_whole(os.path.join(self.directory, rel), content)
         self._side_files = {}
         self._saved = data
         return self.path
@@ -789,6 +787,34 @@ def records_from_csv(path, kind="dataset", project=None):
     if refusals:
         raise FormatError(f"{path}: {len({d['row'] for d in refusals})} row(s) refused", refusals)
     return records
+
+
+def _write_whole(path, data):
+    """Write ``data`` to ``path`` whole or not at all: into a new file beside it, then renamed over it (the window's
+    save does the same, front::Project::Save).  A write that fails part way (a full disk, a file-size limit, an
+    interrupt) raises and leaves the old file as it was; before 2026-11-28 the file was truncated first and the failure
+    left it empty or cut short.  A symbolic link is followed (the file it names is replaced, the link kept), and the old
+    file's permission bits are kept."""
+    import tempfile
+    target = os.path.realpath(path)
+    fd, temporary = tempfile.mkstemp(prefix="." + os.path.basename(target) + ".", suffix=".tmp",
+                                     dir=os.path.dirname(target) or ".")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        if os.path.exists(target):
+            os.chmod(temporary, os.stat(target).st_mode & 0o7777)
+        else:
+            umask = os.umask(0)
+            os.umask(umask)
+            os.chmod(temporary, 0o666 & ~umask)
+        os.replace(temporary, target)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
 
 
 def empty_project_text():

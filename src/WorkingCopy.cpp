@@ -515,6 +515,11 @@ int WorkingCopy::InitializeLeaves(const CompoundSystem *compound, const Config &
     if (out.is_open()) {
       out.flush();
       out.close();
+      // A write that failed part way leaves an incomplete file: said so, and no signature vouches for it.
+      if (out.fail() && !ecOutputFile_.empty()) {
+        configure.ReportWriteFailure(ecOutputFile_);
+        ecOutputFile_.clear();
+      }
       // The file is complete: record what it was computed for.  (Only when
       // CalculateECAmplitudes started it, which is what set the signature.)
       std::ofstream sig;
