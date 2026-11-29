@@ -2,6 +2,67 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-28 (review fixes, round 2) — `review2/fixes`: the open findings of the three reviews
+
+The PI: "Okay, go on with missing checks, you can use Zotero for whatever you need and check. Solve bugs."  On
+2631b3d8.  No expected, golden, tolerance or reference number changed on this branch.  Two changes that move pinned
+numbers are prepared on their own branches for the PI's word (`review2/sl-refuse`, `review2/beam-6sigma`; not merged).
+
+- **A fit's chi2 against a calculation at its param.sav (A1).**  The cause is the file, not the mesh: the fit's final
+  evaluation runs on the run's own working copy, which has seen the set-up and one hand-over, as a calculation's has;
+  a calculation from a file that holds the fit's last vector bit for bit gives the fit's number to every printed digit
+  (13N, natural_neon, screening_6li, 17O stopped by `--max-calls`; a refused-trial-point fit; an energy-shift fit; a
+  project whose shift start is the end point).  param.sav held 8 significant digits, and a fit stopped away from its
+  minimum has a gradient: natural_neon 3029.88539 against 3029.87539 from the 8-digit file (13N 29988.027912 against
+  29988.0305405).  Now param.sav, param.par and param.fit hold 17 significant digits (`AZUREParams::WriteParameterLines`,
+  one writer for the three) and pyazr's `Parameters.write` too.  The golden T2/fit/param.sav compares by value (rtol
+  1e-6) and passes unchanged.  Test `tests/fit_param_sav_roundtrip` (fails before: 9e-8).  The bug hunt's private case
+  (37.17260 against 37.17422, an unconverged fit with EDM 1.6) was not re-run; the size fits the rounding.
+- **Widths no reduced width gives (A2).**  `W_WIDTHS_OUT_OF_REACH`: recorded by `CompoundSystem::TransformIn`
+  (`LevelInputs::OutOfReachLevels`), named again at the run's end (`SummarizeOutOfReach`, after the transformation out),
+  given to the facade (`RunResult::levelWarnings`, `ProgramObserver::levelWarning`), pyazr
+  (`Session.widths_out_of_reach()`, pyazr 3.0.0.dev10) and `--validate` without a run (`LevelsOutOfReach`: the one
+  set-up with no data, exact Coulomb functions, the project's own options; on the level's first `<levels>` line with
+  `found` "J^pi E_x").  pyazr's `Project.validate()` now also makes the two set-up checks of `--validate` (this one and
+  W_LEVEL_DOUBLES_POTENTIAL, which it lacked).  Window: Levels tab rows tinted with the engine's line as tip (Validate
+  and a run), the status bar and the Calculate tab's line.  Arithmetic unchanged (sqrt(|gamma^2|)).  Tests
+  `tests/widths_out_of_reach`, `pyazr_widths_out_of_reach`, `api_front_parity` (g), `gui_parity` (j),
+  `experiment_diagnostics`; each seen to fail with the code taken out.  tests/7Li_p_a has five such levels.
+- **Small ones (A3).**  (a) exit 255 for a missing output or checks directory documented beside the missing project
+  file (`cli_route_exit`); (b) `potential_background.md` section 3 corrected; (c) the Levels tab refuses |E_x| > 1e14 MeV
+  ("E_x must lie within +-1e14 MeV"): the photon width goes as E^(2L+1), finite for L <= 10 only below 4.4e14 MeV
+  (parameters.out showed "nan" for E1 above 5.6e102 MeV) (`gui_levels`); (d) the floor of the below-1-keV refusal is
+  named "1 keV above the compound nucleus's ground state" for THM data (`fold_below_floor` (d)); (e) the THM coherent
+  backgrounds of save_fit are C++ (`PlaceCoherentValues`, SaveFit.h), called by pyazr's `write_cbkg` and by the
+  window's "Take the Fitted Values", which no longer refuses free cbkg (`api_front_parity` (h);
+  `pyazr_thm_coherent_background` unchanged).
+- **Memory after a wild trial point (A4).**  A working copy given back to a pool with more than 4 times the master's
+  slots (and 4 x 25000) is freed, not kept idle (`OversizedWorkingCopy`, both pools); a new copy gives the same bits.
+  tests/thin_layer_limit with a 1e16 layer, a -0.65 MeV shift on four threads at once: 2e5 slots a copy; resident 1.09
+  GB after, 0.86 GB after twenty evaluations at the start, 0.18 GB after four parallel ones, against 0.14 GB with the
+  change at each step (start 0.10 GB).  The peak while the four wild evaluations run is not reduced.  Test
+  `refused_trial_point` (two checks, fail with the rule disabled).
+- **For the PI (B1, branch `review2/sl-refuse`, e225840e + 928a0ffd; not merged).**  `scatteringLengths.out` refuses a
+  pair with a potential ("not computed: the pair has a potential"; pyazr and the `<modelData>` constraint throw the
+  same refusal).  The one pinned change: `tests/upgrade/golden/T3/calc/scatteringLengths.out` line 4 (4He+4He, a0
+  224.133 fm -> nan + note); golden.py T1 T3 0 problems after.  Evidence: at a_c = 5.5 fm the pair's own s-wave S(0.01
+  MeV) = -1.4864 against the point-Coulomb -1.5232 the formula used.  Not resolved by it:
+  `ScatteringLength::ZeroEnergyShift` (a channel row exactly at a threshold, `ChannelTables.cpp`) still takes the
+  point-Coulomb S(0) for a hybrid pair.
+- **For the PI (B2, branch `review2/beam-6sigma`, 91bccd8a, code only; not merged, not to merge as it stands).**  The
+  6-sigma cut moves: convert_params 293.977 -> 293.986, ui api_test T2 s02 99.1682 -> 99.1529 and s03 414.728 ->
+  414.781, the examples manifest (T2 chi2 10905.2 -> 10905.5, model_curve 0.39751/0.467377 -> 0.397506/0.467357,
+  profiled norm 0.00196953 -> 0.00196954), natural_neon segments 5-7 (within tolerance); `pyazr_model_curve` loses
+  its 1e-8 agreement (1.1e-4) and `mesh_node_budget` case 2 no longer meets a refused trial point.  Against the
+  engine at 10 sigma with 4x quadrature the 6-sigma numbers are farther than the 5-sigma ones (s02 ref 99.1816; s03
+  ref 414.592; convert_params ref 293.947): a data set's quadrature has a fixed number of points over its window, so
+  6 sigma is a 20 % coarser step, and that quadrature error (1e-4) outweighs the truncation (<= 7e-6 at 5 sigma).  No
+  re-baseline was committed.  A 6-sigma cut with the points scaled by 6/5 (same step) is the variant to try.
+- **Run here** (review2/fixes at the commit before this entry): `ctest -LE slow` 430/430 (12 rmfit skipped), after two
+  fixes in the run (docs |gamma^2| substitution, the UI's SESSION_NOT_SERVED); `run_tests.sh` 193/193 (OMP 4);
+  `ctest -L gui` 11/11 under `LC_ALL=de_DE.utf8` and with an empty HOME; docs_build and repo_consistency in ctest.
+  Not run: `ctest -L slow`, the sanitizer build, macOS/Windows.
+
 ## 2026-11-28 (potential GUI review, part 2) — `review/potgui`: the PI's "Yes to all"
 
 **Done.**  `--validate` (and pyazr's, the facade's, the panel's validation) warns of a level on a state of a
