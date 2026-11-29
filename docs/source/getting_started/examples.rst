@@ -11,7 +11,7 @@ the ``.azr`` from the command line or with ``pyazr``. The THM options are descri
 :doc:`../user_guide/pyazr_examples`.
 
 In the Qt program (``AZURESetup``) the start page lists the examples from the manifest ``examples/index.json``: one
-line per reaction, grouped (tutorials first, then the verification projects, Trojan Horse evaluations, on-shell THM points, direct measurements), each with
+line per reaction, grouped (tutorials first, then the R-matrix examples, the verification projects, Trojan Horse evaluations, on-shell THM points, direct measurements), each with
 its source and a short phrase on what it shows, and the variants of a reaction indented under it (the two 18O(p,α)15N
 projects, the two 17O(n,α)14C projects, the start or true parameters of the tutorials). The tutorials are the
 synthetic test projects ``tests/upgrade/T1``–``T3``, whose data were made from known parameters (each folder's
@@ -42,7 +42,12 @@ Verification projects
 Each ``examples/verify_*`` project holds data that were computed without AZURE2 (mpmath, an m-scheme sum, a
 golden-rule integral, brute-force quadrature or a closed formula; the folder's ``README.md`` says which, with its
 references). A calculation of the file alone reproduces them: the χ² is that agreement, with errors of 10⁻³ of each
-value (1 % and 0.01 for the spin projects). ``tests/verification_examples/check.sh`` runs them all.
+value (1 % and 0.01 for the spin projects). ``tests/verification_examples/check.sh`` runs them all, with the
+``rmatrix_*`` projects (one point each a student should see: a single level against the Breit–Wigner formula, the sign
+of two interfering levels, Coulomb and hard-sphere scattering, the thick-target yield step, formal against observed
+parameters, the Gamow window, a scattering length) and
+``thm_f19pa0_indelicato2017`` (a published THM level scheme). Each has a short entry with a figure in
+:doc:`../examples/gallery`.
 
 .. list-table::
    :header-rows: 1

@@ -406,7 +406,10 @@ unfolded, and the fold is never replaced by an approximation: no energy windows,
 no blend at window edges, no automatic tolerance and no single "effective energy"
 for a thin target.  What a data set sets for its fold is the effect itself
 (``target``, ``beam``, ``detector``) and, optionally, the numerical settings of
-the mesh (``quadrature``).  A thin target whose energy loss is smaller than one
+the mesh (``quadrature``).  For a resonance much narrower than the beam spread,
+``per_width 50`` folds to a few 10⁻⁴; ``per_width 200`` (or ``--refine-quadrature=4``)
+brings it to a few 10⁻⁵ (``examples/verify_fold_beam_target``: a 100 eV resonance under a
+2 keV beam).  A thin target whose energy loss is smaller than one
 interval of the mesh is folded like any other: the depth integral of the
 linearly interpolated cross section over the target, which for such a target is
 the interpolated cross section at its depth-averaged energy.  A support narrower

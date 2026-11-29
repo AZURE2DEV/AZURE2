@@ -2,6 +2,39 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-11-29 (example gallery, part 2) — `review2/physchk`: every example in the gallery
+
+- `docs/source/examples/gallery.rst`: an index (the regeneration command) of six pages by the start page's groups;
+  each published example has a text with its data's citations, a model summary and the per-data-set χ² table written by
+  `tools/make_example_figures.py` from one pyazr session (`gallery/<name>_table.rst`), and a figure of every data set.
+- New: `rmatrix_formal_vs_brune`, `rmatrix_gamow_window`, `rmatrix_scattering_length` (Tumino et al. 2023's a, r₀);
+  Fig. 11 of Indelicato et al. 2017 digitised into `thm_f19pa0_indelicato2017` (χ² 141/24: the paper's HOES formula
+  is one level per resonance, AZURE2's levels of one J^π interfere; not tuned).
+- **For the PI:** `c12c12_tumino2018` gives data χ² 117.516 with this build where `getting_started/examples.rst` states
+  111.661 (THM 61.02 → 66.90, direct unchanged); the other projects agree with that page to 1e-4.
+- Not done: the channel-radius / background-pole, subthreshold-ANC and Wigner-limit examples; Tumino 2021's
+  ¹⁸F(p,α)¹⁵O (no number or data to compare in the paper); an EXFOR-based classic direct case.
+- Checks: ctest -LE slow 429/429, run_tests 195/195, gui 11/11 (de_DE and empty HOME), docs build without warning.
+
+## 2026-11-29 (example gallery) — `review2/physchk`: R-matrix by example, a published THM level scheme, the gallery
+
+The PI: the examples in the documentation with PRC-style figures; more THM examples that reproduce published results;
+other educational R-matrix examples.  No engine number moved; one message changed.
+
+- `docs/source/examples/gallery.rst`: one entry per example (a table, a figure), figures by
+  `tools/make_example_figures.py` (style `tools/prcstyle.py`) from the examples' own runs, PNGs committed.
+- `examples/rmatrix_single_level`, `rmatrix_interference_sign`, `rmatrix_coulomb_hard_sphere`,
+  `rmatrix_thick_target_step` (synthetic, each against a truth.py) and `thm_f19pa0_indelicato2017` (Indelicato et
+  al. 2017, Table 2: the seven Γ_α0 reproduced at a_α = 5.76 fm); `tests/verification_examples/check.sh` (j)-(n).
+- E_UNKNOWN_PAIR names a 32-number <levels> line whose last number was meant as B_xs (`tests/thm_binding_field`).
+- User guide: `per_width 200` for a resonance much narrower than the beam.
+- THM papers in the library: only Indelicato 2017 and La Cognata 2015 (19F(p,α)), Tumino 2018 (an example already),
+  Tumino 2021 (review; Table 1 is the 18F(p,α) level scheme with no number to reproduce), Tumino 2023 (pp scattering
+  length).  Oliva's 17O analysis is a thesis, not in the library.  La Cognata 2015 has no parameter table of its own.
+  Not done: digitised or EXFOR data for these (allowed late in the session); a scattering-length example.
+- A one-level two-channel case with Γ_α1 = 20 keV has no R-matrix equivalent (1 − ΣΓS′/2P < 0): the engine warns and
+  computes with |γ²| a σ a factor 2–15 below the Breit–Wigner of the input widths (the open item of the bug hunt).
+
 ## 2026-11-28 (independent physics checks) — `review2/physchk`: verification examples, gradient kinds, invariance
 
 The PI: "go on with missing checks ... Solve bugs", and "Collect these examples as test and examples for users".  On

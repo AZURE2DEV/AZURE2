@@ -1,0 +1,42 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none
+none
+none
+none
+none
+none
+none
+none
+format=3
+</config>
+<levels>
+1 -1 16.0 1 1 1 0 2 1 1 1 200000.0 0.0 1 0.0 1 0.0 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+1 -1 16.0 1 1 2 0 2 1 1 1 2000.0 0.0 1 0.0 1 7.65407 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+
+1 -1 16.4 1 1 1 0 2 2 1 1 -100000.0 0.0 1 0.0 1 0.0 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+1 -1 16.4 1 1 2 0 2 2 1 1 -20000.0 0.0 1 0.0 1 7.65407 4.00260325413 12.0 2 6 7.16192 7.16192 0 0 0.0 0 5.0 0.0 0.0 0
+
+
+</levels>
+<data>
+dataset a0a1
+    reaction       12C(a,a)12C[7.65407]
+    quantity       sigma
+    unit           b
+    file           data/a0a1.dat
+    columns        E_cm[MeV] _ value error
+    energy_window  0 20 MeV
+    norm           1 fixed
+</data>
+<extrapolations>
+extrapolation curve
+    reaction       12C(a,a)12C[7.65407]
+    quantity       sigma
+    unit           b
+    energies       range 8.3 9.5 MeV cm step 0.002
+</extrapolations>
+<targets>
+</targets>

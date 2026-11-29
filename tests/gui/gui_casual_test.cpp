@@ -752,7 +752,7 @@ int main(int argc, char **argv) {
       tumino = tumino || (it->text().contains("Tumino et al. 2018") && file.endsWith("c12c12_tumino2018.azr"));
       o18variant = o18variant || (variant && file.endsWith("o18_lacognata2008.azr"));
     }
-    Check(headings == 5 && lines == (int)StartPage::findExamples().size() && variants >= 5 && tumino && o18variant,
+    Check(headings == 6 && lines == (int)StartPage::findExamples().size() && variants >= 5 && tumino && o18variant,
           "(f) start page: " + std::to_string(headings) + " groups, " + std::to_string(lines) + " project lines (" +
               std::to_string(variants) + " variants under their reaction), names from the manifest");
     w.grab().save(shots + "/review_start.png");

@@ -1,0 +1,28 @@
+# 19F(p,a0)16O THM: d2sigma/dE_cm dOmega_n (arbitrary units) against E_cm (MeV, p + 19F), DIGITISED from Fig. 11 of
+# Indelicato et al., ApJ 845, 19 (2017) (the embedded raster image) by digitise_fig11.py: markers and vertical error bars
+# found by pixel analysis; digitisation uncertainty about 0.002 MeV in E and 0.006 in the value (2 px). Two points at
+# zero have their error bars hidden by the marker: their error is the marker radius (0.03). Columns: E_cm[MeV] 0 value error
+0.0100 0 0.1737 0.2994
+0.0518 0 0.1936 0.1694
+0.0914 0 1.1823 0.2688
+0.1375 0 0.8774 0.1467
+0.1773 0 1.3178 0.1664
+0.2182 0 1.4791 0.2649
+0.2633 0 0.8240 0.2084
+0.3051 0 0.4990 0.1395
+0.3486 0 0.8027 0.2021
+0.3888 0 0.4796 0.1726
+0.4306 0 0.3233 0.1559
+0.4745 0 0.3364 0.1608
+0.5164 0 0.2718 0.1463
+0.5585 0 0.1857 0.3453
+0.6001 0 0.1088 0.2156
+0.6438 0 0.5360 0.1180
+0.6860 0 0.4339 0.0751
+0.7259 0 1.0712 0.1512
+0.7697 0 0.9279 0.1485
+0.8096 0 0.4327 0.1827
+0.8535 0 0.3559 0.1861
+0.8952 0 0.2128 0.1722
+0.9391 0 -0.0013 0.0309
+0.9810 0 -0.0013 0.0297
