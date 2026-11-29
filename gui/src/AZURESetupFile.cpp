@@ -447,6 +447,10 @@ void AZURESetup::runEnded(const RunOutcome &outcome) {
     first.remove(QRegularExpression("^\\S+\\.azr:\\d+:\\s*"));
     end += ": " + first;
   }
+  // a level whose widths the engine could not take as given (it used |gamma^2|): said here and marked in the Levels tab
+  if (!outcome.levelWarnings.isEmpty()) end += tr("; %n level(s) with widths out of reach (Levels tab)", nullptr,
+                                                   outcome.levelWarnings.size());
+  levelsTab->setLevelMarks(outcome.levelWarnings);
   statusBar()->showMessage(end + ".", 30000);
   runTab->setRunning(false);
   if (mcmcTab) mcmcTab->setRunning(false);

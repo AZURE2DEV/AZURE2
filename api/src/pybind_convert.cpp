@@ -15,6 +15,8 @@
 #include "azure2/experiment/ProjectReader.h"
 #include "azure2/io/ProjectFormat.h"
 #include "Config.h"
+#include "LevelsOnPotential.h"
+#include "LevelsOutOfReach.h"
 #include "ProjectOptions.h"
 #include "pybind_engine_call.h"
 #include <sstream>
@@ -64,7 +66,15 @@ void BindConvert(py::module_ &m) {
         azure2::experiment::Format3ReadOptions read;
         read.fileName = fileName;
         read.projectDir = projectDir;  // "": data files as the engine opens them, relative to the working directory
-        const azure2::experiment::Format3Project c = azure2::experiment::ReadFormat3Text(text, read);
+        azure2::experiment::Format3Project c = azure2::experiment::ReadFormat3Text(text, read);
+        // the checks of a run's set-up that --validate makes too (ValidateProjectBytes): a level on a state of a
+        // background potential (LevelsOnPotential.h), widths no reduced width gives (LevelsOutOfReach.h)
+        for (azure2::experiment::Diagnostic d : LevelsOnPotentialStates(c)) {
+          d.file = fileName;
+          c.diagnostics.push_back(d);
+        }
+        for (const azure2::experiment::Diagnostic &d : LevelsOutOfReach(c, text, fileName, projectDir))
+          c.diagnostics.push_back(d);
         std::string json = "[";
         for (std::size_t i = 0; i < c.diagnostics.size(); i++) json += (i ? ",\n " : "\n ") + c.diagnostics[i].ToJson();
         json += c.diagnostics.empty() ? "]" : "\n]";

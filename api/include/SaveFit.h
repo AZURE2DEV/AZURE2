@@ -17,14 +17,14 @@
  * read back free).  Any other level value without a row is refused, so that the result is never a mixture of two fits.
  * Then, with `fittedNorms`, every free parameter that is no level parameter (norms, shift terms, shift-function
  * parameters, abundances, apparatus parameters, ...) is written into the record field it comes from, in that field's
- * unit (experiment::ParameterValueEdit); without it only the abundances.  THM coherent backgrounds (kind cbkg) are not
- * written here (`cbkg` counts them; pyazr writes them, the window refuses a project that has free ones).
+ * unit (experiment::ParameterValueEdit); without it only the abundances.  THM coherent backgrounds (kind cbkg) go into
+ * the cbackground= of their <thm> experiments (PlaceCoherentValues), whatever `fittedNorms` says.
  */
 struct FitPlacement {
   std::string text;                    ///< the project with the values written
   std::vector<std::string> unplaced;   ///< "name (why)" of a free level value with no row: when not empty, `text` is ""
   std::vector<std::string> notWritten; ///< "name (why)" of a nuisance written nowhere (a value with no record field)
-  int cbkg = 0;                        ///< the THM coherent-background parameters (not written)
+  int cbkg = 0;                        ///< the THM coherent-background parameters (written into <thm>)
   int levelValues = 0, nuisances = 0;  ///< written
 };
 
@@ -41,6 +41,24 @@ struct LevelParameterValue {
 /// text, or "" with `unplaced` ("name (why)" of each free value with no row).  `written` counts the values written.
 std::string PlaceLevelValues(const std::string &projectText, const std::vector<LevelParameterValue> &values,
                              std::vector<std::string> &unplaced, int &written);
+
+/// One THM coherent-background parameter at its value (no transformation), named by its record as pyazr's Parameter
+/// names it (thm_experiment, thm_jpi, thm_exit_key, thm_channels, thm_term).
+struct CoherentValue {
+  std::string experiment;  ///< the THM experiment
+  std::string jpi;         ///< J^pi of the combination as cbackground= writes it ("3/2+")
+  int exitKey = 0;         ///< the exit pair's key
+  std::string channels;    ///< "s,l,s',l'" of the entrance and exit channels
+  int term = 0;            ///< 0 Re c0, 1 Im c0, 2 Re c1, 3 Im c1
+  double value = 0;
+  bool fixed = false;
+};
+/// The coherent-background values into `projectText`'s <thm> experiments (pyazr's snapshot.write_cbkg before
+/// 2026-11-28): per experiment, one explicit term per (J^pi, exit key, channels) in the order the values first name it,
+/// each with its values ("f" for fixed; a term not given 0, free), linear when a c1 term is given; written as the
+/// engine's canonical cbackground= value (FormatThmCoherentBackground) by the <thm> editor (ThmExperimentEdits), so
+/// that the project reads back as the fit.  The new text; std::invalid_argument when the <thm> section refuses it.
+std::string PlaceCoherentValues(const std::string &projectText, const std::vector<CoherentValue> &values);
 
 /// `free`: the fit vector (one entry per free parameter, in the session's order; params_all_rwa() layout otherwise).
 /// `projectText` must be the project the session was set up from; `projectDir` its folder.

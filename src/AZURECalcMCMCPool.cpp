@@ -36,4 +36,9 @@ void AZURECalcMCMC::ReturnPooledLevels(WalkerLevels *walker) const {
 /*!
  * Return a working copy and its buffer to the pool for reuse
  */
-void AZURECalcMCMC::ReturnPooledData(WorkingData *obj) const { states_.data.Give(std::unique_ptr<WorkingData>(obj)); }
+void AZURECalcMCMC::ReturnPooledData(WorkingData *obj) const {
+  std::unique_ptr<WorkingData> held(obj);
+  // A copy a walker's wild proposal blew up is freed here, not kept idle with its mesh (OversizedWorkingCopy).
+  if (held && held->data && OversizedWorkingCopy(*held->data, *data_)) return;
+  states_.data.Give(std::move(held));
+}

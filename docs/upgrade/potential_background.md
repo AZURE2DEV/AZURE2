@@ -151,7 +151,9 @@ while its formal γ is 1.37 and 0.57 MeV^½: the observed parameters are radius-
 Without the subtraction, a level at a bound state the background already holds gets γ = 0 in Brune's basis (W̃_d
 vanishes there), so this double counting is harmless; a level at another energy is not. A pole that is not
 subtracted and lies close to a fitted level makes two poles of nearly equal energy in the channel: the fit then trades
-widths between them and their observed parameters are not separately determined. The engine does not detect this.
+widths between them and their observed parameters are not separately determined. The engine detects this: a run's
+set-up warns (`WarnLevelDoublesPotential`) and `AZURE2 --validate` reports it without a run
+(`W_LEVEL_DOUBLES_POTENTIAL`); section 14.5.
 
 ## 4. Deep cluster potentials and forbidden states
 
@@ -1214,7 +1216,7 @@ the refusals. With the norm's prior at 5 % the norm takes up most of what the ch
 
 ### 14.5 A level on a state of the potential
 
-Section 3 ends "the engine does not detect this". It does now, at set-up (`WarnLevelDoublesPotential`,
+Section 3 ended "the engine does not detect this" until 2026-11-28. It does now, at set-up (`WarnLevelDoublesPotential`,
 `src/CompoundSystemChecks.cpp`): a level with a width in a channel with an interior background that lies within one
 width (the larger of its observed particle width and the state's; 1 keV for two bound ones) of a resonance or bound
 state of that wave's potential is warned about. The states are the zeros of ℓ(E) − S(E) (`BackgroundPotentialStates`,

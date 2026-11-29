@@ -68,5 +68,7 @@ void RunWorker::run(const QString &command, const QStringList &options, const QS
   for (const std::string &f : r.outputFiles) out.outputFiles << QString::fromStdString(f);
   out.command = command;
   out.firstError = QString::fromStdString(observer.firstError());
+  for (const azure2::front::RunLevelWarning &w : r.levelWarnings)
+    out.levelWarnings << LevelMark{w.J, w.parity, w.energy, QString::fromStdString(w.message)};
   emit finished(out);
 }

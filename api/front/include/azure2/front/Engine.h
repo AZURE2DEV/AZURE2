@@ -32,6 +32,7 @@ struct Diagnostic {
   std::string field;
   std::string message;
   std::string text;      ///< the one line --validate prints: "file:line: record.field: message"
+  std::string found;     ///< what was found, when the diagnostic names it ("" otherwise; W_WIDTHS_OUT_OF_REACH: "1- 13.0274")
 };
 
 /// What --validate says of a project.
@@ -464,6 +465,16 @@ struct DataSetChiSquared {
   double chiSquared = 0;
   int points = 0;
 };
+/// A level the run names in its end summary: W_WIDTHS_OUT_OF_REACH, widths no reduced width gives (the run used
+/// |gamma^2| for it; Validate says the same without a run).
+struct RunLevelWarning {
+  std::string code;
+  double J = 0;        ///< the level's spin
+  int parity = 0;      ///< +1 or -1
+  double energy = 0;   ///< E_x (MeV) as the project gives it
+  std::string channel; ///< the channel of the largest term, in words ("" when none)
+  std::string message; ///< one line
+};
 struct RunResult {
   int exitCode = 0;  ///< the program's: 0, 1 aborted or refused, 2 a refused command line, 3 not format 3, -1 failed
   bool stopped = false;               ///< the stop request was set during the run
@@ -472,6 +483,7 @@ struct RunResult {
   std::vector<DataSetChiSquared> dataSets;
   std::string outputDirectory;        ///< the project's output directory (as the run opened it)
   std::vector<std::string> outputFiles;  ///< files of that directory written by the run (names, sorted)
+  std::vector<RunLevelWarning> levelWarnings;  ///< the levels of the run's end summary, in level order
 };
 
 /// Run one command as the program does (RunProgram, src/ProgramMain.cpp) in the calling thread: the same lines, the
@@ -824,10 +836,10 @@ bool RebasePaths(Project &project, const std::string &newDirectory, std::vector<
 /// A fit's values written into the project (the Fitting tab's "Take the Fitted Values as the New Start"): the free
 /// parameters of the parameter file `parameterFile` (a param.sav of a fit of the SAVED project file), by name, put
 /// into the <levels> rows and the record fields they come from, by the implementation pyazr's save_fit uses
-/// (PlaceLevelValues and PlaceFitValues, api/include/SaveFit.h; norms and the other nuisances at their fitted values).
-/// Edits `project` in memory (modified, not saved), section by section.  False with `why` and the project unchanged
-/// when the file lacks a free parameter, a level value has no row, or the project has free THM coherent backgrounds
-/// (pyazr's save_fit writes those).  `summary` says what was written.
+/// (PlaceLevelValues and PlaceFitValues, api/include/SaveFit.h; norms and the other nuisances at their fitted values,
+/// THM coherent backgrounds into their <thm> experiments, PlaceCoherentValues).  Edits `project` in memory (modified,
+/// not saved), section by section.  False with `why` and the project unchanged when the file lacks a free parameter
+/// or a level value has no row.  `summary` says what was written.
 bool WriteFittedValues(Project &project, const std::string &parameterFile, std::string &summary, std::string &why);
 
 /// AZURE2 --convert-params: a parameter file (param.sav, param.par) of the old project `oldProject` with the parameter

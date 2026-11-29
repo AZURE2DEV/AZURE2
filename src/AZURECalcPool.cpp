@@ -3,6 +3,7 @@
 // section 7.7).  One unit because this is the only place a fit's evaluation gets its own copy: a copy of the
 // caller's state is made when none is idle, so two evaluations never share one.
 #include "AZURECalc.h"
+#include <algorithm>
 #include <memory>
 #include "WorkingCopy.h"
 
@@ -32,4 +33,13 @@ void AZURECalc::ReturnPooledState(std::unique_ptr<LevelState> state) const { sta
 /*!
  * Return a working copy and its buffer to the pool for reuse
  */
-void AZURECalc::ReturnPooledData(WorkingData *obj) const { states_.idleData.Give(std::unique_ptr<WorkingData>(obj)); }
+void AZURECalc::ReturnPooledData(WorkingData *obj) const {
+  std::unique_ptr<WorkingData> held(obj);
+  // A copy a wild trial point blew up is freed here, not kept idle with its mesh (OversizedWorkingCopy).
+  if (held && held->data && OversizedWorkingCopy(*held->data, *data_)) return;
+  states_.idleData.Give(std::move(held));
+}
+
+bool OversizedWorkingCopy(const WorkingCopy &copy, const WorkingCopy &source) {
+  return copy.NumSlots() > kOversizedSlotFactor * std::max(source.NumSlots(), kOversizedSlotFloor);
+}

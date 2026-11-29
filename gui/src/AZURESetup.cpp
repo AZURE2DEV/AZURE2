@@ -823,6 +823,7 @@ void AZURESetup::validate() {
 }
 
 void AZURESetup::diagnosticsDone(bool ok, int errors, int warnings) {
+  levelsTab->setLevelMarks(diagnostics->levelMarks());
   if (statusValidity_) {
     QString text;
     if (!ok && errors > 0) text = tr("%n error(s)", nullptr, errors);

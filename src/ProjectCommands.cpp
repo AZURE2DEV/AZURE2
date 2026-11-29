@@ -3,6 +3,7 @@
 // (section 6.1) and --print-predictions (docs/upgrade/data_model.md section 3).
 #include "ProjectCommands.h"
 #include "LevelsOnPotential.h"
+#include "LevelsOutOfReach.h"
 
 #include "azure2/experiment/ProjectPaths.h"
 #include "azure2/support/Environment.h"
@@ -178,6 +179,9 @@ ProjectValidation ValidateProjectBytes(const std::string &bytes, const std::stri
     d.file = file;
     c.diagnostics.push_back(d);
   }
+  // a level whose widths no reduced width reproduces: the run's input transformation, made here without a run
+  // (LevelsOutOfReach.h); the run goes on with |gamma^2| for it
+  for (const azure2::experiment::Diagnostic &d : LevelsOutOfReach(c, bytes, file, read.projectDir)) c.diagnostics.push_back(d);
   v.diagnostics = c.diagnostics;
   v.stoppingText = stopping.text;
   v.checksSkipped = c.buildChecksSkipped;

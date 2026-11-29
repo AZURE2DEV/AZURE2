@@ -201,6 +201,11 @@ int Config::ReadConfigFile() {
     text << file->rdbuf();
     bytes = text.str();
   }
+  return ReadConfigBytes(bytes);
+}
+
+int Config::ReadConfigBytes(const std::string &bytes) {
+  if (baseDirectory.empty()) baseDirectory = azure2::experiment::ProjectDirectoryOf(configfile);
   // A file that is not a format-3 project is refused before anything of it is read (docs/upgrade/project_format3.md
   // section 8.4): the one message, which names the conversion, is the run's last line.
   const std::string refusal = azure2::io::NotFormat3Message(bytes, configfile);

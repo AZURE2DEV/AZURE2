@@ -155,6 +155,19 @@ grep -q "Could not open absent.azr.  Check that file exists." "$dir/run.log" && 
   && ok "a missing project file: 'Could not open', exit 255" \
   || bad "a missing project file: exit $rc, $(tail -n 1 "$dir/run.log")"
 
+# A missing output or checks directory exits as a missing project file does (255; 127 in MSYS2), with its own sentence,
+# and the reference page lists it with that exit status (before 2026-11-28 the page did not).
+DOC="$HERE/../../docs/source/reference/command_line.rst"
+for missing in output checks; do
+  dir="$WORK/no$missing"; mkdir -p "$dir/output" "$dir/checks"
+  cp "$HERE/../13N/13N.azr" "$dir/"; ln -s "$HERE/../13N/data" "$dir/data"; rmdir "$dir/$missing"
+  (cd "$dir" && "$AZURE2_BIN" calculate --no-gui 13N.azr > run.log 2>&1); rc=$?
+  grep -q "Could not find $missing directory: $missing/. Check that it exists." "$dir/run.log" && { [ "$rc" = 255 ] || [ "$rc" = 127 ]; } \
+    && grep -q "Could not find output directory: <dir>. Check that it exists." "$DOC" \
+    && ok "a missing $missing directory: its sentence, exit 255, listed in command_line.rst" \
+    || bad "a missing $missing directory: exit $rc, $(tail -n 1 "$dir/run.log"); or not listed in command_line.rst"
+done
+
 # A file that is not a format-3 project is refused before anything of it is read (docs/upgrade/project_format3.md
 # section 8.4, io::NotFormat3Message): one message -- the format found, the first old section with its line, the two
 # ways to convert, "the converter keeps ... unchanged" -- as the run's last line, exit 3; --validate, --describe and

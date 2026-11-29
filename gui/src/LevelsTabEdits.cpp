@@ -22,6 +22,12 @@ bool ParseNumber(const QString &text, double &out) {
   return ok && std::isfinite(out);
 }
 
+/// The largest |E_x| (MeV) the tab takes.  The engine's photon width goes as E_gamma^(2L+1); with L up to 10 (the
+/// tab's largest multipolarity) that power stays finite in double precision only below DBL_MAX^(1/21) = 4.4e14 MeV
+/// (above, parameters.out shows "nan"; E1 alone above 5.6e102 MeV).  1e14 MeV is below it.
+constexpr double kMaxLevelEnergyMeV = 1e14;
+const char *kEnergyRange = QT_TRANSLATE_NOOP("LevelsTab", "E_x must lie within +-1e14 MeV");
+
 }  // namespace
 
 // ---- the project, selection, status ----
@@ -163,6 +169,10 @@ bool LevelsTab::addLevelFromBar(QString &why) {
                                             : tr("'%1' is not a number: the energy E_x in MeV").arg(addE_->text());
     return false;
   }
+  if (std::fabs(energy) > kMaxLevelEnergyMeV) {
+    why = tr(kEnergyRange);
+    return false;
+  }
   LevelsData level{1, 0, addJ_->value(), addPi_->parity(), energy};
   const QList<Nucleus> nuclei = pairsModel->nuclei();
   if (nuclei.size() > 1 && addNucleus_->currentIndex() >= 0 && addNucleus_->currentIndex() < nuclei.size()) {
@@ -198,6 +208,10 @@ bool LevelsTab::setLevelEnergy(int row, const QString &text, QString &why) {
   double energy = 0;
   if (!ParseNumber(text, energy)) {
     why = tr("'%1' is not a number: the energy E_x in MeV").arg(text);
+    return false;
+  }
+  if (std::fabs(energy) > kMaxLevelEnergyMeV) {
+    why = tr(kEnergyRange);
     return false;
   }
   const LevelsData &level = levels.at(row);
@@ -431,4 +445,9 @@ void LevelsTab::refreshChannelInfo() {
     channelsModel->setInfo(i, info);
   }
   channelsView->viewport()->update();
+}
+
+void LevelsTab::setLevelMarks(const QList<LevelMark> &marks) {
+  levelsModel->setMarks(marks);
+  levelsView->viewport()->update();
 }

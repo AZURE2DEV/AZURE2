@@ -30,6 +30,8 @@ SESSION_NOT_SERVED = {
         "model_gradients",
     "dimensionless widths and level quantities, not a route of this step":
         "wigner_widths dimensionless_widths park_norms scattering_lengths",
+    "the levels whose widths no reduced width gives: the page shows the project's validation, which names them":
+        "widths_out_of_reach",
     "session edits: edits of the Project and a new session (pyazr3.md decision 11)":
         "configure recalculate_external_capture "
         "refreeze_covariance nuclear_potential nuclear_potentials",

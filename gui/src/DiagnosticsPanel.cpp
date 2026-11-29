@@ -61,6 +61,7 @@ bool DiagnosticsPanel::validate() {
   tree_->clear();
   errors_ = 0;
   warnings_ = 0;
+  marks_.clear();
   const azure2::front::Validation v = holder_->validate();
   if (!v.format3) {
     summary_->setText(QString::fromStdString(v.refusal));
@@ -87,6 +88,18 @@ bool DiagnosticsPanel::validate() {
       item->setIcon(0, warningIcon);
     }
     tree_->addTopLevelItem(item);
+    // a level named by its J^pi and E_x ("found": "3/2- 13.0274"): marked in the Levels tab
+    if (d.code == "W_WIDTHS_OUT_OF_REACH") {
+      const QStringList f = QString::fromStdString(d.found).split(' ', Qt::SkipEmptyParts);
+      bool okE = false;
+      const double e = f.size() == 2 ? f[1].toDouble(&okE) : 0.0;
+      if (okE && (f[0].endsWith('+') || f[0].endsWith('-'))) {
+        const QString spin = f[0].chopped(1);
+        const double j = spin.contains('/') ? spin.section('/', 0, 0).toDouble() / spin.section('/', 1, 1).toDouble()
+                                            : spin.toDouble();
+        marks_ << LevelMark{j, f[0].endsWith('-') ? -1 : 1, e, QString::fromStdString(d.message)};
+      }
+    }
   }
   summary_->setText(v.ok ? tr("Valid: %1 warning(s).").arg(warnings)
                          : tr("Not valid: %1 error(s), %2 other diagnostic(s).").arg(errors_).arg(warnings));

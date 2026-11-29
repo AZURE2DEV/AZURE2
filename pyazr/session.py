@@ -360,6 +360,16 @@ class Session(
     def _build_pairs(self):
         return PairSet(Pair(r) for r in self._engine.pair_records())
 
+    @engine_call
+    def widths_out_of_reach(self):
+        """The levels whose observed widths no reduced width gives (diagnostic ``W_WIDTHS_OUT_OF_REACH``): in Brune's
+        basis 1 - sum_c Gamma_c (dS_c/dE)/(2 P_c) < 0, in Park's J <= 0.  The engine keeps its arithmetic for such a
+        level and takes sqrt(|gamma^2|), widths the project does not state; the program's run names them at its end and
+        :meth:`pyazr.Project.validate` reports them without a session.  One dict per level: ``code``, ``J``, ``parity``
+        (+1 or -1), ``energy_MeV`` (E_x as the project gives it), ``channel`` (the largest term's, in words),
+        ``value`` (the denominator's half, or Park's J), ``park``, ``message``.  Empty when every level is in reach."""
+        return [dict(r) for r in self._engine.widths_out_of_reach()]
+
     @property
     @engine_call
     def level_scheme(self):

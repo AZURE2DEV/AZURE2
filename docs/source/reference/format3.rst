@@ -2459,6 +2459,9 @@ Diagnostic codes
    * - ``W_LEVEL_DOUBLES_POTENTIAL``
      - warning
      - a level with a width in a channel whose wave has an interior background lies within one width of a state of that potential, and the wave subtracts none: the state is counted twice
+   * - ``W_WIDTHS_OUT_OF_REACH``
+     - warning
+     - a level whose observed widths no reduced width reproduces (Brune's denominator 1 - sum Gamma dS/dE / 2P < 0, or Park's J <= 0): the engine goes on with \|gamma^2\|, a width the file does not state
    * - ``W_DATA_FILE_NOT_READ``
      - warning
      - a data file that cannot be read in a run that does not use the data (an extrapolation): not read

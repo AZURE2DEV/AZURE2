@@ -114,5 +114,27 @@ else
   bad "bare at 25 meV and 1 eV: exit $rc, sigma $(sigma bare_thermal 2>/dev/null | tr '\n' ' ')"
 fi
 
+# (d) the refusal names the floor as it is: 1 keV above the entrance threshold for a direct data set (above), 1 keV
+#     above the compound nucleus's ground state for THM data, whose energy axis goes below the entrance threshold
+#     (Segment::IntegrationFloor).  tests/7Li_p_a (p + 7Li, THM resolution 30 keV) with one point at E_cm = -18 MeV,
+#     below the 8Be ground state (the p threshold is 17.25 MeV above it), its energy window widened to take it.  Before 2026-11-28 the THM refusal said
+#     "1 keV above the entrance threshold".
+if grep -q "1 keV above the entrance threshold" "$WORK/spread_thermal/run.log"; then
+  ok "direct data: the floor named 1 keV above the entrance threshold"
+else
+  bad "direct data: the refusal does not name the floor as 1 keV above the entrance threshold"
+fi
+d="$WORK/thm"; mkdir -p "$d/output" "$d/checks" "$d/data"
+awk 'BEGIN { printf "%.10e 0.0 1.0 0.1\n", -18.0 * 1.1428571429 }' > "$d/data/below.dat"
+edited "$HERE/../7Li_p_a/7Li_p_a.azr" "$d/m.azr" sed -e "s#data/tumino_thm.dat#data/below.dat#" \
+  -e "s#energy_window  0 8.2 MeV#energy_window  -30 8.2 MeV#" || bad "thm: the data file not replaced"
+grep -q "energy_window  -30 8.2 MeV" "$d/m.azr" || bad "thm: the energy window not widened"
+(cd "$d" && $RUN "$AZURE2_BIN" calculate m.azr < /dev/null > run.log 2>&1); rc=$?
+if [ "$rc" = 1 ] && grep -q "^ERROR: .*: the energies its resolution effect reaches .* lie at or below the floor of the folded points' grids, E_cm = .* MeV (1 keV above the compound nucleus's ground state)" "$d/run.log"; then
+  ok "THM data below the 8Be ground state: refused, the floor named 1 keV above the compound nucleus's ground state"
+else
+  bad "THM data below the ground state: exit $rc, $(grep ERROR "$d/run.log" | cut -c1-300)"
+fi
+
 if [ "$failures" -ne 0 ]; then echo "  FAIL ($failures)"; exit 1; fi
 echo "  PASS"

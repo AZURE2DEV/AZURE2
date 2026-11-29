@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <sstream>
 
 #include "AChannel.h"
 #include "ALevel.h"
@@ -12,6 +13,8 @@
 #include "JGroup.h"
 #include "PPair.h"
 #include "ParameterLabel.h"
+#include "ProgramObserver.h"
+#include "azure2/experiment/LevelChecks.h"
 
 namespace phys = azure2::physics;
 
@@ -59,14 +62,22 @@ void WarnInputColumn(const CompoundSystem &compound, const LevelInputs &inputs, 
   }
 }
 
-void WarnObservedOutOfReach(const CompoundSystem &compound, const LevelInputs &inputs, const Config &configure, int j, int la,
-                            const phys::BasisAmplitudes &amp, const phys::ProjectLevels &in, std::size_t lb,
-                            std::size_t nc) {
+std::optional<LevelInputs::OutOfReach> WarnObservedOutOfReach(const CompoundSystem &compound, const LevelInputs &inputs,
+                                                              const Config &configure, int j, int la,
+                                                              const phys::BasisAmplitudes &amp,
+                                                              const phys::ProjectLevels &in, std::size_t lb, std::size_t nc) {
   const bool park = (configure.paramMask & Config::USE_PARK_FORMALISM);
   const JGroup *group = compound.GetJGroup(j);
   const ALevel *level = group->GetLevel(la);
   const double parkNorm = amp.park_norm[lb];
   const double halfDenom = amp.half_denominator[lb];
+  LevelInputs::OutOfReach record;
+  record.group = j;
+  record.level = la;
+  record.J = group->GetJ();
+  record.parity = group->GetPi() < 0 ? -1 : 1;
+  record.energy = inputs.E(j, la);
+  record.park = park;
   if (park && parkNorm <= 0.) {
     // In Brune's parametrization this limit is only reached for an infinite reduced width; in Park's it is an
     // ordinary point of the parameter space, with nothing in the level matrix to stop it.
@@ -77,6 +88,8 @@ void WarnObservedOutOfReach(const CompoundSystem &compound, const LevelInputs &i
                         << std::endl
                         << "  standard R-matrix (real reduced widths) corresponds to it."
                         << std::endl;
+    record.value = parkNorm;
+    return record;
   } else if (!park && halfDenom < 0.) {
     // An observed width Gamma_c = 2 P_c gamma_c^2 / (1 + sum gamma^2 dS/dE) saturates at 2 P_c / (dS_c/dE) as
     // gamma_c -> infinity, so the input is out of reach of any reduced width when
@@ -118,7 +131,11 @@ void WarnObservedOutOfReach(const CompoundSystem &compound, const LevelInputs &i
                           << "reduce the widths or enlarge the channel radii." << std::endl;
     configure.outStream << "  The transformation may not have been successful for this level."
                         << std::endl;
+    record.value = halfDenom;
+    if (worst > 0) record.channel = ChannelLabel(compound, j, worst);
+    return record;
   }
+  return std::nullopt;
 }
 
 void WarnExternalExceedsTotal(const CompoundSystem &compound, const LevelInputs &inputs, const Config &configure, int j, int la, int ch) {
@@ -179,5 +196,40 @@ void WarnFormalToBrune(const CompoundSystem &compound, const LevelInputs &inputs
                           << "    " << ChannelLabel(compound, j, worstChannel) << std::endl;
     configure.outStream << "  The input energy and widths are kept for this level; its "
                         << "transformed values are unreliable." << std::endl;
+  }
+}
+
+std::string OutOfReachLevelText(const LevelInputs::OutOfReach &level) {
+  const int twoJ = (int)std::lround(2.0 * level.J);
+  std::ostringstream out;
+  out.precision(8);
+  out << "the " << (twoJ % 2 ? std::to_string(twoJ) + "/2" : std::to_string(twoJ / 2)) << (level.parity < 0 ? "-" : "+")
+      << " level at E_x = " << level.energy << " MeV";
+  return out.str();
+}
+
+azure2::experiment::Diagnostic OutOfReachDiagnostic(const LevelInputs::OutOfReach &level) {
+  return azure2::experiment::WidthsOutOfReach(OutOfReachLevelText(level), 0, level.channel, level.value, level.park);
+}
+
+void SummarizeOutOfReach(const LevelInputs &inputs, const Config &configure) {
+  const std::vector<LevelInputs::OutOfReach> &levels = inputs.OutOfReachLevels();
+  if (levels.empty()) return;
+  configure.outStream << std::endl
+                      << "WARNING: " << azure2::experiment::codes::kWidthsOutOfReach << ": " << levels.size()
+                      << " level(s) with widths no reduced width gives (warned at the set-up above):" << std::endl;
+  for (const LevelInputs::OutOfReach &level : levels) {
+    const azure2::experiment::Diagnostic d = OutOfReachDiagnostic(level);
+    configure.outStream << "  " << d.message << std::endl;
+    if (configure.observer && configure.observer->levelWarning) {
+      LevelWarning w;
+      w.code = d.code;
+      w.J = level.J;
+      w.parity = level.parity;
+      w.energy = level.energy;
+      w.channel = level.channel;
+      w.message = d.message;
+      configure.observer->levelWarning(w);
+    }
   }
 }

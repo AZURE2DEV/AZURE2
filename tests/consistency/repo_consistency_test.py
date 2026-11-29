@@ -1726,7 +1726,7 @@ BINDING_WITHOUT_ARITHMETIC = {
     # Session: stored numbers (copies of the engine's arrays and records), names, notices, option tables
     "api/src/pybind_api.cpp": {
         "parameter_kinds", "point_output_fields", "project_format", "data_mode", "coulomb_table", "base_directory", "fold_depth_steps",
-        "options", "RuntimeOptions()", "option_sources", "get_potential", "parameter_records", "pair_records",
+        "options", "RuntimeOptions()", "option_sources", "get_potential", "parameter_records", "pair_records", "widths_out_of_reach",
         "params_values", "params_values_rwa", "params_all_rwa", "params_names", "params_fixed", "data_energies",
         "data_angles", "data_segments", "data_segments_errors", "data_excitation_energies", "data_conv", "norms",
         "calculated_segments", "calculated_segments_e1", "calculated_segments_e2", "calculated_energies",
@@ -1737,7 +1737,7 @@ BINDING_WITHOUT_ARITHMETIC = {
     "api/src/pybind_nuclear_part.cpp": {
         "jpi_text", "level_table", "reaction_label", "find_level", "set_level_edits", "set_channel_edits",
         "set_pair_edits", "add_level_edits", "add_pair_edits", "remove_pair_edits", "allowed_channels",
-        "remove_level_edits", "level_value_edits", "place_level_values", "merge_level_rows", "config_entries", "config_keys",
+        "remove_level_edits", "level_value_edits", "place_level_values", "place_coherent_values", "merge_level_rows", "config_entries", "config_keys",
         "config_table", "config_edits", "thm_keys", "thm_entries", "thm_option_edits", "thm_experiment_edits",
         "check_format3_thm"},
     "api/src/pybind_project.cpp": {

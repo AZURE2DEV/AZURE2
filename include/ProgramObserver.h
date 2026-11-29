@@ -9,8 +9,19 @@
 
 #include <atomic>
 #include <functional>
+#include <string>
 
 #include "FitControl.h"
+
+/// A level the run warns about by name (W_WIDTHS_OUT_OF_REACH: widths no reduced width gives), as its end summary says.
+struct LevelWarning {
+  std::string code;     ///< the diagnostic code
+  double J = 0;         ///< the level's spin
+  int parity = 0;       ///< +1 or -1
+  double energy = 0;    ///< E_x (MeV) as the project gives it
+  std::string channel;  ///< the channel of the largest term, in words ("" when none)
+  std::string message;  ///< the summary's line
+};
 
 struct ProgramObserver {
   /// Set by the caller to stop the run: a fit ends at its best point and the run writes its outputs there; the
@@ -27,6 +38,8 @@ struct ProgramObserver {
   /// After each step of the sampler (command mcmc): the step (from 1), the steps asked, the walkers' mean
   /// log-posterior, log-likelihood and log-prior after it (the numbers of the console's progress line).
   std::function<void(int step, int total, double logPosterior, double logLikelihood, double logPrior)> samplerStep;
+  /// Each level of the run's end summary of named level warnings (LevelInputMessages.h, SummarizeOutOfReach).
+  std::function<void(const LevelWarning &)> levelWarning;
 };
 
 #endif

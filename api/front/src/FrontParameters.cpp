@@ -210,18 +210,13 @@ bool WriteFittedValues(Project &project, const std::string &parameterFile, std::
       }
       free.push_back(it->second);
     }
-    for (std::size_t i = 0; i < fixed.size(); i++)
-      if (!fixed[i] && api.GetParameterRecords()[i].Row().key == std::string("cbkg")) {
-        why = "the project has free THM coherent backgrounds: pyazr's Session.save_fit writes them";
-        return false;
-      }
     const FitPlacement placed = PlaceFitValues(api, project.Text(), project.Directory(), free, true);
     if (!placed.unplaced.empty()) {
       why = "a fitted value has no row of <levels>: " + placed.unplaced.front();
       return false;
     }
     text = placed.text;
-    summary = std::to_string(placed.levelValues) + " level value(s) and " + std::to_string(placed.nuisances) +
+    summary = std::to_string(placed.levelValues) + " level value(s) and " + std::to_string(placed.nuisances + placed.cbkg) +
               " other value(s) written";
   } catch (const std::exception &e) {
     why = std::string("the fitted values could not be written: ") + e.what();

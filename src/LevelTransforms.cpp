@@ -148,7 +148,9 @@ bool CompoundSystem::TransformIn(const Config &configure, LevelState &state, Lev
           state.SetZeroInputWidth(j, la, ch, input == 0.0);
           WarnInputColumn(*this, inputs, configure, j, la, ch, amp.notes[lb * nc + k], input);
         }
-        WarnObservedOutOfReach(*this, inputs, configure, j, la, amp, in, lb, nc);
+        // Kept as it was (sqrt(|gamma^2|) below), but recorded for the run's end summary and the front ends.
+        if (std::optional<LevelInputs::OutOfReach> out = WarnObservedOutOfReach(*this, inputs, configure, j, la, amp, in, lb, nc))
+          inputs.AddOutOfReach(std::move(*out));
         const double parkNorm = amp.park_norm[lb];
         // The bound-state normalization of an external-capture final state is defined with Brune's reduced widths
         // gamma_obs^2 / J, so with Park's amplitudes it becomes 1 / sqrt(J + sum_c A_c gamma_obs^2) (see

@@ -306,6 +306,9 @@ class Config {
   /// Read the project (format 3 only: the records into `project`), its <config> block, its potentials and <thm>: 0, or
   /// one of the codes above.
   int ReadConfigFile();
+  /// ReadConfigFile on the project's text `bytes` (configfile names it; baseDirectory, when empty, becomes its
+  /// directory): what --validate reads when it sets the compound system up (LevelsOutOfReach.h).
+  int ReadConfigBytes(const std::string &bytes);
   /// The format-3 branch of ReadConfigFile: reads the project into `project`; kConfigRefused (with every diagnostic
   /// printed, the last line from ReportFormat3Refused) when it is refused.
   int ReadFormat3Project(const azure2::io::Document &doc);

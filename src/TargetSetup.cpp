@@ -596,8 +596,10 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
         configure.outStream << "ERROR: " << what << ", the point at E_lab = " << point->GetLabEnergy()
                             << " MeV: the energies its " << (segment.IsTHM() ? "resolution" : "target, beam or detector")
                             << " effect reaches (up to E_cm = " << startEnergy << " MeV) lie at or below the floor of the"
-                            << " folded points' grids, E_cm = " << minSubEnergy << " MeV (1 keV above the entrance"
-                            << " threshold), so the fold has no node to average.  Take the effect off this data set"
+                            << " folded points' grids, E_cm = " << minSubEnergy << " MeV ("
+                            << (segment.IsTHM() ? "1 keV above the compound nucleus's ground state"
+                                                : "1 keV above the entrance threshold")
+                            << "), so the fold has no node to average.  Take the effect off this data set"
                             << " (a point this close to threshold is calculated at its own energy without it)." << std::endl;
         return -1;
       }

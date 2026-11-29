@@ -385,9 +385,11 @@ class Parameters(list):
             # The engine reads the tag and converts a file of the other alternative basis; '#' keeps it a comment for
             # readers that index rows by position.
             fh.write(f"{'#parametrization':>28s} {float(self._basis or 0): .7e} {0.0: .7e}\n")
+            # 17 significant digits read back to the same double, as the engine's param.sav
+            # (AZUREParams::WriteParameterLines): a calculation from the file is at this vector, bit for bit.
             for p in self:
                 v = p.start if p.fixed else x[p.free_index]
-                fh.write(f"{p.name:>28s} {float(v): .7e} {0.0: .7e}\n")
+                fh.write(f"{p.name:>28s} {float(v): .16e} {0.0: .7e}\n")
         return os.fspath(path)
 
     # -- text and records -------------------------------------------------------------------------------------------

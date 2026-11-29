@@ -670,7 +670,10 @@ lines (:doc:`../user_guide/older_projects`)::
 ``--validate``, ``--describe`` and ``--print-predictions`` end with the same
 message and exit 3.  A project file that cannot be
 opened prints ``Could not open <file>.  Check that file exists.`` and exits
-with -1 (255 on POSIX systems).  Before November 2026 it exited with 0 in every case on
+with -1 (255 on POSIX systems); so does a project whose output or checks
+directory (the second and third lines of ``<config>``) does not exist
+(``Could not find output directory: <dir>. Check that it exists.``, and the
+same for the checks directory), before anything is calculated.  Before November 2026 it exited with 0 in every case on
 ``dev``, and with -1 (255 on POSIX systems) after a failed run on the ``thm``
 branch.
 

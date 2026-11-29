@@ -202,6 +202,7 @@ constexpr const char *kNotMeasurable = "W_NOT_MEASURABLE";
 constexpr const char *kBroadLevel = "W_BROAD_LEVEL";
 constexpr const char *kNearbyLevel = "W_NEARBY_LEVEL";
 constexpr const char *kLevelDoublesPotential = "W_LEVEL_DOUBLES_POTENTIAL";  ///< PotentialChecks.h
+constexpr const char *kWidthsOutOfReach = "W_WIDTHS_OUT_OF_REACH";  ///< LevelChecks.h
 }  // namespace codes
 
 }  // namespace experiment

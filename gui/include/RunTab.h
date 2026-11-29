@@ -69,6 +69,8 @@ class RunTab : public QWidget {
   int threads() const;
   void setRunning(bool running);
   QString log() const;
+  /// The line under the run's progress (the outcome after a run), for the tests.
+  QString progressText() const;
   QPushButton *runButton() const { return runButton_; }
   QPushButton *stopButton() const { return stopButton_; }
   QPushButton *plotButton() const { return plotButton_; }

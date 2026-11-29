@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -222,6 +223,92 @@ int main(int argc, char **argv) {
     const bool again = front::ConvertParameterFile((dir / "old.sav").string(), (dir / "old.azr").string(),
                                                    (dir / "new.sav").string(), renamed, why);
     Check(!again && why.find("not overwritten") != std::string::npos, "(f) an existing file is not overwritten: " + why);
+  }
+
+  // (g) a level whose widths no reduced width gives (W_WIDTHS_OUT_OF_REACH): tests/ec_e1m1_phase/models/p_1.azr with
+  //     its p + 16O ANC raised from 20 to 84 -- the run's result names the level, Validate finds it with J^pi and E_x
+  {
+    const fs::path dir = scratch / "reach";
+    fs::create_directories(dir / "output");
+    fs::create_directories(dir / "checks");
+    fs::copy(source / "tests/ec_e1m1_phase/models/data", dir / "data", fs::copy_options::recursive);
+    std::ifstream in(source / "tests/ec_e1m1_phase/models/p_1.azr");
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string row = "0.5 -1 0.4996 1 1 1 1 2 1 1 1 20.0 ";
+    const std::size_t at = text.find(row);
+    if (at != std::string::npos) text.replace(at + row.size() - 5, 4, "84.0");
+    Write(dir / "anc84.azr", text);
+    front::RunRequest r;
+    r.command = "calculate";
+    r.project = (dir / "anc84.azr").string();
+    r.threads = 2;
+    Stages s;
+    const front::RunResult result = front::Run(r, s, nullptr);
+    const bool named = result.levelWarnings.size() == 1 && result.levelWarnings[0].code == "W_WIDTHS_OUT_OF_REACH" &&
+                       result.levelWarnings[0].J == 0.5 && result.levelWarnings[0].parity == -1 &&
+                       result.levelWarnings[0].energy == 0.4996 &&
+                       result.levelWarnings[0].channel.find("p+16O") != std::string::npos;
+    Check(at != std::string::npos && result.exitCode == 0 && named,
+          "(g) the run names the 1/2- level at 0.4996 MeV (" + std::to_string(result.levelWarnings.size()) + " level(s))");
+    front::Project project;
+    std::string why;
+    front::Project::Open((dir / "anc84.azr").string(), project, why);
+    const front::Validation v = project.Validate();
+    int found = 0;
+    for (const front::Diagnostic &d : v.diagnostics)
+      if (d.code == "W_WIDTHS_OUT_OF_REACH" && d.found.rfind("1/2- 0.4996", 0) == 0 && d.line > 0) found++;
+    Check(v.ok && found == 1, "(g) Validate: one W_WIDTHS_OUT_OF_REACH with J^pi, E_x and a line");
+  }
+
+  // (h) a fit's THM coherent backgrounds into the project (PlaceCoherentValues): tests/18O_p_a_thm with its two data
+  //     sets in experiment[E] and four free cbackground terms.  The values of a parameter file go into the
+  //     experiment's cbackground= as pyazr's save_fit writes them (tests/pyazr/thm_coherent_background_test.py 4);
+  //     before 2026-11-28 the window refused a project with free coherent backgrounds.
+  {
+    const fs::path dir = scratch / "cbkg";
+    fs::create_directories(dir / "output");
+    fs::create_directories(dir / "checks");
+    fs::copy(source / "tests/18O_p_a_thm/data", dir / "data", fs::copy_options::recursive);
+    std::ifstream in(source / "tests/18O_p_a_thm/18O_p_a_thm.azr");
+    std::string text, line;
+    while (std::getline(in, line)) {
+      if (line.rfind("    thm ", 0) == 0) line = "    thm            E";
+      text += line + "\n";
+      if (line == "</config>")
+        text += "<thm>\nexperiment[E] background=linear cbackground=1/2+:2:linear=0.3,-0.2,0.05,0.1\n</thm>\n";
+    }
+    Write(dir / "cbkg.azr", text);
+    front::RunRequest r;
+    r.command = "calculate";
+    r.project = (dir / "cbkg.azr").string();
+    r.threads = 2;
+    Stages s;
+    const front::RunResult calculated = front::Run(r, s, nullptr);
+    // param.par of the calculation with the four coherent-background values replaced
+    std::ifstream par(dir / "output/param.par");
+    std::string sav;
+    const double values[4] = {0.31, -0.19, 0.04, 0.12};
+    int k = 0;
+    while (std::getline(par, line)) {
+      std::istringstream fields(line);
+      std::string name, value, error;
+      fields >> name >> value >> error;
+      if (name.find("cbkg") != std::string::npos && k < 4) {
+        std::ostringstream row;
+        row << name << " " << values[k++] << " " << error;
+        line = row.str();
+      }
+      sav += line + "\n";
+    }
+    Write(dir / "fit.sav", sav);
+    front::Project project;
+    std::string why, summary;
+    front::Project::Open((dir / "cbkg.azr").string(), project, why);
+    const bool written = front::WriteFittedValues(project, (dir / "fit.sav").string(), summary, why);
+    const bool carried =
+        project.Text().find("cbackground=1/2+:2:1/2,0,1/2,1:linear=0.31,-0.19,0.04,0.12") != std::string::npos;
+    Check(calculated.exitCode == 0 && k == 4 && written && carried,
+          "(h) the coherent backgrounds of a parameter file into experiment[E]'s cbackground= (" + summary + why + ")");
   }
 
   std::cout << (failures ? "FAILED: " : "ok: ") << failures << " failure(s)" << std::endl;

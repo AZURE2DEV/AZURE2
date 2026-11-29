@@ -3,6 +3,7 @@
 
 #include "AZURECalc.h"
 #include "CompoundSystemChecks.h"
+#include "LevelInputMessages.h"
 #include "LevelReport.h"
 #include "Config.h"
 #include "ECAmplitudeCache.h"
@@ -64,6 +65,9 @@ int AZUREMain::operator()() {
     return -1;
   }
   WriteParametersOut(*run.compound, run.state, observed, configure());
+  // A level whose widths the input transformation could not reproduce was warned of at the set-up, among many lines:
+  // said again here, at the end, where it is seen (the run's numbers use |gamma^2| for it).
+  SummarizeOutOfReach(run.inputs, configure());
 
   // Cleanup shared EC amplitude cache
   if (configure().paramMask & Config::USE_EXTERNAL_CAPTURE) {

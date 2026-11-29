@@ -3,6 +3,7 @@
 
 #include <QWidget>
 
+#include "LevelsModel.h"
 #include "ProjectHolder.h"
 
 QT_BEGIN_NAMESPACE
@@ -30,6 +31,8 @@ class DiagnosticsPanel : public QWidget {
   QStringList codes() const;
   /// The rows as text, "severity code (line N): message", the first `maxRows` of them (the notes bar's Details).
   QString listing(int maxRows) const;
+  /// The levels the last validation names (W_WIDTHS_OUT_OF_REACH), for the Levels tab.
+  QList<LevelMark> levelMarks() const { return marks_; }
 
  public slots:
   /// Validate the project and show the result; returns whether it is valid.
@@ -46,6 +49,7 @@ class DiagnosticsPanel : public QWidget {
   QLabel *summary_;
   int errors_ = 0;
   int warnings_ = 0;
+  QList<LevelMark> marks_;
 };
 
 #endif

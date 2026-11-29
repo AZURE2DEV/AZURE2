@@ -12,6 +12,7 @@
 #include "azure2/experiment/XErrors.h"
 #include "azure2/experiment/GammaDecay.h"
 #include "azure2/experiment/LayerChecks.h"
+#include "azure2/experiment/LevelChecks.h"
 #include "azure2/experiment/ModelDatum.h"
 #include "azure2/experiment/ParameterFileNames.h"
 #include "azure2/experiment/PotentialChecks.h"
@@ -476,6 +477,20 @@ int main() {
     const Diagnostic r = LevelDoublesPotential("p", "the 1- level at E_x = 5 MeV", 2, 1, 5.01, true, 0.2);
     check("W_LEVEL_DOUBLES_POTENTIAL: a resonance with its width in keV", r.message.find("resonance") != std::string::npos &&
                                                                                r.message.find("width 200 keV") != std::string::npos);
+  }
+  // a level whose widths no reduced width reproduces (LevelChecks.h; found by the engine's input transformation): a
+  // warning on its <levels> line, naming the level, the number, the channel and what the run does instead
+  {
+    const Diagnostic d = WidthsOutOfReach("the 1- level at E_x = 13.0274 MeV", 17, "channel 2: 4He+12C, L=0, S=0", -0.53, false);
+    const bool ok = d.code == "W_WIDTHS_OUT_OF_REACH" && d.severity == Severity::Warning && d.section == "levels" &&
+                    d.line == 17 && d.message.find("13.0274 MeV") != std::string::npos &&
+                    d.message.find("-0.53 < 0") != std::string::npos && d.message.find("4He+12C") != std::string::npos &&
+                    d.message.find("|gamma^2|") != std::string::npos;
+    check("W_WIDTHS_OUT_OF_REACH: the level's line, the denominator, the channel and the |gamma^2| taken", ok);
+    if (ok) tested.insert(d.code);
+    const Diagnostic p = WidthsOutOfReach("the 2+ level at E_x = 3 MeV", 0, "", -0.1, true);
+    check("W_WIDTHS_OUT_OF_REACH: Park's J", p.message.find("Park's J = -0.1 <= 0") != std::string::npos &&
+                                                p.message.find("largest") == std::string::npos);
   }
   // the set-up's refusals of a stopping from the library (StoppingChecks.h): each alone, naming the target's stopping
   {

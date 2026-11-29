@@ -1105,6 +1105,10 @@ eigenvalue nearest ``energy`` (MeV, < 0) and the ANC of its normalised state (fm
 ``r`` (fm) of that bound state (``state="bound"``, normalised over all r, ``anc``), of a box state at one of its
 energies (``"box"``, normalised inside ``radius``, so that ``gamma2`` = ħ²u(a)²/(2μa)) or of the scattering wave at
 ``energy`` > 0 (``"scattering"``, cos δ F + sin δ G beyond the matching radius, ``phase``);
+``s.widths_out_of_reach()`` lists the levels whose observed widths no reduced width gives (code
+``W_WIDTHS_OUT_OF_REACH``; one dict each: ``J``, ``parity``, ``energy_MeV``, ``channel``, ``value``, ``park``,
+``message``), which the engine computes with ``|gamma^2|`` and the program's run names at its end
+(:doc:`../reference/troubleshooting`); ``Project.validate()`` reports them without a session.
 ``s.potential_scattering_length(pair, l, J)`` the scattering length ``a`` and effective range ``r`` of the potential
 alone in that wave (fm for l = 0), from the effective-range expansion of its own phase shifts near threshold
 (Coulomb-modified, :math:`K = C_0^2(\eta)\,k\cot\delta_0 + 2k\eta\,h(\eta) = -1/a + r k^2/2 + \dots`, for a charged

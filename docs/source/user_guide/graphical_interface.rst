@@ -418,8 +418,14 @@ every edit, filter, sort and undo.
   reduced-width amplitude, μ [μ_N] and Q [b] for a static moment, B for a beta
   channel. A value that cannot be taken (not a number; a J^pi that has no
   channel with the pairs and limits; a level of the same J^pi within 1 keV of
-  another, which the engine would join) is refused with the reason, at the cell
-  and under the levels; the model is not changed. Enter commits and moves down.
+  another, which the engine would join; an energy beyond ±1e14 MeV, where the
+  engine's photon widths, which go as E^(2L+1), overflow) is refused with the
+  reason, at the cell and under the levels; the model is not changed.
+* **Widths out of reach.** A level whose widths no reduced width gives
+  (``W_WIDTHS_OUT_OF_REACH``: the engine then uses ``|gamma^2|``, widths the file does
+  not state) is tinted in the table, with the engine's line as its tip, after
+  Validate or a run; a run says it in the status bar and on the Calculate tab
+  too (:doc:`../reference/troubleshooting`). Enter commits and moves down.
   A changed J^pi gives the level the channels of its new J^pi; the channels it
   keeps keep their values.
 * **Adding.** The bar under the levels: J, parity, E and ``Add`` (or Enter in
@@ -603,8 +609,8 @@ for the file as it stands; a fixed parameter shows no error), and after a
 Values as the New Start`` saves the project, then writes the last fit's values
 into it: the level energies and widths into ``<levels>``, the norms and the other
 fitted nuisances into their records, by the code ``pyazr``'s ``Session.save_fit``
-uses; the project is modified and ``Save`` keeps the values (a project with free
-THM coherent backgrounds is left to ``save_fit``). In the expert view ``Start the
+uses, THM coherent backgrounds into their ``<thm>`` experiments included; the
+project is modified and ``Save`` keeps the values. In the expert view ``Start the
 Next Run from param.sav`` copies ``param.sav`` to ``<project>.start.sav`` and
 gives it to the next run as ``--parameter-file`` without changing the project.
 

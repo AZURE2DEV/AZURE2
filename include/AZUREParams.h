@@ -47,6 +47,11 @@ class AZUREParams {
   bool ReadUserParameters(const std::string &);
   /// Write the current parameters to param.sav.
   void WriteUserParameters(const Config &, bool);
+  /// The lines of a parameter file (param.sav, param.par, param.fit): the `#parametrization` line of `basis`, then one
+  /// line per parameter, its name, value and step.  The value has 17 significant digits, which read back to the same
+  /// double: a calculation from param.sav is the fit's own last evaluation, bit for bit (with 8 digits a fit stopped
+  /// away from its minimum moved by up to 3e-6 relative: tests/fit_param_sav_roundtrip).  The step keeps 8.
+  void WriteParameterLines(std::ostream &out, int basis) const;
   /// Write Minos asymmetric errors to param.errors.
   void WriteParameterErrors(const std::vector<std::pair<double, double>> &, const Config &);
 
