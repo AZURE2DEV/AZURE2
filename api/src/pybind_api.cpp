@@ -738,14 +738,7 @@ class Session {
   }
 };
 
-void BindPhysics(py::module_ &m);  // pybind_physics.cpp: the free functions of physics/
-void BindThm(py::module_ &m);      // pybind_thm.cpp: <thm> blocks as the engine reads them
-void BindSchema(py::module_ &m);   // pybind_schema.cpp: the table of project format 3
-void BindConvert(py::module_ &m);  // pybind_convert.cpp: format-3 validation and the converter old -> format 3
-void BindProject(py::module_ &m);  // pybind_project.cpp: the project file as a document
-void BindDescription(py::module_ &m);  // pybind_describe.cpp: what pyazr.describe() and pyazr.kinds() read
-void BindRecordFields(py::module_ &m);  // pybind_records.cpp: the fields of the parameter and pair records
-void BindPrecision(py::module_ &m);  // pybind_precision.cpp: the x87 control words (a diagnostic, a test hook)
+#include "pybind_binders.h"  // the Bind* functions of the other pybind_*.cpp files
 
 namespace {
 
