@@ -93,3 +93,11 @@ if(Qt6Test_FOUND)
   add_test(NAME gui_parity COMMAND gui_parity_test ${CMAKE_SOURCE_DIR} ${AZURE2_QT_SHOTS}/parity)
   set_tests_properties(gui_parity PROPERTIES LABELS gui TIMEOUT 900 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")
 endif()
+
+# The x error of a data set (docs/upgrade/qt_gui.md section 11, field energy_error): the Segments tab's drop-down none /
+# file column / constant / percent and the columns it gives, constant 3 keV on T1's cap_g0 saved and reopened, the
+# calculation, the Plot tab's horizontal bars (cap_g0 only), back to none byte for byte; screenshots AZURE2_QT_SHOTS/xerr.
+add_executable(gui_xerr_test gui_xerr_test.cpp)
+target_link_libraries(gui_xerr_test PRIVATE AZURESetupLib)
+add_test(NAME gui_xerr COMMAND gui_xerr_test ${CMAKE_SOURCE_DIR} ${AZURE2_QT_SHOTS}/xerr)
+set_tests_properties(gui_xerr PROPERTIES LABELS gui TIMEOUT 900 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")

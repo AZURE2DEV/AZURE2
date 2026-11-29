@@ -161,6 +161,11 @@ QRectF PlotWidget::dataRange() const {
         take(s.dataX[i], s.dataY[i] + s.dataError[i]);
         if (!logY_ || s.dataY[i] - s.dataError[i] > 0) take(s.dataX[i], s.dataY[i] - s.dataError[i]);
       }
+      const double ex = s.dataXError.value(i, NAN);
+      if (std::isfinite(ex) && ex > 0) {
+        take(s.dataX[i] + ex, s.dataY[i]);
+        if (!logX_ || s.dataX[i] - ex > 0) take(s.dataX[i] - ex, s.dataY[i]);
+      }
     }
     for (int i = 0; i < s.modelX.size(); i++) {
       take(s.modelX[i], s.modelY[i]);
@@ -305,6 +310,16 @@ int PlotWidget::dataPointsDrawn() const {
   return n;
 }
 
+int PlotWidget::xErrorBarsDrawn() const {
+  int n = 0;
+  for (const PlotSeries &s : series_)
+    for (int i = 0; i < s.dataX.size(); i++) {
+      const double ex = s.dataXError.value(i, NAN);
+      n += usable(s.dataX[i], s.dataY[i]) && std::isfinite(ex) && ex > 0;
+    }
+  return n;
+}
+
 void PlotWidget::render(QPainter &p, const QRect &area, bool onScreen) const {
   p.save();
   p.setRenderHint(QPainter::Antialiasing);
@@ -416,6 +431,15 @@ void PlotWidget::render(QPainter &p, const QRect &area, bool onScreen) const {
         p.drawLine(QPointF(c.x(), ylo), QPointF(c.x(), yhi));
         p.drawLine(QPointF(c.x() - 3, ylo), QPointF(c.x() + 3, ylo));
         p.drawLine(QPointF(c.x() - 3, yhi), QPointF(c.x() + 3, yhi));
+      }
+      const double ex = s.dataXError.value(i, NAN);
+      if (std::isfinite(ex) && ex > 0) {  // x error: sigma_E either side (qt_gui.md section 5)
+        const double lo = s.dataX[i] - ex;
+        const double xlo = logX_ && !(lo > 0) ? r.left() - 2 : mapX(lo, r);
+        const double xhi = mapX(s.dataX[i] + ex, r);
+        p.drawLine(QPointF(xlo, c.y()), QPointF(xhi, c.y()));
+        p.drawLine(QPointF(xlo, c.y() - 3), QPointF(xlo, c.y() + 3));
+        p.drawLine(QPointF(xhi, c.y() - 3), QPointF(xhi, c.y() + 3));
       }
       Marker(p, s.marker, c, 3.2);
     }
@@ -579,9 +603,12 @@ QString PlotWidget::csv() const {
   out += QString("# %1; %2\n").arg(xTitle_, yTitle_);
   for (const PlotSeries &s : series_) {
     if (!s.dataX.isEmpty()) {
-      out += QString("# %1: data\nx,y,error\n").arg(s.label);
+      bool xErrors = false;
+      for (double e : s.dataXError) xErrors = xErrors || std::isfinite(e);
+      out += QString("# %1: data\nx,y,error%2\n").arg(s.label, xErrors ? ",x_error" : "");
       for (int i = 0; i < s.dataX.size(); i++)
-        out += QString("%1,%2,%3\n").arg(num(s.dataX[i]), num(s.dataY[i]), num(s.dataError.value(i, NAN)));
+        out += QString("%1,%2,%3").arg(num(s.dataX[i]), num(s.dataY[i]), num(s.dataError.value(i, NAN))) +
+               (xErrors ? "," + num(s.dataXError.value(i, NAN)) : QString()) + "\n";
     }
     if (!s.modelX.isEmpty()) {
       const bool band = s.bandLow.size() == s.modelX.size();

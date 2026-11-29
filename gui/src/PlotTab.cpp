@@ -418,6 +418,8 @@ void PlotTab::draw() {
           ps.dataX << xv;
           ps.dataY << d;
           ps.dataError << e;
+          // a data set's x error (sigma_E, energy units of the file): a horizontal bar on an energy axis only
+          ps.dataXError << (x == 2 ? NAN : p.energyError);
           ps.residualX << xv;
           ps.residual << (e > 0 ? (d - model) / e : NAN);
         }
