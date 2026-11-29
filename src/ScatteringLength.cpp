@@ -93,14 +93,23 @@ void ThresholdMatrices(const CompoundSystem *compound, const LevelState &state, 
 }  // namespace
 
 Value Evaluate(const CompoundSystem *compound, const LevelState &state, const Config &configure, const Channel &ch) {
-  // The formula reads the point-Coulomb functions at E = 0: an interior background of the s wave changes the channel's
-  // exterior functions (potential_background.md Eq. (8)), which it does not know.  Refused, not computed wrongly.
+  // The formula reads the point-Coulomb functions at E = 0 at the channel radius (FormulaCoefficients): a pair with a
+  // potential has the potential's exterior functions there (the hybrid channel functions; with an interior background
+  // of the s wave, potential_background.md Eq. (8), those dressed by it), which it does not know.  Refused, not
+  // computed wrongly: before 2026-11-28 a pair with a potential and no interior background got the point-Coulomb
+  // number (T3's 4He+4He: a0 = 224.133 fm with the a+4He depth 10 MeV, 224.25 fm with 30 MeV, while the potential alone
+  // moves a from 105 fm to another branch).
   const PPair *bgPair = compound->GetPair(ch.pairNum);
-  if (bgPair->GetHybridPotential() &&
-      azure2::physics::BackgroundOf(*bgPair->GetHybridPotential(), 0, bgPair->SpinOrbitTwoJ(ch.s)))
+  if (bgPair->GetHybridPotential()) {
+    if (azure2::physics::BackgroundOf(*bgPair->GetHybridPotential(), 0, bgPair->SpinOrbitTwoJ(ch.s)))
+      throw std::runtime_error("the s-wave scattering length of pair " + std::to_string(ch.pairKey) +
+                               " is not computed: its s wave has an interior background (potential_background.md); use "
+                               "the phase shifts and the effective-range expansion");
     throw std::runtime_error("the s-wave scattering length of pair " + std::to_string(ch.pairKey) +
-                             " is not computed: its s wave has an interior background (potential_background.md); use "
-                             "the phase shifts and the effective-range expansion");
+                             " is not computed: the pair has a potential, whose channel functions the formula "
+                             "(point-Coulomb at E = 0) does not know; use the phase shifts and the effective-range "
+                             "expansion");
+  }
   Value v;
   v.ch = ch;
   v.M = complex(0.0, 0.0);
@@ -217,7 +226,9 @@ std::string Report(const CompoundSystem *compound, const LevelState &state, cons
           << std::setw(10) << CoulombX(pair, ch.radius) << std::scientific << std::setprecision(6) << std::setw(16)
           << std::real(v.a0) << std::setw(16) << std::imag(v.a0);
       if (!refused.empty())
-        out << "  not computed: interior background (potential_background.md)";
+        out << (refused.find("interior background") != std::string::npos
+                    ? "  not computed: interior background (potential_background.md)"
+                    : "  not computed: the pair has a potential (potential_background.md)");
       else if (!ch.hasLevels)
         out << "  no level in this channel (hard sphere)";
       out << std::defaultfloat << std::endl;
