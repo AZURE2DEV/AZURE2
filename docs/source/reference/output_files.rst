@@ -448,7 +448,12 @@ parameters of the run::
 ``x`` is :math:`(8Z_1Z_2e^2\mu a/\hbar^2)^{1/2}` (0 for a neutral pair).  A
 nonzero imaginary part means a channel with a lower threshold is open; a
 channel spin in which no level has a width gets the pure Coulomb (hard-sphere)
-value and the note.  The measured lengths of the ``<scatteringLengths>`` block
+value and the note.  A pair with a nuclear potential is not computed (``nan``,
+"not computed: the pair has a potential"; an s wave with an interior background
+says so): the formula takes the point-Coulomb functions at :math:`E = 0`, not the
+potential's; the phase shifts with the effective-range expansion, or the
+potential's own a and r (the Potential panel, ``Session.potential_scattering_length``),
+are the way there.  The measured lengths of the ``<scatteringLengths>`` block
 follow, each with its model value and :math:`\chi^2`, and their total.
 
 covariance.out
