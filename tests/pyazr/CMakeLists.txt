@@ -689,6 +689,12 @@ add_test(NAME pyazr_hybrid_threshold
                  ${CMAKE_CURRENT_SOURCE_DIR}/hybrid_threshold_test.py)
 set_tests_properties(pyazr_hybrid_threshold PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# A level whose widths no reduced width gives (W_WIDTHS_OUT_OF_REACH): Session.widths_out_of_reach and Project.validate.
+add_test(NAME pyazr_widths_out_of_reach
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/widths_out_of_reach_test.py)
+set_tests_properties(pyazr_widths_out_of_reach PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # A pair's potential through the session (potential_background.md, review 2026-11-20): its `wave` fields, the channel
 # functions J-aware and dressed together, the potential's box states and its bound state against scipy.
 add_test(NAME pyazr_potential_api

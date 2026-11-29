@@ -71,6 +71,7 @@ class ParameterVectorError : public AZURE2Error {
 // pybind_records.cpp: the parameter and pair records with their named fields
 py::list ParameterRecordDicts(AZUREAPI &api);
 py::list PairRecordDicts(AZUREAPI &api);
+py::list WidthsOutOfReachDicts(AZUREAPI &api);
 // pybind_evaluation.cpp: one evaluation read as the writer reads it, the objective's rows and log-probability
 py::list PointOutputFields();
 py::dict EvaluationDict(AZUREAPI &api, const vector_r &free);
@@ -246,6 +247,8 @@ class Session {
   py::list parameter_records() const { return ParameterRecordDicts(*api_); }
   /// One dict per particle pair, in pair-number order (pybind_records.cpp).
   py::list pair_records() const { return PairRecordDicts(*api_); }
+  /// The levels whose widths no reduced width gives (W_WIDTHS_OUT_OF_REACH), as the run's end summary names them.
+  py::list widths_out_of_reach() const { return WidthsOutOfReachDicts(*api_); }
 
   // -- parameter vectors -----------------------------------------------------
 
@@ -858,6 +861,9 @@ PYBIND11_MODULE(_azure2, m) {
            "Every parameter as a dict of named fields (parameter_record_fields()), in params_names() order.")
       .def("pair_records", &Session::pair_records,
            "Every particle pair as a dict of named fields (pair_record_fields()), in pair-number order.")
+      .def("widths_out_of_reach", &Session::widths_out_of_reach,
+           "The levels whose observed widths no reduced width gives (W_WIDTHS_OUT_OF_REACH): one dict each, code, J, "
+           "parity, energy_MeV, channel, value, park, message.")
       .def("params_values", &Session::params_values)
       .def("params_values_rwa", &Session::params_values_rwa)
       .def("params_all_rwa", &Session::params_all_rwa)

@@ -41,6 +41,20 @@ class LevelInputs {
   bool TransformedIn() const { return transformedIn_; }
   /// Why the last transformation failed (empty if it did not).
   const std::string &TransformError() const { return transformError_; }
+  /// A level whose observed widths no reduced width reproduces (CompoundSystem::TransformIn: Brune's
+  /// 1 - sum_c Gamma_c (dS_c/dE)/(2 P_c) < 0, or Park's J <= 0).  The transformation keeps its arithmetic for it, the
+  /// amplitudes sqrt(|gamma^2|): widths the file does not state (W_WIDTHS_OUT_OF_REACH, experiment/LevelChecks.h).
+  struct OutOfReach {
+    int group = 0, level = 0;  ///< 1-based J-group and level
+    double J = 0;              ///< the level's spin
+    int parity = 0;            ///< +1 or -1
+    double energy = 0;         ///< E_x (MeV) as the file gives it
+    std::string channel;       ///< the channel of the largest term, in words ("" when none)
+    double value = 0;          ///< the denominator's half (Brune) or Park's J
+    bool park = false;
+  };
+  /// The levels of the last transformation into the fit's basis that are out of reach, in group and level order.
+  const std::vector<OutOfReach> &OutOfReachLevels() const { return outOfReach_; }
 
   // -- writing (CompoundSystem::Fill, TransformIn, FillCompoundFromParamsPhysical) --------------------------------------------
   void SetE(int j, int la, double energy) { groups_[j - 1].E[la - 1] = energy; }
@@ -50,7 +64,9 @@ class LevelInputs {
   void StartTransformation() {
     transformedIn_ = true;
     transformError_.clear();
+    outOfReach_.clear();
   }
+  void AddOutOfReach(OutOfReach level) { outOfReach_.push_back(std::move(level)); }
   void SetTransformError(std::string why) { transformError_ = std::move(why); }
 
  private:
@@ -66,6 +82,7 @@ class LevelInputs {
   std::vector<std::vector<double>> gammaDecayNumbers_;
   bool transformedIn_ = false;
   std::string transformError_;
+  std::vector<OutOfReach> outOfReach_;
 };
 
 #endif

@@ -410,8 +410,14 @@ every edit, filter, sort and undo.
   reduced-width amplitude, μ [μ_N] and Q [b] for a static moment, B for a beta
   channel. A value that cannot be taken (not a number; a J^pi that has no
   channel with the pairs and limits; a level of the same J^pi within 1 keV of
-  another, which the engine would join) is refused with the reason, at the cell
-  and under the levels; the model is not changed. Enter commits and moves down.
+  another, which the engine would join; an energy beyond ±1e14 MeV, where the
+  engine's photon widths, which go as E^(2L+1), overflow) is refused with the
+  reason, at the cell and under the levels; the model is not changed.
+* **Widths out of reach.** A level whose widths no reduced width gives
+  (``W_WIDTHS_OUT_OF_REACH``: the engine then uses ``|gamma^2|``, widths the file does
+  not state) is tinted in the table, with the engine's line as its tip, after
+  Validate or a run; a run says it in the status bar and on the Calculate tab
+  too (:doc:`../reference/troubleshooting`). Enter commits and moves down.
   A changed J^pi gives the level the channels of its new J^pi; the channels it
   keeps keep their values.
 * **Adding.** The bar under the levels: J, parity, E and ``Add`` (or Enter in

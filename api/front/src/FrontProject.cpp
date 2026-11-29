@@ -599,6 +599,7 @@ Validation Project::Validate() const {
     x.field = d.field;
     x.message = d.message;
     x.text = d.ToText();
+    if (d.hasFound) x.found = d.found;
     out.diagnostics.push_back(x);
   }
   return out;

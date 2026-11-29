@@ -124,7 +124,8 @@ An unbounded background pole drifts to large reduced widths while χ² improves 
 amplitude only drives the level-shift factor J = 1/(1 + Σ_c γ_c² dS_c/dE) toward 0 and the observed widths
 Γ_c = 2 P_c γ_c² J against their ceiling. Consequences: the reported widths are meaningless; small numerical
 differences are amplified by 1/J (a 1 % change in dS/dE moves the observed widths 1 % and can make a stored `.azr`
-fail to transform, `Denominator less than zero while transforming`); fitting slows and becomes unstable. In Park mode
+fail to transform, `Denominator less than zero while transforming`, named by `--validate` and at the run's end as
+`W_WIDTHS_OUT_OF_REACH`); fitting slows and becomes unstable. In Park mode
 the same flat direction shows as J → 0 (`azure2-exchange`).
 
 Test: one refit per cap k, |γ_c| ≤ k γ_W on the pole's channels, k = 100, 30, 10, 3, from the fit's `param.sav` with

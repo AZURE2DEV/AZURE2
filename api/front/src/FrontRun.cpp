@@ -142,6 +142,11 @@ RunResult Run(const RunRequest &request, RunObserver &observer, const std::atomi
     result.totalChiSquared = chi2;
   };
 
+  programObserver.levelWarning = [&result, &chiMutex](const LevelWarning &w) {
+    std::lock_guard<std::mutex> lock(chiMutex);
+    result.levelWarnings.push_back({w.code, w.J, w.parity, w.energy, w.channel, w.message});
+  };
+
   {
     LineBuffer buffer(observer);
     std::ostream stream(&buffer);

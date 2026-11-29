@@ -1,5 +1,8 @@
 #include "LevelsModel.h"
 
+#include <QColor>
+#include <cmath>
+
 LevelsModel::LevelsModel(QObject *parent) :
   QAbstractTableModel(parent) {
 }
@@ -41,6 +44,12 @@ QVariant LevelsModel::data(const QModelIndex &index, int role) const {
       return QString("%1 %2").arg(level.nucZ).arg(level.nucA);
   } else if (role == Qt::TextAlignmentRole)
     return Qt::AlignCenter;
+  else if (role == Qt::ToolTipRole || role == Qt::BackgroundRole) {
+    const QString mark = markOf(index.row());
+    if (mark.isEmpty()) return QVariant();
+    if (role == Qt::ToolTipRole) return mark;
+    return QColor(255, 176, 0, 90);  // amber over the theme's base: a warning, not an error
+  }
   else if (role == Qt::CheckStateRole && (index.column() == 0 || index.column() == 1)) {
     LevelsData level = levelsList.at(index.row());
     if (index.column() == 0) {
@@ -219,4 +228,20 @@ void LevelsModel::setLevels(const QList<LevelsData> &levels) {
     levelsList = levels;
     endInsertRows();
   }
+}
+
+void LevelsModel::setMarks(const QList<LevelMark> &marks) {
+  // no dataChanged: the window takes that signal as an edit of the levels (modified mark, undo); the tab repaints
+  // its view (LevelsTab::setLevelMarks)
+  marks_ = marks;
+}
+
+QString LevelsModel::markOf(int row) const {
+  if (row < 0 || row >= levelsList.size()) return QString();
+  const LevelsData &level = levelsList.at(row);
+  for (const LevelMark &m : marks_)
+    if (std::fabs(level.jValue - m.J) < 1e-6 && level.piValue == m.parity &&
+        std::fabs(level.energy - m.energy) <= 1e-9 * std::max(1.0, std::fabs(m.energy)))
+      return m.text;
+  return QString();
 }

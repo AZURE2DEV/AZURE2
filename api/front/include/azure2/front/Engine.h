@@ -32,6 +32,7 @@ struct Diagnostic {
   std::string field;
   std::string message;
   std::string text;      ///< the one line --validate prints: "file:line: record.field: message"
+  std::string found;     ///< what was found, when the diagnostic names it ("" otherwise; W_WIDTHS_OUT_OF_REACH: "1- 13.0274")
 };
 
 /// What --validate says of a project.
@@ -464,6 +465,16 @@ struct DataSetChiSquared {
   double chiSquared = 0;
   int points = 0;
 };
+/// A level the run names in its end summary: W_WIDTHS_OUT_OF_REACH, widths no reduced width gives (the run used
+/// |gamma^2| for it; Validate says the same without a run).
+struct RunLevelWarning {
+  std::string code;
+  double J = 0;        ///< the level's spin
+  int parity = 0;      ///< +1 or -1
+  double energy = 0;   ///< E_x (MeV) as the project gives it
+  std::string channel; ///< the channel of the largest term, in words ("" when none)
+  std::string message; ///< one line
+};
 struct RunResult {
   int exitCode = 0;  ///< the program's: 0, 1 aborted or refused, 2 a refused command line, 3 not format 3, -1 failed
   bool stopped = false;               ///< the stop request was set during the run
@@ -472,6 +483,7 @@ struct RunResult {
   std::vector<DataSetChiSquared> dataSets;
   std::string outputDirectory;        ///< the project's output directory (as the run opened it)
   std::vector<std::string> outputFiles;  ///< files of that directory written by the run (names, sorted)
+  std::vector<RunLevelWarning> levelWarnings;  ///< the levels of the run's end summary, in level order
 };
 
 /// Run one command as the program does (RunProgram, src/ProgramMain.cpp) in the calling thread: the same lines, the

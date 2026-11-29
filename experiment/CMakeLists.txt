@@ -56,6 +56,7 @@ add_library(azure2_experiment STATIC
   src/ThmSectionLines.cpp
   src/SpinOrbitChecks.cpp
   src/PotentialChecks.cpp
+  src/LevelChecks.cpp
   src/Json.cpp
   src/ModelDatum.cpp
   src/GammaDecay.cpp

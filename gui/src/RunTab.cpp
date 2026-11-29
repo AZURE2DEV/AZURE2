@@ -610,6 +610,15 @@ void RunTab::showOutcome(const RunOutcome &outcome) {
   QString end = outcome.exitCode == 0 ? tr("The run ended.") : tr("The run failed (exit %1).").arg(outcome.exitCode);
   if (outcome.stopped) end += tr("  It was stopped on request.");
   if (outcome.exitCode != 0 && !outcome.firstError.isEmpty()) end += "  " + outcome.firstError;
+  QStringList why{outcome.firstError};
+  if (!outcome.levelWarnings.isEmpty()) {
+    end += "  " + tr("Warning: %n level(s) with widths out of reach, marked in the Levels tab.", nullptr,
+                     outcome.levelWarnings.size());
+    for (const LevelMark &m : outcome.levelWarnings) why << m.text;
+  }
   progress_->setText(end);
-  progress_->setToolTip(outcome.firstError);
+  why.removeAll(QString());
+  progress_->setToolTip(why.join("\n"));
 }
+
+QString RunTab::progressText() const { return progress_->text(); }

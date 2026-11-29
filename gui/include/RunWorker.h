@@ -10,6 +10,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "LevelsModel.h"
+
 /// What a run gave back (azure2::front::RunResult in Qt types), carried by a queued signal to the window.
 struct RunOutcome {
   int exitCode = 0;
@@ -22,6 +24,7 @@ struct RunOutcome {
   QStringList outputFiles;
   QString command;     ///< the command run
   QString firstError;  ///< the first line of the run that starts with "ERROR" (what the status bar says of a failure)
+  QList<LevelMark> levelWarnings;  ///< the levels of the run's end summary (W_WIDTHS_OUT_OF_REACH)
 };
 Q_DECLARE_METATYPE(RunOutcome)
 

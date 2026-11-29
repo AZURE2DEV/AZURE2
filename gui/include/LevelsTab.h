@@ -139,6 +139,8 @@ class LevelsTab : public QWidget {
   /*! Edits the tab checks (in place, the add bar): false with the reason, the models unchanged. */
   bool addLevelFromBar(QString &why);
   bool setLevelEnergy(int row, const QString &text, QString &why);
+  /// The levels the engine names (W_WIDTHS_OUT_OF_REACH, from Validate or a run): their rows tinted, with a tip.
+  void setLevelMarks(const QList<LevelMark> &marks);
   bool setLevelJpi(int row, double j, int parity, QString &why);
   bool setChannelValue(int row, const QString &text, QString &why);
   /*! Remove these levels (model rows) with their channels; `ask`: after one confirmation naming them. */

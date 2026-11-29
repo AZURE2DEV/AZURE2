@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -222,6 +223,41 @@ int main(int argc, char **argv) {
     const bool again = front::ConvertParameterFile((dir / "old.sav").string(), (dir / "old.azr").string(),
                                                    (dir / "new.sav").string(), renamed, why);
     Check(!again && why.find("not overwritten") != std::string::npos, "(f) an existing file is not overwritten: " + why);
+  }
+
+  // (g) a level whose widths no reduced width gives (W_WIDTHS_OUT_OF_REACH): tests/ec_e1m1_phase/models/p_1.azr with
+  //     its p + 16O ANC raised from 20 to 84 -- the run's result names the level, Validate finds it with J^pi and E_x
+  {
+    const fs::path dir = scratch / "reach";
+    fs::create_directories(dir / "output");
+    fs::create_directories(dir / "checks");
+    fs::copy(source / "tests/ec_e1m1_phase/models/data", dir / "data", fs::copy_options::recursive);
+    std::ifstream in(source / "tests/ec_e1m1_phase/models/p_1.azr");
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string row = "0.5 -1 0.4996 1 1 1 1 2 1 1 1 20.0 ";
+    const std::size_t at = text.find(row);
+    if (at != std::string::npos) text.replace(at + row.size() - 5, 4, "84.0");
+    Write(dir / "anc84.azr", text);
+    front::RunRequest r;
+    r.command = "calculate";
+    r.project = (dir / "anc84.azr").string();
+    r.threads = 2;
+    Stages s;
+    const front::RunResult result = front::Run(r, s, nullptr);
+    const bool named = result.levelWarnings.size() == 1 && result.levelWarnings[0].code == "W_WIDTHS_OUT_OF_REACH" &&
+                       result.levelWarnings[0].J == 0.5 && result.levelWarnings[0].parity == -1 &&
+                       result.levelWarnings[0].energy == 0.4996 &&
+                       result.levelWarnings[0].channel.find("p+16O") != std::string::npos;
+    Check(at != std::string::npos && result.exitCode == 0 && named,
+          "(g) the run names the 1/2- level at 0.4996 MeV (" + std::to_string(result.levelWarnings.size()) + " level(s))");
+    front::Project project;
+    std::string why;
+    front::Project::Open((dir / "anc84.azr").string(), project, why);
+    const front::Validation v = project.Validate();
+    int found = 0;
+    for (const front::Diagnostic &d : v.diagnostics)
+      if (d.code == "W_WIDTHS_OUT_OF_REACH" && d.found.rfind("1/2- 0.4996", 0) == 0 && d.line > 0) found++;
+    Check(v.ok && found == 1, "(g) Validate: one W_WIDTHS_OUT_OF_REACH with J^pi, E_x and a line");
   }
 
   std::cout << (failures ? "FAILED: " : "ok: ") << failures << " failure(s)" << std::endl;

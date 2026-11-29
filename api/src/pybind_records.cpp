@@ -26,6 +26,7 @@
 #include "CompoundSystem.h"
 #include "Config.h"
 #include "JGroup.h"
+#include "LevelInputMessages.h"
 #include "PPair.h"
 #include "InferenceTypes.h"
 #include "Segment.h"
@@ -506,4 +507,22 @@ void BindRecordFields(py::module_ &m) {
         return out;
       },
       "The fields of a pair record (Session.pair_records), one dict each: name, unit, doc.");
+}
+
+/// The session's levels out of reach (LevelInputs::OutOfReach; W_WIDTHS_OUT_OF_REACH): one dict each.
+py::list WidthsOutOfReachDicts(AZUREAPI &api) {
+  py::list out;
+  for (const LevelInputs::OutOfReach &l : api.inputs().OutOfReachLevels()) {
+    py::dict d;
+    d["code"] = azure2::experiment::codes::kWidthsOutOfReach;
+    d["J"] = l.J;
+    d["parity"] = l.parity;
+    d["energy_MeV"] = l.energy;
+    d["channel"] = l.channel;
+    d["value"] = l.value;
+    d["park"] = l.park;
+    d["message"] = OutOfReachDiagnostic(l).message;
+    out.append(d);
+  }
+  return out;
 }

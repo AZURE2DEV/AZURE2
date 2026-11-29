@@ -432,3 +432,8 @@ void LevelsTab::refreshChannelInfo() {
   }
   channelsView->viewport()->update();
 }
+
+void LevelsTab::setLevelMarks(const QList<LevelMark> &marks) {
+  levelsModel->setMarks(marks);
+  levelsView->viewport()->update();
+}

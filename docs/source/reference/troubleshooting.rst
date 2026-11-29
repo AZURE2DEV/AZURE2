@@ -73,6 +73,28 @@ while transforming" printed just before name the levels whose own
 **Solution**: Use the Brune parameterization (the default), or reduce the
 widths of the levels listed (or enlarge the channel radii).
 
+A Level's Widths Are Out of Reach (W_WIDTHS_OUT_OF_REACH)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+**Symptom**: ``AZURE2 --validate`` (and the window's Validate, pyazr's
+``Project.validate()``) warns ``W_WIDTHS_OUT_OF_REACH`` on a ``<levels>`` line;
+a run prints "Denominator less than zero while transforming" at its set-up and
+names the level again at its end (``WARNING: W_WIDTHS_OUT_OF_REACH: ...``); the
+window marks the level's row in the Levels tab; pyazr's
+``Session.widths_out_of_reach()`` lists it.
+
+**Cause**: An observed width :math:`\Gamma_c = 2 P_c \gamma_c^2 / (1 + \sum_{c'}
+\gamma_{c'}^2\, dS_{c'}/dE)` saturates at :math:`2 P_c / (dS_c/dE)` as
+:math:`\gamma_c \to \infty`.  When :math:`1 - \sum_c \Gamma_c (dS_c/dE)/(2 P_c)
+< 0` (Brune; Park's :math:`J \le 0` with ``--use-park``) no real reduced width
+gives the widths the file states.  The engine keeps its arithmetic for such a
+level, :math:`\gamma_c = \sqrt{|\gamma_c^2|}`: widths the file does not state.
+The usual causes are reduced-width amplitudes written where widths (in eV) or
+ANCs belong, or a level broader than its channels allow at these radii.
+
+**Solution**: Check the units of the level's widths; reduce them or enlarge the
+channel radii.  A project that keeps such a level computes as before.
+
 MINOS Crashes
 ^^^^^^^^^^^^^
 

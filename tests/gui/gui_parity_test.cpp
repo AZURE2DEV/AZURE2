@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <string>
 
 #include <QAbstractItemModel>
@@ -501,6 +502,44 @@ int main(int argc, char **argv) {
     w.setExpertMode(false);
     Check(standard == 0 && expert == 6, "(i) Runtime Options: the six fields in expert view (" + std::to_string(expert) +
                                              "), none in standard view (" + std::to_string(standard) + ")");
+  }
+
+  // (j) a level whose widths no reduced width gives (W_WIDTHS_OUT_OF_REACH): tests/ec_e1m1_phase/models/p_1.azr with
+  //     its p + 16O ANC raised from 20 to 84.  Validate marks its row in the Levels tab (a tip with the engine's line);
+  //     a calculation says it in the status bar and the Calculate tab's line and marks the row too.
+  {
+    const fs::path dir = work / "reach";
+    fs::create_directories(dir / "output");
+    fs::create_directories(dir / "checks");
+    fs::copy(source / "tests/ec_e1m1_phase/models/data", dir / "data", fs::copy_options::recursive);
+    std::ifstream in(source / "tests/ec_e1m1_phase/models/p_1.azr");
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string row = "0.5 -1 0.4996 1 1 1 1 2 1 1 1 20.0 ";
+    const std::size_t at = text.find(row);
+    if (at != std::string::npos) text.replace(at + row.size() - 5, 4, "84.0");
+    std::ofstream((dir / "anc84.azr").string()) << text;
+    w.open(QString::fromStdString((dir / "anc84.azr").string()));
+    Spin(500);
+    QMetaObject::invokeMethod(&w, "validate");
+    Spin(300);
+    LevelsModel *levels = w.getLevelsTab()->getLevelsModel();
+    auto markedRow = [&]() {
+      for (int r = 0; r < levels->rowCount(QModelIndex()); r++)
+        if (!levels->markOf(r).isEmpty()) return r;
+      return -1;
+    };
+    const int afterValidate = markedRow();
+    const bool tip = afterValidate >= 0 &&
+                     levels->data(levels->index(afterValidate, 4), Qt::ToolTipRole).toString().contains("|gamma^2|") &&
+                     levels->getLevels().at(afterValidate).energy == 0.4996;
+    Check(at != std::string::npos && tip, "(j) Validate marks the 1/2- level at 0.4996 MeV in the Levels tab with a tip");
+    Check(!w.isWindowModified(), "(j) the marks are no edit: the project is not modified");
+    w.getLevelsTab()->setLevelMarks({});
+    const bool ran = RunAndWait(w, "calculate");
+    const QString status = w.statusBar()->currentMessage(), line = w.getRunTab()->progressText();
+    Check(ran && status.contains("1 level(s) with widths out of reach") && line.contains("widths out of reach") &&
+              markedRow() == afterValidate,
+          "(j) a calculation: the status bar (" + S(status) + "), the Calculate tab (" + S(line) + ") and the row");
   }
 
   std::cout << (failures ? "FAILED: " : "ok: ") << failures << " failure(s)" << std::endl;

@@ -26,6 +26,15 @@ struct LevelsData {
   bool hasNucleus() const { return nucZ > 0 || nucA > 0; }
 };
 
+/// A level the engine names (W_WIDTHS_OUT_OF_REACH: widths no reduced width gives), from Validate or a run: its row
+/// is tinted and its tip says why.
+struct LevelMark {
+  double J = 0;
+  int parity = 0;
+  double energy = 0;  ///< E_x (MeV) as the project gives it
+  QString text;       ///< the engine's line
+};
+
 /*!
  * Table model behind the Levels tab: one row per level, with its J^pi, energy and fixed flag.
  */
@@ -54,9 +63,15 @@ class LevelsModel : public QAbstractTableModel {
   void setFileId(int row, int fileId);
   /// Replace every level (the undo stack): rows removed and inserted, so that the window sees an edit.
   void setLevels(const QList<LevelsData> &levels);
+  /// The levels the engine names (replacing the last ones); an edited energy no longer matches its mark.  Emits
+  /// nothing (LevelsTab::setLevelMarks repaints).
+  void setMarks(const QList<LevelMark> &marks);
+  /// The engine's line for the level of `row`, "" when it has none.
+  QString markOf(int row) const;
 
  private:
   QList<LevelsData> levelsList;
+  QList<LevelMark> marks_;
 };
 
 #endif
