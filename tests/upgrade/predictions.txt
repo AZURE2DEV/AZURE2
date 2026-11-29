@@ -831,6 +831,13 @@ exit 1
 == tests/ratio_frame/models/ratio_free.azr
 data: set-up failed
 exit 1
+== tests/ratio_lab_fold/models/ratio_fold.azr
+data plain: dsdo_cm(1->2)
+data plain_fold: dsdo_cm(1->2)
+data ratio: ratio(dsdo_cm(1->2), dsdo_cm(1->2; angle=60))*J1/J0
+data ratio_fold: ratio(dsdo_cm(1->2), dsdo_cm(1->2; angle=60))*J1/J0
+data rth: ratio(dsdo_cm(1->1), rutherford(1->1))
+data rth_fold: ratio(dsdo_cm(1->1), rutherford(1->1))
 == tests/ratio_to_reference/models/extrap.azr
 extrapolation sigma: sigma(1->2)
 extrapolation ratio: ratio(sigma(1->2), reference(1->2))
