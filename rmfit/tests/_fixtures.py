@@ -15,9 +15,8 @@ def _azure2_src():
     """The AZURE2 source tree the tests take the 13N fixture (``tests/13N``) and the other AZURE2 test inputs from.
 
     $RMFIT_AZURE2_SRC when set; else ``AZURE2_ROOT`` when it has ``tests/13N`` (a checkout or an old full clone); else,
-    for a frozen engine of ``AZURE2_engines`` (install products only, no ``tests/``; pyazr 3), the shared source export
-    ``AZURE2_engines/current_source``; else ``~/AZURE2``.  The fixture may then come from another commit than the engine
-    (the AZURE2 development session's p3 run of 2026-11-29 used the same arrangement, through a directory of links)."""
+    for an install-only engine (a directory with a ``MANIFEST`` and no ``tests/``; pyazr 3), a source export named
+    ``current_source`` beside it; else ``~/AZURE2``.  The fixture may then come from another commit than the engine."""
     from rmfit import AZURE2_ROOT
     env = os.environ.get("RMFIT_AZURE2_SRC")
     if env:

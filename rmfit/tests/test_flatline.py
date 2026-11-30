@@ -49,6 +49,27 @@ check("a restart (iteration number goes down) starts over", len(p2) == 2 and not
 check("no iteration lines", flat_status(parse_iterations(["hello\n"]))["n"] == 0)
 check("nan is skipped", len(parse_iterations([line(10, 5.0), "Iteration: 20 Chi-Squared: nan\n"])) == 1)
 
+# MIGRAD's final numerical Hessian is not a flat fit (a real case: 120 free, HESSE 7620 evaluations)
+from rmfit.flatline import hesse_info  # noqa: E402
+note = "MIGRAD is computing a numerical Hessian (HESSE): about 7620 function evaluations for 120 free parameters, with no gradient calls; chi^2 does not change while it runs.\n"
+seed = "MIGRAD seed: the first step of 28 of 120 free parameters was bounded\n"
+one_line = "\t".join(f"Iteration: {10 * i:6d} Chi-Squared: 11508.8" for i in range(1, 822)) + "\n"   # all on ONE line
+h = hesse_info(seed + one_line + note)
+check("hesse_info: announced 7620, nfree 120, estimate n(n+7)/2", h["announced"] == 7620 and h["estimate"] == 7620 and not h["done"], str(h))
+pp = parse_iterations([one_line])
+check("many entries on one line are all read", len(pp) == 821 and pp[-1][0] == 8210, str(len(pp)))
+st = flat_status(pp, hesse=h)
+check("inside an announced HESSE: not flat, in_hesse", not st["flat"] and st["in_hesse"] and "HESSE" in st["why"], st["why"])
+st = flat_status([(10 * i, 11508.8) for i in range(1, 1200)], hesse=h)
+check("flat once the plateau outlasts 1.25 x HESSE + patience", st["flat"] and not st["in_hesse"], st["why"])
+st = flat_status(pp, hesse=hesse_info(seed + one_line + note + "MIGRAD converged: valid minimum, EDM 9.7e-05\n"))
+check("an ended fit is never flat", not st["flat"] and "ended" in st["why"], st["why"])
+h0 = hesse_info(seed + one_line)                                   # an engine that prints no note
+st = flat_status(pp, hesse=h0)
+check("no note: fires, and the message carries the HESSE estimate", st["flat"] and "7620 evaluations" in st["why"], st["why"])
+st = flat_status(pp, hesse=h0, wait_hesse=True)
+check("no note with wait_hesse: the estimate is the allowance", not st["flat"], st["why"])
+
 tmp = tempfile.mkdtemp(prefix="flatline_")
 log = os.path.join(tmp, "log_fit_0.txt")
 open(log, "w").writelines(log_lines)
@@ -77,6 +98,21 @@ open(log, "w").writelines(log_lines[:100])
 job = subprocess.Popen(["/bin/sh", "-c", f"{fake} 3"])
 rc = guard(log, job.pid, name="AZURE2", param=param, interval=0.5)
 check("guard leaves an improving fit alone and exits 0 when the job ends", rc == 0 and job.wait(timeout=10) == 0, str(rc))
+
+# guard --stop-at-hesse: stops at the note, long before any flat-line threshold
+log2 = os.path.join(tmp, "fit.log")
+open(log2, "w").write(seed + "".join(line(10 * i, 12000.0 - i) for i in range(1, 30)) + note)
+job = subprocess.Popen(["/bin/sh", "-c", f"{fake} 120; echo after > {tmp}/after2"])
+time.sleep(1.0)
+rc = guard(log2, job.pid, name="AZURE2", param=param, interval=0.2, max_checks=5, stop_at_hesse=True)
+job.wait(timeout=20)
+check("guard --stop-at-hesse stops at the HESSE note", rc == 3 and os.path.exists(os.path.join(tmp, "after2")), str(rc))
+job = subprocess.Popen(["/bin/sh", "-c", f"{fake} 2; true"])
+rc = guard(log2, job.pid, name="AZURE2", param=param, interval=0.3)
+check("guard without it leaves a fit in HESSE alone", rc == 0 and job.wait(timeout=10) == 0, str(rc))
+r = subprocess.run([sys.executable, "-m", "rmfit.flatline", log2], capture_output=True, text=True,
+                   cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+check("CLI exit 4 in HESSE", r.returncode == 4, f"{r.returncode} {r.stdout}")
 
 print("test_flatline: " + ("PASS" if not fails else f"FAILED {len(fails)}: " + ", ".join(fails)))
 sys.exit(1 if fails else 0)
