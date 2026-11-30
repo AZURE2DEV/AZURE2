@@ -12,6 +12,8 @@ Checks (code -> severity):
   output-path           <config> output directory absolute and outside the model's directory    HIGH
   pair-mass             pair masses vs AME2020 (pyazr.masses), integer masses, S vs table        MEDIUM / HIGH (> 1 keV)
   zero-width            free (unfixed) channel widths exactly 0 on active levels                 MEDIUM (count)
+  zero-open             OPEN particle channels (Gamma_W >= 10 keV) at width exactly 0, fixed or free  HIGH (INFO once accepted
+                        in campaign.json "audit": {"zero_open_ok": "<why>"}); trial method 1, 2026-11-29
   level-merge           two active levels of one J^pi read as one (same ID within 1 keV, or same energy)  HIGH
   level-close           two active levels of one J^pi within 1 keV, different IDs (two levels since dev e239a12)  MEDIUM
   norm-nominal          active segment with nominal norm != 1                                   MEDIUM
@@ -45,6 +47,22 @@ import numpy as np
 
 from .spec import Finding, write_findings_md, pair_lines
 from .backend import PYAZR3
+
+#: an open channel (Wigner-limit width at the level energy, eV) at width 0 is reported above this
+ZERO_OPEN_EV = 1.0e4
+#: The gate (trial method 1, the evaluator 2026-11-29, background poles counted like real levels): HIGH, so `rmfit init` refuses and
+#: the drive asks audit-high, unless a reason is recorded (campaign.json "audit": {"zero_open_ok": "<why>"}, `init
+#: --zero-open-ok "<why>"`, or spec.json pre_authorized.zero_open_ok for a drive).  Until the gate is announced to the
+#: sessions whose queue jobs import rmfit it is on only with RMFIT_ZERO_OPEN_GATE=1 (MEDIUM otherwise).
+def _zero_open_severity():
+    return "HIGH" if os.environ.get("RMFIT_ZERO_OPEN_GATE", "0") == "1" else "MEDIUM"
+
+
+def zero_open_finding(azr_path, campaign_cfg=None):
+    """The zero-open finding of a model (None when there is none): what `rmfit init` and the drive gate on."""
+    return next((f for f in audit_model(azr_path, campaign_cfg=campaign_cfg, run_target_energies=False, model_only=True)
+                 if f.code == "zero-open"), None)
+
 
 LEGACY_RE = re.compile(r"^j=(\d+)_la=(\d+)_(energy|ch=\d+_rwa)$")
 
@@ -108,7 +126,7 @@ def _engine_nuisances(azr_path):
 
 
 def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg: Optional[dict] = None,
-                run_target_energies: bool = True) -> List[Finding]:
+                run_target_energies: bool = True, model_only: bool = False) -> List[Finding]:
     azr_path = os.path.abspath(azr_path)
     base = os.path.dirname(azr_path)
     out: List[Finding] = []
@@ -188,7 +206,7 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
         except Exception as err:
             out.append(Finding("INFO", "pair-mass", f"mass check skipped ({err})"))
     if model is not None:
-        zero_free, nlev, nchan = [], 0, 0
+        zero_free, zero_open, nlev, nchan = [], [], 0, 0
         byjpi = defaultdict(list)
         for lv in model.levels:
             if not lv.active:
@@ -205,9 +223,29 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
                 nchan += 1
                 if (not c.channel_fixed) and float(c.gamma) == 0.0:
                     zero_free.append(f"{lv.jpi}@{float(lv.energy):.4f} p{c.pair} L{c.L} S{c.S}")
+                if float(c.gamma) == 0.0 and not bool(getattr(c, "is_photon", False)):
+                    # an OPEN particle channel at exactly 0 is off for every fit, fixed flag or not (trial method 1,
+                    # the evaluator 2026-11-29; in one fit 102 of 709 open channels sat at 0)
+                    try:
+                        from .structure import channel_wigner_ev
+                        gw = channel_wigner_ev(c, float(lv.energy))
+                    except Exception:
+                        gw = None
+                    if gw and gw >= ZERO_OPEN_EV:
+                        zero_open.append((gw, f"{lv.jpi}@{float(lv.energy):.4f} p{c.pair} L{c.L} S{c.S} (Gamma_W {gw / 1e3:.3g} keV)"))
         if zero_free:
             out.append(Finding("MEDIUM", "zero-width", f"{len(zero_free)} of {nchan} active channels are free with width exactly 0: "
                                "a width of 0 is FIXED whatever its flag (Golden rule 3)", "; ".join(zero_free[:8]) + (" ..." if len(zero_free) > 8 else "")))
+        if zero_open:
+            zero_open.sort(reverse=True)
+            ok = ((campaign_cfg or {}).get("audit") or {}).get("zero_open_ok")
+            out.append(Finding("INFO" if ok else _zero_open_severity(), "zero-open",
+                               f"{len(zero_open)} of {nchan} active particle channels are OPEN (Gamma_W >= {ZERO_OPEN_EV / 1e3:g} keV at the level "
+                               "energy) with width exactly 0, so they are off in every fit: free them with a small seed (1 eV, or 1 % of "
+                               "Gamma_W if smaller) before fitting"
+                               + (f"; accepted by campaign.json audit.zero_open_ok ({ok!r})" if ok else
+                                  ', or record the reason as campaign.json "audit": {"zero_open_ok": "<why, who, date>"}'),
+                               "; ".join(t for _, t in zero_open[:12]) + (" ..." if len(zero_open) > 12 else "")))
         for jpi, es in byjpi.items():
             es = sorted(es)
             for a, b in zip(es, es[1:]):
@@ -219,6 +257,8 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
                                            "two levels since AZURE2 dev e239a12 (older builds merge them); a gap far below the widths is a merge candidate for the evaluator"))
         out.append(Finding("INFO", "model", f"{nlev} active levels, {nchan} active channels, {len(pair_lines(model))} pairs"))
 
+    if model_only:
+        return out
     # -- segments and data ------------------------------------------------------------------------------
     tests = []
     have_nuisances = True

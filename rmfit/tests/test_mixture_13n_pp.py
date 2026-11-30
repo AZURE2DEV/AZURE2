@@ -32,6 +32,7 @@ if _PYAZR3:
     sys.exit(77)
 import numpy as np                                     # noqa: E402
 from rmfit import AZURE2_ROOT                          # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.keys import ParamKey                        # noqa: E402
 
 fails = []
@@ -57,8 +58,8 @@ def prepare(work):
     with open(shared, "w") as f:
         for e in e_lab:
             f.write(f"{e:.4f} 90.0 1.0 1.0\n")
-    srcs = {"A": os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"),
-            "B": os.path.join(AZURE2_ROOT, "tests", "identical_pp_res", "identical_pp_res.azr")}
+    srcs = {"A": os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"),
+            "B": os.path.join(AZURE2_SRC, "tests", "identical_pp_res", "identical_pp_res.azr")}
     azrs, keys = {}, {}
     for name, src in srcs.items():
         d = os.path.join(work, name)

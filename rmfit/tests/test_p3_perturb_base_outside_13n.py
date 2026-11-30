@@ -15,6 +15,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_perturb_base_outside_13n.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.campaign import Campaign
 from rmfit.azr3 import Model as AzrModel
 
@@ -31,9 +32,9 @@ def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_perturb_outside_")
     try:
         mdir, cdir = os.path.join(tmp, "model"), os.path.join(tmp, "camp")
-        shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(mdir, "data"))
+        shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(mdir, "data"))
         os.makedirs(os.path.join(mdir, "output"))
-        mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+        mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
         mdl.set_output_dir(os.path.join(mdir, "output"))
         base = mdl.write(os.path.join(mdir, "13N.azr"))
         c = Campaign.init(cdir, base, flags={}, nshards=2, policy=dict(bg_energy=15.0, e_window=0.5), note="perturb test")

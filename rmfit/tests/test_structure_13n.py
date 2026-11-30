@@ -13,6 +13,7 @@ if _PYAZR3:
     sys.exit(77)
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import SingleSession
 from rmfit.keys import take
 from rmfit.windows import window_variant, ladder_variants
@@ -27,7 +28,7 @@ def check(name, ok, detail=""):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_struct_")
-    work = os.path.join(tmp, "13N"); shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    work = os.path.join(tmp, "13N"); shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     shutil.rmtree(os.path.join(work, "output"), ignore_errors=True); os.makedirs(os.path.join(work, "output"))
     base = os.path.join(work, "13N.azr")
     with SingleSession(base, cwd=work, flags={}) as ev:

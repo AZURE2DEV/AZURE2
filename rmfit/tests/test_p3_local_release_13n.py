@@ -22,6 +22,7 @@ if not _PYAZR3:
     sys.exit(77)
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import Sharded
 from rmfit.local import BoundsPolicy, default_bounds, polish, local_mask, level_energies_now
 from rmfit.moves import single_flips
@@ -38,7 +39,7 @@ E32, E52, HW = 3.5032, 3.5453, 0.1
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_local_"); work = os.path.join(tmp, "13N")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     shutil.rmtree(os.path.join(work, "output"), ignore_errors=True); os.makedirs(os.path.join(work, "output"))
     mdl = AzrModel.from_file(os.path.join(work, "13N.azr")); mdl.set_segment_norm("meyer_84", vary=True, sys_error=5.0)
     base = mdl.write(os.path.join(work, "base.azr"))
@@ -100,8 +101,8 @@ def main():
     sh.close() if hasattr(sh, "close") else None
     # 5. level add with the local release: remove the 3/2- 3.5032 cleanly, offer it back
     tmp2 = tempfile.mkdtemp(prefix="rmfit_local_add_")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp2, "data")); os.makedirs(os.path.join(tmp2, "output"))
-    m2 = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp2, "data")); os.makedirs(os.path.join(tmp2, "output"))
+    m2 = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
     true = m2.find(jpi="3/2-", energy=E32)[0]
     chans = [dict(pair=c.pair, L=c.L, S=c.S, gamma=float(c.gamma)) for c in true.channels if float(c.gamma) != 0.0]
     m2.remove_level(jpi="3/2-", energy=E32); m2.set_output_dir(os.path.join(tmp2, "output"))

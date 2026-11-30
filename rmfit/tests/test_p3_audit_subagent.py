@@ -8,12 +8,13 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_audit_subagent.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit import audit_subagent as asub
 from rmfit.audit import audit_model
 from rmfit.spec import FitSpec
 from rmfit.azr3 import Model as AzrModel
 
-SRC = os.path.join(AZURE2_ROOT, "tests", "13N")
+SRC = os.path.join(AZURE2_SRC, "tests", "13N")
 FAILS = []
 
 

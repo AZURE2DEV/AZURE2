@@ -30,6 +30,7 @@ if _PYAZR3:
     sys.exit(77)
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import Sharded
 from rmfit.levelscan import template_variant, dummy_labels
 from rmfit.structure import resolve_jpis
@@ -64,7 +65,7 @@ def load_capturing(path, shard_dir):
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_seed_")
     work = os.path.join(tmp, "13N")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     shutil.rmtree(os.path.join(work, "output"), ignore_errors=True); os.makedirs(os.path.join(work, "output"))
     base = os.path.join(work, "13N.azr")
     jpis = resolve_jpis(AzrModel.from_file(base), None)

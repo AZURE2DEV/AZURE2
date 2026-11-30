@@ -7,11 +7,12 @@ if _PYAZR3:
     print("SKIP: a pyazr 2 test; this process runs pyazr 3 (its pyazr 3 version is test_p3_spec_decisions.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.spec import FitSpec, Finding
 from rmfit.decisions import DecisionQueue
 from rmfit.campaign import Campaign
 
-AZR = os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr")
+AZR = os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr")
 
 
 def codes(fs):

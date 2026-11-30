@@ -15,6 +15,7 @@ if _PYAZR3:
     print("SKIP: a pyazr 2 test; this process runs pyazr 3 (its pyazr 3 version is test_p3_seed_omitted.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT                                   # noqa: E402  (puts pyazr on the path)
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.structure import add_level_variant, LevelCandidate   # noqa: E402
 from pyazr import AzrModel                                      # noqa: E402
 
@@ -29,7 +30,7 @@ def new_level(path, jpi, energy):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_seedom_")
-    base = os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr")
+    base = os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr")
     os.environ.pop("RMFIT_SEED_OMITTED", None)
 
     # 13N 1/2+ group: channels (pair 1 p+12C, L0) and (pair 2 photon, L1).  Name the photon only.

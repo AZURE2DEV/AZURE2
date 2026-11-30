@@ -67,11 +67,12 @@ def main():
     check("cap_scale 4: a start at 150 is walked in to 2 x 50", np.isclose(b6.ub[1], 100.0), b6.ub[1])
     # -- part 2: the engine on 13N (12C(p,g): pair 2 is the photon pair) --------------------------------------------
     from rmfit import AZURE2_ROOT
+    from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
     from rmfit.engine import SingleSession
     from rmfit.model import single_variant
     from pyazr import AzrModel
     tmp = tempfile.mkdtemp(prefix="rmfit_photon_"); work = os.path.join(tmp, "13N")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     shutil.rmtree(os.path.join(work, "output"), ignore_errors=True); os.makedirs(os.path.join(work, "output"))
     mdl = AzrModel.from_file(os.path.join(work, "13N.azr"))
     bg = [lv for lv in mdl.active_levels if float(lv.energy) >= 15.0]

@@ -1717,7 +1717,7 @@ class Campaign:
             # E_R +- 1/2/3 Gamma, candidate and control on ONE fresh single session (same build: a pyazr change
             # during the job moved verified-vs-sharded numbers by +53 on 10-12).  The control's vector is kept in
             # the ledger (status/stage "control", never "verified", so it can never become the incumbent).
-            win, ctrl_cid, ctrl_single = None, None, None
+            win, ctrl_cid, ctrl_single, lgain = None, None, None, None
             try:
                 ctrl_cid = self.ledger.add_candidate(sid2, take(fC.x, ev2.keys, keys2, np.zeros(len(keys2))), keys2,
                                                      move=dict(kind="level_add_control", jpi=best.jpi,
@@ -1737,6 +1737,9 @@ class Campaign:
                          f"level - control on the same session {sc.objective - ctrl_single:+.1f} (objective)")
                 for line in format_window_delta(win):
                     self.log("  " + line)
+                from .diagnose import local_gain, format_local_gain
+                lgain = local_gain(win)
+                self.log("  " + format_local_gain(lgain))
             except Exception as err:
                 self.log(f"  +-m Gamma window table skipped ({err})")
             narrow_floor = float(getattr(self.policy, "min_level_width_ev", 0.0) or 0.0) or None
@@ -1825,14 +1828,41 @@ class Campaign:
             # The spec gate runs BEFORE the ledger row, the readme note and the returned dict are
             # built (fixture a queue job, 2026-11-07: the gate logged accept-pending but the
             # result still said accept).
-            if outcome == "accept" and not self._spec_allows_adopt(best.jpi, cand, level_gamma_ev, delta, obj_ref, near, top_share):
+            # trial method 4 (2026-11-29): is level-vs-control a decided pair (both converged or equal budget, difference
+            # above the campaign's polish-path noise policy.polish_noise)?  Logged always; with policy.require_decided_pair
+            # an accept on an undecided pair goes to a decision instead of being adopted by the criteria
+            pair = None
+            try:
+                from .diagnose import pair_verdict, stop_kind
+                _pol = self.cfg.get("policy") or {}
+                _noise = _pol.get("polish_noise")
+                pair = pair_verdict(ctrl_single if ctrl_single is not None else fC.objective, stop_kind(fC.status, fC.message), fC.nfev,
+                                    sc.objective, stop_kind(fB.status, fB.message), fB.nfev,
+                                    noise=(float(_noise) if _noise is not None else None))
+                self.log(f"  PAIR (control vs level): {pair['delta']:+.1f}; {pair['why']} -> {pair['verdict'].upper()}"
+                         .replace("B BETTER", "DECIDED: the level is better").replace("A BETTER", "DECIDED: the control is better"))
+            except Exception as err:
+                self.log(f"  pair verdict skipped ({err})")
+            undecided = bool(outcome == "accept" and pair is not None and not pair["decided"]
+                             and bool((self.cfg.get("policy") or {}).get("require_decided_pair", False)))
+            if undecided:
+                self.log("  UNDECIDED PAIR (policy require_decided_pair): not adopted by the criteria")
+            # trial method 3 (2026-11-29): with policy.min_local_gain_frac > 0, an accept whose gain is mostly outside
+            # E_R +- 3 Gamma is not adopted by the criteria alone; it goes to a decision like any non-pre-authorized accept
+            _mlg = float((self.cfg.get("policy") or {}).get("min_local_gain_frac", 0.0) or 0.0)
+            nonlocal_gain = bool(outcome == "accept" and _mlg > 0 and lgain is not None and lgain["frac"] is not None
+                                 and lgain["frac"] < _mlg)
+            if nonlocal_gain:
+                self.log(f"  NONLOCAL: {100 * lgain['frac']:.0f}% of the gain is inside +-{lgain['m']:g} Gamma (policy "
+                         f"min_local_gain_frac {_mlg:g}): not adopted by the criteria")
+            if outcome == "accept" and (nonlocal_gain or undecided or not self._spec_allows_adopt(best.jpi, cand, level_gamma_ev, delta, obj_ref, near, top_share)):
                 outcome = "accept-pending"
                 did = self.decisions.add(f"adopt-level-{best.jpi}-{cand.energy:.3f}",
                                          f"adopt the {best.jpi} level at {cand.energy + e_moved:.4f} MeV (gain {delta:+.1f} of {obj_ref:.0f}, "
                                          f"Gamma {('%.4g eV' % level_gamma_ev) if level_gamma_ev is not None else 'n/a'}, structure {sid2})?",
                                          evidence=f"ledger structure {sid2} candidate {ncid}; figures/leveladd_*E{cand.energy:.4f}*; REPORT.md",
                                          options=("adopt", "reject", "test alternatives"), default="wait")
-                self.log(f"  accept NOT pre-authorized by spec.json -> recorded as accept-pending, decision {did} queued in DECISIONS.md")
+                self.log(f"  accept {'has a NONLOCAL gain' if nonlocal_gain else ('is on an UNDECIDED pair' if undecided else 'NOT pre-authorized by spec.json')} -> recorded as accept-pending, decision {did} queued in DECISIONS.md")
                 self.ledger.log("decision", f"{did} level {best.jpi} @ {cand.energy} structure {sid2}")
             stats = dict(**_kstats, jpi=best.jpi, signs=best.signs, energy=cand.energy, delta=delta, tau=tau, rho=rho,
                          theta2=theta2, outcome=outcome, verified=sc.objective, control=fC.objective,
@@ -1842,6 +1872,8 @@ class Campaign:
                          level_gamma_ev=level_gamma_ev, split=json.dumps(split) if split else "",
                          top_dataset=top_name, top_dataset_share=top_share,
                          control_cid=ctrl_cid, control_single=ctrl_single,
+                         local_gain=json.dumps(lgain) if lgain else "",
+                         pair=json.dumps(pair) if pair else "",
                          window=json.dumps(dict(e_r=win["e_r"], gamma_mev=win["gamma_mev"], windows=win["windows"],
                                                 datasets=win["datasets"][:8] + win["datasets"][-8:])) if win else "")
             self.ledger.finish_round(rid, **{k: (v if not isinstance(v, dict) else json.dumps(v)) for k, v in stats.items()})

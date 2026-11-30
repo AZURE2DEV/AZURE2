@@ -22,6 +22,7 @@ ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 from rmfit.backend import PYAZR3 as _PYAZR3  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_park_wall_13n.py)")
     sys.exit(77)
@@ -35,7 +36,7 @@ from rmfit.azr3 import Model as AzrModel
 
 failures = []
 # the 13N fixture: from AZURE2_ROOT, or ~/AZURE2 when AZURE2_ROOT is a frozen build copy without tests/
-FIX = next(d for d in (AZURE2_ROOT, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))) if os.path.isdir(os.path.join(d, "tests", "13N")))
+FIX = AZURE2_SRC
 PARK = dict(use_park=True, use_brune=True)
 
 

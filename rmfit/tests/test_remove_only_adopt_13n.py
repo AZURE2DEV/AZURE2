@@ -22,6 +22,7 @@ if _PYAZR3:
     print("SKIP: a pyazr 2 test; this process runs pyazr 3 (its pyazr 3 version is test_p3_remove_only_adopt_13n.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.campaign import Campaign
 from rmfit.structure import add_level_variant, LevelCandidate
 from pyazr import AzrModel
@@ -38,9 +39,9 @@ def check(name, ok, detail=""):
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_remove_only_")
     try:
-        shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+        shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
         os.makedirs(os.path.join(tmp, "output"))
-        mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+        mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
         mdl.set_output_dir(os.path.join(tmp, "output"))
         b0 = mdl.write(os.path.join(tmp, "13N_orig.azr"))
         info = add_level_variant(b0, os.path.join(tmp, "13N.azr"), LevelCandidate(energy=8.0, jpi="3/2-", channels=[], source="test"), "3/2-")

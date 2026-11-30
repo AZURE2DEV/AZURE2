@@ -17,6 +17,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_remove_guard_13n.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.campaign import Campaign
 from rmfit.azr3 import Model as AzrModel
 
@@ -32,9 +33,9 @@ def check(name, ok, detail=""):
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_remove_guard_")
     try:
-        shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+        shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
         os.makedirs(os.path.join(tmp, "output"))
-        mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+        mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
         for lv in mdl.levels:
             if lv.jpi == "5/2+" and float(lv.energy) > 10:
                 lv.set_fixed(True)

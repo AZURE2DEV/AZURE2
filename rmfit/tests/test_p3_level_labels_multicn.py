@@ -28,6 +28,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 from rmfit.backend import PYAZR3 as _PYAZR3  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_level_labels_multicn.py)")
     sys.exit(77)
@@ -140,7 +141,7 @@ def main():
             check(True, "(e) a level of the other nucleus is not matched")
 
         # (f) one nucleus: labels as before the fix
-        root = os.environ.get("AZURE2_ROOT", os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
+        root = AZURE2_SRC  # the 13N fixture (tests/_fixtures.py)
         one = os.path.join(work, "13N")
         shutil.copytree(os.path.join(root, "tests", "13N"), one)
         os.makedirs(os.path.join(one, "output"), exist_ok=True)
