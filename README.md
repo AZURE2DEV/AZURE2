@@ -100,8 +100,19 @@ bundled in-tree.
 - [Readline](https://tiswww.case.edu/php/chet/readline/rltop.html) — for CLI input (`USE_READLINE`)
 
 **For the Python client (`pyazr`)**
-- Python 3 with [NumPy](https://numpy.org/)
+- Python 3 with its development headers, [NumPy](https://numpy.org/), SciPy and mpmath
 - [pybind11](https://pybind11.readthedocs.io/) ≥ 2.6 (to build the `_azure2` module)
+
+```bash
+python3 -m pip install pybind11 numpy scipy mpmath
+```
+
+Install these for the same `python3` that is first on your `PATH` when you run
+CMake: the build asks that interpreter where pybind11 is and builds the module
+for it (`-DPython_EXECUTABLE=/path/to/python3` selects another one). When
+pybind11 is missing, CMake prints a warning, skips the module and still builds
+the `AZURE2` executable; `import pyazr` then fails until you install pybind11
+and configure again.
 
 ### Installing dependencies
 
@@ -110,7 +121,7 @@ bundled in-tree.
 sudo apt-get update
 sudo apt-get install build-essential cmake pkg-config libgsl-dev libreadline-dev \
     qtscript5-dev libqwt-qt5-dev libqt5svg5-dev qtwebengine5-dev \
-    python3 python3-numpy
+    python3 python3-dev python3-numpy
 ```
 
 **macOS (Homebrew)**
@@ -133,6 +144,19 @@ toolchain (which ships its own compiler, OpenMP and Qt in a single prefix):
 
 Both Qt5 formulae are deprecated upstream and Homebrew will disable them on
 2027-05-19, which is the real deadline for a Qt6 migration.
+
+**Without the GUI (any platform).** Qt and Qwt are needed only by the graphical
+setup utility. If they give trouble, leave them out and build the command-line
+program and the Python module alone:
+
+```bash
+brew install cmake pkg-config gsl readline libomp      # macOS; no Qt
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_GUI=OFF
+cmake --build build --parallel
+```
+
+The automated macOS build of the GUI runs on an Intel machine only; the GUI
+build on Apple Silicon is not tested there.
 
 ---
 
@@ -249,9 +273,15 @@ to (`J`, `parity`, `level_energy`) and for widths the channel (`L`, `S`, `pair`,
 `radiation_type`) — plus filtered views (`.free`, `.energies`, `.widths`,
 `.norms`, `.shifts`) and lookups (`.by_level(...)`, `.by_name(...)`).
 
-Build the `_azure2` module with CMake (`USE_API=ON`, the default) — it lands in
-`pyazr/`, so `import pyazr` picks it up from the repository root; a `pip install`
-ships it as package data.
+Build the `_azure2` module with CMake (`USE_API=ON`, the default; it needs
+pybind11, see [Dependencies](#dependencies) above) — it lands in
+`pyazr/`, so `import pyazr` works when Python is started in the repository
+root. To use it from any directory, install the built tree into your Python
+after the build:
+
+```bash
+python3 -m pip install .
+```
 
 ### Fetching experimental data (`pyazr.nds`)
 
