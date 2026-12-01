@@ -78,12 +78,13 @@ def part_a(tmp):
 
 def part_b(tmp):
     from rmfit import AZURE2_ROOT
+    from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
     from rmfit import campaign as cm
     from rmfit.structure import LevelCandidate, ScanResult
     from pyazr import AzrModel
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
     os.makedirs(os.path.join(tmp, "output"))
-    mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+    mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
     mdl.set_output_dir(os.path.join(tmp, "output"))
     base = mdl.write(os.path.join(tmp, "13N.azr"))
     c = cm.Campaign.init(tmp, base, flags={}, nshards=2, policy=dict(bg_energy=15.0, e_window=0.5), note="seed_omitted forwarding test")

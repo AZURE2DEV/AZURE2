@@ -25,6 +25,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_freeze_broad_13n.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.campaign import Campaign
 from rmfit.structure import LevelCandidate
 from rmfit.azr3 import Model as AzrModel
@@ -42,9 +43,9 @@ def check(name, ok, detail=""):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_addE_")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
     os.makedirs(os.path.join(tmp, "output"))
-    mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+    mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
     true = mdl.find(jpi="3/2-", energy=E_TRUE)[0]
     chans = [dict(pair=c.pair, L=c.L, S=c.S, gamma=float(c.gamma)) for c in true.channels if float(c.gamma) != 0.0]
     print(f"  true level: 3/2- {E_TRUE} MeV, channels {[(c['pair'], c['L'], round(c['gamma'], 1)) for c in chans]}")

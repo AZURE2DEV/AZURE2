@@ -15,6 +15,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_drive_dry.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit import drive as dv
 from rmfit.spec import Finding
 from rmfit.azr3 import Model as AzrModel
@@ -30,9 +31,9 @@ def check(name, ok, info=""):
 
 
 def make_dir(tmp):
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
     os.makedirs(os.path.join(tmp, "output"))
-    mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+    mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
     mdl.set_segment_norm("meyer_84", vary=True, sys_error=5.0)
     mdl.set_output_dir(os.path.join(tmp, "output"))
     base = mdl.write(os.path.join(tmp, "13N.azr"))
@@ -44,7 +45,8 @@ def make_dir(tmp):
                        "cycles_max": 2, "grid_check": False, "figures": 0},
             "stop_rules": {"polish_gain_rel_min": 1e-3, "sign_rounds_without_accept": 2, "level_adds_marginal_in_a_row": 2,
                            "cycle_gain_rel_min": 1e-3, "marginal_rule_from_cycle": 1},
-            "pre_authorized": {"adopt_level": True, "flip_adopt": True, "shifts_free": False},
+            "pre_authorized": {"adopt_level": True, "flip_adopt": True, "shifts_free": False,
+                               "zero_open_ok": "13N test fixture: two closed-in-practice channels left at zero on purpose"},
             "structure": {"broad_first_kev": 10.0, "narrow_phase": True, "levelscan_per_cycle": 1, "levelscan_top": 2,
                           "levelscan_gamma_kev": None, "local_release_mev": 0.0, "local_nfev": 20, "recall_levels": 2, "recall_min_pass": 0.5,
                           # the pre-2026-11-24 loop order and add rules (test_drive_add_first.py tests the new defaults)

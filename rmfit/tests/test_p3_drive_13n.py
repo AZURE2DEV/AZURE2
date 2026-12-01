@@ -12,6 +12,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_drive_13n.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit import drive as dv
 from rmfit.azr3 import Model as AzrModel
 
@@ -27,7 +28,7 @@ def check(name, ok, info=""):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_drive13n_")
-    src = os.path.join(AZURE2_ROOT, "tests", "13N")
+    src = os.path.join(AZURE2_SRC, "tests", "13N")
     shutil.copytree(os.path.join(src, "data"), os.path.join(tmp, "data"))
     os.makedirs(os.path.join(tmp, "output"))
     # the "archived" chiSquared.out REPRODUCE compares with: the fixture as it is, written by a session of this build

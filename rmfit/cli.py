@@ -37,7 +37,7 @@ Engine pin (2026-11-07): ``init`` records the imported engine (AZURE2_ROOT, _azu
 campaign.json; every evaluating command refuses to run on another engine unless RMFIT_ALLOW_ENGINE_CHANGE=1.
 status/report/log/engine only warn.
 """
-READ_ONLY_CMDS = {"status", "report", "log", "engine", "spec", "audit", "decisions", "decide"}
+READ_ONLY_CMDS = {"status", "report", "log", "engine", "spec", "audit", "decisions", "decide", "levels"}
 
 import argparse
 import json
@@ -83,6 +83,8 @@ def main(argv=None):
     p.add_argument("--cov-reference", default=None,
                    help="relvector covariance: fix its model at this .npz (another campaign's cov_reference.npz) "
                         "instead of the seed's own (default; 2026-10-25)")
+    p.add_argument("--zero-open-ok", default=None, metavar="WHY", help="record why OPEN channels at width 0 (audit code zero-open) stay "
+                                                                       "as they are; without it init refuses such a model")
     p.add_argument("--spec", default=None, help="spec.json (rmfit/spec.py): flags/policy/search/objective/nshards derived from it "
                                                 "unless given explicitly; copied into the campaign; HIGH disagreements with the .azr refuse init")
     p = sub.add_parser("status")
@@ -165,6 +167,14 @@ def main(argv=None):
     p.add_argument("what", choices=["check", "render", "derive"])
     p.add_argument("--spec", default=None, help="path (default <campaign>/spec.json)")
     p.add_argument("--azr", default=None, help="model to check (default the campaign's base model)")
+    p = sub.add_parser("levels", help="the compound nucleus's known levels (ENSDF) against the model -> LEVELS.md; required before the "
+                                      "first polish (trial method 2); --set records a disposition for a missing level")
+    p.add_argument("--cn", default=None, help="compound nucleus, e.g. 16O (default: spec.json compound_nucleus)")
+    p.add_argument("--ex", nargs=2, type=float, default=None, metavar=("LO", "HI"), help="Ex range, MeV (default: the active data's)")
+    p.add_argument("--set", nargs=2, default=None, metavar=("EX", "DISPOSITION"))
+    p.add_argument("--why", default="")
+    p.add_argument("--who", default="")
+    p.add_argument("--ok", default=None, metavar="WHY", help="record in campaign.json that the table does not apply (benchmark, fixture)")
     p = sub.add_parser("audit", help="pre-flight checks -> AUDIT.md; --kind writes a subagent prompt; --findings lists their reports")
     p.add_argument("--azr", default=None, help="model (default the campaign's base model)")
     p.add_argument("--no-target-energies", action="store_true")
@@ -239,10 +249,21 @@ def main(argv=None):
     from rmfit.campaign import Campaign
 
     if a.cmd == "init":
+        # trial method 1 (the evaluator 2026-11-29): no campaign on a model with OPEN channels at width 0 without a recorded reason
+        from rmfit.audit import zero_open_finding
+        zf = zero_open_finding(os.path.abspath(a.base), campaign_cfg=({"audit": {"zero_open_ok": a.zero_open_ok}} if a.zero_open_ok else None))
+        if zf is not None and zf.severity == "HIGH":
+            sys.exit(f"rmfit init refused: {zf.message}\n  {zf.evidence}\n  (seed them, e.g. structure.omitted_open_channels / skill step 0b, "
+                     f'or pass --zero-open-ok "<why, who, date>" to record the reason in campaign.json)')
         c = Campaign.init(a.campaign, a.base, sav=a.sav, nshards=a.nshards, note=a.note, sav_fixed=a.sav_fixed,
                           policy=_json_arg(a.policy), search=_json_arg(a.search),
                           flags=(_json_arg(a.flags) if a.flags else None), objective=_json_arg(a.objective),
                           cov_reference=a.cov_reference, spec=a.spec)
+        if a.zero_open_ok:
+            c.cfg.setdefault("audit", {})["zero_open_ok"] = a.zero_open_ok
+            with open(os.path.join(c.dir, "campaign.json"), "w") as f:
+                json.dump(c.cfg, f, indent=2)
+            c.note(f"init --zero-open-ok: open channels at width 0 accepted ({a.zero_open_ok})")
         print(open(os.path.join(c.dir, "STATUS.md")).read())
         print("job script:", c.write_job_script())
         return
@@ -342,7 +363,31 @@ def main(argv=None):
             else:
                 c.ledger.write_status_md()
                 print(open(os.path.join(c.dir, "STATUS.md")).read())
+        elif a.cmd == "levels":
+            from rmfit import levels as _lv
+            if a.ok:
+                c.cfg.setdefault("levels", {})["ok"] = a.ok
+                with open(os.path.join(c.dir, "campaign.json"), "w") as f:
+                    json.dump(c.cfg, f, indent=2)
+                c.note(f"levels --ok: the known-levels table does not apply ({a.ok})")
+                print("recorded in campaign.json:", a.ok)
+            elif a.set:
+                r = _lv.set_disposition(c.dir, float(a.set[0]), a.set[1], a.why, a.who)
+                c.note(f"levels: known level {r['energy']:.4f} {r['jp']} missing from the model: {r['disposition']}"
+                       + (f" ({r['why']})" if r.get("why") else "") + (f", {r['who']}" if r.get("who") else ""))
+                print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
+            else:
+                cn = a.cn or (c.spec.get("compound_nucleus") if getattr(c, "spec", None) is not None else None)
+                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex)
+                print(open(os.path.join(c.dir, "LEVELS.md")).read())
+                nopen = len(_lv.open_rows(res["rows"]))
+                c.note(f"levels: LEVELS.md written ({res['cn']}, Ex {res['ex'][0]:.3f}-{res['ex'][1]:.3f} MeV): {len(res['rows'])} known levels, "
+                       f"{sum(r['status'] == 'MISSING' for r in res['rows'])} missing from the model, {nopen} open")
         elif a.cmd == "polish":
+            from rmfit import levels as _lv
+            _why = _lv.gate_reason(c.dir, c.cfg) if _lv.gate_on() else None
+            if _why:
+                sys.exit("rmfit polish refused: " + _why)
             c.run_polish(max_nfev=a.nfev, shifts_free=(True if a.shifts_free else None), tighten=a.tighten, cid=a.candidate,
                          refreeze_every=a.refreeze_every)
         elif a.cmd == "round":

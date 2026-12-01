@@ -9,6 +9,7 @@ if not _PYAZR3:
     sys.exit(77)
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import SingleSession
 from rmfit.local import BoundsPolicy, default_bounds
 from rmfit.model import single_variant
@@ -19,7 +20,7 @@ def check(name, ok, detail=""):
     if not ok: failures.append(name)
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_bounds_"); work = os.path.join(tmp, "13N")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     shutil.rmtree(os.path.join(work, "output"), ignore_errors=True); os.makedirs(os.path.join(work, "output"))
     base = AzrModel.from_file(os.path.join(work, "13N.azr")).write(os.path.join(work, "base.azr"))
     with SingleSession(single_variant(base, "b", tmp), cwd=tmp, name="b") as ev:

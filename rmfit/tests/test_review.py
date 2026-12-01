@@ -8,9 +8,10 @@ if _PYAZR3:
     print("SKIP: a pyazr 2 test; this process runs pyazr 3 (its pyazr 3 version is test_p3_review.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit import review as rv
 
-SRC = os.path.join(AZURE2_ROOT, "tests", "13N")
+SRC = os.path.join(AZURE2_SRC, "tests", "13N")
 FAILS = []
 
 

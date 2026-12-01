@@ -8,9 +8,10 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_review.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit import review as rv
 
-FIXTURE = os.path.join(AZURE2_ROOT, "tests", "13N")
+FIXTURE = os.path.join(AZURE2_SRC, "tests", "13N")
 FAILS = []
 
 
@@ -18,7 +19,9 @@ def make_run():
     """A copy of the 13N test project with the output of the program's ``calculate`` (the tree ships no stored
     output): returns its directory, or None when no AZURE2 binary is built ($AZURE2_BIN, else build/src/AZURE2)."""
     import subprocess
-    exe = os.environ.get("AZURE2_BIN") or os.path.join(AZURE2_ROOT, "build", "src", "AZURE2")
+    exe = os.environ.get("AZURE2_BIN") or next((p for p in (os.path.join(AZURE2_ROOT, "build", "src", "AZURE2"),
+                                                         os.path.join(AZURE2_ROOT, "bin", "AZURE2"))  # a frozen engine
+                                                if os.path.isfile(p)), os.path.join(AZURE2_ROOT, "build", "src", "AZURE2"))
     if not os.path.exists(exe):
         return None
     d = tempfile.mkdtemp(prefix="rmfit_review_run_")

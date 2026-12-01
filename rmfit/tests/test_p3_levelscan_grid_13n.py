@@ -27,7 +27,8 @@ from rmfit.levelscan import (_patterns, grid_coverage, partition_fractions,
                              pattern_distance, template_variant)
 
 AZURE2_ROOT = os.environ.get("AZURE2_ROOT") or os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-BASE = os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr")
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
+BASE = os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr")
 fails = []
 
 

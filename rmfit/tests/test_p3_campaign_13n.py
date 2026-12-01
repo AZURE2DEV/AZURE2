@@ -13,6 +13,7 @@ if not _PYAZR3:
     sys.exit(77)
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.campaign import Campaign
 from rmfit.structure import LevelCandidate
 from rmfit.azr3 import Model as AzrModel
@@ -24,9 +25,9 @@ def check(name, ok, detail=""):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_camp_")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
     os.makedirs(os.path.join(tmp, "output"))
-    mdl = AzrModel.from_file(os.path.join(AZURE2_ROOT, "tests", "13N", "13N.azr"))
+    mdl = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
     mdl.set_segment_norm("meyer_84", vary=True, sys_error=5.0)
     mdl.set_output_dir(os.path.join(tmp, "output"))
     base = mdl.write(os.path.join(tmp, "13N.azr"))

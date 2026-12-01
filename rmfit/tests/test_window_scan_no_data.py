@@ -12,6 +12,7 @@ import os, shutil, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 from rmfit import AZURE2_ROOT  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.structure import scan_jpi_on_window, LevelCandidate  # noqa: E402
 
 FAILS = []
@@ -24,7 +25,7 @@ def check(name, ok, info=""):
 
 
 def main():
-    src = os.path.join(AZURE2_ROOT, "tests", "13N")
+    src = os.path.join(AZURE2_SRC, "tests", "13N")
     if not os.path.isfile(os.path.join(src, "13N.azr")):
         print(f"SKIP: no tests/13N under AZURE2_ROOT={AZURE2_ROOT}")
         sys.exit(77)

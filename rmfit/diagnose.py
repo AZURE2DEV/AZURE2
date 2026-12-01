@@ -162,6 +162,82 @@ def window_delta(ev: Evaluator, x_with, x_without, e_r: float, gamma_mev: float,
     return out
 
 
+def local_gain(res: dict, m: float = 3.0) -> dict:
+    """Where a level's gain is (trial method 3, the evaluator 2026-11-29; worked case: 22,104 of a 23,112 gain came from more
+    than 3 Gamma away, i.e. from the re-polish and not from the level).  From a :func:`window_delta` result: the plain
+    data chi2 gain (positive = better with the level) inside E_R +- m Gamma, outside it, and the inside share.
+
+    ``verdict``: "local" (at least half of a positive total gain is inside), "nonlocal" (a positive total gain, less
+    than half of it inside -- a re-polish, not a level), "no-gain" (total gain <= 0)."""
+    w = min(res["windows"], key=lambda q: abs(q["m"] - m))
+    total, inside = -float(res["total_delta"]), -float(w["delta"])
+    outside = total - inside
+    frac = (inside / total) if total > 0 else None
+    verdict = "no-gain" if total <= 0 else ("local" if frac >= 0.5 else "nonlocal")
+    return dict(m=float(w["m"]), lo=w["lo"], hi=w["hi"], n=w["n"], total=total, inside=inside, outside=outside,
+                frac=frac, verdict=verdict)
+
+
+def format_local_gain(lg: dict) -> str:
+    return (f"LOCAL GAIN (plain data chi2, level vs equal-budget control): {lg['inside']:+.1f} inside E_R +-{lg['m']:g} Gamma "
+            f"(Ex {lg['lo']:.3f}-{lg['hi']:.3f}, N {lg['n']}), {lg['outside']:+.1f} outside, total {lg['total']:+.1f}"
+            + (f" -> {100 * lg['frac']:.0f}% inside" if lg["frac"] is not None else "") + f": {lg['verdict'].upper()}"
+            + ("  -- most of the gain is away from the level: a re-polish, not a level" if lg["verdict"] == "nonlocal" else ""))
+
+
+def stop_kind(status: str, message: str = "") -> str:
+    """How a polish ended, for comparisons: "converged" (ftol or gtol), "xtol" (the step became small: in one campaign 14 of
+    18 variants stopped this way after 17-264 evaluations, far from a minimum), "max_nfev", or the status itself
+    (crashed, rejected)."""
+    st, msg = (status or "").lower(), (message or "").lower()
+    if st == "converged":
+        if "xtol" in msg and "ftol" not in msg and "gtol" not in msg:
+            return "xtol"
+        return "converged"
+    return st or "unknown"
+
+
+def pair_verdict(obj_a: float, stop_a: str, nfev_a: int, obj_b: float, stop_b: str, nfev_b: int,
+                 noise: Optional[float] = None, budget_tol: float = 0.15) -> dict:
+    """Is a comparison of two fits decided?  Trial method 4 (the evaluator 2026-11-29): a structure, J^pi or data-treatment
+    verdict counts only if BOTH fits converged (ftol/gtol) or ran the SAME evaluation budget (both stopped on max_nfev
+    with evaluation counts within ``budget_tol``), and the difference exceeds the fit's polish-path noise.  One-sided
+    cases also count: the WORSE fit converged, or stopped on max_nfev with at least the better fit's budget (the better
+    fit could only improve further).  A better fit that simply had more effort does not count.
+
+    ``stop_*``: :func:`stop_kind` values.  ``noise``: the campaign's measured polish-path noise in objective units
+    (policy.polish_noise; None = not measured, the result then says so and decides on the pair condition alone).
+    Returns dict(delta = obj_b - obj_a (negative: b is better), comparable, why, noise, decided, verdict) with verdict
+    "a better" | "b better" | "not decided"."""
+    delta = float(obj_b) - float(obj_a)
+    both_conv = stop_a == "converged" and stop_b == "converged"
+    hi = max(int(nfev_a), int(nfev_b), 1)
+    equal_budget = (stop_a == "max_nfev" and stop_b == "max_nfev" and abs(int(nfev_a) - int(nfev_b)) <= budget_tol * hi)
+    if both_conv:
+        comparable, why = True, "both converged"
+    elif equal_budget:
+        comparable, why = True, f"equal budget ({nfev_a} and {nfev_b} evaluations, both at max_nfev)"
+    else:
+        # one-sided cases: more evaluations can only lower a fit's objective, so the comparison still stands when the
+        # LOSER cannot gain from more effort than the winner had: it converged, or it ran at least the winner's budget
+        lose_stop, lose_n, win_n = (stop_a, int(nfev_a), int(nfev_b)) if delta < 0 else (stop_b, int(nfev_b), int(nfev_a))
+        if delta != 0.0 and lose_stop == "converged":
+            comparable, why = True, (f"the worse fit converged ({lose_n} evaluations); the better one stopped on "
+                                     f"{stop_b if delta < 0 else stop_a} after {win_n} and can only improve")
+        elif delta != 0.0 and lose_stop == "max_nfev" and lose_n >= win_n * (1.0 - budget_tol):
+            comparable, why = True, (f"the worse fit had at least the better one's budget ({lose_n} vs {win_n} evaluations)")
+        else:
+            comparable, why = False, f"unequal pair: {stop_a} after {nfev_a} evaluations vs {stop_b} after {nfev_b}"
+    above = True if noise is None else abs(delta) > float(noise)
+    decided = bool(comparable and above and delta != 0.0)
+    if comparable and not above:
+        why += f"; |difference| {abs(delta):.1f} is within the polish-path noise {float(noise):.1f}"
+    if noise is None:
+        why += "; polish-path noise not measured (policy.polish_noise)"
+    verdict = ("b better" if delta < 0 else "a better") if decided else "not decided"
+    return dict(delta=delta, comparable=comparable, why=why, noise=noise, decided=decided, verdict=verdict)
+
+
 def format_window_delta(res: dict, top: int = 6) -> List[str]:
     """Log lines for :func:`window_delta`: one per window, then the largest gains and losses inside the widest."""
     lines = [f"chi2 with / without the level inside E_R +- m Gamma (E_R {res['e_r']:.4f} MeV, Gamma "
@@ -178,3 +254,26 @@ def format_window_delta(res: dict, top: int = 6) -> List[str]:
         for r in gains + losses:
             lines.append(f"    {r['name'][:44]:44s} {r['n']:5d} {r['without']:10.1f} -> {r['with']:10.1f}  {r['delta']:+8.1f}")
     return lines
+
+
+def _main(argv=None):
+    """``python3 -m rmfit.diagnose pair OBJ_A STOP_A NFEV_A OBJ_B STOP_B NFEV_B [--noise N]``: the pair verdict for two
+    fits made by hand (STOP: converged | xtol | max_nfev | crashed).  Exit 0 decided, 3 not decided."""
+    import argparse
+    p = argparse.ArgumentParser(prog="python3 -m rmfit.diagnose")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    q = sub.add_parser("pair", help="is a comparison of two fits decided (trial method 4)?")
+    for n in ("a", "b"):
+        q.add_argument(f"obj_{n}", type=float)
+        q.add_argument(f"stop_{n}")
+        q.add_argument(f"nfev_{n}", type=int)
+    q.add_argument("--noise", type=float, default=None, help="the fit's measured polish-path noise (objective units)")
+    a = p.parse_args(argv)
+    v = pair_verdict(a.obj_a, a.stop_a, a.nfev_a, a.obj_b, a.stop_b, a.nfev_b, noise=a.noise)
+    print(f"b - a = {v['delta']:+.3f}; {v['why']} -> {v['verdict']}")
+    return 0 if v["decided"] else 3
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(_main())

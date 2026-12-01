@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 from rmfit.backend import PYAZR3 as _PYAZR3  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_data_dirs.py)")
     sys.exit(77)
@@ -32,7 +33,7 @@ def check(name, ok, detail=""):
 
 def make_fixture(tmp):
     from rmfit import AZURE2_ROOT
-    fix = next(d for d in (AZURE2_ROOT, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))) if os.path.isdir(os.path.join(d, "tests", "13N")))
+    fix = AZURE2_SRC
     src = os.path.join(fix, "tests", "13N")
     orig = os.path.join(tmp, "orig"); moved = os.path.join(tmp, "moved")
     for d in (orig, moved):

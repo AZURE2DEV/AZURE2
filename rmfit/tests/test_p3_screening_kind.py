@@ -23,6 +23,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_screening_kind.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import SingleSession  # noqa: E402
 from rmfit.keys import build_keys  # noqa: E402
 from rmfit.local import BoundsPolicy, default_bounds  # noqa: E402
@@ -39,7 +40,7 @@ def check(name, ok, detail=""):
 
 def main():
     from pyazr import Session
-    src = os.path.join(AZURE2_ROOT, "tests", "electron_screening", "grad.azr")
+    src = os.path.join(AZURE2_SRC, "tests", "electron_screening", "grad.azr")
     if not os.path.exists(src):
         print(f"SKIP: no {src}")
         return 77
@@ -48,7 +49,7 @@ def main():
         for d in ("output", "checks"):
             os.makedirs(os.path.join(tmp, d))
         shutil.copy(src, tmp)
-        os.symlink(os.path.join(AZURE2_ROOT, "tests", "13N", "data"), os.path.join(tmp, "data"))
+        os.symlink(os.path.join(AZURE2_SRC, "tests", "13N", "data"), os.path.join(tmp, "data"))
         azr = os.path.join(tmp, "grad.azr")
         with SingleSession(azr, cwd=tmp, name="scr") as ev:
             labels = [str(k) for k in ev.keys]

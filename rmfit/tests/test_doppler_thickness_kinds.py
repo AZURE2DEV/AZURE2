@@ -25,6 +25,7 @@ if _PYAZR3:
     print("SKIP: a pyazr 2 test; this process runs pyazr 3 (its pyazr 3 version is test_p3_doppler_thickness_kinds.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import SingleSession  # noqa: E402
 from rmfit.keys import build_keys  # noqa: E402
 from rmfit.local import BoundsPolicy, default_bounds  # noqa: E402
@@ -47,10 +48,10 @@ def main():
         return 2
     tmp = tempfile.mkdtemp(prefix="rmfit_kinds_")
     try:
-        spec = importlib.util.spec_from_file_location("dfgm", os.path.join(AZURE2_ROOT, "tests", "doppler_fgm", "make_models.py"))
+        spec = importlib.util.spec_from_file_location("dfgm", os.path.join(AZURE2_SRC, "tests", "doppler_fgm", "make_models.py"))
         mm = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mm)
-        mm.main(os.path.join(AZURE2_ROOT, "tests", "reaction_rate", "models", "n12C.azr"), tmp)
+        mm.main(os.path.join(AZURE2_SRC, "tests", "reaction_rate", "models", "n12C.azr"), tmp)
         text = open(os.path.join(tmp, "dopT.azr")).read()
         for old, new in (("doppler 300\n", "doppler 300 1 20 900\n"), ("transmission 0.15\n", "transmission 0.15 1 0.01\n"),
                          ("yield 0.15\n", "yield 0.15 1 0.01\n")):

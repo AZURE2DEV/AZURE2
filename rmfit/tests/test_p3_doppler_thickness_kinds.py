@@ -25,6 +25,7 @@ if not _PYAZR3:
     print("SKIP: a pyazr 3 test; this process runs pyazr 2 (the pyazr 2 version is test_doppler_thickness_kinds.py)")
     sys.exit(77)
 from rmfit import AZURE2_ROOT  # noqa: E402
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import SingleSession  # noqa: E402
 from rmfit.keys import build_keys  # noqa: E402
 from rmfit.local import BoundsPolicy, default_bounds  # noqa: E402
@@ -44,10 +45,10 @@ def main():
     from pyazr import Session
     tmp = tempfile.mkdtemp(prefix="rmfit_kinds_")
     try:
-        spec = importlib.util.spec_from_file_location("dfgm", os.path.join(AZURE2_ROOT, "tests", "doppler_fgm", "make_models.py"))
+        spec = importlib.util.spec_from_file_location("dfgm", os.path.join(AZURE2_SRC, "tests", "doppler_fgm", "make_models.py"))
         mm = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mm)
-        mm.main(os.path.join(AZURE2_ROOT, "tests", "reaction_rate", "models", "n12C.azr"), tmp)
+        mm.main(os.path.join(AZURE2_SRC, "tests", "reaction_rate", "models", "n12C.azr"), tmp)
         # format 3: the sample's target record holds the Doppler temperature and the areal density (one record, so
         # one thickness parameter for the transmission and the yield data set; dev's lines carried one each)
         DOPPLER = "free_gas 300 K fit prior 300 20 grid_max 900"

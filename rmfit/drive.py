@@ -521,6 +521,10 @@ class Driver:
                     f = Finding("INFO", f.code, f.message + f" [data set excluded by spec.json: not fitted]", f.evidence)
                 fs2.append(f)
             fs = fs2
+        zok = self.spec.pre_authorized.get("zero_open_ok")
+        if zok:        # the reason recorded in spec.json (fixtures, benchmarks whose reference structure is the yardstick)
+            fs = [Finding("INFO", f.code, f.message + f" [accepted by spec.json pre_authorized.zero_open_ok: {zok}]", f.evidence)
+                  if f.code == "zero-open" and f.severity == "HIGH" else f for f in fs]
         counts = write_audit(fs, os.path.join(self.dir, "AUDIT.md"), self.model)
         highs = [f for f in fs if f.severity == "HIGH"]
         self._finding_rows("AUDIT.md", [f.line() for f in sorted(fs, key=lambda f: {"HIGH": 0, "MEDIUM": 1}.get(f.severity, 2))][:30])

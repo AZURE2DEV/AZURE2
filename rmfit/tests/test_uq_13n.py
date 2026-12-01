@@ -12,6 +12,7 @@ if _PYAZR3:
     sys.exit(77)
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.campaign import Campaign
 from rmfit import uq as U
 
@@ -27,7 +28,7 @@ def check(name, ok, info=""):
 
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_uq13n_")
-    src = os.path.join(AZURE2_ROOT, "tests", "13N")
+    src = os.path.join(AZURE2_SRC, "tests", "13N")
     shutil.copytree(os.path.join(src, "data"), os.path.join(tmp, "data"))
     os.makedirs(os.path.join(tmp, "output"))
     from pyazr import AzrModel

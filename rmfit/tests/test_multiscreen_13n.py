@@ -20,6 +20,7 @@ if _PYAZR3:
 
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import Sharded
 from rmfit.local import BoundsPolicy, default_bounds, polish
 from rmfit.moves import Move
@@ -41,7 +42,7 @@ def check(name, ok, detail=""):
 def main():
     tmp = tempfile.mkdtemp(prefix="rmfit_multiscreen_")
     work = os.path.join(tmp, "13N")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     shutil.rmtree(os.path.join(work, "output"), ignore_errors=True)
     os.makedirs(os.path.join(work, "output"))
     mdl = AzrModel.from_file(os.path.join(work, "13N.azr"))

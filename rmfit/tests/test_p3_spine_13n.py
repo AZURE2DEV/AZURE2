@@ -27,6 +27,7 @@ if not _PYAZR3:
 
 import numpy as np
 from rmfit import AZURE2_ROOT
+from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 from rmfit.engine import SingleSession, Sharded
 from rmfit.keys import canonical_signs, sign_pattern, flip, take, index_map
 from rmfit.local import polish, default_bounds, BoundsPolicy, sanity, free_mask
@@ -45,7 +46,7 @@ def check(name, ok, detail=""):
 def main(nshards=4):
     tmp = tempfile.mkdtemp(prefix="rmfit_13n_")
     work = os.path.join(tmp, "13N")
-    shutil.copytree(os.path.join(AZURE2_ROOT, "tests", "13N"), work)
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work)
     for junk in ("output", "checks"):
         shutil.rmtree(os.path.join(work, junk), ignore_errors=True)
     os.makedirs(os.path.join(work, "output"))
