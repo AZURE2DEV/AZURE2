@@ -7,12 +7,12 @@ a fast C++ calculation engine, parameter fitting via Minuit2, optional Bayesian
 (MCMC) sampling, and an in-process Python interface (`pyazr`, built on pybind11)
 for scripting and external samplers.
 
-**Documentation:** <https://rdeboer1.github.io/AZURE2/> — user guide, the
+**Documentation:** <https://azure2dev.github.io/AZURE2/> — user guide, the
 physics and conventions, and the C++ API reference at
-[`/api/`](https://rdeboer1.github.io/AZURE2/api/).
+[`/api/`](https://azure2dev.github.io/AZURE2/api/).
 
 Upstream project: <https://azure.nd.edu/> · Source:
-<https://github.com/rdeboer1/AZURE2>
+<https://github.com/AZURE2DEV/AZURE2>
 
 ---
 
@@ -52,8 +52,8 @@ inside, so nothing else has to be installed.
 | Platform | Download | How to run it |
 |---|---|---|
 | **Windows** (x86_64) | [`AZURE2-windows-x86_64.zip`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-windows-x86_64.zip) | Unzip anywhere, run `AZURE2.exe`. |
-| **macOS** | [`AZURE2-macos.dmg`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-macos.dmg) | Open the disk image, drag `AZURE2.app` onto Applications. |
-| **Linux** (x86_64) | build artifact `AZURE2-linux` on any [run page](https://github.com/AZURE2DEV/AZURE2/actions) | An AppImage: `chmod +x AZURE2-x86_64.AppImage` and run it. |
+| **macOS** (Intel) | [`AZURE2-macos-x86_64.tar.gz`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-macos-x86_64.tar.gz) | `brew install gsl libomp`, unpack, run `./AZURE2` in a terminal. |
+| **Linux** (x86_64) | [`AZURE2-x86_64.AppImage`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-x86_64.AppImage) | `chmod +x AZURE2-x86_64.AppImage` and run it. |
 
 These are rolling builds of the latest `dev` commit, replaced on every push, so
 they are for using the code rather than citing it — for a citable version use a
@@ -139,7 +139,7 @@ Both Qt5 formulae are deprecated upstream and Homebrew will disable them on
 ## Building from source
 
 ```bash
-git clone https://github.com/rdeboer1/AZURE2.git
+git clone https://github.com/AZURE2DEV/AZURE2.git
 cd AZURE2
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
@@ -347,7 +347,7 @@ one exactly — a change there means data was dropped or misread).
 
 ## Documentation
 
-The site at <https://rdeboer1.github.io/AZURE2/> is published by CI from the
+The site at <https://azure2dev.github.io/AZURE2/> is published by CI from the
 default branch (`qt5`); pushes to other branches build the documentation to
 catch breakage but do not publish. Sources live in `docs/`; the generated output is not tracked.
 To build it locally:
