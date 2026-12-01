@@ -29,7 +29,9 @@
 set BUILD_DIR = build
 
 echo "Loading modules..."
-module load python/3.12.13
+# The default python module (3.12.15 on 2026-12-01); a pinned patch version such as
+# python/3.12.13 stops working when CRC replaces it.
+module load python
 module load qt/5.15.19
 module load gsl/gcc/2.8
 module load cmake/4.1.0
