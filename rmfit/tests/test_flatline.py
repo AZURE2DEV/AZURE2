@@ -66,15 +66,27 @@ st = flat_status(pp, hesse=hesse_info(seed + one_line + note + "MIGRAD converged
 check("an ended fit is never flat", not st["flat"] and "ended" in st["why"], st["why"])
 h0 = hesse_info(seed + one_line)                                   # an engine that prints no note
 st = flat_status(pp, hesse=h0)
-check("no note: fires, and the message carries the HESSE estimate", st["flat"] and "7620 evaluations" in st["why"], st["why"])
-st = flat_status(pp, hesse=h0, wait_hesse=True)
-check("no note with wait_hesse: the estimate is the allowance", not st["flat"], st["why"])
+check("no note, n known from the log: undetermined, length in Hessian units", not st["flat"] and st["undetermined"] and "x n(n+7)/2 for 120" in st["why"], st["why"])
+st = flat_status([(10 * i, 11508.8) for i in range(1, 9000)], hesse=h0)
+check("no note: never flat however long", not st["flat"] and st["undetermined"], st["why"])
+hn = hesse_info(one_line)                                          # plain MIGRAD: no note, no parameter count
+st = flat_status(pp, hesse=hn)
+check("no note, n unknown: undetermined, not flat", not st["flat"] and st["undetermined"] and "--max-calls" in st["why"], st["why"])
+st = flat_status(pp, hesse=hn, plain=True)
+check("plain: the plateau test alone fires", st["flat"], st["why"])
+# a real case: 64 free, constant for 10,400 calls (4.6 Hessian lengths), then gaining again and converging
+late = [(10 * i, 194794.0) for i in range(159, 1200)]
+st = flat_status([(10, 194959.0)] + late, hesse=hn, nfree=64)
+check("the 4.6-Hessian plateau with --nfree 64 is undetermined, not flat", not st["flat"] and st["undetermined"] and "4.6 x" in st["why"], st["why"])
 
 tmp = tempfile.mkdtemp(prefix="flatline_")
 log = os.path.join(tmp, "log_fit_0.txt")
 open(log, "w").writelines(log_lines)
-check("check_log reads a file", check_log(log)["flat"])
+check("check_log reads a file", check_log(log, plain=True)["flat"] and check_log(log)["undetermined"])
 r = subprocess.run([sys.executable, "-m", "rmfit.flatline", log], capture_output=True, text=True,
+                   cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+check("CLI exit 5 without a parameter count", r.returncode == 5 and "UNDETERMINED" in r.stdout, r.stdout + r.stderr)
+r = subprocess.run([sys.executable, "-m", "rmfit.flatline", log, "--plain"], capture_output=True, text=True,
                    cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 check("CLI exit 3 and FLAT line", r.returncode == 3 and "FLAT at 9214.74 since iteration 3570" in r.stdout, r.stdout + r.stderr)
 
@@ -87,7 +99,7 @@ param = os.path.join(tmp, "param.fit")
 open(param, "w").write("params\n")
 job = subprocess.Popen(["/bin/sh", "-c", f"{fake} 120; echo after > {tmp}/after"])
 time.sleep(1.0)
-rc = guard(log, job.pid, name="AZURE2", param=param, interval=0.2, max_checks=5)
+rc = guard(log, job.pid, name="AZURE2", param=param, interval=0.2, max_checks=5, plain=True)
 job.wait(timeout=20)
 snaps = [f for f in os.listdir(tmp) if f.startswith("param.fit.flat_")]
 check("guard returns 3", rc == 3, str(rc))

@@ -10,7 +10,8 @@ is FLAT: at least ``min_iter`` iterations done and no improvement of the best ch
 By hand or from a waiter::
 
     python3 -m rmfit.flatline log_fit_0.txt            # exit 0 improving / too early / ended, 3 flat,
-                                                       # 2 no iteration lines, 4 in MIGRAD's final Hessian (below)
+                                                       # 2 no iteration lines, 4 in MIGRAD's Hessian (below),
+                                                       # 5 undetermined plateau (give --nfree)
 
 As a guard inside a job script (stops the fit itself, so it does not depend on a live session)::
 
@@ -27,9 +28,21 @@ about n(n+7)/2 function evaluations for n free parameters (7,620 for 120; 30,870
 counter runs on and chi2 stays at the minimum by design; the fit then exits with "valid minimum", param.sav and
 errors.  Stopping it there keeps the minimum but loses the error matrix.  So: when the log carries the engine's
 "computing a numerical Hessian (HESSE): about N function evaluations" note (engines of late 2026), the plateau must
-outlast ``HESSE_MARGIN`` x N on top of ``patience`` before the fit counts as flat.  Older engines print no note: there
-the test fires as before, and the message gives the HESSE estimate from the log's "of n free parameters" line so the
-reader can tell a HESSE in progress from a stuck fit; ``--wait-hesse`` applies the same allowance from that estimate.
+outlast ``HESSE_MARGIN`` x N on top of ``patience`` before the fit counts as flat.  Without a note (older engines, and
+every MIGRAD fit WITHOUT ``--use-gradient``: the note is printed in gradient mode only, once per MIGRAD) a plateau is
+reported as UNDETERMINED (exit 5) and the guard does not stop the fit: no multiple of the Hessian length is a safe
+allowance (below).  ``--nfree`` only adds the plateau's length in units of n(n+7)/2 to the message.  ``--plain`` is
+the bare plateau test (``--patience`` alone): an explicit stopping rule, valid for a comparison only when every fit
+of the comparison is run under the same one.  Better for comparisons: an equal call budget, AZURE2 ``--max-calls=N``.
+
+A HESSE IS NOT ALWAYS THE END.  MIGRAD computes the Hessian when its estimated distance to the minimum first meets
+the goal; if the distance computed with the new Hessian fails the goal, it goes on iterating and can gain.  Observed
+2026-11-30 on a plain-MIGRAD window fit of 64 free parameters: chi2 constant at 194,794 (to the log's six digits)
+from call 1,590 to about 12,000 (10,400 calls = 4.6 x n(n+7)/2), then 194,540 at call 17,960 and "MIGRAD converged"
+at 18,739.  Minuit2 (VariableMetricBuilder) re-enters the iteration when the EDM after a Hesse fails the goal.  The earlier
+version of this test called that fit FLAT at call 3,500, and four structure tests stopped on it lost the late gain.
+So a fit stopped on a plateau or at the HESSE note is "stopped at MIGRAD's first convergence", not "converged": two
+fits are comparable only if both were stopped by the same rule.
 A fit that needs no error matrix (a structure test) can instead be stopped the moment the note appears: the guard's
 ``--stop-at-hesse``.  ``--max-calls=N`` of AZURE2 itself caps a MIGRAD fit; ``--use-lm`` takes its covariance from
 the Jacobian and has no numerical HESSE.
@@ -94,7 +107,8 @@ def parse_iterations(lines: Iterable[str]) -> List[Tuple[int, float]]:
 
 
 def flat_status(points: List[Tuple[int, float]], min_iter: int = MIN_ITER, patience: int = PATIENCE,
-                tol: Optional[float] = None, hesse: Optional[dict] = None, wait_hesse: bool = False) -> dict:
+                tol: Optional[float] = None, hesse: Optional[dict] = None, wait_hesse: bool = False,
+                nfree: Optional[int] = None, plain: bool = False) -> dict:
     """Is the fit flat?  ``best`` is the lowest chi2 so far; ``best_iter`` the iteration where the best last improved
     by more than ``tol`` (the start of the plateau).  flat = last iteration >= min_iter and last - best_iter >=
     patience.  Returns dict(n, last_iter, last, best, best_iter, since, tol, flat, why)."""
@@ -111,26 +125,34 @@ def flat_status(points: List[Tuple[int, float]], min_iter: int = MIN_ITER, patie
     t = tol if tol is not None else max(TOL_ABS, TOL_REL * abs(best))
     last_iter, last = points[-1]
     since = last_iter - best_iter
-    h = hesse or {}
+    h = dict(hesse or {})
+    if nfree:
+        h["nfree"], h["estimate"] = int(nfree), (int(nfree) * (int(nfree) + 7)) // 2
     allow = 0
-    if h.get("announced"):
+    undetermined = False
+    if plain:
+        pass                                           # the pure plateau test (a fitter with no numerical Hessian)
+    elif h.get("announced"):
         allow = int(HESSE_MARGIN * h["announced"])
-    elif wait_hesse and h.get("estimate"):
-        allow = int(HESSE_MARGIN * h["estimate"])
-    flat = bool(last_iter >= min_iter and since >= patience + allow and not h.get("done"))
+    elif hesse is not None:
+        undetermined = True                            # a log with no HESSE note: a plateau proves nothing
+    flat = bool(last_iter >= min_iter and since >= patience + allow and not h.get("done") and not undetermined)
     if h.get("done"):
         why = f"the fit has ended (best {best:.6g} at iteration {best_iter})"
     elif flat:
         why = f"FLAT at {best:.6g} since iteration {best_iter} ({since} iterations without a gain above {t:.3g})"
         if allow:
-            why += f", beyond the {allow}-evaluation allowance for MIGRAD's final HESSE"
-        elif h.get("estimate"):
-            why += (f"; NOTE this may be MIGRAD's final numerical Hessian, about {h['estimate']} evaluations for "
-                    f"{h['nfree']} free parameters ({max(h['estimate'] - since, 0)} to go if it began at the plateau): "
-                    f"stopping keeps the minimum but loses the error matrix")
+            why += f", beyond the {allow}-evaluation allowance for MIGRAD's numerical Hessian (HESSE)"
+    elif undetermined and last_iter >= min_iter and since >= patience:
+        units = (f" = {since / h['estimate']:.1f} x n(n+7)/2 for {h['nfree']} free parameters" if h.get("estimate")
+                 else "")
+        why = (f"constant at {best:.6g} since iteration {best_iter} ({since} iterations{units}): UNDETERMINED -- the "
+               f"log has no HESSE note, and a MIGRAD fit has sat constant for 4.6 x n(n+7)/2 calls and then gained "
+               f"and converged; the log cannot tell that from a stuck fit.  Use an equal call budget for the fits "
+               f"being compared (AZURE2 --max-calls=N), or --plain --patience P as one explicit rule for all of them")
     elif allow and last_iter >= min_iter and since >= patience:
         why = (f"constant at {best:.6g} since iteration {best_iter} ({since} iterations), inside the {allow}-evaluation "
-               f"allowance for MIGRAD's final numerical Hessian (HESSE): not flat")
+               f"allowance for MIGRAD's numerical Hessian (HESSE): not flat")
     elif last_iter < min_iter:
         why = f"too early (iteration {last_iter} < {min_iter}); best {best:.6g} at iteration {best_iter}"
     else:
@@ -139,7 +161,9 @@ def flat_status(points: List[Tuple[int, float]], min_iter: int = MIN_ITER, patie
     if in_hesse and "HESSE" not in why:
         why += f"; MIGRAD's final numerical Hessian has been announced ({h['announced']} evaluations)"
     return dict(n=len(points), last_iter=last_iter, last=last, best=best, best_iter=best_iter, since=since, tol=t,
-                flat=flat, why=why, hesse_allowance=allow, in_hesse=in_hesse)
+                flat=flat, why=why, hesse_allowance=allow, in_hesse=in_hesse,
+                undetermined=bool(undetermined and not flat and not h.get("done") and last_iter >= min_iter
+                                  and since >= patience))
 
 
 def check_log(path: str, **kw) -> dict:
@@ -197,8 +221,9 @@ def guard(log: str, parent: int, name: str = "AZURE2", param: Optional[str] = No
                 st["why"] = f"FLAT at {st['best']:.6g}: no gain above {st['tol']:.3g} in {hours:.1f} h of watching"
             if stop_at_hesse and st.get("in_hesse"):
                 st["flat"] = True
-                st["why"] = (f"minimum {st['best']:.6g} reached at iteration {st['best_iter']}; stopped at the start of "
-                             f"MIGRAD's final numerical Hessian (--stop-at-hesse: no error matrix wanted)")
+                st["why"] = (f"MIGRAD's first convergence at {st['best']:.6g}, iteration {st['best_iter']}; stopped at "
+                             f"the start of its numerical Hessian (--stop-at-hesse: no error matrix wanted; MIGRAD "
+                             f"can still gain after a Hessian, so compare only with fits stopped the same way)")
             if st["flat"]:
                 stamp = time.strftime("%m-%d-%y_%H%M")
                 snap = None
@@ -243,12 +268,17 @@ def main(argv=None) -> int:
     p.add_argument("--flat-hours", type=float, default=None,
                    help="guard: also flat when the best chi2 has not improved for this many hours of watching (slow fits)")
     p.add_argument("--stop-at-hesse", action="store_true",
-                   help="guard: stop the fit as soon as the engine announces its final numerical Hessian (the minimum "
-                        "is reached; the error matrix is given up).  For structure tests that need no errors")
+                   help="guard: stop the fit as soon as the engine announces a numerical Hessian (MIGRAD's first "
+                        "convergence; the error matrix and any later gain are given up).  For structure tests")
     p.add_argument("--wait-hesse", action="store_true",
-                   help="engines without the HESSE note: allow 1.25 n(n+7)/2 evaluations (n from the log) on top of --patience")
+                   help="accepted for old job scripts; the allowance is now always applied")
+    p.add_argument("--nfree", type=int, default=None, metavar="N",
+                   help="free parameters of the fit: only adds the plateau length in units of N(N+7)/2 to the message")
+    p.add_argument("--plain", action="store_true",
+                   help="the plateau test alone (--patience): an explicit rule; use the same one for every fit of a "
+                        "comparison")
     a = p.parse_args(argv)
-    kw = dict(min_iter=a.min_iter, patience=a.patience, tol=a.tol, wait_hesse=a.wait_hesse)
+    kw = dict(min_iter=a.min_iter, patience=a.patience, tol=a.tol, wait_hesse=a.wait_hesse, nfree=a.nfree, plain=a.plain)
     if a.guard:
         if a.kill_child_of is None:
             p.error("--guard needs --kill-child-of PID (the job shell, $$)")
@@ -259,7 +289,7 @@ def main(argv=None) -> int:
         return 2
     st = check_log(a.log, **kw)
     print(f"{a.log}: {st['why']}" + (f"; last iteration {st['last_iter']} at {st['last']:.6g}" if st["n"] else ""))
-    return 3 if st["flat"] else (2 if not st["n"] else (4 if st["in_hesse"] else 0))
+    return 3 if st["flat"] else (2 if not st["n"] else (4 if st["in_hesse"] else (5 if st["undetermined"] else 0)))
 
 
 if __name__ == "__main__":
