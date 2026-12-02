@@ -18,7 +18,10 @@
      text by this script, on the nuclear part of tests/spin_orbit_potential/models/capture.azr;
   6. help(Project.add_dataset) lists every field key of the schema's dataset record (generated, not written);
   7. describe(name) is the engine's description of that record; a target is refused naming its users;
-  8. session(): a project with unsaved edits is saved and run (the chi^2 of its data set as the CLI's).
+  8. session(): a project with unsaved edits is saved and run (the chi^2 of its data set as the CLI's);
+  9. reading every record and field of a project resolves its records once, not once per record and field
+     (_azure2.record_sections is counted); what is read is what a newly opened project reads, also after set() and
+     after an edit of the document in place.
 
 Needs the compiled module and AZURE2_BIN (ctest sets it).  Run:  AZURE2_BIN=<build>/src/AZURE2 python3 project_test.py
 """
@@ -343,6 +346,43 @@ def sections(tmp):
     cli = float(re.findall(r"Total-Chi-Squared:\s*(\S+)", open(os.path.join(out, "chiSquared.out")).read())[-1])
     check("session(): the chi^2 of the edited project is the CLI's (the 6 digits chiSquared.out prints)",
           abs(chi2 / cli - 1) < 1e-5 and "1.05 fixed" in open(p.path).read(), (chi2, cli))
+
+    print("9. the records are resolved once per text")
+    engine = pyazr._azure2
+    resolve, calls = engine.record_sections, []
+
+    def counted(doc):
+        calls.append(1)
+        return resolve(doc)
+
+    def read(q):
+        return {n: (r.record_kind, r.line, r.fields) for n, r in q.records().items()}
+
+    def fresh(q):
+        return read(Project(q.to_bytes(), q.path))
+
+    p = Project.open(os.path.join(t2, "T2.azr"))
+    engine.record_sections = counted
+    try:
+        first = read(p)
+        n_read = len(calls)
+        again = read(p)
+        n_again = len(calls) - n_read
+    finally:
+        engine.record_sections = resolve
+    check(f"reading the {len(first)} records with their fields: one resolution, none for the second reading",
+          n_read == 1 and n_again == 0 and len(first) > 5, (n_read, n_again, len(first)))
+    check("  what is read is what a newly opened project reads", first == again == fresh(p))
+    p["s01_int_thin"].set(norm="1.07 fixed")
+    check("  after set(): the new value, and the whole reading as a newly opened project's",
+          p["s01_int_thin"].norm == "1.07 fixed" and read(p) == fresh(p) and read(p) != first, p["s01_int_thin"].norm)
+    i = next(k for k in range(p._doc.num_lines()) if b"1.07 fixed" in p._doc.line(k))
+    p._doc.replace_lines(i, i + 1, [p._doc.line(i).replace(b"1.07 fixed", b"1.09 fixed")])
+    check("  after an edit of the document in place: the new value", p["s01_int_thin"].norm == "1.09 fixed"
+          and read(p) == fresh(p), p["s01_int_thin"].norm)
+    p.rename("s01_int_thin", "s01_renamed")
+    check("  after rename(): the new name is found, the old one is not",
+          "s01_renamed" in p and "s01_int_thin" not in p and read(p) == fresh(p))
 
 
 if __name__ == "__main__":

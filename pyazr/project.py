@@ -20,6 +20,7 @@ from .described import _engine as _engine_module
 from .errors import FormatError, MissingFile, ParameterKeyError, _diagnostic_text, close_names, listed
 from .nuclear_part import NuclearPart
 from .parameter_settings import ParameterSettings
+from .record_table import record_table
 
 __all__ = ["Project", "Record", "Nuisance", "FormatError", "records_from_csv"]
 
@@ -324,14 +325,13 @@ class Project(NuclearPart, ParameterSettings):
         return _text(self._doc.line(i))
 
     def _sections(self, doc=None):
-        return _engine_module().record_sections(doc if doc is not None else self._doc)
+        return record_table(self, doc)[0]
 
     def _find(self, name, doc=None):
         """(section dict, record dict) of the record ``name``; KeyError when there is none."""
-        for s in self._sections(doc):
-            for r in s["records"]:
-                if _text(r["name"]) == name:
-                    return s, r
+        found = record_table(self, doc)[1].get(name)
+        if found is not None:
+            return found
         names = [_text(r["name"]) for s in self._sections(doc) for r in s["records"]]
         raise ParameterKeyError(f"no record {name!r} in {self.path}{close_names(name, names)}; its records: "
                                 f"{listed(names)}; Project.records() lists them by name.", what=f"no record {name!r}",
