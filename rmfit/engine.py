@@ -29,6 +29,7 @@ from . import AZURE2_ROOT  # noqa: F401
 from .keys import ParamKey, index_map, build_keys
 from .model import ShardSpec, build_shards, base_segments, single_variant, plan_balanced, shard_shift_count
 from .covariance import Covariance, NormGroups, RowBlock, has_keyword, load_reference
+from .azr3 import open_project as _open_project
 from .backend import PYAZR3
 if PYAZR3:
     from .azr3 import SegmentTable as SegmentSet, has_field, without_fields
@@ -1229,7 +1230,7 @@ class Sharded(Evaluator):
         self.flags = dict(flags or {})
         if PYAZR3:
             import pyazr
-            if pyazr.Project.open(self.base_azr).config().get("priorCovariance"):
+            if _open_project(self.base_azr).config().get("priorCovariance"):
                 # a prior covariance couples parameters of several data sets; a shard holds a subset of them and its
                 # file drops the key, so the term would be missing here and present in a single session
                 raise NotImplementedError(f"{os.path.basename(self.base_azr)}: a prior covariance (priorCovariance of "
@@ -1280,7 +1281,7 @@ class Sharded(Evaluator):
         if PYAZR3:
             # every record of the project that is not a level: the data sets and what they name (targets, beams, ...)
             import pyazr
-            records = [r.text for r in pyazr.Project.open(self.base_azr).records().values()]
+            records = [r.text for r in _open_project(self.base_azr).records().values()]
             blob = json.dumps(dict(records=records,
                                    nshards=nshards, weights=weights, no_split=list(no_split), env=env), sort_keys=True)
         else:
@@ -1906,9 +1907,9 @@ def _bake_write_p3(base_azr, xs, src_keys, path, flags, workdir, output_dir, nam
         os.replace(sav_written, sav)
     # the snapshot carries the source variant's output directory: give it the caller's, else the base model's
     import pyazr
-    out = pyazr.Project.open(path)
+    out = _open_project(path)
     out.set_config(output_dir=(output_dir if output_dir is not None
-                               else pyazr.Project.open(os.path.abspath(base_azr)).config().get("output_dir", "output/")))
+                               else _open_project(base_azr).config().get("output_dir", "output/")))
     out.save()
     return path, sav
 

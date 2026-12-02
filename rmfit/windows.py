@@ -18,6 +18,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import AZURE2_ROOT  # noqa: F401
+from .azr3 import open_project as _open_project
 from .backend import PYAZR3
 from .model import rows_in_segment
 if PYAZR3:
@@ -31,7 +32,7 @@ else:
 
 def _pair(project_or_path, pair_key: int):
     import pyazr
-    project = (pyazr.Project.open(os.path.abspath(project_or_path)) if isinstance(project_or_path, str)
+    project = (_open_project(project_or_path) if isinstance(project_or_path, str)
                else project_or_path)
     for q in project.pairs():
         if int(q.key) == int(pair_key):
@@ -170,7 +171,7 @@ def window_variant_p3(base_azr: str, path: str, ex_lo: float, ex_hi: float,
     import pyazr
     from .azr3 import unvalidated
     base_dir = os.path.dirname(os.path.abspath(base_azr))
-    project = pyazr.Project.open(os.path.abspath(base_azr))
+    project = _open_project(base_azr)
     segs = SegmentTable.from_file(base_azr)
     with unvalidated(project):   # one structure check per edit, no full validation (rmfit.azr3.unvalidated)
         kept, dropped = 0, 0

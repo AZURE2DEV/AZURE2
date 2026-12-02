@@ -30,6 +30,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from .spec import Finding
+from .azr3 import open_project as _open_project
 from .backend import PYAZR3
 
 # observables measured at an angle (pyazr.datasets._OBSERVABLE names).  "differential-cm" (isDiff 4) was missing until
@@ -213,7 +214,7 @@ def output_dir_of(azr_path: str) -> str:
     if PYAZR3:
         try:
             import pyazr
-            p3 = str(pyazr.Project.open(os.path.abspath(azr_path)).config().get("output_dir", "") or "")
+            p3 = str(_open_project(azr_path).config().get("output_dir", "") or "")
         except Exception:
             p3 = ""
         m = None

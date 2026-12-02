@@ -66,13 +66,21 @@ def main():
     check("GATES computed R-hat / ESS / divergences", all(k in ga for k in ("rhat_max", "ess_min", "divergent_frac", "bfmi_min")), str(ga))
     print("   gates:", {k: ga[k] for k in ("rhat_max", "ess_min", "ess_median", "divergent_frac", "bfmi_min", "sd_ratio_median", "passed")})
     check("GATES: sd(sampled)/sd(Laplace) within 0.3-3 at the median", 0.3 < ga["sd_ratio_median"] < 3, str(ga["sd_ratio_median"]))
+    # the fixture's 80-evaluation polish is not at the minimum: the draws lie far below it and uq must say so
+    check("GATES: warning that the draws lie below the fit (fit_gap_best > 50)", ga.get("fit_gap_best", 0) > 50 and any("BELOW the fit" in w for w in ga.get("warnings", [])),
+          str((ga.get("fit_gap_best"), ga.get("warnings"))))
+    check("UQ.md carries the warning", "WARNING: the best draw" in open(os.path.join(tmp, "UQ.md")).read())
     ba = S.get("BANDS", {})
     check("BANDS ran on the spec grid", bool(ba.get("grids")), str(ba.get("note")))
     if ba.get("grids"):
         g = ba["grids"][0]
         print("   band:", {k: g[k] for k in ("label", "quantity", "e0", "best0", "sigma_lin0", "median0", "ratio0", "offset0", "ratio_median")})
         check("band table and figure written", os.path.exists(os.path.join(tmp, "uq", g["table"])) and os.path.exists(os.path.join(tmp, "uq", f"uq_band_{g['key']}.png")))
-        check("sampled half-width comparable with the linear sigma (0.3-3)", 0.3 < g["ratio_median"] < 3, str(g["ratio_median"]))
+        # at the lowest energy, where the linear band holds.  Over the whole grid the median is about 0.36 on this
+        # fixture by construction (the 80-evaluation polish stops ~350 above the minimum, and four nearly degenerate
+        # widths are 4-5 times narrower in the samples than in the Laplace covariance), so it is only bounded loosely.
+        check("sampled half-width comparable with the linear sigma at the lowest energy (0.3-3)", 0.3 < g["ratio0"] < 3, str(g["ratio0"]))
+        check("sampled half-width over the grid: median ratio in 0.1-3", 0.1 < g["ratio_median"] < 3, str(g["ratio_median"]))
         check("linear sigma positive and finite", np.isfinite(g["sigma_lin0"]) and g["sigma_lin0"] > 0, str(g["sigma_lin0"]))
     check("UQ.md written", os.path.exists(os.path.join(tmp, "UQ.md")))
     # resume: a second run must not redo any stage

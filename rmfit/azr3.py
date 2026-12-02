@@ -153,7 +153,7 @@ class SegmentTable(list):
     def from_file(cls, path, cwd=None) -> "SegmentTable":
         import pyazr
         path = os.path.abspath(path)
-        project = pyazr.Project.open(path)
+        project = open_project(path)
         described = pyazr.DescribedDatasets.from_description(pyazr.describe(path, as_json=True))
         kinds = {name: rec.record_kind for name, rec in project.records().items()}
         out = cls()
@@ -201,6 +201,38 @@ class SegmentTable(list):
             s.shift_fn_params = tuple(fn)
         return out
 
+
+
+def open_project(path):
+    """``pyazr.Project.open`` with the record table of the document cached (Claude 2026-12-01).
+
+    Why: ``Project._sections`` re-runs the engine's ``record_sections`` on the whole document at every call, and every
+    record lookup and every field read (``project[name]``, ``rec.items()``, ``rec.record_kind``) goes through it, so
+    reading R records costs R parses of the file: quadratic.  On a project of 8,500 lines and 590 data sets one
+    ``SegmentTable.from_file`` took 21 s, and rmfit reads the table about a dozen times per shard build: 5 minutes of
+    startup for every test model of a drive.  The cache is keyed on the document's text (``Document.write()``), so
+    an edit, in place or not, invalidates it.  A pyazr whose Project has no ``_sections`` / ``_doc`` is returned as
+    it is."""
+    import pyazr
+    return cached_sections(pyazr.Project.open(os.path.abspath(path)))
+
+
+def cached_sections(project):
+    """``project`` with ``_sections`` (and through it every record lookup) cached by the document's text."""
+    if not (hasattr(type(project), "_sections") and hasattr(project, "_doc")) or "_sections" in project.__dict__:
+        return project
+    plain = type(project)._sections
+    state = {}
+
+    def _sections(doc=None):
+        text = (doc if doc is not None else project._doc).write()
+        if state.get("text") != text:
+            state["sections"] = plain(project, doc)
+            state["text"] = text
+        return state["sections"]
+
+    project._sections = _sections
+    return project
 
 
 @contextlib.contextmanager
@@ -254,32 +286,32 @@ def segments(path, cwd=None) -> SegmentTable:
 def pairs(path) -> list:
     """The particle pairs of the project (``pyazr.Project.pairs()``: key, kind_name, masses, threshold, ...)."""
     import pyazr
-    return list(pyazr.Project.open(os.path.abspath(path)).pairs())
+    return list(open_project(path).pairs())
 
 
 def levels(path) -> list:
     """The levels of the project (``pyazr.Project.levels()``: label, jpi, energy, active, channels, ...)."""
     import pyazr
-    return list(pyazr.Project.open(os.path.abspath(path)).levels())
+    return list(open_project(path).levels())
 
 
 def record_kinds(path) -> set:
     """The kinds of the records of the project (``dataset``, ``target``, ``datum``, ...)."""
     import pyazr
-    return {rec.record_kind for rec in pyazr.Project.open(os.path.abspath(path)).records().values()}
+    return {rec.record_kind for rec in open_project(path).records().values()}
 
 
 def has_field(path, name) -> bool:
     """True when a ``dataset`` record of the project has the field ``name`` (``covariance``, ...)."""
     import pyazr
-    project = pyazr.Project.open(os.path.abspath(path))
+    project = open_project(path)
     return any(rec.record_kind == "dataset" and name in rec.keys() for rec in project.records().values())
 
 
 def without_fields(path, out_path, names) -> str:
     """The project written to ``out_path`` with the fields ``names`` removed from every ``dataset`` record."""
     import pyazr
-    project = pyazr.Project.open(os.path.abspath(path))
+    project = open_project(path)
     with unvalidated(project):
         for rname, rec in project.records().items():
             if rec.record_kind != "dataset":
@@ -344,7 +376,7 @@ def data_paths(path) -> List[str]:
     """Every file a record of the project names relative to the project (data files, covariance files, grid
     files) and the files of ``<config>`` (the prior covariance), as written."""
     import pyazr
-    project = pyazr.Project.open(os.path.abspath(path))
+    project = open_project(path)
     out = []
     for rec in project.records().values():
         for k, v in rec.items():
@@ -354,6 +386,38 @@ def data_paths(path) -> List[str]:
     if v:
         out.append(str(v))
     return [p for p in dict.fromkeys(out) if p and not os.path.isabs(p)]
+
+
+def _drop_orphan_settings(path: str, project) -> int:
+    """Remove from the ``<parameterSettings>`` block of the saved variant ``path`` the rows of nuisance parameters
+    (``<record>.norm``, ``<record>.shift.offset``, ``<record>.value[...]``) whose record is not in the variant, or
+    is a shared record no data set of the variant uses any more.  The base project's block is carried into every
+    variant; the engine ignores such a row with one warning each time the file is loaded (a shard set of a large
+    project: hundreds of warnings per load).  Level rows and comments are kept.  Returns the number removed."""
+    records = project.records()
+    data = [r for r in records.values() if r.record_kind == "dataset"]
+    used = {str(v) for r in data for v in dict(r.items()).values() if isinstance(v, str)}
+    live = {n for n, r in records.items() if r.record_kind == "dataset" or n in used}
+    with open(path) as f:
+        lines = f.readlines()
+    out, inside, dropped = [], False, 0
+    for ln in lines:
+        s = ln.strip()
+        if s == "<parameterSettings>":
+            inside = True
+        elif s == "</parameterSettings>":
+            inside = False
+        elif inside and s and not s.startswith("#") and not s.startswith("Level "):
+            name = s.split()[0]
+            rec = name.split(".", 1)[0] if "." in name else None
+            if rec is not None and rec not in live and not any(name.startswith(n + ".") for n in live):
+                dropped += 1
+                continue
+        out.append(ln)
+    if dropped:
+        with open(path, "w") as f:
+            f.writelines(out)
+    return dropped
 
 
 def write_variant(base_azr: str, out_path: str, output_dir: str, datasets=None, drop_fields=()) -> Tuple[str, Dict[str, int]]:
@@ -367,7 +431,7 @@ def write_variant(base_azr: str, out_path: str, output_dir: str, datasets=None, 
     the engine's model rows (rmfit.engine.ModelRows).  ``drop_fields``: fields removed from every
     data set kept.  Returns ``(path, {record name: its key in the variant})``."""
     import pyazr
-    project = pyazr.Project.open(os.path.abspath(base_azr))
+    project = open_project(base_azr)
     with unvalidated(project):
         if datasets is not None:
             used = {b for b, _, _ in datasets}
@@ -401,6 +465,8 @@ def write_variant(base_azr: str, out_path: str, output_dir: str, datasets=None, 
                         project.set(name, **drop)
         project.set_config(output_dir=output_dir.rstrip("/") + "/")
     path = project.save(out_path)
+    if datasets is not None:
+        _drop_orphan_settings(path, project)
     keys, n = {}, 0
     for name, rec in project.records().items():
         if rec.record_kind == "dataset":
@@ -534,7 +600,7 @@ class Model:
     @classmethod
     def from_file(cls, path) -> "Model":
         import pyazr
-        return cls(pyazr.Project.open(os.path.abspath(path)))
+        return cls(open_project(path))
 
     @property
     def path(self):
