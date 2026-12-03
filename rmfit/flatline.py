@@ -189,15 +189,27 @@ def _alive(pid: int) -> bool:
 
 
 def _children(parent: int, name: str) -> List[int]:
+    """Pids of every descendant of ``parent`` whose command name starts with ``name`` (not only direct children: a fit
+    run as ``timeout N AZURE2 ...`` or inside a subshell is a grandchild of the job shell)."""
     try:
-        out = subprocess.run(["ps", "-o", "pid=,comm=", "--ppid", str(parent)], capture_output=True, text=True).stdout
+        out = subprocess.run(["ps", "-e", "-o", "pid=,ppid=,comm="], capture_output=True, text=True).stdout
     except OSError:
         return []
-    pids = []
+    kids, comm = {}, {}
     for ln in out.splitlines():
-        p = ln.split(None, 1)
-        if len(p) == 2 and p[1].strip().startswith(name) and int(p[0]) != os.getpid():
-            pids.append(int(p[0]))
+        p = ln.split(None, 2)
+        if len(p) == 3 and p[0].isdigit() and p[1].isdigit():
+            kids.setdefault(int(p[1]), []).append(int(p[0]))
+            comm[int(p[0])] = p[2].strip()
+    pids, todo, seen = [], [parent], {parent}
+    while todo:
+        for c in kids.get(todo.pop(), []):
+            if c in seen:
+                continue
+            seen.add(c)
+            todo.append(c)
+            if comm[c].startswith(name) and c != os.getpid():
+                pids.append(c)
     return pids
 
 
@@ -205,7 +217,7 @@ def guard(log: str, parent: int, name: str = "AZURE2", param: Optional[str] = No
           max_checks: Optional[int] = None, flat_hours: Optional[float] = None, stop_at_hesse: bool = False,
           **kw) -> int:
     """Check ``log`` every ``interval`` s while ``parent`` lives; on FLAT snapshot ``param``, TERM the parent's
-    children named ``name*`` and return 3.  Returns 0 when the parent has gone.  A new fit of the same job script
+    descendants named ``name*`` and return 3.  Returns 0 when the parent has gone.  A new fit of the same job script
     (a restart loop) needs a new guard."""
     n = 0
     seen_best, seen_t = None, time.time()

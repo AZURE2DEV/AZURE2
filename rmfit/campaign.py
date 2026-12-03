@@ -27,6 +27,7 @@ from .model import single_variant, base_segments, rows_in_segment
 from .search import SearchConfig, sign_round, crossover_round, tau_flip
 from .structure import LevelCandidate, add_level_variant, scan_jpi_on_window, classify, JPI_GROUPS, resolve_jpis  # noqa: F401
 from . import enginepin
+from .azr3 import open_project as _open_project
 from .backend import PYAZR3, ENGINE_FLAG_KEYS
 from .spec import FitSpec
 from .decisions import DecisionQueue
@@ -1233,7 +1234,7 @@ class Campaign:
         number of data sets changed."""
         import pyazr
         from .azr3 import unvalidated
-        project = pyazr.Project.open(os.path.abspath(azr_path))
+        project = _open_project(azr_path)
         n = 0
         with unvalidated(project):   # one structure check per edit, no full validation (rmfit.azr3.unvalidated)
             for name, rec in list(project.records().items()):

@@ -17,7 +17,8 @@ Use: the policy key ``pole_guard`` (BoundsPolicy.pole_guard), e.g.
 (energies in MeV of E_x).  Optional ``push`` (PolePush): penalty rows that drive the extra bound zeros of det A^-1 (fake
 bound states) below a floor.  Below e_min (from bound_min) the guard also finds bound-state poles (zeros of the real det A^-1
 where every channel is closed) and calls them spurious off-level the same way.  ``polish`` rejects every trial step with
-more spurious poles than its start point, counted separately in the continuum and below threshold.
+more spurious poles than its start point, counted separately in the continuum and below threshold.  Optional ``pin_bound``
+{"lo", "hi", "tol"}: a spurious bound zero already present in [lo, hi) may not sink (PoleGuard.pinned_moved).
 """
 import os
 from typing import Dict, List, Optional, Tuple
@@ -310,7 +311,8 @@ class PoleGuard:
         if log:
             log(f"  pole guard: {len(self.groups)} J^pi group(s) {sorted(set(self.groups.values()))}, E_x {self.e_min:g}-{self.e_max:g} MeV, "
                 f"step {self.cfg['step'] * 1e3:g} keV, narrow < {self.cfg['gamma_max'] * 1e3:g} keV, off-level beyond "
-                f"max({self.cfg['near'] * 1e3:g} keV, {self.cfg['near_factor']:g} Gamma)")
+                f"max({self.cfg['near'] * 1e3:g} keV, {self.cfg['near_factor']:g} Gamma)"
+                + (f"; spurious bound zeros pinned in E_x {self.cfg['pin_bound']} (may rise, not sink)" if self.cfg.get("pin_bound") else ""))
 
     def vector(self, x):
         g = self.x0.copy()
@@ -353,8 +355,40 @@ class PoleGuard:
             # pole at or above e_min (7/2+ at 4.165, 22 keV above S_n in an l = 4 channel) is the guard's to reject;
             # bound zeros below e_min are the push's
             nb = lambda L: sum(1 for _, e, gam, _ in L if gam == 0.0 and e >= self.e_min)
-            return c > c0 or nb(bad) > nb(start)
-        return c > c0 or (bool(self.bound_test) and b > b0)
+            return c > c0 or nb(bad) > nb(start) or self.pinned_moved(bad, start)
+        return c > c0 or (bool(self.bound_test) and b > b0) or self.pinned_moved(bad, start)
+
+    def pinned_moved(self, bad, start) -> bool:
+        """Optional ``pin_bound`` {"lo", "hi", "tol"} (MeV E_x; 2026-11-30, at the evaluator's request).
+        The plain test counts poles, so a spurious bound zero already present at the start may wander freely: in one
+        campaign it went from just below a threshold down to the ground state, a fake bound state, while every other
+        step was rejected.  With pin_bound, per J^pi, a trial is worse when (1) it has more spurious bound zeros in
+        [lo, hi) than the start, (2) one of them lies below the start's lowest one in that band (minus tol), or, where
+        the start had one in the band, (3) more of that J^pi's spurious bound zeros lie below lo than at the start (a
+        zero that jumped out of the bottom of the band in one step).  Zeros may rise; they may not sink into the band."""
+        pin = self.cfg.get("pin_bound")
+        if not pin:
+            return False
+        lo, hi, tol = float(pin.get("lo", 0.0)), float(pin.get("hi", self.e_min)), float(pin.get("tol", 1e-3))
+        def bz(L):
+            out = {}
+            for j, e, gam, _ in L:
+                if gam == 0.0:
+                    out.setdefault(j, []).append(e)
+            return out
+        T, S = bz(bad), bz(start)
+        for j, et in T.items():
+            es = S.get(j, [])
+            band0 = [e for e in es if lo <= e < hi]
+            band = [e for e in et if lo <= e < hi]
+            if len(band) > len(band0):
+                return True
+            floor = (min(band0) - tol) if band0 else hi
+            if any(e < floor for e in band):
+                return True
+            if band0 and sum(e < lo for e in et) > sum(e < lo for e in es):
+                return True
+        return False
 
     @staticmethod
     def text(bad) -> str:

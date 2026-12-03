@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from . import AZURE2_ROOT  # noqa: F401  (puts pyazr on sys.path)
+from .azr3 import open_project as _open_project
 from .azr3 import SegmentTable as SegmentSet, Segment, data_paths, read_points, write_variant
 
 from .model import (ShardSpec, free_shift, segment_class, pack, pack_units, shift_columns, shard_shift_count, pack_jac, _build_shards_balanced, calibrate_weights)  # noqa: F401  (shared part of rmfit.model)
@@ -182,7 +183,7 @@ def write_shard(base_azr: str, name: str, pieces: List[Piece], workdir: str) -> 
     import pyazr
     segs = SegmentSet.from_file(base_azr)
     groups = NormGroups.from_azr(base_azr, segments=segs)
-    project = pyazr.Project.open(os.path.abspath(base_azr))
+    project = _open_project(base_azr)
     os.makedirs(workdir, exist_ok=True)
     # data files are referenced relative to the project: link every directory they live in (data/ and any other)
     link_data_dirs(base_azr, workdir)

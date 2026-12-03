@@ -75,7 +75,7 @@ from .backend import PYAZR3, ENGINE_FLAG_KEYS
 DEFAULTS = dict(enabled=False, j_saturated=0.01, sample_norms=True, chains=4, warmup=1000, draws=2000, target_accept=0.9,
                 max_tree_depth=10, start_jitter_sd=0.1, seed=11, temper=1.0, priors=None, bounds="policy", theta2_cap=None,
                 rhat_max=1.01, ess_min=400, divergent_max_frac=0.01, bfmi_min=0.3, max_attempts=2, extend_factor=2.0, rerun_rhat_max=1.5, rerun_max_hours=12.0,
-                band_draws=400, bands=None, bands_max=6, grid_min_points=10, figures=True)
+                fit_gap_warn=2.0, band_draws=400, bands=None, bands_max=6, grid_min_points=10, figures=True)
 RMATRIX_KINDS = ("energy", "width")
 STAGES = ["EXPORT", "SETUP", "SAMPLE", "GATES", "BANDS", "REPORT"]
 
@@ -487,6 +487,33 @@ def _chains_from_checkpoints(outdir, tag, n_warmup, n_draws, lo=None, hi=None):
 # ---------------------------------------------------------------------------------------------------------------------
 # GATES
 
+def fit_gap(samples, logp, lo, hi, logp0) -> Optional[dict]:
+    """How far the draws lie BELOW the fit the run started from, in units of -2 log p (the objective's units).
+
+    ``samples`` (chains, draws, n) are in x; ``logp`` (chains, draws) is the sampler's log density, which for a
+    bounded entry (finite ``lo`` and ``hi``) includes the log Jacobian of the tanh map (:class:`BoundedTarget`);
+    that term is taken out, so the values compare with ``logp0``, the log density of the fit in x.  At a true
+    maximum no draw can be above the fit: ``best`` = -2 (max log p - logp0) <= 0 and ``mean`` is about +n.  A
+    clearly positive ``best`` says the fit was not at its minimum and the Laplace covariance, the linear band and
+    the "best" curve are all taken at the wrong point: refit from the best draw first.  Returns ``dict(best, mean,
+    chain, draw)`` (``chain``, ``draw``: where the best draw is), or None when ``logp0`` is not known."""
+    if logp0 is None or not np.isfinite(float(logp0)):
+        return None
+    X, lp = np.asarray(samples, float), np.asarray(logp, float)
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    b = np.isfinite(lo) & np.isfinite(hi)
+    if b.any():
+        h = 0.5 * (hi[b] - lo[b])
+        t = (X[..., b] - 0.5 * (lo[b] + hi[b])) / h
+        lp = lp - np.sum(np.log(np.maximum(h * (1.0 - t * t), 1e-300)), axis=-1)
+    ok = np.isfinite(lp)
+    if not ok.any():
+        return None
+    k = np.unravel_index(int(np.argmax(np.where(ok, lp, -np.inf))), lp.shape)
+    return dict(best=float(2.0 * (lp[k] - float(logp0))), mean=float(2.0 * (float(logp0) - lp[ok].mean())),
+                chain=int(k[0]), draw=int(k[1]))
+
+
 def gates(chains: dict, C: np.ndarray, cfg: dict) -> dict:
     if PYAZR3:
         from .sampling import ess, split_rhat
@@ -519,6 +546,19 @@ def gates(chains: dict, C: np.ndarray, cfg: dict) -> dict:
         fails.append(f"E-BFMI {out['bfmi_min']:.2f} < {cfg['bfmi_min']}")
     out["fails"] = fails
     out["passed"] = not fails
+    # not a gate: a sampler can pass every gate above on a fit that was not at its minimum (fit_gap)
+    n = X.shape[2]
+    gap = fit_gap(X, chains.get("logp", np.full(X.shape[:2], np.nan)), chains.get("lo", np.full(n, -np.inf)),
+                  chains.get("hi", np.full(n, np.inf)), chains.get("logp0"))
+    out["warnings"] = []
+    if gap is not None:
+        out["fit_gap_best"], out["fit_gap_mean"] = gap["best"], gap["mean"]
+        if gap["best"] > float(cfg.get("fit_gap_warn", 2.0)):
+            out["warnings"].append(
+                f"the best draw (chain {gap['chain']}, draw {gap['draw']}) is {gap['best']:.1f} BELOW the fit in -2 log p "
+                f"({n} sampled parameters; the draws' mean is {-gap['mean']:.1f} below it, about {n} above is expected at a "
+                f"minimum): the fit was not at its minimum, so the Laplace covariance, the linear band and the best curve "
+                f"are taken at the wrong point -- refit from the best draw, then rerun uq")
     return out
 
 
@@ -856,7 +896,7 @@ class UQ:
             C = lap["C"]
         nu = md["npts"] - len(names)
         np.savez(os.path.join(self.out, "laplace.npz"), C=C, theta0=lap["theta0"], idx=np.array(idx, int), names=np.array(names), kinds=np.array(kinds),
-                 x_full=np.array(md["x"], float), J_labels=np.array(pk["levels"]), J=np.array(pk["J"], float), lo=lo, hi=hi, g0=np.asarray(lap["g0"], float))
+                 x_full=np.array(md["x"], float), J_labels=np.array(pk["levels"]), J=np.array(pk["J"], float), lo=lo, hi=hi, g0=np.asarray(lap["g0"], float), logp0=float(lap["logp"]))
         self.mark("SETUP", objective=md["objective"], chi2=md["chi2"], npts=md["npts"], nfree=len(names), nu=nu, chi2nu=md["chi2"] / max(nu, 1),
                   n_sampled=len(idx), held=sorted(held), bounds=box, idx=list(map(int, idx)), names=list(names), x_full=list(map(float, md["x"])), saturated=[dict(label=l["label"], J=l["J"], energy=l["energy"], nfree=l["nfree"]) for l in sat],
                   two_channel=[dict(label=l["label"], J=l["J"], energy=l["energy"]) for l in twoch], eig_min=lap["eig_min"], eig_max=lap["eig_max"],
@@ -867,7 +907,7 @@ class UQ:
         n = z["idx"].size
         return dict(C=z["C"], theta0=z["theta0"], idx=z["idx"].tolist(), names=z["names"].tolist(), kinds=z["kinds"].tolist(), x_full=z["x_full"],
                     lo=z["lo"] if "lo" in z.files else np.full(n, -np.inf), hi=z["hi"] if "hi" in z.files else np.full(n, np.inf),
-                    g0=z["g0"] if "g0" in z.files else None)
+                    g0=z["g0"] if "g0" in z.files else None, logp0=float(z["logp0"]) if "logp0" in z.files else None)
 
     def s_sample(self):
         if self.done("SAMPLE"):
@@ -898,6 +938,7 @@ class UQ:
         z = np.load(os.path.join(self.out, f"chains_{tag}.npz"))
         ch = {k: z[k] for k in z.files}
         ch["theta0"] = s["theta0"]
+        ch["logp0"] = s.get("logp0")
         g = gates(ch, s["C"], self.cfg)
         names = [s["names"][i] for i in s["idx"]]
         g["rhat_argmax_name"], g["ess_argmin_name"] = names[g["rhat_argmax"]], names[g["ess_argmin"]]
@@ -905,10 +946,12 @@ class UQ:
                  f"median ESS {g['ess_median']:.0f}, divergent {g['divergent']} ({100*g['divergent_frac']:.2f} %), E-BFMI min {g['bfmi_min']:.2f}, "
                  f"{g['grad_per_draw']:.1f} gradients per draw; sd(sampled)/sd(Laplace) {g['sd_ratio_min']:.2f} / {g['sd_ratio_median']:.2f} / {g['sd_ratio_max']:.2f}",
                  "uq GATES: " + ("PASS" if g["passed"] else "FAIL: " + "; ".join(g["fails"]))]
+        lines += [f"uq GATES: WARNING {w}" for w in g.get("warnings", [])]
         for ln in lines:
             self.log(ln)
         json.dump(dict(g, names=names), open(os.path.join(self.out, f"gates_{tag}.json"), "w"), indent=1)
         slim = {k: v for k, v in g.items() if not isinstance(v, list)}
+        slim["warnings"] = list(g.get("warnings", []))
         slim["fails"] = list(g["fails"])          # the reasons: UQ.md and the drive's uq-gates question read them (dropped with the
         # per-parameter lists before 2026-11-13: "failed their gates after 1 attempt(s): .")
         if not g["passed"]:
@@ -999,6 +1042,7 @@ class UQ:
              + (f"  Stopped without a further attempt: {ga['no_rerun']}." if ga.get("no_rerun") else ""),
              f"- sd(sampled) / sd(Laplace): min {ga.get('sd_ratio_min', float('nan')):.2f}, median {ga.get('sd_ratio_median', float('nan')):.2f}, max {ga.get('sd_ratio_max', float('nan')):.2f} "
              f"(1 = Gaussian posterior; a calibration run gave 0.67-1.60, median 0.89).",
+             *[f"- **WARNING: {w}.**" for w in ga.get("warnings", [])],
              "", "## Bands (linear = Laplace covariance on the free R-matrix block; sampled = posterior draws)", ""]
         if ba.get("grids"):
             L += ["| grid | quantity | E_cm (MeV) | best | linear 1 sigma | sampled median [p16, p84] | half-width / linear sigma (at E, median, max) | median offset (sigma) | table |",

@@ -46,6 +46,7 @@ from typing import List, Optional
 import numpy as np
 
 from .spec import Finding, write_findings_md, pair_lines
+from .azr3 import open_project as _open_project
 from .backend import PYAZR3
 
 #: an open channel (Wigner-limit width at the level energy, eV) at width 0 is reported above this
@@ -151,7 +152,7 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
     if PYAZR3:
         try:
             import pyazr
-            project = pyazr.Project.open(azr_path)
+            project = _open_project(azr_path)
             outdir = str(project.config().get("output_dir", "") or "") or None
         except Exception as err:
             out.append(Finding("HIGH", "model-parse", f"pyazr could not open the project: {err}"))
