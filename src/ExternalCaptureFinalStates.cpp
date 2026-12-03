@@ -18,7 +18,9 @@
 #include "AChannel.h"
 #include "GSLException.h"
 #include "ALevel.h"
+#include "ChannelFunc.h"
 #include "CompoundSystem.h"
+#include "CompoundSystemChecks.h"
 #include "EngineChannelFunctions.h"
 #include "SystemOfCompound.h"
 #include "Config.h"
@@ -82,15 +84,41 @@ namespace {
  * the conversion is sqrt(2 mu a)/hbar alone, and the N_f integral is continued as (hbar^2 / 2 mu a) dS/dE at E_f --
  * for a bound state that is exactly int W^2/W(a)^2 (checked to 1e-8 for p+12C l = 1 at three energies on dev), and S
  * and dS/dE are smooth through the threshold, so N_f joins the bound case continuously.
+ *
+ * Bound, in a partial wave with an interior background (potential_background.md section 14.10): the wave beyond a_c is
+ * still C W(r), but the level's amplitude is that of the dressed decaying solution, W~_d(a) = W(a) (1 - R0 (S - B_bg)),
+ * as for any level below threshold in that wave (EngineChannelFunctions): the conversion is sqrt(2 mu a)/hbar /
+ * W~_d(a), and N_f is (hbar^2 / 2 mu a) dS~/dE at E_f with the dressed S~ (Brune's normalisation of the level on top of
+ * the background), so that the ANC of the capture equals the level's ANC as the level transforms read it.  The
+ * potential's own bound state at E_f must then be subtracted (RequireSubtractedFinalState).  An unbound final state
+ * in such a wave stays refused: its outgoing wave with the background is not built.
  */
+void RequireSubtractedFinalState(const PPair *pair, double radius, int l, int twoJ, double finalEnergy);
+
 void ECFinalStateFactors(const PPair *pair, double radius, int l, int twoJ, double levelEnergy, const Config &configure,
                          double &nfIntegral, double &conversion) {
   const double finalEnergy = levelEnergy - pair->GetSepE() - pair->GetExE();
-  // The final state's wave beyond a_c is the pair's W~ (or outgoing wave); in a partial wave with an interior
-  // background its normalisation at a_c would need the background too, which is not built (potential_background.md
-  // section 5): refused at set-up.
-  if (pair->GetHybridPotential()) azure2::physics::BelowThresholdPotential(*pair->GetHybridPotential(), l, twoJ);
+  const std::optional<azure2::physics::HybridPotential> &pot = pair->GetHybridPotential();
+  const bool background = pot && azure2::physics::BackgroundOf(*pot, l, twoJ) && radius <= pot->matching_radius_fm;
+  if (background && !(finalEnergy < 0.0))
+    throw std::runtime_error("the partial wave l = " + std::to_string(l) +
+                             (twoJ >= 0 ? ", 2J = " + std::to_string(twoJ) : std::string()) + " of pair " +
+                             std::to_string(pair->GetPairKey()) + " has an interior background and holds an UNBOUND final "
+                             "state of external capture (E_f = " + std::to_string(finalEnergy) + " MeV): refused, the "
+                             "outgoing wave of a final state with a background is not built (a bound final state is; "
+                             "docs/upgrade/potential_background.md section 14.10)");
   const double toAmplitude = sqrt(2.0 * pair->GetRedMass() * radius * uconv / pow(hbarc, 2.0));
+  if (background) {
+    RequireSubtractedFinalState(pair, radius, l, twoJ, finalEnergy);
+    const double mu = pair->GetRedMass() * uconv;
+    WhitFunc whit(pair);
+    const double wd = whit(l, twoJ, radius, -finalEnergy) *
+                      azure2::physics::BackgroundWFactor(*pot, pair->GetZ(1), pair->GetZ(2), mu, l, twoJ,
+                                                         pair->SpinOrbitFactor(l, twoJ), radius, finalEnergy);
+    nfIntegral = pow(hbarc, 2.0) / (2.0 * mu * radius) * ChannelFunc(pair, radius).ShiftDerivative(l, twoJ, finalEnergy);
+    conversion = toAmplitude / wd;
+    return;
+  }
   if (finalEnergy > 0.0) {
     CoulFunc coul(pair);
     nfIntegral = pow(hbarc, 2.0) / (2.0 * pair->GetRedMass() * uconv * radius) * coul.PEShift_dE(l, twoJ, radius, finalEnergy);
@@ -101,6 +129,19 @@ void ECFinalStateFactors(const PPair *pair, double radius, int l, int twoJ, doub
     WhitFunc newWhitFunc(pair);
     conversion = toAmplitude / newWhitFunc(l, twoJ, radius, fabs(finalEnergy));
   }
+}
+
+/*!
+ * A bound final state in a partial wave with an interior background (section 14.10): if the potential of that wave
+ * binds within kOwnStateTolerance of E_f (UnsubtractedOwnState, CompoundSystemChecks.h), the final state is the potential's own state, which the background
+ * already holds (section 3): W~_d(a) vanishes there, and the level that is the final state must replace the box state
+ * of the same node number (rule 1, `subtract n`).  Refused otherwise, naming n.  A potential with no state near E_f
+ * needs nothing.
+ */
+void RequireSubtractedFinalState(const PPair *pair, double radius, int l, int twoJ, double finalEnergy) {
+  const UnsubtractedState state = UnsubtractedOwnState(*pair, l, twoJ, radius, finalEnergy);
+  if (state.nodes >= 0)
+    throw std::runtime_error(UnsubtractedOwnStateMessage(pair->GetPairKey(), l, twoJ, finalEnergy, state));
 }
 
 /*!
@@ -205,17 +246,21 @@ void CheckInteriorCaptureFinalState(int exitPairKey, const PPair *pair, double r
                         << "function times the level's ANC)." << std::endl;
     return;
   }
-  // the potential's own ANC at the level's energy
+  // the potential's own ANC at the level's energy (its exterior norm int W^2/W(a)^2: in a wave with a background
+  // `nfIntegral` holds the dressed (hbar^2/2 mu a) dS~/dE of the level instead, section 14.10)
+  const bool background = azure2::physics::BackgroundOf(*pot, l, twoJ) != nullptr;
   const double interior = azure2::physics::InteriorNormIntegral(q, z1, z2, mu, l, ldoti, radius, finalEnergy);
   WhitFunc w(pair);
   const double wa = std::fabs(w(l, twoJ, radius, -finalEnergy));
-  const double ancPot = 1.0 / (wa * std::sqrt(interior + nfIntegral));
+  const double nfOwn = background ? NFIntegral(pair, radius)(l, twoJ, levelEnergy) : nfIntegral;
+  const double ancPot = 1.0 / (wa * std::sqrt(interior + nfOwn));
   configure.outStream << "NOTE: interior capture into the final state of photon pair " << exitPairKey << " (" << wave
                       << ", E_f = " << finalEnergy << " MeV): the potential's eigenvalue " << ev.E_MeV << " MeV ("
                       << (ev.E_MeV - finalEnergy) * 1e3 << " keV from E_f); its own ANC " << ancPot
                       << " fm^-1/2, the level's ANC as written " << WrittenAncText(writtenAnc)
-                      << " (the interior bound wave is the potential's shape, normalised to the level's ANC)."
-                      << std::endl;
+                      << " (the interior bound wave is the potential's shape, normalised to the level's ANC"
+                      << (background ? "; the wave's background has this state subtracted and the level replaces it" : "")
+                      << ")." << std::endl;
 }
 
 /*!

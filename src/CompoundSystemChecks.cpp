@@ -444,3 +444,37 @@ int WarnLevelDoublesPotential(const CompoundSystem &compound, const LevelInputs 
   }
   return flagged;
 }
+
+UnsubtractedState UnsubtractedOwnState(const PPair &pair, int l, int twoJ, double radius, double Ec) {
+  UnsubtractedState out;
+  const std::optional<azure2::physics::HybridPotential> &pot = pair.GetHybridPotential();
+  if (!pot || !(Ec < 0.0) || radius > pot->matching_radius_fm) return out;
+  const azure2::physics::InteriorBackground *bg = azure2::physics::BackgroundOf(*pot, l, twoJ);
+  if (!bg) return out;
+  const azure2::physics::HybridPotential q = azure2::physics::ForPartialWave(*pot, l, twoJ);
+  const double mu = pair.GetRedMass() * uconv, ldoti = pair.SpinOrbitFactor(l, twoJ);
+  const int z1 = pair.GetZ(1), z2 = pair.GetZ(2);
+  const azure2::physics::PotentialEigenvalue ev =
+      azure2::physics::NearestEigenvalue(q, z1, z2, mu, l, ldoti, radius, Ec, std::min(2.0, -Ec));
+  if (!ev.found || std::fabs(ev.E_MeV - Ec) > kOwnStateTolerance) return out;
+  int nodes = 0;
+  azure2::physics::IntegrateOutward(q, z1, z2, mu, l, ldoti, radius, ev.E_MeV, &nodes);
+  for (int n : bg->subtract_nodes)
+    if (n == nodes) return out;
+  out.nodes = nodes;
+  out.Ec = ev.E_MeV;
+  return out;
+}
+
+std::string UnsubtractedOwnStateMessage(int pairKey, int l, int twoJ, double Ec, const UnsubtractedState &state) {
+  std::ostringstream m;
+  m.precision(10);
+  m << "external capture into a final state at E_f = " << Ec << " MeV (c.m.) in the partial wave l = " << l
+    << (twoJ >= 0 ? ", 2J = " + std::to_string(twoJ) : std::string()) << " of pair " << pairKey
+    << ", which has an interior background: the potential binds that wave at " << state.Ec << " MeV, so the final state "
+    << "is the potential's own " << state.nodes << "-node state, which the background already holds (its decaying "
+    << "solution at a_c, W~_d, vanishes there).  Subtract it from the background (`subtract " << state.nodes
+    << "` on that wave) so that the level replaces it (docs/upgrade/potential_background.md sections 3 and 14.10), or "
+    << "take the background off that wave.";
+  return m.str();
+}

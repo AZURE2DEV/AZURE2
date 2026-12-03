@@ -18,7 +18,9 @@ struct Format3Project;
  * is the engine's from its <levels> row with the record's potential, the states and the rule are the set-up's
  * (BackgroundPotentialStates, StateUnderLevel); the levels are the file's values, which are the observed ones in
  * format 3 (E_x; Gamma in eV for an open channel, an ANC for a closed one; an amplitude row has no width).  One
- * W_LEVEL_DOUBLES_POTENTIAL warning per level (experiment/PotentialChecks.h).  Nothing for a project that did not build.
+ * W_LEVEL_DOUBLES_POTENTIAL warning per level (experiment/PotentialChecks.h).  Also the error E_POTENTIAL_WAVE for a bound
+ * final state of external capture on an unsubtracted bound state of its wave's potential (UnsubtractedOwnState, the
+ * set-up's rule, potential_background.md section 14.10).  Nothing for a project that did not build.
  */
 std::vector<azure2::experiment::Diagnostic> LevelsOnPotentialStates(const azure2::experiment::Format3Project &project);
 

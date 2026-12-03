@@ -1,5 +1,6 @@
 #ifndef COMPOUNDSYSTEM_CHECKS_H
 #define COMPOUNDSYSTEM_CHECKS_H
+#include <string>
 #include <vector>
 
 class CompoundSystem;
@@ -45,6 +46,19 @@ struct PotentialState {
 /// and only those narrower than half their energy (above the barrier a zero is no resonance).  Empty for a wave
 /// without an interior background (potential_background.md).
 std::vector<PotentialState> BackgroundPotentialStates(const PPair &pair, int l, int twoJ, double radius, double low, double high);
+/// A bound state of the potential of a background wave that a capture final state at channel energy Ec < 0 lies on, and
+/// that is not subtracted (potential_background.md section 14.10): `nodes` its node number inside the radius (-1: none,
+/// i.e. the potential does not bind that wave within kOwnStateTolerance of Ec, or that state is subtracted), `Ec` its
+/// eigenvalue.  The rule of the run's set-up (ECFinalStateFactors) and of --validate (LevelsOnPotentialStates).
+struct UnsubtractedState {
+  int nodes = -1;
+  double Ec = 0.0;
+};
+constexpr double kOwnStateTolerance = 1e-3;  ///< MeV
+UnsubtractedState UnsubtractedOwnState(const PPair &pair, int l, int twoJ, double radius, double Ec);
+/// The refusal of a capture final state on an unsubtracted state of its wave's potential, in the run's and
+/// --validate's words.
+std::string UnsubtractedOwnStateMessage(int pairKey, int l, int twoJ, double Ec, const UnsubtractedState &state);
 /// MeV searched beyond a channel's levels for the states of its potential: a broad state can sit that far off.
 constexpr double kPotentialStateMargin = 5.0;
 /// The state of `states` that a level at channel energy `Ec` with observed particle width `levelWidth` (MeV) lies on:

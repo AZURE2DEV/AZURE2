@@ -214,10 +214,6 @@ bool DependsOnJ(const HybridPotential &p);
 /// The potential the radial equation of the channel (l, 2J) uses: p with the entry's depth and Gaussian width in place
 /// of the central ones (p itself, field for field, when the entry has neither).
 HybridPotential ForPartialWave(const HybridPotential &p, int l, int two_j);
-/// ForPartialWave for the decaying solution W~ at or below threshold (the ANC <-> gamma factor, the bound final state of
-/// external capture): throws std::runtime_error when the partial wave has an interior background, whose W~ is not
-/// built (potential_background.md section 6; S(E <= 0) is, ChannelBoundShift).
-HybridPotential BelowThresholdPotential(const HybridPotential &p, int l, int two_j);
 /// The background of the channel (l, 2J), or nullptr.
 const InteriorBackground *BackgroundOf(const HybridPotential &p, int l, int two_j);
 /// Is the potential of the channel (l, 2J) for the bound-state shape only (PartialWave::bound_state_only)?  Then its
