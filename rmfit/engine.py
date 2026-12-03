@@ -1099,6 +1099,8 @@ class SingleSession(Evaluator):
         self.wigner_limits = dict(info["wigner"])
         self.level_energy = info["level_energy"]
         self.fixed_amplitudes = list(info.get("fixed_amplitudes", []))
+        #: every particle width with its amplitude and Wigner limit, fixed ones included (rmfit.bgpoles.width_table)
+        self.width_table = list(info.get("width_table", []))
         self.prior = None
         self.park = (ParkWall.build(self.keys, self.n_rmatrix, info.get("park_levels"))
                      if self.flags.get("use_park") else None)

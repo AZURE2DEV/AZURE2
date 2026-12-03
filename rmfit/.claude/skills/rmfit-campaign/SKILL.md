@@ -374,7 +374,12 @@ compute node; where a site forbids that, resubmit from a login node.
   J^pi, 20 % jitter) and polishes each sign-locked, then released, to convergence in rounds of `restart_nfev`
   (0 = `polish_nfev`), together with a control.  Then `crossover_passes` passes of `crossover` moves run from the best
   member with every other member as donor; each pattern is polished and the winner polished to convergence.  Members are
-  judged on polished objectives only.  An improvement is a new basin, and SIGN_POST finishes its last signs.  A round
+  judged on polished objectives only.  `budget.bg_restarts_per_cycle` further members (default 2, drives started on
+  defaults revision 4 or later) restart the BACKGROUND configuration instead: every free amplitude of a pole at or above
+  the policy's `bg_energy` is scaled by a factor in [1/3, 3] and its sign flipped at random, the levels are left alone
+  (CLI `population --bg-restarts B`); fits of one model started from different background configurations can end in
+  minima far apart, and level-sign restarts do not move the poles.  An improvement is a new basin, and SIGN_POST finishes
+  its last signs.  A round
   gaining less than `population_gain_rel_min` switches the stage off until the next structure change
   (`population_rounds_max` caps it).
   Why: in a development benchmark the sign rounds stopped in a basin 13.5 % above the reference, at sign distance 17.  The

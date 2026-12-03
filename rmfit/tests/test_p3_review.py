@@ -93,6 +93,8 @@ def main():
         figs = [f for f in os.listdir(os.path.join(tmp, "figures")) if f.endswith(".png")]
         check("figures written (residual map + 2 data sets)", len(figs) == 3, str(figs))
         codes = {f.code for f in r["findings"]}
+        check("the background-pole / subthreshold checks ran (rmfit.bgpoles)", "bg-pole-check" not in codes,
+              [f.message for f in r["findings"] if f.code == "bg-pole-check"])
         check("the seed's misfit shows as systematic-misfit + residual-run", {"systematic-misfit", "residual-run"} <= codes, str(codes))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

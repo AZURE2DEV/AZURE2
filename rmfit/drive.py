@@ -58,7 +58,10 @@ DEFAULT_BUDGET = dict(polish_nfev=150, polish_rounds_max=4, sign_rounds_max=4, l
                       pinned_nfev=60, dataset_off_max=2, dataset_off_nfev=100, ladder_nfev=100, cycles_max=3,
                       node_hours_max=0, grid_check=True, figures=6,
                       # POPULATION (2026-11-08): restarts + crossover per cycle; restart_nfev 0 = polish_nfev
-                      restarts_per_cycle=4, restart_nfev=0, crossover_passes=2, population_rounds_max=3)
+                      restarts_per_cycle=4, restart_nfev=0, crossover_passes=2, population_rounds_max=3,
+                      # 2026-12-02 (defaults_rev 4): this many further population members restart the background
+                      # configuration (pole amplitudes scaled and sign-flipped, levels untouched; rmfit.bgpoles)
+                      bg_restarts_per_cycle=2)
 DEFAULT_STRUCTURE = dict(seed_omitted=True, broad_first_kev=10.0, narrow_phase=True, levelscan_per_cycle=1, levelscan_top=3,
                          levelscan_gamma_kev=None, local_release_mev=0.5, local_nfev=80, recall_levels=2, recall_min_pass=0.5,
                          # PRUNE (the evaluator 2026-11-21 "prune-own"): backward elimination over the levels THIS run adopted only
@@ -82,12 +85,14 @@ DEFAULT_STRUCTURE = dict(seed_omitted=True, broad_first_kev=10.0, narrow_phase=T
                          broad_retest_gamma_kev=1000.0, broad_retest_window_mev=1.0, broad_retest_pair=None)
 # defaults of a later revision apply to drives whose state file was created after them; an older drive keeps the previous
 # behaviour unless its spec sets the keys (no method change in the middle of someone else's run).  Rev 2 = 2026-11-24
-# (add-first, norm box, re-tests at the cap / large splits), rev 3 = 2026-11-26 (broad re-test).
-DEFAULTS_REV = 3
+# (add-first, norm box, re-tests at the cap / large splits), rev 3 = 2026-11-26 (broad re-test), rev 4 = 2026-12-02
+# (background restarts in the population stage).
+DEFAULTS_REV = 4
 OFF_BEFORE_REV2 = dict(structure=dict(add_first=False, norm_range_first=None, retest_at_cap=False, split_retest_tau=0.0),
                        stop=dict(marginal_rule_from_cycle=1))
 OFF_BEFORE_REV3 = dict(structure=dict(broad_retest_gamma_kev=0.0), stop=dict())
-OFF_BEFORE = {2: OFF_BEFORE_REV2, 3: OFF_BEFORE_REV3}
+OFF_BEFORE_REV4 = dict(structure=dict(), stop=dict(), budget=dict(bg_restarts_per_cycle=0))
+OFF_BEFORE = {2: OFF_BEFORE_REV2, 3: OFF_BEFORE_REV3, 4: OFF_BEFORE_REV4}
 DEFAULT_STOP = dict(polish_gain_rel_min=5e-4, sign_rounds_without_accept=2, level_adds_marginal_in_a_row=2,
                     cycle_gain_rel_min=1e-3, population_gain_rel_min=1e-3, dataset_off_extra_pct=5.0, reproduce_rtol=1e-3,
                     # sign rounds only after the polish converged (skill section 3, step 1 "when done" before step 2): a flip
@@ -161,6 +166,9 @@ class Driver:
                 for k, v in OFF_BEFORE[r]["stop"].items():
                     if k not in spec_stop:
                         self.stop[k] = v
+                for k, v in OFF_BEFORE[r].get("budget", {}).items():
+                    if k not in (self.spec.get("budget") or {}):
+                        self.budget[k] = v
         if base:
             base = os.path.abspath(base)
             if self.state.get("base") and os.path.abspath(self.state["base"]) != base:
@@ -1151,13 +1159,14 @@ class Driver:
             return "next", "the last population round gained < stop_rules.population_gain_rel_min: skipped until a structure change"
         before = self._incumbent_obj()
         nfev = int(self.budget.get("restart_nfev") or 0) or int(self.budget["polish_nfev"])
+        kb = int(self.budget.get("bg_restarts_per_cycle", 0) or 0)
         st = c.run_population(restarts=k, nfev=nfev, passes=int(self.budget.get("crossover_passes", 2)),
-                              note="rmfit drive POPULATION")
+                              note="rmfit drive POPULATION", bg_restarts=kb)
         after = self._incumbent_obj()
         gain = (before - after) / max(abs(before), 1e-300)
         self.counters["population_rounds"] = n + 1
         self.counters["population_last_gain"] = gain
-        msg = (f"round {n+1}: {k} restarts, {st.get('crossover_moves', 0)} crossover patterns, {st.get('polishes', 0)} polishes of "
+        msg = (f"round {n+1}: {k} restarts{' + %d background' % st['bg_restarts'] if st.get('bg_restarts') else ''}, {st.get('crossover_moves', 0)} crossover patterns, {st.get('polishes', 0)} polishes of "
                f"{nfev}; {before:.3f} -> {after:.3f} ({100*gain:.3f} %) via {st.get('best')}")
         if gain >= float(self.stop.get("population_gain_rel_min", 1e-3)):
             self.counters["adopted_since_sign"] = 1        # a new basin: SIGN_POST finishes the last signs

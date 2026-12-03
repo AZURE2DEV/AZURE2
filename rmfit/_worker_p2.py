@@ -57,6 +57,16 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                 pair_i1i2={int(q.key): float(q.i1i2factor) for q in m.pairs
                            if getattr(q, "i1i2factor", None) is not None},
             )
+            # every particle width with its amplitude and Wigner limit, fixed ones included (rmfit.bgpoles); the
+            # amplitudes of the whole parameter table come from the session, in the table's order
+            try:
+                from rmfit.bgpoles import width_table
+                _all = np.asarray(m.sess.params_all_rwa(), float)
+                _pk = {q.number: q.key for q in m.pairs}
+                info["width_table"] = width_table(m.parameters, lambda p: level_label(p.J, p.parity, p.level, p.jgroup, tags),
+                                                  lambda p: _pk.get(p.pair, p.pair), lambda i, p: _all[i])
+            except Exception:
+                info["width_table"] = []
             # residuals without the Jacobian: (fit - data*norm) / (err*norm)
             # from one forward evaluation, instead of residual_jacobian's
             # adjoint pass (~2-3 evaluations).  Checked against the engine's

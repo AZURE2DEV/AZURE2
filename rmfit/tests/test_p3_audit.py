@@ -31,6 +31,10 @@ def main():
         f0 = audit_model(clean, run_target_energies=False)
         c0 = codes(f0)
         print("clean model codes:", c0)
+        # the background-pole / subthreshold checks (rmfit.bgpoles, 2026-12-02) ran: no "not run" note, and on this
+        # fixture (no pole above the data with theta^2 >= 1 in the file, no strong subthreshold amplitude) nothing MEDIUM
+        assert not any(f.code == "bg-pole-check" and "not run" in f.message for f in f0), [f.message for f in f0 if f.code == "bg-pole-check"]
+        print("pole / ANC findings:", [(f.severity, f.code, f.message[:90]) for f in f0 if f.code.startswith(("bg-pole", "anc-"))])
         # the 13N test model is not "clean" by every check (placeholder zero widths, integer masses, test data with
         # round-percent errors): assert only on the codes it genuinely lacks, and on the HIGH ones
         for bad in ("norm-prior-tight", "level-merge", "data-file", "output-path", "extrapolation-folded", "legacy-sav", "norm-nominal", "model-setup"):

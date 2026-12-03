@@ -66,6 +66,13 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                 # the nuisances and the priors of the engine's objective, by parameter row (azr3.nuisance_rows)
                 nuisances=nuisance_rows(P),
             )
+            # every particle width with its amplitude and Wigner limit, fixed ones included (rmfit.bgpoles)
+            try:
+                from rmfit.bgpoles import width_table
+                info["width_table"] = width_table(P, lambda p: level_label(p.J, p.parity, p.level, p.jgroup, tags),
+                                                  lambda p: p.pair_key, lambda i, p: p.start)
+            except Exception:
+                info["width_table"] = []
 
             #: the nuisance priors are the last rows of the objective, one per free parameter with a prior
             n_prior = sum(1 for p in P if not p.fixed and (getattr(p, "prior_sigma", None) or 0.0) > 0)

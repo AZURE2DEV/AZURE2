@@ -1188,8 +1188,18 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
         header = [f"campaign `{c.dir}`, {'incumbent ' if path is None else ''}candidate {cid}, objective {obj:.3f}",
                   f"single-session score: objective {sc.objective:.3f} = chi2 {sc.chi2:.3f} + penalty {sc.penalty:.3f}", f"model `{base_azr}`", ""]
         th = theta2_table(ev, xb)[:10]
+        # background poles and subthreshold amplitudes (rmfit.bgpoles): fixed widths included, which the table above lacks
+        try:
+            from . import bgpoles
+            from .backend import AzrModel
+            pole_flags = bgpoles.from_evaluator(ev, xb, float(np.max(tab.ex)) if len(tab.ex) else None,
+                                                bgpoles.pair_thresholds(AzrModel.from_file(base_azr)), policy=c.policy)
+        except Exception as err:
+            pole_flags = [("INFO", "bg-pole-check", f"background-pole and subthreshold checks not run ({err})", "")]
     rv = Review(tab, levels, base_segments(base_azr), open(base_azr).read(), top=top, close_fraction=close_fraction)
     rv.run(os.path.join(c.dir, "figures") if figures else None, figures)
+    for f in pole_flags:
+        rv.add(*f)
     if th:
         rv.sections.append(("Largest theta^2 (free widths vs the Wigner limit)",
                             ["| key | theta2 | rwa |", "|---|---:|---:|"] + [f"| {d['key']} | {d['theta2']:.3f} | {d['rwa']:.4g} |" for d in th]))

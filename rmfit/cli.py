@@ -10,7 +10,7 @@ Commands (all idempotent and resumable from the ledger):
   recall [--levels N] [--min-width KEV] [--nfev N] [--pinned-nfev N] [--local-release MEV] [--local-nfev N]
                                                                 recall test (2026-11-09): the N broadest known levels removed one at a
                                                                 time and searched for with no J^pi -- validates level-add on this model
-  population [--restarts K] [--flips 6,8,10,12] [--nfev N] [--passes P] [--jitter J] [--seed S]
+  population [--restarts K] [--flips 6,8,10,12] [--nfev N] [--passes P] [--jitter J] [--seed S] [--bg-restarts B] [--bg-scale F]
                                                                 restarts + crossover (2026-11-08): K sign-perturbed restarts of the incumbent
                                                                 polished to convergence, crossover between them; the basin-crossing stage
   levelscan [--ex E ...] [--top K] [--gamma keV] [--refit N]    residual-driven level search: template screen of every J^pi at the residual peaks
@@ -229,6 +229,10 @@ def main(argv=None):
     p = sub.add_parser("population", help="restarts + crossover: K sign-perturbed restarts of the incumbent polished to convergence, crossover between them")
     p.add_argument("--restarts", type=int, default=4)
     p.add_argument("--flips", default="6,8,10,12", help="flip counts drawn per restart (comma list) or one integer")
+    p.add_argument("--bg-restarts", type=int, default=0,
+                   help="further members that restart the background configuration: pole amplitudes (levels at or above the "
+                        "policy's bg_energy) scaled and sign-flipped, levels untouched")
+    p.add_argument("--bg-scale", type=float, default=3.0, help="background restarts scale each pole amplitude by a factor in [1/F, F]")
     p.add_argument("--per-group", type=int, default=3)
     p.add_argument("--nfev", type=int, default=600)
     p.add_argument("--rounds-max", type=int, default=8)
@@ -416,7 +420,8 @@ def main(argv=None):
         elif a.cmd == "population":
             fl = [int(v) for v in str(a.flips).split(",")]
             st = c.run_population(restarts=a.restarts, n_flips=(fl[0] if len(fl) == 1 else tuple(fl)), per_group=a.per_group,
-                                  nfev=a.nfev, rounds_max=a.rounds_max, passes=a.passes, jitter=a.jitter, seed=a.seed, note=a.note)
+                                  nfev=a.nfev, rounds_max=a.rounds_max, passes=a.passes, jitter=a.jitter, seed=a.seed, note=a.note,
+                                  bg_restarts=a.bg_restarts, bg_scale=a.bg_scale)
             print(json.dumps(st, default=str, indent=1))
         elif a.cmd == "levelscan":
             grid = None if str(a.grid).lower() == "none" else [float(v) for v in a.grid.split(",")]
