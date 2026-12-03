@@ -22,11 +22,23 @@ d waves with interior capture) with `charge_e1 0.02` on the s wave: the model's 
   (7) a `wave` setting without match, and a match that begins two lines, are refused;
   (4) a start the engine refuses (a zero depth) raises with the engine's reason; the project file is unchanged
       and no trial file is left.
+  fit_record_settings_jointly (section 14.4), the settings and the project's free parameters in one least-squares
+  problem:
+  (8) with the norm free (prior 0.5 %): from 0.016 the charge comes back to 0.02 (1e-5) and the norm to 1 (1e-4) with
+      an objective below 1e-6, and the charge's linear error is the profile's (5) to 10 %; --write gives a project
+      whose own session has that objective;
+  (9) a prior on the setting (centre 0.03, sigma 0.002), profile and joint fit: the objective is an independent
+      session's at the values plus ((v - 0.03)/0.002)^2 (1e-6), the value lies between 0.02 and 0.03, the two fits
+      agree (1e-5);
+  (10) a tie: data made with the d3/2 and d5/2 depths both 67.0 MeV, one setting written into both lines from
+      66.5 MeV: 67.0 (1e-4) in both lines of the written project;
+  (11) tan_scale: the coordinate atan(v/s) and back, the value written is s tan(theta), and limits are refused.
 Needs the compiled engine and scipy; skips cleanly without them.
 
 Run from anywhere:  python3 tests/pyazr/record_fit_test.py
 """
 import hashlib
+import math
 import os
 import shutil
 import sys
@@ -151,6 +163,67 @@ try:
             refused.append(str(e))
     check("(7) a wave setting without match, and a match that begins two lines, are refused",
           all("it must begin exactly one" in m for m in refused), repr(refused))
+
+    from pyazr.record_fit import fit_record_settings_jointly
+    j8 = fit_record_settings_jointly(fitted, [Setting("he3he4", "wave", match="l 0 J 1/2", keyword="charge_e1", start=0.016,
+                                                      step=0.005)], write=os.path.join(work, "joint8.azr"))
+    reopened = float(Session(j8.project, cwd=work, ignore_externals=False).evaluate().objective) if j8.project else float("nan")
+    check("(8) joint: charge 0.02 (1e-5), norm 1 (1e-4), objective below 1e-6, error = the profile's (10 %), the written "
+          "project's own objective",
+          abs(j8.values[0] - 0.02) < 1e-5 and len(j8.x) == 1 and abs(j8.x[0] - 1.0) < 1e-4 and j8.objective < 1e-6 and j8.converged
+          and j8.errors is not None and r5.errors is not None and abs(j8.errors[0] / r5.errors[0] - 1.0) < 0.10
+          and abs(reopened - j8.objective) < 1e-6,
+          f"{j8.values!r} x {j8.x!r} {j8.objective!r} errors {j8.errors!r} vs {r5.errors!r} reopened {reopened!r} {j8.message}")
+
+    pq = Setting("he3he4", "wave", match="l 0 J 1/2", keyword="charge_e1", start=0.012, step=0.003, prior=(0.03, 0.002))
+    p9 = fit_record_settings(project, [pq])
+    j9 = fit_record_settings_jointly(project, [pq])
+    at9 = Project.open(project)
+    at9.set("he3he4", wave=pq.written(at9["he3he4"].fields.get("wave"), j9.values[0]))
+    f9 = os.path.join(work, "prior9.azr")
+    at9.save(f9)
+    data9 = float(Session(f9, cwd=work, ignore_externals=False).evaluate().objective)
+    expected9 = data9 + ((j9.values[0] - 0.03) / 0.002) ** 2
+    check("(9) a prior on the setting: objective = data + prior (1e-6), 0.02 < value < 0.03, profile = joint (1e-5)",
+          abs(j9.objective - expected9) < 1e-6 * max(1.0, expected9) and 0.02 < j9.values[0] < 0.03
+          and abs(p9.values[0] - j9.values[0]) < 1e-5 and abs(p9.objective - j9.objective) < 1e-5 * max(1.0, j9.objective),
+          f"joint {j9.values!r} {j9.objective!r} (prior {j9.prior!r}) expected {expected9!r}; profile {p9.values!r} {p9.objective!r}")
+
+    D32 = "    wave            l 2 J 3/2 depth 66.0 MeV background interior boundary 0.0 capture interior"
+    D52 = "    wave            l 2 J 5/2 depth 69.0 MeV background interior boundary 0.0 capture interior"
+    assert D32 in text and D52 in text
+    truth10 = os.path.join(work, "truth10.azr")
+    with open(truth10, "w") as f:
+        f.write(text.replace(S_WAVE, S_WAVE + " charge_e1 0.02").replace(D32, D32.replace("66.0", "67.0"))
+                .replace(D52, D52.replace("69.0", "67.0")))
+    ev10 = Session(truth10, cwd=work, extrapolations=True, ignore_externals=False).evaluate().data[0]
+    with open(os.path.join(work, "data", "sigma10.dat"), "w") as f:
+        for e_cm, value in zip(ev10.energies, ev10.model):
+            f.write(f"{e_cm * (3.0160293 + 4.0026032) / 4.0026032:.10e} 0 {value:.10e} {0.05 * value:.10e}\n")
+    tied = os.path.join(work, "tied.azr")
+    with open(tied, "w") as f:
+        f.write(text.replace(S_WAVE, S_WAVE + " charge_e1 0.02")
+                .replace("<data>\n</data>", dataset.replace("data/sigma.dat", "data/sigma10.dat")))
+    tie = Setting("he3he4", "wave", match=("l 2 J 3/2", "l 2 J 5/2"), keyword="depth", start=66.5, step=0.2)
+    r10 = fit_record_settings(tied, [tie], tolerance=1e-5, write=os.path.join(work, "tied_fit.azr"))
+    lines10 = Project.open(r10.project)["he3he4"].fields.get("wave")
+    depths10 = [float(l.split()[l.split().index("depth") + 1]) for l in lines10 if l.split()[:2] == ["l", "2"]]
+    check("(10) one depth tied across the d3/2 and d5/2 waves: 67.0 MeV (1e-4) in both lines",
+          abs(r10.values[0] - 67.0) < 1e-4 and len(depths10) == 2 and all(abs(d - r10.values[0]) < 1e-9 for d in depths10),
+          f"{r10.values!r} {r10.objective!r} lines {depths10!r}")
+
+    tb = Setting("he3he4", "wave", match="l 0 J 1/2", keyword="boundary", start=-3.0, tan_scale=5.0)
+    theta = tb.coordinate(-3.0)
+    line11 = tb.written([S_WAVE.split(None, 1)[1]], tb.value(theta + 1.0))[0]  # the field text, without "wave"
+    refused11 = ""
+    try:
+        Setting("he3he4", "wave", match="l 0 J 1/2", keyword="boundary", tan_scale=5.0, lower=-1.0)
+    except ValueError as e:
+        refused11 = str(e)
+    check("(11) tan_scale: atan(v/s) and back, s tan(theta) written, limits refused",
+          abs(tb.value(theta) + 3.0) < 1e-12 and abs(theta - math.atan(-0.6)) < 1e-12 and tb.first_step() == 0.05
+          and abs(float(line11.split()[line11.split().index("boundary") + 1]) - 5.0 * math.tan(theta + 1.0)) < 1e-9
+          and "no lower or upper" in refused11, f"{theta!r} {line11!r} {refused11!r}")
 
     zero = Setting("he3he4", "central", keyword="depth", start=0.0, step=1.0)
     message = ""

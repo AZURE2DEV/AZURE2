@@ -764,7 +764,8 @@ figure.py` from `results/radius_scan.json` and `results/window.json`.
   the levels bring back, as 8 measured for the elastic channel), M1 and E2 against an independent calculation, an
   unbound final state and a final state in a background wave (both refused), a closed entrance channel with interior
   capture (built, Eq. (C5), not tested).
-- **The potential's numbers are not fit parameters**; a depth is a scan.
+- **The potential's numbers are not fit parameters** of the engine; they are fitted from outside (`pyazr.record_fit`,
+  section 14.4: a profile, or since 2026-12-03 jointly with the free parameters, with priors and ties).
 - **A level's energy below threshold** is held fixed by the engine in a fit (as for any bound level); the (b+) fits
   scanned it.
 - **`LineWindow`** (an unbound final state's line shape) reads the raw waves at a_c with the dressed P and S; a
@@ -1213,6 +1214,22 @@ and the model's own cross sections as data): the charge from 0.012 back to 0.02 
 an independent session; the charge and the s-wave depth together; with the data set's norm fitted in every trial;
 the refusals. With the norm's prior at 5 % the norm takes up most of what the charge does to this one cross section
 (linear error 0.16 against 0.07): the test holds it to 0.5 %.
+
+**The joint fit, priors, ties (2026-12-03).** `fit_record_settings_jointly` solves the settings and the project's free
+parameters as one least-squares problem: the engine's analytic Jacobian columns for the free parameters beside a
+forward difference per setting (one set-up each), no fit inside. It is the theory session's workaround
+(`theory/12-1-26_radius_hybrid_claude`, `engine_ad/joint.py`) made general: there a 2414-point, six-wave ¹²C(α,α) case
+converged in ten steps, where grid and simplex loops around inner fits had stopped hundreds short in χ². The profile
+fit stays for one or two settings and for projects whose data have no analytic Jacobian (refused by the joint fit with
+that advice). A `Setting` now also takes `prior=(centre, σ)` (one least-squares row (value − centre)/σ, in both
+functions: the potential-model priors of the same study, e.g. a published depth to 3 MeV and radius to 0.1 fm),
+`match` as a tuple of line beginnings (one value written into several `wave` lines: a tie, e.g. one Woods-Saxon radius
+for several partial waves), and `tan_scale` (the value is s tan θ and θ is fitted, so a boundary constant B_bg can pass
+through ±∞ between solutions). This keeps the decision of 2026-11-10 (`spin_orbit_potential.md` §6 Q7): the engine
+still has no potential number in its fit vector; every number is set up afresh. Tests `pyazr_record_fit` (8)-(11): the
+joint fit returns the charge and the norm of (5) with the profile's error to 10 %; a prior gives an objective equal to
+an independent session's plus the prior term, the same value from both fits; a depth tied across d₃/₂ and d₅/₂ comes
+back to the 67.0 MeV the data were made with, written into both lines.
 
 ### 14.5 A level on a state of the potential
 
