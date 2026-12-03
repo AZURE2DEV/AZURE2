@@ -753,8 +753,13 @@ class Campaign:
         return self._record_round(rid, cid, ev, obj, x_best, obj_best, stat, trials, kind="crossover round")
 
     def run_population(self, restarts=4, n_flips=(6, 8, 10, 12), per_group=3, top_moves=40, jitter=0.2,
-                       nfev=600, rounds_max=8, gain_tol=5e-4, passes=2, seed=None, note="") -> dict:
+                       nfev=600, rounds_max=8, gain_tol=5e-4, passes=2, seed=None, note="",
+                       bg_restarts=0, bg_scale=3.0) -> dict:
         """Restarts + crossover: the basin-crossing stage (2026-11-08, from a benchmark post-mortem).
+
+        ``bg_restarts`` (2026-12-02) further members restart the BACKGROUND configuration instead of the level signs
+        (rmfit.bgpoles.perturb_poles: every free amplitude of a pole at or above the policy's bg_energy scaled by a
+        log-uniform factor in [1/bg_scale, bg_scale], signs flipped at random, levels untouched), polished like the others.
 
         The sign rounds judge single and paired flips on short screens; a benchmark post-mortem
         showed that the way from a basin 13 % above the reference to it was a coordinated 17-flip pattern whose unpolished
@@ -830,6 +835,27 @@ class Campaign:
             d = sign_distance(x2, xs, ev.keys, fixed)[0]
             self.log(f"  restart {i+1}: {o2:.3f}, sign distance to the incumbent {d}" + (" (same basin)" if d == 0 else ""))
             pop.append(member(f"restart {i+1}", x2, o2, "population_restart"))
+        n_bg = 0
+        for i in range(int(bg_restarts or 0)):
+            from .bgpoles import perturb_poles
+            xp, flipped, npole = perturb_poles(xs, ev.keys, getattr(ev, "level_energy", {}), float(self.policy.bg_energy), rng,
+                                               scale=float(bg_scale))
+            if not npole:
+                self.log(f"  background restarts: no free amplitude of a pole at or above bg_energy "
+                         f"{self.policy.bg_energy:g} MeV: skipped")
+                break
+            lock = {k: (1 if xp[pos[k]] > 0 else -1) for k in flipped}
+            b1 = default_bounds(ev, xs, self.policy, sign_lock=lock)
+            xp = b1.clip(xp)
+            self.log(f"  background restart {i+1}: {npole} pole amplitudes x [1/{bg_scale:g}, {bg_scale:g}], {len(flipped)} signs "
+                     f"flipped (" + ", ".join(str(k) for k in flipped[:8]) + (" ..." if len(flipped) > 8 else "")
+                     + f"); raw {ev.objective(xp):.1f}")
+            x1, _ = rounds(xp, f"background restart {i+1} locked", first_bounds=b1, max_rounds=1)
+            x2, o2 = rounds(x1, f"background restart {i+1}")
+            d = sign_distance(x2, xs, ev.keys, fixed)[0]
+            self.log(f"  background restart {i+1}: {o2:.3f}, sign distance to the incumbent {d}")
+            pop.append(member(f"background restart {i+1}", x2, o2, "population_bg_restart"))
+            n_bg += 1
         self.log("  population: " + "; ".join(f"{m['name']} {m['obj']:.3f}" for m in sorted(pop, key=lambda m: m["obj"])))
         best = min(pop, key=lambda m: m["obj"])
         n_moves, source = 0, best["name"]
@@ -861,7 +887,7 @@ class Campaign:
             best = member(f"crossover pass {pas}: {desc}", xm, om, "population_crossover")
             pop.append(best)
             source = best["name"]
-        stats = dict(before=obj, after=best["obj"], restarts=restarts, passes=passes, polishes=n_pol[0],
+        stats = dict(before=obj, after=best["obj"], restarts=restarts, bg_restarts=n_bg, passes=passes, polishes=n_pol[0],
                      crossover_moves=n_moves, members={m["name"]: m["obj"] for m in pop}, best=source,
                      wall_min=(time.time() - t0) / 60)
         improved = best["obj"] < obj
@@ -871,7 +897,7 @@ class Campaign:
             stats["verified"] = sc.objective
             improved = sc.objective < obj
         self.ledger.finish_round(rid, **stats)
-        self.note(f"population round #{rid} ({restarts} restarts, {n_moves} crossover patterns, {n_pol[0]} polishes of {nfev}, "
+        self.note(f"population round #{rid} ({restarts} restarts{f' + {n_bg} background' if n_bg else ''}, {n_moves} crossover patterns, {n_pol[0]} polishes of {nfev}, "
                   f"{stats['wall_min']:.0f} min): {obj:.3f} -> {stats.get('verified', best['obj']):.3f} via {source}"
                   + (" (verified)" if "verified" in stats else " (no improvement)")
                   + "; members: " + "; ".join(f"{m['name']} {m['obj']:.1f}" for m in sorted(pop, key=lambda m: m["obj"])))

@@ -195,24 +195,43 @@ def review_levels(path: str) -> Optional[List[tuple]]:
     return rows if rows else None
 
 
-def level_difference(run_review: str, ref_review: str, tol_mev: float = 0.03):
-    """Levels of the run with no reference level of the same J^pi within tol_mev (extra) and the converse (missing), as
-    "J^pi E (Gamma)" strings; (None, None) when either REVIEW.md has no level table."""
+_WIDTH_UNIT = {"meV": 1e-9, "eV": 1e-6, "keV": 1e-3, "MeV": 1.0}
+
+
+def _gamma_mev(text) -> float:
+    """A REVIEW.md width ("349 keV", "233 eV") in MeV; 0 when it cannot be read."""
+    m = re.match(r"\s*([0-9.eE+-]+)\s*(meV|eV|keV|MeV)\s*$", str(text))
+    try:
+        return float(m.group(1)) * _WIDTH_UNIT[m.group(2)] if m else 0.0
+    except ValueError:
+        return 0.0
+
+
+def level_difference(run_review: str, ref_review: str, tol_mev: float = 0.03, width_frac: float = 0.5):
+    """Levels of the run with no reference level of the same J^pi (extra) and the converse (missing), as
+    "J^pi E (Gamma)" strings; (None, None) when either REVIEW.md has no level table.
+
+    Two levels of one J^pi are the same level when their energies differ by at most ``tol_mev`` or by at most
+    ``width_frac`` x the broader of the two widths (2026-12-02): the fitted energy of a broad level moves with the
+    background and the channel radius by a sizeable part of its width while its S-matrix pole stays, so a fixed 30 keV
+    window calls a moved broad level one extra and one missing.  Pairs are made nearest first."""
     run, ref = review_levels(run_review), review_levels(ref_review)
     if run is None or ref is None:
         return None, None
-
-    def unmatched(a, b):
-        left, out = list(b), []
-        for j, e, g in a:
-            hit = next((x for x in left if x[0] == j and abs(x[1] - e) <= tol_mev), None)
-            if hit is None:
-                out.append(f"{j} {e:.4f} ({g})")
-            else:
-                left.remove(hit)
-        return out
-    return unmatched(run, ref), unmatched(ref, run)
-
+    pairs = []
+    for i, (ja, ea, ga) in enumerate(run):
+        for k, (jb, eb, gb) in enumerate(ref):
+            d = abs(ea - eb)
+            if ja == jb and d <= max(tol_mev, width_frac * max(_gamma_mev(ga), _gamma_mev(gb))):
+                pairs.append((d, i, k))
+    used_run, used_ref = set(), set()
+    for d, i, k in sorted(pairs):
+        if i not in used_run and k not in used_ref:
+            used_run.add(i)
+            used_ref.add(k)
+    fmt = lambda t: f"{t[0]} {t[1]:.4f} ({t[2]})"
+    return ([fmt(t) for i, t in enumerate(run) if i not in used_run],
+            [fmt(t) for k, t in enumerate(ref) if k not in used_ref])
 
 def _review_cid(path: str) -> Optional[int]:
     """The candidate a REVIEW.md was written for (its header line), or None."""

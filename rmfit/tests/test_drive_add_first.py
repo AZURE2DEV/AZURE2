@@ -86,7 +86,11 @@ def new_driver(tmp, structure=None, stop=None, old_state=False, state_rev=None):
 
 def part_a(tmp):
     dv, d = new_driver(os.path.join(tmp, "new"))
-    check("(a) a new drive records defaults_rev 3", d.state.get("defaults_rev") == 3, str(d.state.get("defaults_rev")))
+    check("(a) a new drive records defaults_rev 4", d.state.get("defaults_rev") == 4, str(d.state.get("defaults_rev")))
+    check("(a) new drive: 2 background restarts per cycle (rev 4)", d.budget.get("bg_restarts_per_cycle") == 2, str(d.budget))
+    dv3, d3 = new_driver(os.path.join(tmp, "rev3"), state_rev=3)
+    check("(a) a rev-3 drive keeps the population stage without background restarts, broad re-test still on",
+          d3.budget.get("bg_restarts_per_cycle") == 0 and d3.structure["broad_retest_gamma_kev"] == 1000.0, f"{d3.budget}")
     check("(a) new drive: broad re-test on (1 MeV seed, 1 MeV window)",
           d.structure["broad_retest_gamma_kev"] == 1000.0 and d.structure["broad_retest_window_mev"] == 1.0, str(d.structure))
     check("(a) new drive: add_first, norm box [0.5, 2], re-tests on, marginal rule from cycle 2",

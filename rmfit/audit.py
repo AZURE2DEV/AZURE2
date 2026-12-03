@@ -107,9 +107,10 @@ def in_window(d, seg):
 _PLAIN_COLUMNS = ("E_lab[MeV] _ value error", "E_lab[MeV] theta_lab[deg] value error", "E_lab[MeV] theta_cm[deg] value error")
 
 
-def _engine_nuisances(azr_path):
-    """The nuisance rows of a session of the project (:func:`rmfit.azr3.nuisance_rows`), from a worker process on a
-    copy in a temporary directory, so that nothing is written beside the project; no evaluation is made."""
+def _engine_info(azr_path, flags=None):
+    """What a session of the project reports at start (the worker's ``info``: keys, level energies, the nuisance rows
+    of :func:`rmfit.azr3.nuisance_rows`, the width table of :mod:`rmfit.bgpoles`), from a worker process on a copy in a
+    temporary directory, so that nothing is written beside the project; no evaluation is made."""
     import shutil
     import tempfile
     from .engine import _Worker
@@ -117,9 +118,9 @@ def _engine_nuisances(azr_path):
     tmp = tempfile.mkdtemp(prefix="rmfit_audit_")
     try:
         src = single_variant(azr_path, "audit", tmp)
-        w = _Worker(src, tmp, {}, None, name="audit").start()
+        w = _Worker(src, tmp, dict(flags or {}), None, name="audit").start()
         try:
-            return list(w.info.get("nuisances", []))
+            return dict(w.info)
         finally:
             w.stop()
     finally:
@@ -263,6 +264,8 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
     # -- segments and data ------------------------------------------------------------------------------
     tests = []
     have_nuisances = True
+    einfo = None                    # the engine's start-up report (one worker per audit)
+    eflags = (campaign_cfg or {}).get("flags") or {}
     if PYAZR3:
         try:
             from .azr3 import segments as _segments
@@ -274,7 +277,8 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
         have_nuisances = False
         if segs:
             try:
-                segs.with_nuisances(_engine_nuisances(azr_path))
+                einfo = _engine_info(azr_path, eflags)
+                segs.with_nuisances(list(einfo.get("nuisances", [])))
                 have_nuisances = True
             except Exception as err:
                 out.append(Finding("HIGH", "model-setup", "the engine does not set the project up, so the normalizations "
@@ -321,15 +325,24 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
             out.append(Finding("LOW", "frames", f"seg {s.key}: angle window [{s.angle_min}, {s.angle_max}] outside 0-180"))
     active_files = sorted({s.data_file for s in segs if s.active})
     keysets = {}
+    # the highest Ex of any data point in an active window, for the background-pole checks; unknown (None at the end)
+    # as soon as one active file could not be read row by row
+    ex_top, ex_known = None, bool(active_files)
+    try:
+        _pairs = pair_lines(model) if model is not None else {}
+    except Exception:
+        _pairs = {}
     for f in active_files:
         path = f if os.path.isabs(f) else os.path.join(base, f)
         name = os.path.basename(f)
         if not os.path.exists(path):
             out.append(Finding("HIGH", "data-file", f"{name}: file not found ({path})"))
+            ex_known = False
             continue
         if PYAZR3 and any(x.active and x.get("columns") not in _PLAIN_COLUMNS for x in byfile[f]):
             out.append(Finding("INFO", "data-file", f"{name}: columns {byfile[f][0].get('columns')!r}: rows checked by the engine's "
                                "validator only"))
+            ex_known = False
             continue
         d, probs = read_points(path)
         if probs:
@@ -348,6 +361,13 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
         for s in segs_f:
             mwin = in_window(d, s)
             used |= mwin
+            ec = _pairs.get(s.entrance_key)
+            if mwin.any():
+                try:
+                    ex = float(ec.sep_energy) + float(ec.excitation) + float(E[mwin].max()) * ec.M2 / (ec.M1 + ec.M2)
+                    ex_top = ex if ex_top is None else max(ex_top, ex)
+                except Exception:
+                    ex_known = False
             thr = thresholds.get((s.entrance_key, s.exit_key))
             if thr and mwin.any() and (E[mwin] < thr - 1e-6).any():
                 out.append(Finding("MEDIUM", "data-below-threshold", f"seg {s.key} {name}: {int((E[mwin] < thr).sum())} rows below the "
@@ -447,6 +467,28 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
             continue                      # pyazr 3: the engine checks a cache against its signature at session start
         if os.path.getmtime(cache) < os.path.getmtime(azr_path):
             out.append(Finding("LOW", "intec-stale", f"{os.path.relpath(cache, base)} is older than the .azr: delete it if segments changed (Golden rule 8)"))
+
+    # -- background poles and subthreshold amplitudes (rmfit.bgpoles), at the file's values --------------------
+    if model is not None:
+        try:
+            from . import bgpoles
+            if einfo is None:
+                einfo = _engine_info(azr_path, eflags)
+            en = {l: float(e) for l, e in (einfo.get("level_energy") or {}).items()}
+            efree = {k.level for k in einfo.get("keys", []) if k.kind == "energy"}
+            pol = (campaign_cfg or {}).get("policy") or {}
+            bg = float(pol["bg_energy"]) if "bg_energy" in pol else None
+            if bg is not None and not pol.get("bg_energy_free", False):
+                efree = {l for l in efree if en.get(l, 0.0) < bg}      # the campaign's bounds hold those energies
+            for sev, code, msg, ev_ in bgpoles.pole_findings(en, bgpoles.with_theta2(einfo.get("width_table", [])),
+                                                            ex_top if ex_known else None, bgpoles.pair_thresholds(model),
+                                                            efree, bg_energy=bg):
+                out.append(Finding(sev, code, msg, ev_))
+            if not ex_known:
+                out.append(Finding("INFO", "bg-pole-check", "the top of the data in Ex is not known from the files read here: "
+                                   "background poles not checked (subthreshold amplitudes were)"))
+        except Exception as err:
+            out.append(Finding("INFO", "bg-pole-check", f"background-pole and subthreshold checks not run ({str(err).strip().splitlines()[-1][:200] if str(err).strip() else err!r})"))
 
     # -- target energies (beam vs effective) -------------------------------------------------------------------
     chk = os.path.expanduser("~/.claude/skills/azure2-target-energies/check_target_energies.py")
