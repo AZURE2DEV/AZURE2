@@ -125,10 +125,40 @@ class Builder {
                  " MeV); the datum says " + jpi->spin.text);
       return nullptr;
     }
+    // One ID and J^pi in several compound nuclei (an isospin level, whose members share the ID): the datum's
+    // `nucleus`, else the compound nucleus of its `pair`, picks the member; a `nucleus` must match in every case.
+    int wantZ = 0, wantA = 0;
+    std::string wantText;
+    if (const Value *nucleus = record_->Get("nucleus")) {
+      wantZ = nucleus->nucleus.Z;
+      wantA = nucleus->nucleus.A;
+      wantText = nucleus->nucleus.text;
+    } else if (const Value *pair = record_->Get("pair"); pair && matching.size() > 1) {
+      wantZ = pair->pair.light.Z + pair->pair.heavy.Z;
+      wantA = pair->pair.light.A + pair->pair.heavy.A;
+      wantText = "the compound nucleus of the pair " + pair->pair.light.text + " + " + pair->pair.heavy.text;
+    }
+    if (wantA > 0) {
+      std::vector<const LevelInfo *> inNucleus;
+      for (const LevelInfo *l : matching)
+        if (l->nucleusZ == wantZ && l->nucleusA == wantA) inNucleus.push_back(l);
+      if (inNucleus.empty()) {
+        std::string where;
+        for (const LevelInfo *l : matching)
+          where += (where.empty() ? "" : ", ") + std::string("E_x = ") + Fmt(l->energy) + " MeV in Z = " +
+                   std::to_string(l->nucleusZ) + ", A = " + std::to_string(l->nucleusA);
+        Report(Severity::Error, codes::kUnknownLevel, record_->Get("nucleus") ? "nucleus" : "pair",
+               "level " + std::to_string(d.levelId) + " (" + jpi->spin.text + ") is not in " + wantText + " (Z = " +
+                   std::to_string(wantZ) + ", A = " + std::to_string(wantA) + "): " + where);
+        return nullptr;
+      }
+      matching = inNucleus;
+    }
     if (matching.size() > 1) {
       Report(Severity::Error, codes::kUnknownLevel, "level",
              "two levels of J^pi " + jpi->spin.text + " have the ID " + std::to_string(d.levelId) + " (E_x = " +
-                 Fmt(matching[0]->energy) + " and " + Fmt(matching[1]->energy) + " MeV): give them distinct IDs");
+                 Fmt(matching[0]->energy) + " and " + Fmt(matching[1]->energy) + " MeV): give them distinct IDs, or, "
+                 "for an isospin level whose members share the ID, name the member's compound nucleus (nucleus <name>)");
       return nullptr;
     }
     d.group = matching[0]->group;

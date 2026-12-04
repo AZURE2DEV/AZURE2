@@ -32,6 +32,11 @@
 # (k) Excited particles are ranked: n + 12C*(7.654, 0+) alone in 13C is free (key 0+#2); with p + 12C*(7.654) in 13N
 #     it is tied to it, and the ground-state pair stays tied.
 #
+# (l) A model datum on one member of an isospin level (the members share the level ID): `nucleus` names it.  Datums of
+#     the observed E_x of level 1 (2-) in 4Li, 4H and 4He, each at its member's energy of isospin.out (5, 4.14, 24.1736
+#     MeV), have residual 0; a partial width to n+3H without `nucleus` takes the member of the pair's nucleus (4H) and
+#     equals the one with `nucleus 4H`; without either, or with a nucleus that has no member, --validate refuses.
+#
 # (f) The ensemble sampler (a build with it): a short chain in the fit's basis samples the 8 free parameters with the
 #     isospin priors in the likelihood; a chain on observed parameters is refused.
 #
@@ -403,6 +408,104 @@ else
   if grep -q "0+#2" "$WORK/ecExc1/output/isospin.out" 2>/dev/null; then ok "isospin.out key of the excited-12C channel carries the state rank (0+#2)"; else bad "isospin.out has no 0+#2 key"; fi
   if grep -qE "^ *pair +5 .*= 1 x free amplitude" <<< "$r2" && grep -qE "^ *pair +6 .* free$" <<< "$r2"; then ok "with p + 12C*(7.654) in 13N: n + 12C*(7.654) is tied to it"; else bad "excited-12C pair in both nuclei: $(echo "$r2" | grep -E '^ *pair +[56]')"; fi
   if grep -qE "^ *pair +3 .*= 1 x free amplitude" <<< "$r2"; then ok "the ground-state pair 3 is still tied to pair 1"; else bad "pair 3 lost its tie: $(echo "$r2" | grep -E '^ *pair +3')"; fi
+fi
+
+# ---- (l) a model datum on one member of an isospin level ------------------------------------------
+datums() {  # datums FILE: iso.azr with a <modelData> section
+  cp "$M/iso.azr" "$1"
+  cat >> "$1" <<'MD'
+<modelData>
+datum Ex_4Li
+    quantity   resonance_energy
+    level      1
+    J          2-
+    nucleus    4Li
+    frame      E_x
+    value      5 MeV
+    error      1 keV
+datum Ex_4H
+    quantity   resonance_energy
+    level      1
+    J          2-
+    nucleus    4H
+    frame      E_x
+    value      4.14 MeV
+    error      1 keV
+datum Ex_4He
+    quantity   resonance_energy
+    level      1
+    J          2-
+    nucleus    4He
+    frame      E_x
+    value      24.1736 MeV
+    error      1 keV
+datum G_nt_named
+    quantity   partial_width
+    level      1
+    J          2-
+    nucleus    4H
+    pair       n+3H
+    value      1 MeV
+    error      1 MeV
+datum G_nt_by_pair
+    quantity   partial_width
+    level      1
+    J          2-
+    pair       n+3H
+    value      1 MeV
+    error      1 MeV
+datum G_tot_4H
+    quantity   total_width
+    level      1
+    J          2-
+    nucleus    4H
+    value      1 MeV
+    error      1 MeV
+</modelData>
+MD
+  return 0
+}
+mkdir -p "$WORK/dn"
+datums "$WORK/dn/datum.azr"
+if "$AZURE2_BIN" --validate "$WORK/dn/datum.azr" > "$WORK/dn/validate.log" 2>&1; then
+  ok "(l) datums on the members of an isospin level (nucleus, or the pair's nucleus) validate"
+else
+  bad "(l) --validate refuses the member datums: $(grep -m1 -E 'error|E_' "$WORK/dn/validate.log")"
+fi
+run datum "$WORK/dn/datum.azr" calculate ""
+md="$WORK/datum/output/modelData.out"
+if [ -s "$md" ]; then
+  if awk '$1 ~ /^Ex_4(Li|H|He)$/ { n++; v = $3 - $4; if (v < 0) v = -v; if (v > 1e-6) badv++ } END { exit !(n == 3 && badv == 0) }' "$md"; then
+    ok "(l) each member's resonance energy is its own (4Li 5, 4H 4.14, 4He 24.1736 MeV; residuals 0)"
+  else
+    bad "(l) member energies: $(awk '$1 ~ /^Ex_/ { printf "%s %s/%s; ", $1, $3, $4 }' "$md")"
+  fi
+  a="$(awk '$1 == "G_nt_named" { print $3 }' "$md")"; b="$(awk '$1 == "G_nt_by_pair" { print $3 }' "$md")"
+  if [ -n "$a" ] && [ "$a" = "$b" ] && awk -v x="$a" 'BEGIN { exit !(x + 0 > 0) }'; then
+    ok "(l) the partial width to n+3H picks the 4H member by its pair: $b = $a with nucleus 4H"
+  else
+    bad "(l) partial width by pair ${b:-missing} against nucleus 4H ${a:-missing}"
+  fi
+  g="$(awk '$1 == "G_tot_4H" { print $3 }' "$md")"
+  if awk -v x="$g" 'BEGIN { exit !(x + 0 > 0) }'; then ok "(l) total width of the 4H member: $g"; else bad "(l) total width of the 4H member: ${g:-missing}"; fi
+else
+  bad "(l) no modelData.out from the run: $(grep -m1 -iE 'error' "$WORK/datum/run.log")"
+fi
+sed '/^datum Ex_4Li$/,/^    error      1 keV$/{/^    nucleus    4Li$/d}' "$WORK/dn/datum.azr" > "$WORK/dn/nonuc.azr"
+if "$AZURE2_BIN" --validate "$WORK/dn/nonuc.azr" > "$WORK/dn/nonuc.log" 2>&1; then
+  bad "(l) a datum on a shared ID without nucleus or pair is accepted"
+elif grep -q "E_UNKNOWN_LEVEL.*name the member's compound nucleus" "$WORK/dn/nonuc.log"; then
+  ok "(l) without nucleus or pair: refused (E_UNKNOWN_LEVEL), naming the nucleus field"
+else
+  bad "(l) without nucleus: refused, but not in these words: $(grep -m1 E_ "$WORK/dn/nonuc.log")"
+fi
+sed 's/^    nucleus    4He$/    nucleus    5He/' "$WORK/dn/datum.azr" > "$WORK/dn/wrong.azr"
+if "$AZURE2_BIN" --validate "$WORK/dn/wrong.azr" > "$WORK/dn/wrong.log" 2>&1; then
+  bad "(l) a datum naming a nucleus without a member is accepted"
+elif grep -q "E_UNKNOWN_LEVEL.*is not in 5He" "$WORK/dn/wrong.log"; then
+  ok "(l) a nucleus without a member (5He): refused (E_UNKNOWN_LEVEL)"
+else
+  bad "(l) wrong nucleus: refused, but not in these words: $(grep -m1 E_ "$WORK/dn/wrong.log")"
 fi
 
 echo "isospin_levels: $nok ok, $nbad failed"

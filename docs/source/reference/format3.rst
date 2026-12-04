@@ -600,6 +600,10 @@ Model datum, in ``<modelData>``.  A literature value of a level property (sectio
      - ``<J><parity>``
      - by quantity
      - must equal the level's J^pi (F13)
+   * - ``nucleus``
+     - ``<A><Symbol>``
+     - optional
+     - the compound nucleus of the level, where its ID and J^pi are shared by levels of several compound nuclei (an isospin level); the datum's pair, if it has one, names it too
    * - ``reaction``
      - ``<reaction> { + <reaction> } | <reaction> / <reaction>``
      - by quantity

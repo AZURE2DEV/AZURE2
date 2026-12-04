@@ -1780,6 +1780,14 @@
      "by_quantity": true,
      "doc": "must equal the level's J^pi (F13)"
     },
+    "nucleus": {
+     "title": "Compound nucleus",
+     "type": "nucleus",
+     "grammar": "<A><Symbol>",
+     "required": false,
+     "rare": true,
+     "doc": "the compound nucleus of the level, where its ID and J^pi are shared by levels of several compound nuclei (an isospin level); the datum's pair, if it has one, names it too"
+    },
     "reaction": {
      "title": "Reaction",
      "type": "reaction_expr",
