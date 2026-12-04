@@ -64,7 +64,13 @@ set_tests_properties(gui_overview PROPERTIES LABELS gui TIMEOUT 1200 ENVIRONMENT
 add_executable(gui_casual_test gui_casual_test.cpp)
 target_link_libraries(gui_casual_test PRIVATE AZURESetupLib)
 add_test(NAME gui_casual COMMAND gui_casual_test ${CMAKE_SOURCE_DIR} ${AZURE2_QT_SHOTS}/casual)
-set_tests_properties(gui_casual PROPERTIES LABELS gui TIMEOUT 900 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")
+# gui_casual passes in 630-850 s on the macOS CI runners (5 runs, 2026-12), close to a 900 s limit: two runs (PRs #37,
+# #44) failed on the limit alone.  macOS gets 1800 s; elsewhere it stays 900 s.
+set(GUI_CASUAL_TIMEOUT 900)
+if(APPLE)
+  set(GUI_CASUAL_TIMEOUT 1800)
+endif()
+set_tests_properties(gui_casual PROPERTIES LABELS gui TIMEOUT ${GUI_CASUAL_TIMEOUT} ENVIRONMENT "QT_QPA_PLATFORM=offscreen;OMP_NUM_THREADS=2")
 
 # The Coulomb table in the window (docs/upgrade/qt_gui.md section 19.12): with an empty HOME of the build tree and
 # AZURE2_COULOMB_TABLE unset (as on CI; the test sets both itself, before the engine reads the environment) the start
