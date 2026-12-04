@@ -1633,8 +1633,9 @@ call.
      - ``ev.chi2`` (the data χ²) plus ``ev.terms["Park J > 0"]``, ``["abundances"]`` and ``["model data"]``, the
        model's terms it held (``ev = s.evaluate(x)``)
    * - ``segment_chi2(x)``, ``dataset_chi2(x)``
-     - ``ev.data[i].chi2`` (the program's split); ``sum(r[d.rows]**2)`` with ``r = s.objective().residuals(x)``
-       (the whitened split, which differs where a data covariance joins data sets)
+     - ``sum(r[d.rows]**2)`` with ``r = s.objective().residuals(x)`` (the whitened split: what the earlier calls
+       gave); ``ev.data[i].chi2`` is the program's split, the same number without a data covariance and another
+       share of the same total where a covariance joins data sets (a share can be negative)
    * - ``penalties(x)``
      - ``ev.terms`` (by the engine's names), ``ev.data[i].norm_chi2``, ``.shift_constant_chi2``,
        ``.shift_sqrt_chi2``, ``.shift_function_chi2``
@@ -1648,7 +1649,9 @@ call.
      - ``s.objective()``
    * - ``chi2_and_grad(x)``
      - ``s.objective().value_and_grad(x)`` (the objective's); the data part alone: ``2 * J[:n].T @ r[:n]`` from
-       ``r, J = s.objective().residuals_and_jacobian(x)``, ``n = ev.data[-1].rows.stop``
+       ``r, J = s.objective().residuals_and_jacobian(x)``, ``n = ev.data[-1].rows.stop``.  The earlier value and
+       gradient held the model's terms as well (those of ``calculate_chi2_rwa`` above) and no nuisance prior: a
+       script that added its own penalties to it adds none to the objective
    * - ``s.params_rwa``
      - ``s.parameters.x0`` (a copy; the session holds no settable vector)
    * - ``s.params`` (the physical free vector), ``s.fixed_params``
@@ -1738,6 +1741,32 @@ call.
        ``pyazr.fetch_levels``, ... keep their top-level names)
    * - ``s.write_output_files(params)``
      - ``s.write_outputs(x)``
+   * - ``wigner_widths(x)``
+     - ``s.wigner_widths(x)``, the same call (a dict by free index, in eV); ``Parameter.wigner_limit`` is another
+       quantity, the unit of the reduced width
+   * - ``save_fit(path, x)`` and the parameter file beside it, loaded for the fitted normalizations
+     - ``s.save_fit(path, x)``: the snapshot holds the fitted nuisances (``norms="fitted"``, the default) and gives
+       the fit's objective when it is opened alone; ``norms="nominal"`` is the earlier file
+   * - the parameter names ``segment_<n>_norm``, ``segment_<n>_energy_shift``, ``segment_<n>_energy_shift_sqrt``,
+       ``segment_<n>_energy_shift_fn<k>``, ``abundance_<n>_<A>``
+     - the record's name and field: ``<dataset>.norm``, ``<dataset>.shift.offset`` (a shared shift:
+       ``<group>.offset``), ``<dataset>.shift.sqrt``, ``<energy scale>.a<k>``, ``<target>.isotope.<nucleus>``
+       (``p.name`` of ``s.parameters``; ``AZURE2 --convert-params`` renames a parameter file)
+   * - ``AzrModel.from_file(file)``, ``m.levels``, ``m.write(path)``, ``m.set_output_dir(dir)``
+     - ``p = pyazr.Project.open(file)``, ``p.levels()``, ``p.save(path)``, ``p.set_config(output_dir=dir)``
+       (see "Editing the model")
+   * - ``m.add_level(J, parity, energy, [{pair, L, S, gamma, fixed}], level_fixed=...)``, ``m.remove_level(jpi=,
+       energy=)``, ``m.set_channel_radius(pair, a)``
+     - ``p.add_level(J, parity, energy, [{pair, l, s, width, fixed}], fixed=...)``, ``p.remove_level(level)``,
+       ``p.set_pair(pair, radius=a)``
+   * - ``m.deactivate_level(jpi=, energy=)``
+     - ``p.set_channel(level, c.pair, c.l, c.s, width=0.0, fixed=True)`` for every channel ``c`` of the level
+       (``p.set_level(level, active=False)`` is another thing: the engine does not read the rows)
+   * - ``pyazr.sampling``
+     - not in pyazr: the same sampler (``nuts``, ``sample``, ``NUTSResult``, ``ess``, ``split_rhat``,
+       ``AzurePosterior``) is ``rmfit.sampling``, its ``AzurePosterior`` on the rows and the Jacobian of
+       ``s.objective()``; without rmfit, ``scripts/nuts.py`` and ``sample_nuts.py`` of the ``azure2-uncertainty``
+       skill.  The engine's own sampler is ``s.sample_with_engine``
 
 Examples
 --------
