@@ -10,6 +10,8 @@
 #include "CompoundSystemChecks.h"
 #include "PPair.h"
 #include "azure2/experiment/ChannelRadii.h"
+#include "azure2/experiment/FinalStates.h"
+#include "azure2/experiment/LevelTables.h"
 #include "azure2/experiment/PotentialChecks.h"
 #include "azure2/experiment/ProjectReader.h"
 #include "azure2/io/LevelRows.h"
@@ -48,6 +50,11 @@ std::vector<azure2::experiment::Diagnostic> LevelsOnPotentialStates(const azure2
     double &w = widthOf[key];
     if (r.pType() == 0 && r.gammaIsRWA() == 0 && r.levelE() - Threshold(r) > 0.0) w += std::fabs(r.gamma()) * 1e-6;
   }
+  // the final states of external capture (the set-up's ParseExternalCapture decides them the same way)
+  const ex::LevelTables tables = ex::LevelTablesOfRows(rows);
+  const std::vector<ex::FinalStateOfPair> finals =
+      tables.externalCapturePairs.empty() ? std::vector<ex::FinalStateOfPair>()
+                                          : ex::ExternalCaptureFinalStates(tables, tables.externalCapturePairs);
   for (const auto &setting : project.built.potentials.pairs) {
     const int pairKey = setting.first;
     const auto named = project.built.potentialRecords.find(pairKey);
@@ -67,6 +74,33 @@ std::vector<azure2::experiment::Diagnostic> LevelsOnPotentialStates(const azure2
     }
     const phys::HybridPotential &potential = *pair->GetHybridPotential();
     const double threshold = Threshold(*pairRow);
+    // A bound capture final state on an unsubtracted bound state of its wave's potential (potential_background.md
+    // section 14.10): the run's set-up refuses it (ECFinalStateFactors); the same error here.
+    for (const ex::FinalStateOfPair &f : finals) {
+      if (f.levels.size() != 1 || f.sharedWithPairKey) continue;
+      const ex::LevelInfo &level = tables.levels[f.levels[0]];
+      const double Ec = level.energy - threshold;
+      if (!(Ec < 0.0)) continue;
+      for (const ex::LevelChannelInfo &channel : level.channels) {
+        if (channel.pairKey != pairKey) continue;
+        const int twoJ = pair->SpinOrbitTwoJ(0.5 * level.twoJ);
+        if (!phys::BackgroundOf(potential, channel.l, twoJ)) continue;
+        const ex::ChannelRadiusEntry *e =
+            ex::ChannelRadiusFor(project.built.channelRadii, pairKey, channel.l, channel.twoS, level.twoJ, nullptr);
+        const UnsubtractedState state =
+            UnsubtractedOwnState(*pair, channel.l, twoJ, e ? e->radius_fm : pair->GetPairRadius(), Ec);
+        if (state.nodes < 0) continue;
+        ex::Diagnostic d;
+        d.severity = ex::Severity::Error;
+        d.code = ex::codes::kPotentialWave;
+        d.section = "potentials";
+        d.recordKind = "potential";
+        d.record = named->second.first;
+        d.field = "wave";
+        d.message = UnsubtractedOwnStateMessage(pairKey, channel.l, twoJ, Ec, state);
+        out.push_back(d);
+      }
+    }
     // the levels with a width in each channel (l, 2J of the wave, radius) whose wave has a background and no subtract
     struct Channel {
       int l, twoJ;

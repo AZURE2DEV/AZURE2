@@ -49,6 +49,11 @@
 #      subtracted, and a 1/2+ level with the bound state's energy, ANC and photon widths from scipy alone) gives the
 #      capture of the unsubtracted model into both final states to 1e-4 (2e-5); without the level's photon widths it
 #      does not.
+#  18. a bound final state in a wave with an interior background (section 14.10): the p3/2 and p1/2 waves of the
+#      base model get `background interior boundary B subtract 1` (their own 1-node bound states, which are the final
+#      states, subtracted): the capture into both states is still the potential model's (make_reference.py) at
+#      a_c = 4.0 fm (B = 0) and 5.5 fm (B = -1); without `subtract 1` the run is refused, naming it; --validate accepts
+#      the project, and refuses an unbound final state in a background wave.
 #
 #   ./tests/potential_capture/check.sh path/to/AZURE2
 
@@ -283,23 +288,25 @@ else
   echo "  skip  pyazr round trip (the tree's pyazr is not built)"
 fi
 
-#   7e. a bound capture final state in a partial wave that has an interior background: the library refuses it (the
-#       background's decaying solution is not built).  The command line says so and exits 1; before 2026-11-23 the
-#       refusal left the program as an uncaught exception (abort, exit 134).
+#   7e. a bound capture final state in a partial wave that has an interior background, on the potential's own bound
+#       state there and NOT subtracted: refused (section 14.10; until 2026-12-03 every final state in a background
+#       wave was refused).  The command line says so and exits 1 (before 2026-11-23 a refusal here left the program
+#       as an uncaught exception, abort, exit 134); --validate gives the same error.
 edited "$WORK/models/a40.azr" "$WORK/models/bgfinal.azr" \
   sed 's/l 1 J 1\/2 depth 81.815179 MeV$/l 1 J 1\/2 depth 81.815179 MeV background interior boundary 0.0/'
 rc=0; run bgfinal "$WORK/models/bgfinal.azr" extrapolate 1 || rc=$?
-if [ "$rc" = 1 ] && grep -q '^ERROR: the partial wave l = 1, 2J = 1 of a hybrid pair has an interior background' "$WORK/bgfinal/run.log"; then
-  ok "a bound final state in a background wave: refused with the reason, exit 1"
+if [ "$rc" = 1 ] && grep -q '^ERROR: external capture into a final state .* l = 1, 2J = 1 of pair 1, which has an interior background.*subtract 1' "$WORK/bgfinal/run.log"; then
+  ok "a final state on the background's own unsubtracted state: refused with the reason, exit 1"
 else
-  bad "a bound final state in a background wave: exit $rc, expected 1 with the refusal"; tail -3 "$WORK/bgfinal/run.log"
+  bad "a final state on the background's own unsubtracted state: exit $rc, expected 1 with the refusal"; tail -n 3 "$WORK/bgfinal/run.log"
 fi
 rc=0; "$AZURE2_BIN" --validate "$WORK/models/bgfinal.azr" > "$WORK/vbg.log" 2>&1 || rc=$?
-if [ "$rc" = 2 ] && grep -q 'error E_POTENTIAL_WAVE: the final state of photon pair 3 ' "$WORK/vbg.log" &&
+if [ "$rc" = 2 ] && grep -q 'error E_POTENTIAL_WAVE: external capture into a final state .*subtract 1' "$WORK/vbg.log" &&
    "$AZURE2_BIN" --validate "$WORK/models/a40.azr" > "$WORK/va40.log" 2>&1; then
-  ok "a bound final state in a background wave: --validate refuses it (E_POTENTIAL_WAVE), and accepts the model without it"
+  ok "a final state on the background's own unsubtracted state: --validate refuses it (E_POTENTIAL_WAVE), and accepts the model without it"
 else
-  bad "a bound final state in a background wave: --validate exit $rc, expected 2 with E_POTENTIAL_WAVE"; tail -2 "$WORK/vbg.log" "$WORK/va40.log"
+  bad "a final state on the background's own unsubtracted state: --validate exit $rc, expected 2 with E_POTENTIAL_WAVE"
+  tail -n 2 "$WORK/vbg.log" "$WORK/va40.log"
 fi
 
 # ---- 8. a narrow resonance of the background's potential (review 2026-11-20, finding 1): the s1/2 depth 100 MeV puts
@@ -593,6 +600,52 @@ PY
 )"; then ok "a subtracted bound state put back by its observed energy, ANC and photon widths: $res"
 else bad "a subtracted bound state as a level: ${res:-no result}"; fi
 grep -q "Could not\|ERROR" "$WORK/bound_S/run.log" && bad "bound_level run: $(grep -m1 'ERROR' "$WORK/bound_S/run.log")"
+
+# ---- 18. a bound final state in a wave with an interior background (section 14.10).  The final states are the
+#          potential's own p3/2 and p1/2 bound states; with a background on those waves the levels must replace the
+#          subtracted 1-node box states, and their ANC (written) is turned into the dressed channel's reduced width and
+#          back.  The capture must not move.
+finalbg() {  # finalbg IN OUT B [subtract]
+  edited "$1" "$2" awk -v b="$3" -v s="$4" '
+    /wave            l 1 J 1\/2 depth / || /wave            l 1 J 3\/2 depth / { $0 = $0 " background interior boundary " b s } { print }'
+}
+finalbg "$WORK/models/a40.azr" "$WORK/models/fb40.azr" 0.0 " subtract 1"
+finalbg "$WORK/models/a55.azr" "$WORK/models/fb55.azr" -1.0 " subtract 1"
+finalbg "$WORK/models/a40.azr" "$WORK/models/fb40_nosub.azr" 0.0 ""
+run fb40 "$WORK/models/fb40.azr" extrapolate 2 || { bad "fb40: the run failed"; tail -3 "$WORK/fb40/run.log"; }
+run fb55 "$WORK/models/fb55.azr" extrapolate 2 || { bad "fb55: the run failed"; tail -3 "$WORK/fb55/run.log"; }
+if res="$(python3 -I "$HERE/compare.py" "$HERE/data/reference.csv" "$WORK/fb40" "$WORK/fb55" --tol 1e-5 2>&1)"; then
+  ok "final states in background waves (subtract 1; 4.0 fm B 0, 5.5 fm B -1) = the potential model's: $res"
+else
+  bad "final states in background waves against make_reference.py: $res"
+fi
+if res="$(python3 -I "$HERE/compare.py" --spread "$WORK/a40" "$WORK/fb40" --tol 1e-6 2>&1)"; then
+  ok "with and without the background on the final waves (4.0 fm): $res"
+else
+  bad "the background on the final waves moved the capture: $res"
+fi
+if run fb40_nosub "$WORK/models/fb40_nosub.azr" extrapolate 1; then
+  bad "a final state that is the background's own unsubtracted state should be refused"
+elif grep -q "Subtract it from the background (\`subtract 1\` on that wave)" "$WORK/fb40_nosub/run.log"; then
+  ok "without subtract 1: refused, naming subtract 1"
+else
+  bad "without subtract 1: refused, but not in these words"; tail -3 "$WORK/fb40_nosub/run.log"
+fi
+mkdir -p "$WORK/fb_validate"
+if "$AZURE2_BIN" --validate "$WORK/models/fb40.azr" > "$WORK/fb_validate/run.log" 2>&1; then
+  ok "--validate accepts a bound final state in a background wave"
+else
+  bad "--validate refuses a bound final state in a background wave: $(grep -m1 E_ "$WORK/fb_validate/run.log")"
+fi
+edited "$HERE/models/unbound.azr.in" "$WORK/models/fb40_unbound.azr" sed \
+  's/^    wave            l 4 background interior boundary 0 capture interior$/&\n    wave            l 3 background interior boundary 0/'
+if "$AZURE2_BIN" --validate "$WORK/models/fb40_unbound.azr" > "$WORK/fb_validate/unbound.log" 2>&1; then
+  bad "--validate accepts an unbound final state in a background wave"
+elif grep -q "E_POTENTIAL_WAVE.*unbound final state with a background is not built" "$WORK/fb_validate/unbound.log"; then
+  ok "--validate refuses an unbound final state in a background wave (E_POTENTIAL_WAVE)"
+else
+  bad "--validate on an unbound final state in a background wave: $(grep -m1 E_ "$WORK/fb_validate/unbound.log")"
+fi
 
 [ "$failures" -eq 0 ] && echo "potential_capture: PASS" || echo "potential_capture: $failures FAILED"
 exit $((failures > 0))

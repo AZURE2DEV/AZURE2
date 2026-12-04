@@ -68,10 +68,11 @@ void CheckFinalStates(Context &c, const LevelTables &levels) {
 }
 
 
-// The final state of an external capture in a partial wave that has an interior background (potential_background.md
-// section 5): its wave beyond a_c would need the background's decaying solution, which is not built, and the set-up
-// refuses it (ECFinalStateFactors, physics::BelowThresholdPotential) for every particle channel of the final level's
-// J^pi group.  The same refusal here, so that --validate does not call such a project valid.
+// An UNBOUND final state of external capture in a partial wave that has an interior background
+// (potential_background.md section 14.10): its outgoing wave with the background is not built, and the set-up refuses
+// it (ECFinalStateFactors) for every particle channel of the final level's J^pi group that is open at the final state.
+// The same refusal here, so that --validate does not call such a project valid.  A bound final state in such a wave is
+// built; the rule that the potential's own state there be subtracted is the set-up's (RequireSubtractedFinalState).
 void CheckFinalStateBackgrounds(Context &c, const LevelTables &levels) {
   if (levels.externalCapturePairs.empty() || c.out_.potentials.pairs.empty()) return;
   for (const FinalStateOfPair &f : ExternalCaptureFinalStates(levels, levels.externalCapturePairs)) {
@@ -80,6 +81,7 @@ void CheckFinalStateBackgrounds(Context &c, const LevelTables &levels) {
     for (const LevelChannelInfo &channel : level.channels) {
       const PairInfo *particle = PairByKey(channel.pairKey, levels.pairs);
       if (!particle || particle->kind != 0) continue;
+      if (f.energy < particle->threshold) continue;  // bound in this pair: built (section 14.10)
       const std::optional<physics::HybridPotential> potential = c.out_.potentials.PotentialFor(channel.pairKey);
       if (!potential) continue;
       const int key = physics::DependsOnJ(*potential) ? level.twoJ : physics::kNoSpinOrbit;
@@ -89,9 +91,10 @@ void CheckFinalStateBackgrounds(Context &c, const LevelTables &levels) {
       message << "the final state of photon pair " << f.pairKey << " (" << PairLabel(*photon) << "), J^pi = "
               << (f.twoJ % 2 ? std::to_string(f.twoJ) + "/2" : std::to_string(f.twoJ / 2)) << (f.parity > 0 ? "+" : "-")
               << " at E_x = " << f.energy << " MeV, has a channel in pair " << channel.pairKey << " (" << PairLabel(*particle)
-              << ") with l = " << channel.l << ", a partial wave whose potential has an interior background: the final "
-              << "state's wave there needs the background's decaying solution, which is not built (the set-up refuses the "
-              << "run).  Take the background off that wave, or give the final state's wave its own wave line without one";
+              << ") with l = " << channel.l << ", a partial wave whose potential has an interior background, and lies above "
+              << "that pair's threshold: the outgoing wave of an unbound final state with a background is not built (the "
+              << "set-up refuses the run; a bound final state is built).  Take the background off that wave, or give the "
+              << "final state's wave its own wave line without one";
       Diagnostic d;
       d.code = codes::kPotentialWave;
       d.section = "potentials";

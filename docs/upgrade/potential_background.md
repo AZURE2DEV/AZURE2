@@ -256,7 +256,8 @@ own ANC, C_pot = [W̃_f(a)² (∫₀^{a} φ_f² dr + N_f)]^{−1/2} (N_f = ∫_a
 level's ANC as written, so that a level whose fitted ANC differs from the potential's is visible (then the interior is
 the potential's shape scaled to another norm: the model is not a normalised two-body state; the internal capture of
 the final level is not changed). Refused: an unbound final state (no interior outgoing wave is built), and as before a
-final state in a background partial wave (its decaying solution with the background is not built).
+final state in a background partial wave if it is unbound (its outgoing wave with the background is not built); a bound one
+is built since 2026-12-03 (section 14.10).
 
 ### 5.4 The integral and where it enters
 
@@ -597,7 +598,8 @@ gives it a reduced width), and its pole changes the d5/2 scattering wave and add
 the reference's hard-sphere wave leaves out; with the ANC at 10⁻³ (the pole's effect ∝ C⁴, the capture ∝ C²) the two
 agree to 10⁻⁶, and the test runs at that ANC. Not checked: M1's spin term (the pair's g factors are 0 in the model),
 E2 without the long-wavelength approximation (the charge function; the default is the long-wavelength form), and E1
-or E2 from a wave whose final state lies in the same partial wave (refused: a final state in a background wave).
+or E2 from a wave whose final state lies in the same partial wave (a bound final state in a background wave is
+built since 2026-12-03, section 14.10; not tested for E2 or M1).
 
 ## 6. Scope, parameters, validity
 
@@ -606,7 +608,8 @@ or E2 from a wave whose final state lies in the same partial wave (refused: a fi
   is per partial wave (l, and J where the potential depends on J), on the diagonal; with one spinning particle the
   channel spin is fixed by (l, J) and the background is diagonal in the channels (as the spin-orbit term,
   `spin_orbit_potential.md` §2.2). Below threshold the shift function and the ANC factor are dressed (section 2.2); an
-  external-capture final state in a background partial wave is refused (section 5).
+  bound external-capture final state in a background partial wave has the dressed ANC factor and Brune normalisation
+  (section 14.10); an unbound one is refused.
 - **What is fixed and what is fitted**: the potential (depth per partial wave, range, R_C) and B_bg are fixed numbers of
   the record; the levels on top are fit parameters as usual. The engine has no potential parameter in the fit vector
   (decided 2026-11-10, `spin_orbit_potential.md` §6 Q7): a depth is fitted by a scan with refits (a profile), which is
@@ -629,15 +632,16 @@ or E2 from a wave whose final state lies in the same partial wave (refused: a fi
   node numbers, Eq. (4)), `BackgroundR` (R⁰ with the named box states subtracted), `DressWaves` (Eq. (9)),
   `DressShift` and `ChannelBoundShift` (S̃ below threshold), `BackgroundWFactor` (the ANC factor below threshold),
   `PartialWave` (a depth, a Gaussian width and a background per (l, J)), `ForPartialWave`, `BackgroundOf`,
-  `DependsOnJ`, `BelowThresholdPotential`.
+  `DependsOnJ` (`BelowThresholdPotential`, the refusal of a final state in a background wave, removed 2026-12-03,
+  section 14.10).
 - The record: `wave l <l> [J <J>] [depth <V> MeV] [width <r0> fm] [background interior boundary <B> [subtract <n>]]`,
   repeatable, in the `potential` record (`experiment/src/Schema.cpp`, `BuildPotentials.cpp`; refusals
   `E_POTENTIAL_WAVE`). Absent: no change, the potential's key is the old one.
 - The engine, one place for the open channels: `CoulFunc::ChannelWaves`, the waves at a_c dressed by Eq. (9), read by
   P, S (hence S′, S″), the hard-sphere phase and the two phases of `ECIntegral`; the integrands at r > a_c read the
   undressed waves. Below threshold: `ShftFunc` (S̃) and `ParticleChannelValues` (the ANC factor). J enters the keys when
-  a `wave` names a J (`PPair::SpinOrbitTwoJ`). Refused: an external-capture final state in a background partial wave
-  (set-up), and the threshold formula of the scattering length for an s wave with a background
+  a `wave` names a J (`PPair::SpinOrbitTwoJ`). Refused: an UNBOUND external-capture final state in a background partial
+  wave (set-up and --validate; a bound one is built, section 14.10), and the threshold formula of the scattering length for an s wave with a background
   (`scatteringLengths.out` says "not computed"; a `scattering_length` datum stops the run).
 - The gradient: the background changes channel functions, which the adjoint reads as constants of the parameters; the
   analytic gradient of the levels is therefore unchanged and correct (checked, 7.2).
@@ -762,7 +766,7 @@ figure.py` from `results/radius_scan.json` and `results/window.json`.
 - **Capture.** The interior direct capture is built on `feature/upgrade-9-potential-capture` (section 5) and checked on
   the pure potential model (5.7). Not done: a capture fit of measured data with levels on top (how much a_c dependence
   the levels bring back, as 8 measured for the elastic channel), M1 and E2 against an independent calculation, an
-  unbound final state and a final state in a background wave (both refused), a closed entrance channel with interior
+  unbound final state in a background wave (refused; a bound one is built, 14.10), a closed entrance channel with interior
   capture (built, Eq. (C5), not tested).
 - **The potential's numbers are not fit parameters** of the engine; they are fitted from outside (`pyazr.record_fit`,
   section 14.4: a profile, or since 2026-12-03 jointly with the free parameters, with priors and ties).
@@ -1321,3 +1325,46 @@ without the level's photon widths it is off by 28 to 210 %. The engine's numbers
 the internal photon amplitude 0.571335 MeV^½, which is the box state's interior overlap. So the observed photon
 width the engine reads is the physical one, 2 P_γ g̃² / N, and its split into the internal and the channel part is
 right for a bound level in a wave with the interior term.
+
+### 14.10 A bound final state of external capture in a background wave (2026-12-03)
+
+Until 2026-12-03 the set-up refused a final state of external capture in a partial wave with an interior background
+("its decaying solution with the background is not built"), and with it any capture into the ⁷Be ground and first
+excited states once the p₃/₂ and p₁/₂ waves carry a background. What was missing was only the final state's
+normalisation; its waves were already there:
+
+- **The waves.** Beyond a_c the final state is C W(r), the undressed decaying solution times its ANC; the background
+  acts on the values at a_c only (section 2.1). Inside a_c it is C W(a) φ_f(r), the potential's regular solution at E_f
+  normalised at a (rule (C3), unchanged). Both are what the engine already integrates.
+- **The normalisation.** The level is the state on top of the background, and its reduced width belongs to the dressed
+  decaying solution, W̃_d(a) = W(a)(1 − R⁰(S − B_bg)) (section 2.2), as for any level below threshold in that wave
+  (`ParticleChannelValues`). So the γ → ANC conversion is √(2μa)/ħ / W̃_d(a) and N_f is (ħ²/2μa) dS̃/dE at E_f, the
+  dressed S̃ (Brune's normalisation 1 + γ² dS̃/dE): the ANC of the capture is the ANC the level transforms read
+  (`ECFinalStateFactors`).
+- **The rule.** If the potential binds that wave within 1 keV of E_f, the final state is the potential's own state, which
+  the background already holds: W̃_d(a) vanishes there (section 3) and the conversion would diverge. The level must
+  then replace the box state of the same node number: the run is refused unless the wave has `subtract n` with n the
+  nodes of that state inside a_c (`UnsubtractedOwnState` in `src/CompoundSystemChecks.cpp`, which names n; the run's
+  set-up and `--validate`, through `LevelsOnPotentialStates`, apply the same function). A potential with no state near
+  E_f needs no subtraction. With interior capture into the state, rule (C3) already requires the potential to bind at E_f,
+  so the subtraction is then always needed.
+- **Unbound final states** in a background wave stay refused, at set-up and by `--validate`
+  (`CheckFinalStateBackgrounds`): their outgoing wave with the background is not built.
+
+Check (`tests/potential_capture/check.sh`, 18): the base model (section 5.7) with `background interior boundary B
+subtract 1` added to the p₃/₂ and p₁/₂ waves, whose 1-node bound states are the two final states (their ANCs written):
+the capture into both states equals make_reference.py (scipy, not the engine) to 10⁻⁵ at a_c = 4.0 fm (B = 0) and
+5.5 fm (B = −1), and equals the run without the background on the final waves to 10⁻⁶; without `subtract 1` the run is
+refused, naming it; `--validate` accepts the project and refuses an unbound final state in a background wave
+(models/unbound.azr.in with a background on the final l = 3 wave). Check 7e (which until 2026-12-03 expected the old
+refusal of every final state in a background wave) now has the p₁/₂ background without `subtract`: the run is refused
+by the new rule (exit 1) and `--validate` with E_POTENTIAL_WAVE.
+
+Not covered: E2 and M1 into such a state, a final state with several particle channels in background waves, and a
+final level given by a reduced width rather than an ANC (the same conversion, not tested separately).
+
+Side effect on the difference between `AZURE2 calculate` and `pyazr.Session` reported on 2026-12-03 (the CLI ran a
+project with a bound final state in a background wave and no capture data, the API refused it: the CLI sets up external
+capture only for data that use it, `src/RunPreparation.cpp`, the API always, `api/src/AZUREAPI.cpp`): with the refusal
+gone for bound final states, both run such a project; for an unbound one both refuse once capture is set up.
+
