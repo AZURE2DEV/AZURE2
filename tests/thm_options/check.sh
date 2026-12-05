@@ -199,7 +199,8 @@ refuse misspelt     "$(block vertx=onshell)"             "ERROR: <thm> line not 
 refuse badvalue     "$(block kinematics=kf2body)"        "ERROR: <thm> line not understood"
 refuse negative     "$(block spectatorEnergy=-0.1)"      "ERROR: <thm> line not understood"
 refuse junk         "$(block spectatorEnergy=0.4junk)"   "ERROR: <thm> line not understood"
-refuse unterminated "\n<thm>\nvertex=onshell\n"          "ERROR: <thm> block is not terminated"
+# an unclosed <thm> is refused by the project reader (E_SECTION_NOT_CLOSED) before the <thm> reader sees it
+refuse unterminated "\n<thm>\nvertex=onshell\n"          "error E_SECTION_NOT_CLOSED: <thm> is not closed"
 
 # (i) weight[k]=<file>: w(E) multiplying the THM model of segment k (every point
 # and folding sub-point, before the folding), log-linear in E.  The THM norm of
