@@ -953,6 +953,21 @@ int main() {
             ReadFormat3Text(config + "# a note\n\nformat=3\n</config>\n", read).diagnostics.empty());
       check("E_UNREAD_LINE: a line of <mcmc> outside <parameters>",
             one(base + "<mcmc>\nnwalkers 50\n<parameters>\n</parameters>\n</mcmc>\n", "E_UNREAD_LINE", 16, "outside its"));
+      // the file's structure: a section without its closing tag is refused (the run would read it to the end of the
+      // file, while its records stay unchecked here); a repeated section is a warning (only the first is read)
+      check("E_SECTION_NOT_CLOSED: a trailing <modelData> without </modelData>",
+            one(base + "<modelData>\ndatum d1\n    level 99\n", "E_SECTION_NOT_CLOSED", 15, "<modelData> is not closed"));
+      {
+        const Format3Project p = ReadFormat3Text(base + "<modelData>\ndatum d1\n    level 99\n", read);
+        check("E_SECTION_NOT_CLOSED refuses the project", !p.Ok());
+      }
+      check("W_SECTION_STRUCTURE: a second <modelData>",
+            one(base + "<modelData>\n</modelData>\n<modelData>\n</modelData>\n", "W_SECTION_STRUCTURE", 17,
+                "only the first is read"));
+      {
+        const Format3Project p = ReadFormat3Text(base + "<modelData>\n</modelData>\n<modelData>\n</modelData>\n", read);
+        check("W_SECTION_STRUCTURE is a warning: the project is not refused", p.Ok() && p.diagnostics[0].severity == Severity::Warning);
+      }
     }
     // the removed <config> key useAdaptiveGrid (the reading path: ProjectReader), with either value
     for (const char *value : {"0", "1"}) {

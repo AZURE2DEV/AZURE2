@@ -181,6 +181,11 @@ constexpr const char *kRemovedConfigKey = "E_CONFIG_KEY_REMOVED";
 // that does not hold it; a <config> key it does not have, or a line of <config> or <mcmc> that no reader reads
 constexpr const char *kUnknownSection = "E_UNKNOWN_SECTION";
 constexpr const char *kUnreadLine = "E_UNREAD_LINE";
+// The file's structure (io::Document::Problems, ReadFormat3Project): a section without its closing tag (the run would
+// read it to the end of the file while no check sees its records); a repeated section, a closing tag without its
+// opening tag, crossing tags
+constexpr const char *kSectionNotClosed = "E_SECTION_NOT_CLOSED";
+constexpr const char *kSectionStructure = "W_SECTION_STRUCTURE";
 // An option of the calculation in <config> (project_format3.md section 3.12): a value other than 0, 1, true, false; two
 // options that cannot hold together (ReadFormat3Project, and the run once the flags or keywords are applied)
 constexpr const char *kConfigOptionValue = "E_CONFIG_OPTION_VALUE";
