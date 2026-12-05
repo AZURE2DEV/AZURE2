@@ -185,6 +185,20 @@ level)``; a channel by its pair key and (l, s).
         p.add_level(0.5, +1, 9.0, "allowed")
         p.remove_level("3/2- 7")
 
+``p.add_channel(J, parity, pair, l, s, width=0.0, fixed=True)``
+    A channel for every level of a J^pi (active or not) of the pair's compound
+    nucleus: the levels of a J^pi share one channel set, which ``add_level``
+    keeps, so a channel joins the set here -- a pair that opens in a new
+    energy range, or one just added with ``add_pair``.  Each level gets one
+    row after its last with ``width`` and ``fixed``; ``set_channel`` then sets
+    a level's own width.  Refused for an unknown pair, a J^pi with no level
+    (``add_level`` adds the first), a channel the spins and parities do not
+    allow, and a channel the levels have::
+
+        k = p.add_pair(light=dict(J=0.5, parity=1, Z=1, mass=1.00783), heavy=dict(J=2, parity=1, Z=6, mass=12.0),
+                       heavy_excitation=4.4389, separation_energy=1.9435, radius=3.6)
+        p.add_channel(1.5, -1, k, 1, 1.5, width=1.0, fixed=False)
+
 ``p.config()`` and ``p.set_config(**entries)``
     The ``<config>`` entries by name as the engine reads them: ``amatrix``,
     ``output_dir``, ``checks_dir``, the eight checks (``check_data``, ...) and

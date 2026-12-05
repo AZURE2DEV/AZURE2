@@ -13,7 +13,7 @@ The engine still reads old files (its refusal switch is the next branch, `format
 | before | now |
 |---|---|
 | `AzrModel.from_file`, `.write` | `Project.open`, `.save` (the lossless document: an unedited project gives its bytes back) |
-| level and channel setters, `add_level`, `remove_level`, `deactivate_level`, `set_channel_radius`, masses | `Project.levels()`, `level()`, `pairs()`, `set_level`, `set_channel`, `set_pair(radius=, light_mass=, heavy_mass=, separation_energy=, light_excitation=, heavy_excitation=)`, `add_level`, `remove_level` (engine: `experiment/LevelEdits.h`) |
+| level and channel setters, `add_level`, `remove_level`, `deactivate_level`, `set_channel_radius`, masses | `Project.levels()`, `level()`, `pairs()`, `set_level`, `set_channel`, `set_pair(radius=, light_mass=, heavy_mass=, separation_energy=, light_excitation=, heavy_excitation=)`, `add_level`, `add_channel`, `remove_level` (engine: `experiment/LevelEdits.h`) |
 | `AzrChannel.light_excitation` (the 32nd column) | `ProjectPair.light_excitation`, `set_pair(light_excitation=)` (the engine writes the column; a row without it gets it only for a value other than 0) |
 | `mass_check`, `fill_masses`, `PairMassCheck` | `pyazr.sources.masses.mass_check(project)`, `masses.fill_masses(project, pairs=, separation=)`, `masses.PairMassCheck` (through `Project.pairs()` and `set_pair`; the module moved from `pyazr.masses` to `pyazr.sources`) |
 | `engine_level_keys`, `apply_fit` | `ProjectLevel.group` / `.level` (the engine's numbering); `pyazr.snapshot.place_level_values` (save_fit: a level by (group, level), a channel by pair key, l, 2s) |
@@ -84,7 +84,7 @@ error refuses the edit, the project unchanged).
 |---|---|---|---|
 | a `<levels>` row's text | `io/LevelRowText.h` | — | — |
 | the levels | `experiment/LevelEdits.h` (`ReadLevelRowTable`) | `level_table(doc)` | `levels()`, `level()`, `pairs()` |
-| level edits | `LevelEdits.h`: `SetLevel`, `SetChannel`, `SetPair` (radius, masses, separation energy, excitation energies), `AddLevel`, `RemoveLevel`, `LevelValueEdits`, `MergeLevelRows` | `set_level_edits`, `set_channel_edits`, `set_pair_edits`, `add_level_edits`, `remove_level_edits`, `level_value_edits`, `merge_level_rows` | `set_level`, `set_channel`, `set_pair`, `add_level`, `remove_level`; `_write_level_values` (save_fit); `nuclei.merge_projects` |
+| level edits | `LevelEdits.h`: `SetLevel`, `SetChannel`, `SetPair` (radius, masses, separation energy, excitation energies), `AddLevel`, `AddChannel`, `RemoveLevel`, `LevelValueEdits`, `MergeLevelRows` | `set_level_edits`, `set_channel_edits`, `set_pair_edits`, `add_level_edits`, `add_channel_edits`, `remove_level_edits`, `level_value_edits`, `merge_level_rows` | `set_level`, `set_channel`, `set_pair`, `add_level`, `add_channel`, `remove_level`; `_write_level_values` (save_fit); `nuclei.merge_projects` |
 | `<config>` | `io/ConfigSection.h` | `config_entries`, `config_edits` | `config()`, `set_config(**entries)` |
 | `<thm>` | `include/ThmBlockEdits.h` | `thm_entries`, `thm_option_edits`, `thm_experiment_edits`, `check_format3_thm` | `thm()`, `set_thm`, `set_thm_experiment`, `remove_thm_experiment` |
 

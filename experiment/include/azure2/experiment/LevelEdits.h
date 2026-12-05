@@ -201,6 +201,15 @@ LevelEdit SetChannel(const io::Document &doc, const LevelAddress &address, const
                      const ChannelChange &change);
 LevelEdit SetPair(const io::Document &doc, int pairKey, const PairChange &change);
 LevelEdit AddLevel(const io::Document &doc, const NewLevel &level);
+/*!
+ * Adds channel (pair key, l, 2s) of `channel` to every level of the J^pi `twoJ`, `parity` of the pair's compound
+ * nucleus, active or not (the levels of a J^pi share one channel set: AddLevel), with its width and fixed flag.  Each
+ * new row goes after the level's last row: its level columns as the level's first row writes them, its pair columns as
+ * the pair's first row writes them (gammaIsRWA 0).  A pair row of the pair is removed, as AddLevel does.  Refused for
+ * an unknown pair, a J^pi without a level of that nucleus (AddLevel adds the first), a channel the coupling rule of
+ * AllowedChannels does not give (any l and multipolarity), and a channel the group has.
+ */
+LevelEdit AddChannel(const io::Document &doc, int twoJ, int parity, const NewChannel &channel);
 LevelEdit RemoveLevel(const io::Document &doc, const LevelAddress &address);
 
 /// A fitted value of a level parameter, named by the engine's indices of the fit parameter: the level's energy, or

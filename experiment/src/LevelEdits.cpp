@@ -688,6 +688,75 @@ LevelEdit AddLevel(const io::Document &doc, const NewLevel &n) {
   return e;
 }
 
+LevelEdit AddChannel(const io::Document &doc, int twoJ, int parity, const NewChannel &c) {
+  Rows t;
+  std::string why;
+  if (!ReadRows(doc, t, why)) return Refused(Unreadable(why));
+  const LevelChannelInfo channel{c.pairKey, c.l, c.twoS};
+  if (twoJ < 0 || std::abs(parity) != 1 || c.l < 0 || c.twoS < 0)
+    return Refused({"2J = " + std::to_string(twoJ) + ", parity " + std::to_string(parity) + ", " + ChannelText(channel),
+                    "a J^pi has 2J >= 0 and parity +1 or -1; a channel has l >= 0 and s >= 0",
+                    "give J as 0, 1/2, 1, ..., parity +1 or -1"});
+  if (!std::isfinite(c.width))
+    return Refused({"the width " + ShortestNumberText(c.width), "a finite number in the row's convention",
+                    "give the width in eV, fm^-1/2 (an ANC) or MeV^1/2 (an amplitude row)"});
+  const int pairRow = PairRow(t, c.pairKey);
+  if (pairRow < 0)
+    return Refused({"no pair has the key " + std::to_string(c.pairKey),
+                    "the key of a pair (the pairs: " + PairsListed(t) + ")",
+                    "give one of the keys, or add the pair first (add_pair)"});
+  const std::string jpi = JpiText(twoJ, parity);
+  const std::pair<int, int> nucleus = CompoundOf(t.row[pairRow]);
+  std::vector<const LevelEntry *> levels;
+  for (const LevelEntry &l : t.table.levels)
+    if (l.twoJ == twoJ && l.parity == parity && std::make_pair(l.nucleusZ, l.nucleusA) == nucleus) levels.push_back(&l);
+  if (levels.empty())
+    return Refused({"no " + jpi + " level of the compound nucleus of pair " + std::to_string(c.pairKey),
+                    "a channel is added to the levels of a J^pi the project has",
+                    "add the first level with its channels (add_level)"});
+  // The coupling rule alone: every l and multipolarity (the limits are the GUI's defaults for a new level, not a rule).
+  ChannelLimits any;
+  any.lMax = any.multipolarityMax = any.multipolaritiesMax = std::max(c.l, 1) + 1;
+  const AllowedChannelList allowed = AllowedChannels(doc, twoJ, parity, any, {c.pairKey});
+  const auto same = [&channel](const LevelChannelInfo &x) {
+    return x.pairKey == channel.pairKey && x.l == channel.l && x.twoS == channel.twoS;
+  };
+  if (std::none_of(allowed.channels.begin(), allowed.channels.end(), same)) {
+    std::string listed;
+    for (const LevelChannelInfo &x : allowed.channels) listed += (listed.empty() ? "" : "; ") + ChannelText(x);
+    return Refused({ChannelText(channel) + " is not a channel of a " + jpi + " level",
+                    "the spins and parities couple to " + jpi + " (pair " + std::to_string(c.pairKey) + ", l <= " +
+                        std::to_string(any.lMax) + ": " + (listed.empty() ? "none" : listed) + ")",
+                    "give one of them (Project.allowed_channels)"});
+  }
+  for (const LevelEntry *l : levels)
+    for (int r : l->rows)
+      if (same(t.table.rows[r].channel))
+        return Refused({ChannelText(channel) + " is a channel of the " + jpi + " levels already ('" + l->label + "')",
+                        "a channel the group does not have", "set its width on a level with set_channel"});
+  LevelEdit e;
+  for (const LevelEntry *l : levels) {
+    const io::LevelRowText &level = t.text[l->rows.front()];
+    std::map<int, std::string> tokens;
+    for (const char *column : {"levelJ", "levelPi", "levelE", "levelFix", "levelID", "isActive"})
+      tokens[Column(column)] = level.Token(Column(column));
+    tokens[Column("l2")] = std::to_string(2 * c.l);
+    tokens[Column("s2")] = std::to_string(c.twoS);
+    tokens[Column("gamma")] = ShortestNumberText(c.width);
+    tokens[Column("channelFix")] = Flag(c.fixed);
+    if (t.text[pairRow].hasThm) tokens[Column("gammaIsRWA")] = "0";
+    const int after = t.table.rows[l->rows.back()].line + 1;
+    e.replacements.push_back({after, after, {io::EditLevelRow(t.text[pairRow], tokens)}});
+  }
+  for (std::size_t r = t.row.size(); r-- > 0;)
+    if (t.table.rows[r].pairRow && t.row[r].ir() == c.pairKey) RemoveRowLines(doc, t, {t.table.rows[r].line}, e);
+  // Descending lines; at one line a removal before an insertion (the insertion then lands where the removed row was).
+  std::stable_sort(e.replacements.begin(), e.replacements.end(), [](const LineReplacement &a, const LineReplacement &b) {
+    return a.first != b.first ? a.first > b.first : a.last > b.last;
+  });
+  return e;
+}
+
 LevelEdit RemoveLevel(const io::Document &doc, const LevelAddress &address) {
   Rows t;
   std::string why;

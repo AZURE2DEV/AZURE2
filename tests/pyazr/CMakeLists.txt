@@ -1118,6 +1118,13 @@ add_test(NAME pyazr_pair_edits
                  ${CMAKE_CURRENT_SOURCE_DIR}/pair_edits_test.py)
 set_tests_properties(pyazr_pair_edits PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# A channel added to every level of a J^pi (Project.add_channel, experiment::AddChannel): the rows, the levels active
+# or not, a zero-width fixed channel keeps the chi-squared, a free one adds a width per level; refusals.
+add_test(NAME pyazr_add_channel
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/add_channel_test.py)
+set_tests_properties(pyazr_add_channel PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
 # The keys of <thm> as the engine's table (src/ThmKeys.cpp, pyazr.kinds()["thm"]): the refusals name the table's
 # keys, the web page's table agrees, every key reads what the table offers, the reference page is the table's.
 add_test(NAME pyazr_thm_keys

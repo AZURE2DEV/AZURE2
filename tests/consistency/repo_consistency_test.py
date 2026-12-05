@@ -1736,7 +1736,7 @@ BINDING_WITHOUT_ARITHMETIC = {
     # documents: parse, edit, format (the edits write the caller's numbers as text)
     "api/src/pybind_nuclear_part.cpp": {
         "jpi_text", "level_table", "reaction_label", "find_level", "set_level_edits", "set_channel_edits",
-        "set_pair_edits", "add_level_edits", "add_pair_edits", "remove_pair_edits", "allowed_channels",
+        "set_pair_edits", "add_level_edits", "add_channel_edits", "add_pair_edits", "remove_pair_edits", "allowed_channels",
         "remove_level_edits", "level_value_edits", "place_level_values", "place_coherent_values", "merge_level_rows", "config_entries", "config_keys",
         "config_table", "config_edits", "thm_keys", "thm_entries", "thm_option_edits", "thm_experiment_edits",
         "check_format3_thm"},
