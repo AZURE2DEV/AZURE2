@@ -16,6 +16,15 @@ def _containing_azure2():
 
 #: The AZURE2 tree pyazr is imported from: $AZURE2_ROOT, else the AZURE2 checkout rmfit sits in, else ~/AZURE2.
 AZURE2_ROOT = os.environ.get("AZURE2_ROOT") or _containing_azure2() or os.path.expanduser("~/AZURE2")
+# A shell that sourced a frozen engine's use_engine.sh has AZURE2_ENGINE (and that engine's pyazr on PYTHONPATH) but not
+# AZURE2_ROOT, so rmfit would quietly run on the tree above instead.  Say so once; the choice itself is not changed
+# (campaigns are pinned through AZURE2_ROOT, and a job that relies on the fallback must keep its engine).
+_eng = os.environ.get("AZURE2_ENGINE")
+if _eng and not os.environ.get("AZURE2_ROOT") and os.path.abspath(_eng) != os.path.abspath(AZURE2_ROOT) \
+        and not os.environ.get("RMFIT_ENGINE_WARNED"):
+    os.environ["RMFIT_ENGINE_WARNED"] = "1"          # once per process tree (worker processes inherit it)
+    sys.stderr.write(f"rmfit: WARNING AZURE2_ENGINE is {_eng} but AZURE2_ROOT is not set: rmfit imports pyazr from "
+                     f"{AZURE2_ROOT}.  To use the engine: export AZURE2_ROOT=$AZURE2_ENGINE\n")
 # pyazr must come from AZURE2_ROOT even when another directory on the path also has a pyazr package -- the directory
 # rmfit was imported from, when that is a different AZURE2 checkout than the campaign's pinned engine.  rmfit itself is
 # already imported, so moving AZURE2_ROOT to the front changes only where pyazr (and nothing of rmfit's) is found.

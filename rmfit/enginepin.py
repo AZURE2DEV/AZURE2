@@ -24,9 +24,11 @@ yet (``pyazr.__version__`` only); the md5 of the compiled module is the honest i
 import hashlib
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
+from typing import Optional
 
 
 class EnginePinMismatch(RuntimeError):
@@ -261,3 +263,83 @@ def repin_job_scripts(directory, old, new, log=None):
             log(f"WARNING re-pin: {', '.join(warned)} name the old .so md5 {old['so_md5'][:8]} outside the generated "
                 f"guard block; not edited -- update them by hand")
     return rewritten, warned
+
+
+# -- re-pin rule (2026-12-03): every live campaign moves to the shared pointer within GRACE_DAYS of a pointer move -----------
+#: the rule's start: a move before it counts from here
+RULE_START = "2026-12-03 21:00"
+GRACE_DAYS = 7.0
+
+
+def engines_dir(recorded) -> Optional[str]:
+    """The directory of shared frozen engines that holds the pointer files (CURRENT, CURRENT_LOG): $RMFIT_ENGINES_DIR, else
+    the parent of the pinned engine when it has them; None otherwise (a private build, the old shared install)."""
+    env = os.environ.get("RMFIT_ENGINES_DIR")
+    if env:
+        return env if os.path.exists(os.path.join(env, "CURRENT")) else None
+    root = (recorded or {}).get("azure2_root") or ""
+    d = os.path.dirname(os.path.abspath(root)) if root else ""
+    return d if d and os.path.exists(os.path.join(d, "CURRENT")) else None
+
+
+def pin_commit(recorded) -> Optional[str]:
+    """The pinned commit (8 characters) from the record's manifest commit or git head, else from an engine directory named
+    ``AZURE2_frozen_<sha>``."""
+    rec = recorded or {}
+    for k in ("manifest_commit", "git_head"):
+        if rec.get(k):
+            return str(rec[k])[:8]
+    m = re.search(r"AZURE2_frozen_([0-9a-f]{7,8})/?$", str(rec.get("azure2_root") or ""))
+    return m.group(1)[:8] if m else None
+
+
+def pin_staleness(recorded, now=None) -> Optional[dict]:
+    """``dict(status, days, pin, current)`` of a campaign's engine pin against the shared pointer, or None when there is no
+    pointer to compare with.  status: "current"; "due" (the pointer moved past the pin, ``days`` left of GRACE_DAYS);
+    "OVERDUE" (``days`` late).  The clock starts at the first pointer move away from the pin (CURRENT_LOG "(was
+    AZURE2_frozen_<pin>)"), or at the first logged move when the pin was never the pointer, and never before RULE_START.
+    Reads two small files; never raises."""
+    import datetime as dt
+    try:
+        d = engines_dir(recorded)
+        pin = pin_commit(recorded)
+        if not d or not pin:
+            return None
+        cur = None
+        for line in open(os.path.join(d, "CURRENT")):
+            if line.startswith("commit "):
+                cur = line.split()[1][:8]
+        if not cur:
+            return None
+        if cur == pin:
+            return dict(status="current", days=None, pin=pin, current=cur)
+        moves = []
+        logp = os.path.join(d, "CURRENT_LOG")
+        if os.path.exists(logp):
+            for line in open(logp):
+                m = re.match(r"(\d{4}-\d\d-\d\d \d\d:\d\d) ([0-9a-f]{7,40})\b(?:.*\(was (\S+)\))?", line)
+                if m:
+                    moves.append((dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M"), m.group(2)[:8], m.group(3) or ""))
+        when = next((t for t, s, was in moves if was.endswith(pin)), None)
+        if when is None:
+            when = moves[0][0] if moves else dt.datetime.now()
+        when = max(when, dt.datetime.strptime(RULE_START, "%Y-%m-%d %H:%M"))
+        age = ((now or dt.datetime.now()) - when).total_seconds() / 86400.0
+        if age > GRACE_DAYS:
+            return dict(status="OVERDUE", days=age - GRACE_DAYS, pin=pin, current=cur)
+        return dict(status="due", days=GRACE_DAYS - age, pin=pin, current=cur)
+    except Exception:
+        return None
+
+
+def staleness_line(recorded, now=None) -> Optional[str]:
+    """One line for the CLI, or None when the pin is the pointer or there is nothing to compare with."""
+    s = pin_staleness(recorded, now=now)
+    if not s or s["status"] == "current":
+        return None
+    if s["status"] == "OVERDUE":
+        return (f"WARNING engine pin {s['pin']} is OVERDUE for the re-pin by {s['days']:.0f} days: the shared pointer is at "
+                f"{s['current']}.  Re-pin after a parity check (best fit re-scored on both engines, any difference "
+                "explained), or write in the readme why this campaign cannot move yet, with the date.")
+    return (f"engine pin {s['pin']}, shared pointer {s['current']}: re-pin due within {s['days']:.1f} days "
+            "(parity check first; or record in the readme why not)")

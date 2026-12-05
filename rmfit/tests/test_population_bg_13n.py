@@ -7,7 +7,7 @@ free amplitudes of the poles at or above the policy's bg_energy scaled and sign-
   - the incumbent is never made worse;
   - with bg_energy above every level: the restarts are skipped and said so, bg_restarts 0;
   - without the option nothing changes (bg_restarts 0, no such candidate).
-Run: python3 rmfit/tests/test_population_bg_13n.py   (about two minutes)"""
+Run: python3 rmfit/tests/test_population_bg_13n.py   (about 3.5 minutes on pyazr 3, 8 on pyazr 2: queue it)"""
 import os, sys, shutil, tempfile, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
