@@ -542,6 +542,9 @@ RecordKind DatumKind() {
   k.fields = Concat({{Req("quantity", "Quantity", QuantityEnum("datum"), "what the value is (section 7.2)"),
                       ByQ("level", "Level", IntAtLeast(0), "the level ID of <levels> (column 9)"),
                       ByQ("J", "J^pi", Spec(ValueType::SpinParity), "must equal the level's J^pi (F13)"),
+                      Rare(Opt("nucleus", "Compound nucleus", Spec(ValueType::Nucleus),
+                               "the compound nucleus of the level, where its ID and J^pi are shared by levels of "
+                               "several compound nuclei (an isospin level); the datum's pair, if it has one, names it too")),
                       ByQ("reaction", "Reaction", Spec(ValueType::Reaction), "entrance and exit"),
                       ByQ("frame", "Frame", Words({"E_x", "E_cm", "E_lab"}), "frame of a resonance energy"),
                       ByQ("pair", "Pair", Spec(ValueType::Pair), "the particle pair"),
