@@ -229,9 +229,9 @@ int Config::ReadConfigBytes(const std::string &bytes) {
     outStream << "ERROR: " << refusal << std::endl;
     return kConfigNotFormat3;
   }
-  // The file's structural problems (an unclosed or repeated section, crossing tags), once per read.
+  // The file's structural problems (an unclosed or repeated section, crossing tags) are diagnostics of the read
+  // (E_SECTION_NOT_CLOSED, W_SECTION_STRUCTURE), printed with the others.
   const azure2::io::Document doc = azure2::io::Document::Parse(bytes);
-  for (const std::string &problem : doc.Problems()) outStream << "WARNING: " << configfile << ": " << problem << std::endl;
   project.reset();
   if (ReadFormat3Project(doc) != 0) return kConfigRefused;
   // The <config> section of the project (io::Document; a tag is a whole trimmed line).

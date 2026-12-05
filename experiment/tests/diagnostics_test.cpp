@@ -532,7 +532,7 @@ int main() {
                                             "E_CHANNEL_RADIUS_TWICE", "E_CHANNEL_RADIUS_PAIR_KIND", "E_CHANNEL_RADIUS_THM",
                                             "E_ISOSPIN_RECORD", "E_ISOSPIN_PAIR",
                                             "E_THM_HYBRID_POTENTIAL", "E_OLD_POTENTIAL_BLOCK", "E_CONFIG_KEY_REMOVED", "E_CONFIG_OPTION_VALUE",
-                                            "E_UNKNOWN_SECTION", "E_UNREAD_LINE",
+                                            "E_UNKNOWN_SECTION", "E_UNREAD_LINE", "E_SECTION_NOT_CLOSED", "W_SECTION_STRUCTURE",
                                             "E_CONFIG_OPTIONS_CONTRADICT", "E_SO_TWO_SPINS", "E_SO_ZERO_SPIN",
                                             "E_SO_RELATIVISTIC", "E_SO_THM", "E_SO_NEEDS_J", "E_SO_NO_TERM",
                                             "E_STOPPING_PROJECTILE", "E_STOPPING_ACTIVE", "E_STOPPING_SCALE_CONFLICT",

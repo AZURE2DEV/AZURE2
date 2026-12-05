@@ -2415,6 +2415,12 @@ Diagnostic codes
    * - ``E_UNKNOWN_SECTION``
      - error
      - a section format 3 does not have (a newer AZURE2's section, a misspelt name), or a section inside one that does not hold it: nothing would read it
+   * - ``E_SECTION_NOT_CLOSED``
+     - error
+     - a section without its closing tag: the run would read it to the end of the file, and no check sees its records
+   * - ``W_SECTION_STRUCTURE``
+     - warning
+     - a repeated section (only the first is read), a closing tag without its opening tag, or crossing tags
    * - ``E_UNREAD_LINE``
      - error
      - a <config> key format 3 does not have, a <config> line after the eleven entries that is not key=value, or a line of <mcmc> outside <parameters>: nothing would read it

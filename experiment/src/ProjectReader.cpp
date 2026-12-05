@@ -2,6 +2,7 @@
 #include "azure2/experiment/ProjectReader.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <map>
 #include <set>
 #include <sstream>
@@ -113,6 +114,33 @@ void CheckThmExperimentNames(const io::Document &doc, const ValidationResult &va
 // inside another one that the outer section lists.  The old <potential> block has its own refusal (below); the
 // sections that format 3 replaced are refused before this reader (io::NotFormat3Message), and here too for a caller
 // that skipped that refusal.
+/// The file's structure (io::Document::Problems): a section without its closing tag is refused, since the run reads
+/// such a section to the end of the file while its records stay empty here, so nothing would check them; the other
+/// problems (a repeated section, a stray closing tag, crossing tags) are warnings, as the run has always printed them.
+void CheckStructure(const io::Document &doc, std::vector<Diagnostic> &out) {
+  for (const io::Document::Section &s : doc.Sections()) {
+    if (s.close != io::Document::Section::npos) continue;
+    Diagnostic d;
+    d.code = codes::kSectionNotClosed;
+    d.line = (int)s.open + 1;
+    d.section = s.name;
+    d.message = "<" + s.name + "> is not closed: the run would read it to the end of the file, and no check sees its "
+                "records.  Add </" + s.name + "> where the section ends";
+    out.push_back(d);
+  }
+  for (const std::string &problem : doc.Problems()) {
+    if (problem.find("is not closed") != std::string::npos) continue;  // above, as an error
+    Diagnostic d;
+    d.severity = Severity::Warning;
+    d.code = codes::kSectionStructure;
+    int line = 0;
+    if (std::sscanf(problem.c_str(), "line %d:", &line) == 1) d.line = line;
+    const std::size_t colon = problem.find(": ");
+    d.message = (line > 0 && colon != std::string::npos) ? problem.substr(colon + 2) : problem;
+    out.push_back(d);
+  }
+}
+
 void CheckSections(const io::Document &doc, std::vector<Diagnostic> &out) {
   const std::vector<io::Document::Section> &all = doc.Sections();
   auto known = [](const std::string &name) {
@@ -319,6 +347,7 @@ Format3Project ReadFormat3Project(const io::Document &doc, const Format3ReadOpti
   p.validated = Schema::Validate(sections);
   p.diagnostics.insert(p.diagnostics.end(), p.validated.diagnostics.begin(), p.validated.diagnostics.end());
   CheckSections(doc, p.diagnostics);
+  CheckStructure(doc, p.diagnostics);
   CheckConfigLines(doc, p.diagnostics);
   CheckMcmcLines(doc, p.diagnostics);
   CheckThmExperimentNames(doc, p.validated, options.allRecordsActive, p.diagnostics);

@@ -64,10 +64,11 @@ configuration is read (these data-dependent checks) makes AZURE2 exit 255 as
 a malformed block does; before 2026-09-26 AZURE2 exited 0 whenever the run
 itself failed.
 
-A misspelt key (`vertx=onshell`), an unknown value (`kinematics=kf2body`), a
-negative spectator energy and an unterminated block must each print an
-`ERROR: <thm> ...` line, make AZURE2 exit non-zero (255) and leave no
-`chiSquared.out`.
+A misspelt key (`vertx=onshell`), an unknown value (`kinematics=kf2body`) and
+a negative spectator energy must each print an `ERROR: <thm> ...` line, make
+AZURE2 exit non-zero (255) and leave no `chiSquared.out`.  An unterminated
+block is refused the same way, by the project reader, with the diagnostic
+`E_SECTION_NOT_CLOSED` (since 2026-12-05).
 
 Pins measured with the parameters of `tests/7Li_p_a` on 2026-09-25, re-measured
 the same day after the default vertex moved from `perlevel` to `constant`
