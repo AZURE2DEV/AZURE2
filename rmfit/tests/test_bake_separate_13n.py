@@ -14,8 +14,8 @@ An engine >= dev e239a12 keeps levels with different IDs apart at any gap (engin
 Run: python3 rmfit/tests/test_bake_separate_13n.py   (a few minutes; needs an engine >= e239a12)"""
 import os, sys, shutil, tempfile, io, contextlib
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))
 sys.path.insert(0, os.environ.get("AZURE2_ROOT", os.path.expanduser("~/AZURE2")))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..")))   # this rmfit ahead of an AZURE2_ROOT tree with its own rmfit/ (frozen full clones)
 from rmfit.backend import PYAZR3 as _PYAZR3  # noqa: E402
 if _PYAZR3:
     print("SKIP: a pyazr 2 test; this process runs pyazr 3 (its pyazr 3 version is test_p3_bake_separate_13n.py)")

@@ -185,8 +185,8 @@ def check(recorded, strict=True, log=None):
 def guard_lines_sh(recorded):
     """The same guard for a bash/sh job script (the Slurm templates)."""
     if not recorded or not recorded.get("so_md5"):
-        return ("# no engine pin recorded in campaign.json: the shared checkout is used\n"
-                'export AZURE2_ROOT="${AZURE2_ROOT:-$HOME/AZURE2}"\n')
+        return ("# no engine pin recorded in campaign.json: rmfit chooses the engine (AZURE2_ROOT, else AZURE2_ENGINE, else the\n"
+                "# site file's engines_dir/current, else ~/AZURE2); `rmfit <dir> engine` shows which\n")
     root = recorded["azure2_root"]
     so = recorded.get("so") or "_azure2.cpython-312-x86_64-linux-gnu.so"
     md5 = recorded["so_md5"]   # (no quotes inside the f-strings: Python < 3.12 rejects them)
@@ -205,8 +205,8 @@ def guard_lines_sh(recorded):
 def guard_lines_csh(recorded):
     """csh lines for a job script: export the pinned root, verify the .so md5 before Python runs."""
     if not recorded or not recorded.get("so_md5"):
-        return ("# no engine pin recorded in campaign.json (campaign made before 2026-11-07): the shared checkout is used\n"
-                "if (! $?AZURE2_ROOT) setenv AZURE2_ROOT ${HOME}/AZURE2\n")
+        return ("# no engine pin recorded in campaign.json (campaign made before 2026-11-07): rmfit chooses the engine\n"
+                "# (AZURE2_ROOT, else AZURE2_ENGINE, else the site file's engines_dir/current, else ~/AZURE2); `rmfit <dir> engine`\n")
     root = recorded["azure2_root"]
     so = recorded.get("so") or "_azure2.cpython-312-x86_64-linux-gnu.so"
     edir = recorded.get("engine_dir")
@@ -272,11 +272,20 @@ GRACE_DAYS = 7.0
 
 
 def engines_dir(recorded) -> Optional[str]:
-    """The directory of shared frozen engines that holds the pointer files (CURRENT, CURRENT_LOG): $RMFIT_ENGINES_DIR, else
-    the parent of the pinned engine when it has them; None otherwise (a private build, the old shared install)."""
+    """The directory of shared frozen engines that holds the pointer files (CURRENT, CURRENT_LOG): $RMFIT_ENGINES_DIR or the
+    site file's ``engines_dir`` when it has them, else the parent of the pinned engine when it has them; None otherwise (a
+    private build, the old shared install)."""
     env = os.environ.get("RMFIT_ENGINES_DIR")
+    if not env:
+        try:
+            from . import site as _site
+            env = _site.load().get("engines_dir")
+        except Exception:  # noqa: BLE001 -- a malformed site file: fall back to the pinned engine's parent
+            env = None
     if env:
-        return env if os.path.exists(os.path.join(env, "CURRENT")) else None
+        env = os.path.expanduser(str(env))
+        if os.path.exists(os.path.join(env, "CURRENT")):
+            return env
     root = (recorded or {}).get("azure2_root") or ""
     d = os.path.dirname(os.path.abspath(root)) if root else ""
     return d if d and os.path.exists(os.path.join(d, "CURRENT")) else None

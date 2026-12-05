@@ -756,7 +756,7 @@ class Campaign:
 
     def run_population(self, restarts=4, n_flips=(6, 8, 10, 12), per_group=3, top_moves=40, jitter=0.2,
                        nfev=600, rounds_max=8, gain_tol=5e-4, passes=2, seed=None, note="",
-                       bg_restarts=0, bg_scale=3.0) -> dict:
+                       bg_restarts=0, bg_scale=3.0, basin_tol=0.005) -> dict:
         """Restarts + crossover: the basin-crossing stage (2026-11-08, from a benchmark post-mortem).
 
         ``bg_restarts`` (2026-12-02) further members restart the BACKGROUND configuration instead of the level signs
@@ -889,9 +889,26 @@ class Campaign:
             best = member(f"crossover pass {pas}: {desc}", xm, om, "population_crossover")
             pop.append(best)
             source = best["name"]
+        # near-equal alternatives (2026-12-05): members within basin_tol of the best with a DIFFERENT (gauge-free) sign
+        # pattern, kept as a record (``stats["basins"]``, the round note) -- the drive adopts only the best; about a
+        # third of the population rounds measured held 2-5 such basins within 0.5 % (DESIGN.md 2026-12-05), the input
+        # of an uncertainty over equal-quality alternatives
+        basins, kept = [], [best]
+        for m in sorted(pop, key=lambda m: m["obj"]):
+            if m is best or m["obj"] > best["obj"] * (1.0 + basin_tol):
+                continue
+            if any(sign_distance(m["x"], k["x"], ev.keys, fixed)[0] == 0 for k in kept):
+                continue
+            kept.append(m)
+            dist, diff = sign_distance(m["x"], best["x"], ev.keys, fixed)
+            basins.append(dict(name=m["name"], cid=m.get("cid"), obj=m["obj"], rel=m["obj"] / best["obj"] - 1.0,
+                               sign_distance=int(dist), differs=[str(k) for k in list(diff)[:8]]))
+        if basins:
+            self.log(f"  near-equal basins (within {basin_tol:.1%} of {best['obj']:.3f}, other sign pattern): "
+                     + "; ".join(f"{b['name']} {b['obj']:.3f} (+{b['rel']:.2%}, cid {b['cid']}, {b['sign_distance']} signs)" for b in basins))
         stats = dict(before=obj, after=best["obj"], restarts=restarts, bg_restarts=n_bg, passes=passes, polishes=n_pol[0],
                      crossover_moves=n_moves, members={m["name"]: m["obj"] for m in pop}, best=source,
-                     wall_min=(time.time() - t0) / 60)
+                     basins=basins, wall_min=(time.time() - t0) / 60)
         improved = best["obj"] < obj
         if improved:
             ncid, sc = self.verify_candidate(best["x"], ev.keys, move=dict(kind="population", round=rid, source=source),
@@ -902,7 +919,9 @@ class Campaign:
         self.note(f"population round #{rid} ({restarts} restarts{f' + {n_bg} background' if n_bg else ''}, {n_moves} crossover patterns, {n_pol[0]} polishes of {nfev}, "
                   f"{stats['wall_min']:.0f} min): {obj:.3f} -> {stats.get('verified', best['obj']):.3f} via {source}"
                   + (" (verified)" if "verified" in stats else " (no improvement)")
-                  + "; members: " + "; ".join(f"{m['name']} {m['obj']:.1f}" for m in sorted(pop, key=lambda m: m["obj"])))
+                  + "; members: " + "; ".join(f"{m['name']} {m['obj']:.1f}" for m in sorted(pop, key=lambda m: m["obj"]))
+                  + (f"; {len(basins)} near-equal basin(s) within {basin_tol:.1%} (candidates "
+                     + ", ".join(str(b["cid"]) for b in basins) + ")" if basins else ""))
         self.ledger.write_status_md()
         stats["improved"] = improved
         return stats

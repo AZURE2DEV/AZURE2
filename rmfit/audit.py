@@ -33,6 +33,8 @@ Checks (code -> severity):
   legacy-sav            j=.._la=.. names in a .sav/.par next to the model (ignored by AZURE2)   HIGH
   intec-stale           output/intEC.* older than the .azr                                      LOW
   frames                A_y (isDiff 7) or differential data with angles > 180 / < 0             MEDIUM
+  frame-label           a data file whose name or header names one angle frame (CM / lab, theta_cm, ANG-CM) while the
+                        active segments reading it use the other                                   MEDIUM
 The three idle-time reviews (input file, data, literature) are subagent PROMPTS, not checks here:
 `rmfit <campaign> audit --kind input|data|literature|all` (audit_subagent.py, templates/audit_*.md).
 """
@@ -55,6 +57,81 @@ ZERO_OPEN_EV = 1.0e4
 #: the drive asks audit-high, unless a reason is recorded (campaign.json "audit": {"zero_open_ok": "<why>"}, `init
 #: --zero-open-ok "<why>"`, or spec.json pre_authorized.zero_open_ok for a drive).  Until the gate is announced to the
 #: sessions whose queue jobs import rmfit it is on only with RMFIT_ZERO_OPEN_GATE=1 (MEDIUM otherwise).
+
+# -- angle frame of a data file against the segment's (2026-12-05) -------------------------------------------------------
+#: file-name tokens that name the frame of a whole file
+_FRAME_NAME = {"cm": "c.m.", "cms": "c.m.", "com": "c.m.", "lab": "lab"}
+#: header phrases tied to the ANGLE's frame (a generic "c.m." is not evidence: "E lab, theta c.m." is a common layout)
+_FRAME_HEAD = [(re.compile(r"theta[ _-]?\(?c\.?m\.?\)?|ang-cm|c\.?m\.?[ -]angle|angle[ _]*\(?c\.?m\.?\)?|cm[ _-]angle|angle[ _-]cm", re.I), "c.m."),
+               (re.compile(r"theta[ _-]?\(?lab\)?|lab(oratory)?[ -]angle|angle[ _]*\(?lab\)?|angle[ _-]lab", re.I), "lab")]
+
+
+def segment_angle_frame(s):
+    """"lab", "c.m." or None for a segment at an angle: format 2 from the observable (differential = lab; differential-cm,
+    analyzing-power = c.m.), format 3 from the record's columns (theta_lab / theta_cm)."""
+    if PYAZR3:
+        cols = dict(getattr(s, "fields", ()) or ()).get("columns", "")
+        if "theta_lab" in cols:
+            return "lab"
+        if "theta_cm" in cols:
+            return "c.m."
+        return None
+    return {"differential": "lab", "differential-cm": "c.m.", "analyzing-power": "c.m."}.get(getattr(s, "observable", ""))
+
+
+def file_angle_frame(path, max_lines=40):
+    """(frame, evidence) that a data file's name or header states for its angles, or (None, "") when it says nothing or
+    contradicts itself."""
+    found = set()
+    ev = []
+    toks = re.split(r"[_\-. ]+", os.path.splitext(os.path.basename(path))[0].lower())
+    for t in toks:
+        if t in _FRAME_NAME:
+            found.add(_FRAME_NAME[t]); ev.append(f"file name token '{t}'")
+    try:
+        with open(path, errors="replace") as fh:
+            for i, line in enumerate(fh):
+                if i >= max_lines:
+                    break
+                st = line.strip()
+                if not st or re.match(r"^[-+.\d]", st):
+                    continue
+                for rx, fr in _FRAME_HEAD:
+                    m = rx.search(st)
+                    if m:
+                        found.add(fr); ev.append(f"header '{m.group(0)}'")
+    except OSError:
+        pass
+    if len(found) == 1:
+        return found.pop(), "; ".join(ev[:3])
+    return None, ""
+
+
+def frame_label_findings(segs, base_dir):
+    """MEDIUM frame-label per data file whose name or header names one angle frame while its active segments say the
+    other: a c.m. file read as lab data, or the reverse -- a recurring input error that no fit reveals (it is absorbed by
+    norms and shifts).  A file that names no frame cannot be checked here."""
+    out, seen = [], set()
+    for s in segs:
+        if not s.active:
+            continue
+        fr = segment_angle_frame(s)
+        if fr is None:
+            continue
+        path = s.data_file if os.path.isabs(s.data_file) else os.path.join(base_dir, s.data_file)
+        if (path, fr) in seen:
+            continue
+        seen.add((path, fr))
+        ff, ev = file_angle_frame(path)
+        if ff is not None and ff != fr:
+            keys = [t.key for t in segs if t.active and t.data_file == s.data_file and segment_angle_frame(t) == fr]
+            out.append(Finding("MEDIUM", "frame-label",
+                               f"{os.path.basename(s.data_file)}: the file says {ff} angles ({ev}) but {len(keys)} active segment(s) "
+                               f"read it as {fr} (seg {', '.join(map(str, keys[:6]))}{' ...' if len(keys) > 6 else ''})",
+                               "check the publication or EXFOR (ANG vs ANG-CM) and the segment's frame code; data treatment stays "
+                               "with the evaluator"))
+    return out
+
 def _zero_open_severity():
     return "HIGH" if os.environ.get("RMFIT_ZERO_OPEN_GATE", "0") == "1" else "MEDIUM"
 
@@ -323,6 +400,10 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
             out.append(Finding("MEDIUM", "shift-unpenalized", f"seg {s.key} {os.path.basename(s.data_file)}: free energy shift with no error"))
         if (s.differential if PYAZR3 else s.observable == "differential") and (s.angle_min < -1 or s.angle_max > 180.5):
             out.append(Finding("LOW", "frames", f"seg {s.key}: angle window [{s.angle_min}, {s.angle_max}] outside 0-180"))
+    try:
+        out.extend(frame_label_findings(segs, os.path.dirname(os.path.abspath(azr_path))))
+    except Exception as err:  # noqa: BLE001 -- a check must never stop the audit
+        out.append(Finding("INFO", "frame-label", f"frame check skipped ({err})"))
     active_files = sorted({s.data_file for s in segs if s.active})
     keysets = {}
     # the highest Ex of any data point in an active window, for the background-pole checks; unknown (None at the end)

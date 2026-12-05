@@ -25,7 +25,8 @@ from .backend import PYAZR3
 KINDS = ("input", "data", "literature")
 STATUSES = ("candidate", "confirmed", "rejected", "decision")
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
-PYTHONPATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + ":" + os.environ.get("AZURE2_ROOT", os.path.expanduser("~/AZURE2"))
+from . import AZURE2_ROOT as _ROOT  # noqa: E402  (rmfit's engine choice: AZURE2_ROOT, AZURE2_ENGINE, the site pointer)
+PYTHONPATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + ":" + _ROOT
 
 
 def _reaction_name(azr_path):

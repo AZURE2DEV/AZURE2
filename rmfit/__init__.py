@@ -14,17 +14,45 @@ def _containing_azure2():
     return None
 
 
-#: The AZURE2 tree pyazr is imported from: $AZURE2_ROOT, else the AZURE2 checkout rmfit sits in, else ~/AZURE2.
-AZURE2_ROOT = os.environ.get("AZURE2_ROOT") or _containing_azure2() or os.path.expanduser("~/AZURE2")
-# A shell that sourced a frozen engine's use_engine.sh has AZURE2_ENGINE (and that engine's pyazr on PYTHONPATH) but not
-# AZURE2_ROOT, so rmfit would quietly run on the tree above instead.  Say so once; the choice itself is not changed
-# (campaigns are pinned through AZURE2_ROOT, and a job that relies on the fallback must keep its engine).
+def _site_engine():
+    """The site's shared engine pointer, resolved: ``<engines_dir>/current`` with ``engines_dir`` from $RMFIT_ENGINES_DIR or
+    the site file's ``engines_dir`` key (rmfit/site.py); None when neither is set or the pointer is missing.  Resolved to
+    the frozen engine it names, so that a campaign initialised here pins that engine, not the moving pointer."""
+    d = os.environ.get("RMFIT_ENGINES_DIR")
+    if not d:
+        try:
+            from . import site as _site
+            d = _site.load().get("engines_dir")
+        except Exception:  # noqa: BLE001 -- a malformed site file is reported where it is used, not at import
+            d = None
+    if not d:
+        return None
+    cur = os.path.join(os.path.expanduser(str(d)), "current")
+    return os.path.realpath(cur) if os.path.isdir(cur) else None
+
+
+def _resolve_root():
+    """``(root, how)``: $AZURE2_ROOT; else the AZURE2 checkout rmfit sits in; else $AZURE2_ENGINE (set by a frozen engine's
+    use_engine.sh); else the site's engine pointer (``engines_dir``/current); else ~/AZURE2 (a shared checkout, the old
+    default: since its build was retired at some sites, ``rmfit.backend`` then explains how to choose an engine)."""
+    for how, root in (("AZURE2_ROOT", os.environ.get("AZURE2_ROOT")), ("the AZURE2 checkout rmfit sits in", _containing_azure2()),
+                      ("AZURE2_ENGINE", os.environ.get("AZURE2_ENGINE")), ("the site engine pointer", _site_engine())):
+        if root:
+            return root, how
+    return os.path.expanduser("~/AZURE2"), "the default ~/AZURE2"
+
+
+#: The AZURE2 tree pyazr is imported from, and which rule chose it (see ``_resolve_root``).
+AZURE2_ROOT, AZURE2_ROOT_FROM = _resolve_root()
+# A shell that sourced a frozen engine's use_engine.sh has AZURE2_ENGINE but not AZURE2_ROOT.  rmfit uses AZURE2_ENGINE
+# then (2026-12-04; before, it fell through to ~/AZURE2) -- unless rmfit sits inside an AZURE2 checkout, which comes first:
+# say so once.
 _eng = os.environ.get("AZURE2_ENGINE")
 if _eng and not os.environ.get("AZURE2_ROOT") and os.path.abspath(_eng) != os.path.abspath(AZURE2_ROOT) \
         and not os.environ.get("RMFIT_ENGINE_WARNED"):
     os.environ["RMFIT_ENGINE_WARNED"] = "1"          # once per process tree (worker processes inherit it)
     sys.stderr.write(f"rmfit: WARNING AZURE2_ENGINE is {_eng} but AZURE2_ROOT is not set: rmfit imports pyazr from "
-                     f"{AZURE2_ROOT}.  To use the engine: export AZURE2_ROOT=$AZURE2_ENGINE\n")
+                     f"{AZURE2_ROOT} ({AZURE2_ROOT_FROM}).  To use the engine: export AZURE2_ROOT=$AZURE2_ENGINE\n")
 # pyazr must come from AZURE2_ROOT even when another directory on the path also has a pyazr package -- the directory
 # rmfit was imported from, when that is a different AZURE2 checkout than the campaign's pinned engine.  rmfit itself is
 # already imported, so moving AZURE2_ROOT to the front changes only where pyazr (and nothing of rmfit's) is found.
