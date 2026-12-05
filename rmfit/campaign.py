@@ -660,8 +660,10 @@ class Campaign:
         x_cur = xs
         for stage, scale in enumerate(scales):
             b = default_bounds(ev, x_cur, policy, cap_scale=scale)
+            # without tighten the bounds should hold the incumbent: a result above the incumbent AS GIVEN (before any clip
+            # into the bounds) is rejected (2026-12-04); a tightening stage clips on purpose
             fr = polish_refreeze(ev, x_cur, bounds=b, policy=policy, max_nfev=max_nfev, every=refreeze_every,
-                                 log=self.log)
+                                 log=self.log, judge_unclipped=not tighten)
             self.log(f"polish stage {stage+1}/{len(scales)} (cap scale {scale:.3g}): {fr.start_objective:.3f} -> "
                      f"{fr.objective:.3f} ({fr.status}; nfev {fr.nfev}; at bound {len(fr.bounds_hit)}; "
                      f"{(time.time()-t0)/60:.1f} min)")

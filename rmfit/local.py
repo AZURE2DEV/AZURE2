@@ -16,6 +16,7 @@ so the modeler can decide whether the bound is physics or a nuisance.
 """
 import os
 import time
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence
 
@@ -105,13 +106,17 @@ class BoundsPolicy:
         """A theta2_cap_windows entry covering one level's seed energy only."""
         return [round(float(energy) - half_kev * 1e-3, 7), round(float(energy) + half_kev * 1e-3, 7), float(cap)]
 
-    def width_bound_for(self, e_level: float, pair=None) -> Optional[float]:
+    def width_bound_for(self, e_level: float, pair=None, jpi=None) -> Optional[float]:
         """gamma_max_ev of the first width_bound_windows entry containing e_level (MeV), else None.  An entry may carry a
         4th element, a pair key (2026-10-05, the evaluator: bound only the n2 widths of three levels): it then applies to that
-        channel only and is skipped for the others.  ``pair=None`` (a level-wide question) matches any entry."""
+        channel only and is skipped for the others.  ``pair=None`` (a level-wide question) matches any entry.  A 5th
+        element, a J^pi ("5/2+"; 2026-12-04), limits the entry to levels of that J^pi: an energy-only window catches
+        whatever level a fit has moved into it (three times in one campaign).  ``jpi=None`` matches any entry."""
         for w in self.width_bound_windows or []:
             if float(w[0]) <= e_level <= float(w[1]):
                 if len(w) >= 4 and w[3] is not None and pair is not None and int(w[3]) != int(pair):
+                    continue
+                if not _jpi_ok(w, 4, jpi):
                     continue
                 return float(w[2])
         return None
@@ -123,10 +128,12 @@ class BoundsPolicy:
                 return float(w[2])
         return None
 
-    def width_floor_for(self, e_level: float, pair) -> Optional[float]:
-        """gamma_min_ev of the first width_floor_windows entry containing e_level (MeV) for this pair, else None."""
+    def width_floor_for(self, e_level: float, pair, jpi=None) -> Optional[float]:
+        """gamma_min_ev of the first width_floor_windows entry containing e_level (MeV) for this pair, else None.  An
+        optional 5th element is a J^pi (as in width_bound_windows)."""
         for w in self.width_floor_windows or []:
-            if float(w[0]) <= e_level <= float(w[1]) and (len(w) < 4 or w[3] is None or int(w[3]) == int(pair)):
+            if float(w[0]) <= e_level <= float(w[1]) and (len(w) < 4 or w[3] is None or int(w[3]) == int(pair)) \
+                    and _jpi_ok(w, 4, jpi):
                 return float(w[2])
         return None
 
@@ -137,14 +144,21 @@ class BoundsPolicy:
                 return min(cap, float(r[2]))
         return cap
 
-    def cap_for(self, e_level: float) -> float:
+    def cap_for(self, e_level: float, jpi=None) -> float:
         """theta^2 cap for a level at excitation energy e_level (MeV): an energy window's cap if one matches, else the
-        background-pole cap above bg_energy, else the physical-level cap."""
+        background-pole cap above bg_energy, else the physical-level cap.  An optional 4th element of a window is a J^pi
+        (2026-12-04): the window then applies to levels of that J^pi only."""
         for w in self.theta2_cap_windows or []:
             lo, hi, cap = float(w[0]), float(w[1]), float(w[2])
-            if lo <= e_level <= hi:
+            if lo <= e_level <= hi and _jpi_ok(w, 3, jpi):
                 return cap
         return self.bg_theta2_cap if e_level >= self.bg_energy else self.theta2_cap
+
+
+def _jpi_ok(w, i, jpi) -> bool:
+    """A window entry ``w`` whose element ``i`` names a J^pi applies only to that J^pi; no element, None, or ``jpi=None``
+    (a question about any level) matches."""
+    return len(w) <= i or w[i] in (None, "") or jpi is None or str(w[i]) == str(jpi)
 
 
 @dataclass
@@ -153,6 +167,7 @@ class Bounds:
     ub: np.ndarray
     fixed: np.ndarray                # bool mask of parameters the policy fixes
     floors: list = field(default_factory=list)   # TotalWidthFloor rows (policy.total_width_floor_windows)
+    notes: list = field(default_factory=list)    # default_bounds: things the caller should say (window_notes)
 
     def clip(self, x, margin=1e-9):
         x = np.array(x, float, copy=True)
@@ -209,6 +224,9 @@ class SanityReport:
     energy_violations: List[str] = field(default_factory=list)
     runaway: List[str] = field(default_factory=list)
     bounds_hit: List[str] = field(default_factory=list)
+    # 2026-12-04: parameters OUTSIDE the box (not at it) -- a start the polish will clip; two inits read "sanity ok (20 at
+    # bound)" with four widths outside a width window
+    bounds_outside: List[str] = field(default_factory=list)
     # 2026-09-19: AZURE2 builds before dev e239a12 (2026-10-24) merge same-J^pi levels closer than 1 keV when they READ a
     # model, so such a fit cannot be written and read back on them.  merge_pairs fail the check; close_pairs (< 1.5 keV) are
     # a warning.  2026-11-08 (the evaluator): on a newer engine levels with different IDs stay two levels at any gap, so a close
@@ -228,6 +246,9 @@ class SanityReport:
     def summary(self):
         if self.ok:
             return ("ok" + (f" ({len(self.bounds_hit)} at bound)" if self.bounds_hit else "")
+                    + (f"; WARNING {len(self.bounds_outside)} OUTSIDE the bounds (a polish clips them): "
+                       f"{'; '.join(self.bounds_outside[:6])}{' ...' if len(self.bounds_outside) > 6 else ''}"
+                       if self.bounds_outside else "")
                     + (f"; WARNING same-J^pi levels within 1.5 keV: {'; '.join(self.close_pairs)}" if self.close_pairs else "")
                     + (f"; same-J^pi pair(s) < 1 keV, broad enough to be separated at export: {'; '.join(self.separable_pairs)}"
                        if self.separable_pairs else ""))
@@ -265,6 +286,7 @@ class FitResult:
     start_objective: float
     sanity: Optional[SanityReport] = None
     passes: Optional[list] = None     # polish_refreeze: one dict per pass (2026-10-24)
+    clipped: Optional[dict] = None    # the start's parameters moved into the bounds (polish, 2026-12-03): see start_clip_report
 
     @property
     def gain(self):
@@ -339,6 +361,34 @@ def keep_off_thresholds(lb: float, ub: float, x: float, thresholds, margin: floa
     return lb, ub
 
 
+def window_notes(ev, x_ref, policy: BoundsPolicy) -> List[str]:
+    """Levels whose window-chosen bounds differ between the file's seed energy (what the bounds use) and the level's
+    current energy in ``x_ref`` (2026-12-04).  The windows are chosen by the seed energy so that a polish does not change
+    its own bounds; but a model exported after a fit carries the moved energy as its new seed, and a campaign started from
+    it puts the level in another window -- in one campaign a 5/2+ level moved from 12.9864 to 12.9939 MeV into a width
+    window [12.9915, 12.9955] meant for another level, and four of its widths were clipped (+65k in chi2), three times
+    over.  Scope such windows by J^pi (5th element of width_bound_windows, 4th of theta2_cap_windows)."""
+    if not (policy.width_bound_windows or policy.theta2_cap_windows or policy.width_floor_windows):
+        return []
+    x_ref = np.asarray(x_ref, float)
+    e_cur = {k.level: float(x_ref[j]) for j, k in enumerate(ev.keys) if k.kind == "energy" and j < x_ref.size}
+    out, seen = [], set()
+    for j, k in enumerate(ev.keys):
+        if k.kind != "width" or k.level in seen or k.level not in e_cur:
+            continue
+        e0, e1 = ev.level_energy.get(k.level, 0.0), e_cur[k.level]
+        a = (policy.cap_for(e0, k.jpi), policy.width_bound_for(e0, k.pair, k.jpi), policy.width_floor_for(e0, k.pair, k.jpi)
+             if k.pair is not None else None)
+        b = (policy.cap_for(e1, k.jpi), policy.width_bound_for(e1, k.pair, k.jpi), policy.width_floor_for(e1, k.pair, k.jpi)
+             if k.pair is not None else None)
+        if a != b:
+            seen.add(k.level)
+            out.append(f"{k.level}: seed energy {e0:.6f} MeV gets (theta^2 cap, width bound eV, width floor eV) {a}, its "
+                       f"current energy {e1:.6f} MeV would get {b}: a window edge lies between them -- the bounds use the "
+                       "seed; scope the window by J^pi if it is meant for another level")
+    return out
+
+
 def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
                    sign_lock: Optional[Dict[ParamKey, int]] = None,
                    cap_scale: float = 1.0) -> Bounds:
@@ -405,7 +455,7 @@ def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
     for j, k in enumerate(ev.keys):
         if k.kind == "width":
             e_seed = ev.level_energy.get(k.level, 0.0)
-            cap = policy.channel_cap(k, policy.cap_for(e_seed))
+            cap = policy.channel_cap(k, policy.cap_for(e_seed, k.jpi))
             w = gW.get(j)
             if w is None or not np.isfinite(w) or w <= 0:
                 c_ph = ph_c.get(j)
@@ -425,14 +475,14 @@ def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
             if cap_scale > 1.0:
                 cur = (x_ref[j] / w) ** 2
                 cap = max(cap, min(cur * (1 + 1e-6), cap * cap_scale))
-            gmax = policy.width_bound_for(e_seed, k.pair)
+            gmax = policy.width_bound_for(e_seed, k.pair, k.jpi)
             if gmax is not None and gWw.get(j, 0.0) > 0:
                 cap = min(cap, gmax / float(gWw[j]))          # theta_c^2 <= Gamma_max / Gamma_W,c
             hi = np.sqrt(cap) * w
             lb[j], ub[j] = -hi, hi
             s = sign_lock.get(k)
             eps = policy.sign_eps * w
-            gmin = policy.width_floor_for(e_seed, k.pair) if k.pair is not None else None
+            gmin = policy.width_floor_for(e_seed, k.pair, k.jpi) if k.pair is not None else None
             # an amplitude that is exactly 0 is a level SWITCHED OFF (run_level_add's control zeroes the new level's
             # widths): no floor, or the clip would switch it back on (2026-10-05, 10-5-26_ex94_floor 1/2+ / 3/2- controls)
             if gmin is not None and gWw.get(j, 0.0) > 0 and x_ref[j] != 0.0:
@@ -532,7 +582,7 @@ def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
             gmin = policy.total_width_floor_for(ev.level_energy.get(lvl, 0.0))
             floors.append(TotalWidthFloor(lvl, np.array(js, int), np.array([gW[j] for j in js], float),
                                           np.array([gWw[j] for j in js], float), float(gmin), float(policy.total_floor_sigma)))
-    return Bounds(lb, ub, fixed, floors)
+    return Bounds(lb, ub, fixed, floors, notes=window_notes(ev, x_ref, policy))
 
 
 # -- sanity -----------------------------------------------------------------------
@@ -629,7 +679,7 @@ def sanity(ev: Evaluator, x, policy: BoundsPolicy = BoundsPolicy(),
                 t2 = float((x[j] / w) ** 2)
                 rep.max_theta2 = max(rep.max_theta2, t2)
                 e_seed = ev.level_energy.get(k.level, 0.0)
-                cap = policy.channel_cap(k, policy.cap_for(e_seed))
+                cap = policy.channel_cap(k, policy.cap_for(e_seed, k.jpi))
                 if t2 > cap * (1 + 1e-6):
                     rep.theta2_violations.append(f"{k}: theta2={t2:.3g}")
             if abs(x[j]) > 1e3:
@@ -651,7 +701,9 @@ def sanity(ev: Evaluator, x, policy: BoundsPolicy = BoundsPolicy(),
                 continue
             span = bounds.ub[j] - bounds.lb[j]
             if np.isfinite(span) and span > 0:
-                if x[j] - bounds.lb[j] <= tol * span or bounds.ub[j] - x[j] <= tol * span:
+                if x[j] < bounds.lb[j] - tol * span or x[j] > bounds.ub[j] + tol * span:
+                    rep.bounds_outside.append(f"{ev.keys[j]}={x[j]:.4g} [{bounds.lb[j]:.4g}, {bounds.ub[j]:.4g}]")
+                elif x[j] - bounds.lb[j] <= tol * span or bounds.ub[j] - x[j] <= tol * span:
                     rep.bounds_hit.append(str(ev.keys[j]))
     # same-J^pi spacing: energies from the evaluator's level table, free ones taken from x
     try:
@@ -741,10 +793,84 @@ def load_checkpoint(path, keys=None):
     return x, info
 
 
+def start_clip_report(ev: Evaluator, x0, bounds: Bounds, tol: float = 1e-7, max_lines: int = 40,
+                      evaluate: bool = True) -> Optional[dict]:
+    """What clipping the start ``x0`` into ``bounds`` changes, or None when nothing moves by more than ``tol`` x the
+    bound span (the clip's own 1e-9 margin is not a change).  ``dict(n, rows=[(index, key, old, new, lb, ub)],
+    objective_before, objective_after, text)``.  Why (2026-12-03): a converted start polished on another engine family
+    was clipped into default_bounds without a word -- the theta^2 caps differ for the same channels -- and the fit began
+    far above the file's chi2 (522,809 -> 588,014 in one campaign; 10,889 -> 1.09e9 in another); a fit that reopens a
+    converged file must reproduce its chi2 at the start, and a jump has to be explained before anything is read from it."""
+    x0 = np.asarray(x0, float)
+    xc = bounds.clip(x0)
+    span = np.where(np.isfinite(bounds.ub - bounds.lb), bounds.ub - bounds.lb, np.maximum(np.abs(x0), 1.0))
+    moved = np.flatnonzero(np.abs(xc - x0) > tol * span)
+    if moved.size == 0:
+        return None
+    keys = list(getattr(ev, "keys", []) or [])
+    rows = [(int(j), str(keys[j]) if j < len(keys) else f"x[{j}]", float(x0[j]), float(xc[j]), float(bounds.lb[j]),
+             float(bounds.ub[j])) for j in moved]
+    ob = oa = None
+    if evaluate:
+        try:
+            ob, oa = float(ev.objective(x0)), float(ev.objective(xc))
+        except Exception:
+            pass
+    worse = ob is not None and oa is not None and oa > ob * (1 + 1e-6) + 1e-9
+    head = (("WARNING " if worse else "note: ") + f"the start has {len(rows)} parameter(s) outside the bounds; clipped into "
+            "them before the fit" + (f": objective {ob:.3f} -> {oa:.3f} ({oa - ob:+.3f})" if ob is not None else "")
+            + (".  If this start is a converged fit (a reopened file, a converted parameter file), it should not move: "
+               "check the bounds (theta^2 caps, windows) before reading anything from this fit." if worse else "."))
+    lines = [head] + [f"    {k}: {o:.6g} -> {n:.6g}  (bounds [{lo:.6g}, {hi:.6g}])" for j, k, o, n, lo, hi in rows[:max_lines]]
+    if len(rows) > max_lines:
+        lines.append(f"    ... {len(rows) - max_lines} more")
+    return dict(n=len(rows), rows=rows, objective_before=ob, objective_after=oa, text="\n".join(lines))
+
+
 def polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
            bounds: Optional[Bounds] = None, policy: BoundsPolicy = BoundsPolicy(),
            max_nfev=200, ftol=1e-9, xtol=1e-9, gtol=1e-10, x_scale="jac",
-           verbose=0, log=None) -> FitResult:
+           verbose=0, log=None, judge_unclipped=False) -> FitResult:
+    """:func:`_polish`, after reporting every start parameter the bounds move (:func:`start_clip_report`): always
+    printed (or sent to ``log``), and kept on the result as ``clipped``.  ``judge_unclipped``: a result above the start AS
+    GIVEN is rejected and the start returned (for a polish whose bounds should hold its start, e.g. the incumbent's
+    polish; not for one that clips on purpose -- a tightening stage, a sign-locked or pinned test)."""
+    x0 = np.asarray(x0, float).copy()
+    if bounds is None:
+        bounds = default_bounds(ev, x0, policy)
+    for line in getattr(bounds, "notes", None) or []:
+        (log or print)("WARNING window: " + line)
+    rep = start_clip_report(ev, x0, bounds)
+    if rep is not None:
+        (log or print)(rep["text"])
+    res = _polish(ev, x0, free=free, bounds=bounds, policy=policy, max_nfev=max_nfev, ftol=ftol, xtol=xtol, gtol=gtol,
+                  x_scale=x_scale, verbose=verbose, log=log)
+    if rep is not None:
+        try:
+            res.clipped = {k: v for k, v in rep.items() if k != "text"}
+        except Exception:
+            pass
+        # "never hand back something worse" is judged inside against the CLIPPED start; judge it here against the start
+        # as given (2026-12-04: one campaign adopted 529,735.6 from an actual start of 522,809.2)
+        ob = rep.get("objective_before")
+        if judge_unclipped and ob is not None and np.isfinite(ob) and res.status != "crashed" and res.objective > ob * (1 + 1e-12):
+            msg = (f"rejected: the fit ended at {res.objective:.3f}, above the start as given ({ob:.3f}); the bounds moved "
+                   f"{rep['n']} start parameter(s) -- fix the bounds, the start is returned unchanged")
+            (log or print)("WARNING polish " + msg)
+            try:
+                sc = ev.score(x0)
+                chi2, pen, pri = float(sc.chi2), float(sc.penalty), float(getattr(sc, "prior", 0.0) or 0.0)
+            except Exception:
+                chi2 = pen = pri = float("nan")
+            res = dataclasses.replace(res, x=x0, objective=float(ob), chi2=chi2, penalty=pen, prior=pri, status="rejected",
+                                      message=msg, bounds_hit=[], start_objective=float(ob))
+    return res
+
+
+def _polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
+            bounds: Optional[Bounds] = None, policy: BoundsPolicy = BoundsPolicy(),
+            max_nfev=200, ftol=1e-9, xtol=1e-9, gtol=1e-10, x_scale="jac",
+            verbose=0, log=None) -> FitResult:
     """Minimize the evaluator's objective over the ``free`` parameters from ``x0``.
 
     ``free`` is a bool mask (default: everything the bounds do not fix).  The
@@ -880,10 +1006,13 @@ def polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
     lb, ub = bounds.lb[cols], bounds.ub[cols]
     try:
         loss = ev.ls_loss
-        res = least_squares(fun, x0[cols], jac=jac, bounds=(lb, ub), method="trf",
-                            x_scale=x_scale, max_nfev=max_nfev, ftol=ftol, xtol=xtol,
-                            gtol=gtol, verbose=2 if verbose > 1 else 0,
-                            **({} if loss is None else dict(loss=loss, f_scale=1.0)))
+        from .blas import master_threads
+        # the SVD of the dense Jacobian in trf runs in this process while the shard workers wait: let it use the job's slots
+        with master_threads():
+            res = least_squares(fun, x0[cols], jac=jac, bounds=(lb, ub), method="trf",
+                                x_scale=x_scale, max_nfev=max_nfev, ftol=ftol, xtol=xtol,
+                                gtol=gtol, verbose=2 if verbose > 1 else 0,
+                                **({} if loss is None else dict(loss=loss, f_scale=1.0)))
     except Exception as err:
         return FitResult(x0, start_obj, np.nan, np.nan, np.nan, "crashed", repr(err),
                          counts["f"], counts["j"], free, dead, [], time.time() - t0, start_obj)

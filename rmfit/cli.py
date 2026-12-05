@@ -62,6 +62,23 @@ def in_sge_job_env():
     return bool(os.environ.get("JOB_ID")) and bool(os.environ.get("SGE_TASK_ID") or os.environ.get("PE_HOSTFILE") or os.environ.get("NSLOTS"))
 
 
+def _pin_note(c):
+    """The engine re-pin rule (2026-12-03): the campaign's pin against the shared pointer, on stderr; an OVERDUE pin is also
+    written to the campaign log."""
+    try:
+        from rmfit import enginepin
+        line = enginepin.staleness_line(c.cfg.get("engine"))
+    except Exception:
+        line = None
+    if line:
+        sys.stderr.write("rmfit: " + line + "\n")
+        if "OVERDUE" in line:
+            try:
+                c.log(line)
+            except Exception:
+                pass
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rmfit")
     ap.add_argument("campaign")
@@ -270,12 +287,15 @@ def main(argv=None):
             c.note(f"init --zero-open-ok: open channels at width 0 accepted ({a.zero_open_ok})")
         print(open(os.path.join(c.dir, "STATUS.md")).read())
         print("job script:", c.write_job_script())
+        _pin_note(c)
         return
     if a.cmd == "drive":
         # the build phase has no campaign.json yet; the driver opens the Campaign itself once INIT has run
         from rmfit.drive import main_cli
         sys.exit(main_cli(a))
     c = Campaign(a.campaign, enforce_engine=a.cmd not in READ_ONLY_CMDS)
+    if a.cmd in ("status", "polish"):
+        _pin_note(c)
     try:
         if a.cmd == "spec":
             from rmfit.spec import FitSpec, write_findings_md
