@@ -14,6 +14,7 @@
 #include "AngCoeff.h"
 #include "CompoundSystem.h"
 #include "Config.h"
+#include "IsospinFormal.h"
 #include "LevelState.h"
 #include "Minuit2/MnUserParameters.h"
 #include "azure2/experiment/ProjectReader.h"
@@ -106,6 +107,15 @@ std::shared_ptr<const IsospinSet> IsospinSet::Read(const CompoundSystem &c, cons
   if (configure.paramMask & Config::USE_RMC_FORMALISM) return fail("isospin levels are not available with the RMC formalism.");
   set->brune_ = (configure.paramMask & Config::USE_BRUNE_FORMALISM) != 0;
   const bool brune = set->brune_;
+  // tie_basis formal: in a Brune run the soft ties compare formal parameters (IsospinFormal.h).  A hard tie would make a
+  // derived slot a nonlinear function of the leader's group, which is not built: every level must be soft.  In the
+  // formal basis (--no-brune) the fitted parameters are those formal ones already.
+  set->formal_ = spec.formalTies && brune;
+  if (set->formal_)
+    for (const ex::IsospinLevelEntry &entry : spec.levels)
+      if (!entry.soft)
+        return fail(entry.record + ": tie_basis formal in the Brune basis needs soft ties (soft_energy and soft_amplitude) "
+                    "on every isospin level; hard formal ties are available in the formal basis (--no-brune).");
 
   // The nuclei of the reference and shift records, and their thresholds.
   const LevelParameterLayout &layout = c.ParameterLayout();
@@ -381,9 +391,13 @@ std::shared_ptr<const IsospinSet> IsospinSet::Read(const CompoundSystem &c, cons
 
   // Report.
   out << "Isospin levels: " << set->levels_.size() << " level(s); reference " << c.NucleusLabel(refNucleus)
-      << (brune ? "; Brune basis: the ties act on the observed energies and the Brune (on-resonance) amplitudes."
-                : "; B_c = -l_c in their J-groups.")
+      << (set->formal_ ? "; Brune basis, tie_basis formal: the soft ties compare each tied J-group's formal parameters "
+                         "at B_c = -l_c (transformed from its Brune levels at every evaluation)."
+          : brune ? "; Brune basis: the ties act on the observed energies and the Brune (on-resonance) amplitudes."
+                  : "; B_c = -l_c in their J-groups.")
       << std::endl;
+  if (spec.formalTies && !brune)
+    out << "  tie_basis formal: the formal basis (--no-brune) fits these formal parameters already." << std::endl;
   for (const Level &L : set->levels_) {
     const JGroup *g = c.GetJGroup(L.members[L.ref].jGroup);
     out << "  level ID " << L.spec.levelId << "  T=" << L.t << "  J=" << g->GetJ() << (g->GetPi() < 0 ? "-" : "+")
@@ -481,14 +495,15 @@ void IsospinSet::AddParameters(AZUREParams &params) const {
   }
   this->Sync(p);
   // Soft levels: the derived slots start on their tie targets, free (a width whose input is 0 is otherwise fixed).
+  // With formal ties the targets are formal values and the slots Brune ones: the slots keep the file's values.
   const vector_r q = p.Params();
   for (const SoftTerm &t : softTerms_) {
     if (t.slot >= (int)q.size()) continue;
     double target = t.constant;
     for (const auto &s : t.sources) target += s.second * q[s.first];
-    p.SetValue(t.slot, target);
+    if (!formal_) p.SetValue(t.slot, target);
     if (p.Parameter(t.slot).IsFixed()) p.Release(t.slot);
-    p.SetError(t.slot, std::max(0.1 * std::fabs(target), t.sigma));
+    p.SetError(t.slot, std::max(0.1 * std::fabs(formal_ ? q[t.slot] : target), t.sigma));
   }
 }
 
@@ -533,16 +548,106 @@ std::vector<IsospinSet::PenaltyRow> IsospinSet::PenaltyRows(const CompoundSystem
   ForEachPrior([&](int index, double centre, double width) {
     rows.push_back({(At(compound, state, index) - centre) / width, {{index, 1.0 / width}}});
   });
+  const std::vector<PenaltyRow> soft = SoftRows(compound, state, true);
+  rows.insert(rows.end(), soft.begin(), soft.end());
+  return rows;
+}
+
+std::vector<IsospinSet::PenaltyRow> IsospinSet::SoftRows(const CompoundSystem &compound, const LevelState &state,
+                                                         bool derivatives) const {
+  std::vector<PenaltyRow> rows;
+  if (!formal_) {
+    for (const SoftTerm &t : softTerms_) {
+      double target = t.constant;
+      for (const auto &s : t.sources) target += s.second * At(compound, state, s.first);
+      PenaltyRow row;
+      row.r = (At(compound, state, t.slot) - target) / t.sigma;
+      if (derivatives) {
+        row.d.push_back({t.slot, 1.0 / t.sigma});
+        for (const auto &s : t.sources) row.d.push_back({s.first, -s.second / t.sigma});
+      }
+      rows.push_back(row);
+    }
+    return rows;
+  }
+  // Formal ties: every level slot of a term reads its group's formal value; the isospin shifts stay linear.  The
+  // derivative of a formal value spreads over every Brune energy and particle amplitude of its group.  A term that
+  // reads a group kept in the Brune comparison (no formal parameters at the start) is a Brune term for the run.
+  const std::set<int> formalGroups = FormalGroupsAt(compound, state);
+  std::map<int, FormalGroupValues> formal;
+  for (const int j : formalGroups) formal[j] = FormalOfGroup(compound, state, j, derivatives);
+  const std::vector<LevelParameterLayout::Slot> &slots = compound.ParameterLayout().Slots();
+  auto formalSlot = [&](int index) { return index >= firstParam_ || formalGroups.count(slots[index].group) > 0; };
+  auto groupOk = [&](int index) { return index >= firstParam_ || formal[slots[index].group].ok; };
+  auto valueAt = [&](int index) {
+    return index >= firstParam_ ? At(compound, state, index) : formal[slots[index].group].value.at(index);
+  };
   for (const SoftTerm &t : softTerms_) {
+    bool formalTerm = formalSlot(t.slot);
+    for (const auto &s : t.sources) formalTerm = formalTerm && formalSlot(s.first);
+    if (!formalTerm) {
+      double target = t.constant;
+      for (const auto &s : t.sources) target += s.second * At(compound, state, s.first);
+      PenaltyRow row;
+      row.r = (At(compound, state, t.slot) - target) / t.sigma;
+      if (derivatives) {
+        row.d.push_back({t.slot, 1.0 / t.sigma});
+        for (const auto &s : t.sources) row.d.push_back({s.first, -s.second / t.sigma});
+      }
+      rows.push_back(row);
+      continue;
+    }
+    bool ok = groupOk(t.slot);
+    for (const auto &s : t.sources) ok = ok && groupOk(s.first);
+    if (!ok) {
+      rows.push_back({kNoFormalWall, {}});
+      continue;
+    }
     double target = t.constant;
-    for (const auto &s : t.sources) target += s.second * At(compound, state, s.first);
+    for (const auto &s : t.sources) target += s.second * valueAt(s.first);
     PenaltyRow row;
-    row.r = (At(compound, state, t.slot) - target) / t.sigma;
-    row.d.push_back({t.slot, 1.0 / t.sigma});
-    for (const auto &s : t.sources) row.d.push_back({s.first, -s.second / t.sigma});
+    row.r = (valueAt(t.slot) - target) / t.sigma;
+    if (derivatives) {
+      std::map<int, double> d;
+      auto add = [&](int index, double w) {
+        if (index >= firstParam_) {
+          d[index] += w;
+          return;
+        }
+        const auto &jac = formal[slots[index].group].jacobian;
+        const auto it = jac.find(index);
+        if (it != jac.end())
+          for (const auto &e : it->second) d[e.first] += w * e.second;
+      };
+      add(t.slot, 1.0 / t.sigma);
+      for (const auto &s : t.sources) add(s.first, -s.second / t.sigma);
+      row.d.assign(d.begin(), d.end());
+    }
     rows.push_back(row);
   }
   return rows;
+}
+
+std::vector<int> IsospinSet::ChooseFormalGroups(const std::function<bool(int)> &hasFormal, std::ostream *out,
+                                                const std::function<std::string(int)> &label) const {
+  std::vector<int> chosen;
+  for (const int j : groups_) {
+    if (hasFormal(j)) {
+      chosen.push_back(j);
+    } else if (out) {
+      *out << "  tie_basis formal: " << label(j) << " has no formal parameters at B_c = -l_c at the start; its soft "
+           << "ties compare Brune parameters for this run." << std::endl;
+    }
+  }
+  return chosen;
+}
+
+std::set<int> IsospinSet::FormalGroupsAt(const CompoundSystem &compound, const LevelState &state) const {
+  if (state.FormalTieGroupsChosen()) return std::set<int>(state.FormalTieGroups().begin(), state.FormalTieGroups().end());
+  std::set<int> groups;
+  for (const int j : groups_)
+    if (FormalOfGroup(compound, state, j, false).ok) groups.insert(j);
+  return groups;
 }
 
 bool IsospinSet::HasPenalty() const {
@@ -554,18 +659,15 @@ bool IsospinSet::HasPenalty() const {
 
 double IsospinSet::Penalty(const CompoundSystem &compound, const LevelState &state) const {
   double chi2 = 0.0;
-  for (const PenaltyRow &row : PenaltyRows(compound, state)) chi2 += row.r * row.r;
-  return chi2;
+  if (!active_ || (int)state.IsospinValues().size() != NumParams()) return chi2;
+  ForEachPrior([&](int index, double centre, double width) { chi2 += std::pow((At(compound, state, index) - centre) / width, 2.0); });
+  return chi2 + SoftPenalty(compound, state);
 }
 
 double IsospinSet::SoftPenalty(const CompoundSystem &compound, const LevelState &state) const {
   double chi2 = 0.0;
   if (!active_ || (int)state.IsospinValues().size() != NumParams()) return chi2;
-  for (const SoftTerm &t : softTerms_) {
-    double target = t.constant;
-    for (const auto &s : t.sources) target += s.second * At(compound, state, s.first);
-    chi2 += std::pow((At(compound, state, t.slot) - target) / t.sigma, 2.0);
-  }
+  for (const PenaltyRow &row : SoftRows(compound, state, false)) chi2 += row.r * row.r;
   return chi2;
 }
 
@@ -604,8 +706,21 @@ void IsospinSet::Write(const Config &configure, const CompoundSystem &c, const L
   if (!out) return;
   out << (brune_ ? "ISOSPIN LEVELS (Brune parameters: observed energies and on-resonance amplitudes, no boundary values)"
                  : "ISOSPIN LEVELS (formal parameters, B_c = -l_c in their J-groups)")
-      << std::endl
       << std::endl;
+  std::map<int, FormalGroupValues> formal;
+  std::set<int> formalGroups;
+  if (formal_) {
+    formalGroups = FormalGroupsAt(c, state);
+    out << "tie_basis formal: the soft ties compare the formal parameters at B_c = -l_c (formal E, formal gamma)" << std::endl;
+    for (const int j : groups_) {
+      formal[j] = FormalOfGroup(c, state, j, false);
+      if (!formalGroups.count(j))
+        out << "  compared in Brune parameters (no formal parameters at the start): J=" << c.GetJGroup(j)->GetJ()
+            << (c.GetJGroup(j)->GetPi() < 0 ? "-" : "+") << " in " << c.NucleusLabel(c.GetJGroup(j)->GetNucleus()) << std::endl;
+    }
+  }
+  out << std::endl;
+  const LevelParameterLayout &layout = c.ParameterLayout();
   const std::vector<double> &values = state.IsospinValues();
   const bool haveVector = (int)values.size() == NumParams();
   if (!softTerms_.empty() && haveVector)
@@ -630,8 +745,15 @@ void IsospinSet::Write(const Config &configure, const CompoundSystem &c, const L
     for (size_t i = 0; i < L.members.size(); i++) {
       const Member &m = L.members[i];
       out << "  " << c.NucleusLabel(m.nucleus) << " (T3=" << m.t3 << ")" << ((int)i == L.ref ? "  reference" : "  derived")
-          << (brune_ ? "  observed E = " : "  formal E = ") << std::setprecision(14) << state.E(m.jGroup, m.level) << " MeV"
-          << std::endl;
+          << (brune_ ? "  observed E = " : "  formal E = ") << std::setprecision(14) << state.E(m.jGroup, m.level) << " MeV";
+      if (formal_) {
+        const FormalGroupValues &f = formal[m.jGroup];
+        if (f.ok)
+          out << "  formal E = " << f.value.at(layout.IndexOf(m.jGroup, m.level, 0)) << " MeV";
+        else
+          out << "  formal: none (" << f.error << ")";
+      }
+      out << std::endl;
       if (L.spec.soft && (int)i != L.ref) out << "    (soft tie)" << std::endl;
       for (const Width &w : m.widths) {
         const AChannel *chan = c.GetJGroup(m.jGroup)->GetChannel(w.channel);
@@ -641,6 +763,8 @@ void IsospinSet::Write(const Config &configure, const CompoundSystem &c, const L
         out << "  factor " << std::setw(10) << std::setprecision(6) << w.cg;
         if (w.overridden) out << " (computed " << w.cgComputed << ")";
         out << "  gamma = " << std::setw(22) << std::setprecision(14) << state.Gamma(m.jGroup, m.level, w.channel) << " MeV^1/2";
+        if (formal_ && formal[m.jGroup].ok)
+          out << "  formal gamma = " << std::setw(22) << formal[m.jGroup].value.at(w.slot) << " MeV^1/2";
         if (w.ownerSlot == -1)
           out << "  free";
         else if (L.spec.soft)

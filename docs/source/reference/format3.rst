@@ -816,6 +816,10 @@ Isospin reference nucleus, in ``<isospin>``.  The compound nucleus whose members
      - ``<integer >= 1>``
      - optional
      - the <levels> pair key, only where the label names two pairs
+   * - ``tie_basis``
+     - ``fit|formal``
+     - optional (default ``fit``)
+     - the parameters the soft ties compare: fit (those of the run's basis) or formal (in a Brune run, each tied J-group's formal parameters at B_c = -l_c; every isospin level soft)
 
 isospin_shift
 ~~~~~~~~~~~~~

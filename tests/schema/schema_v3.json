@@ -2508,6 +2508,16 @@
      "rare": true,
      "min": 1,
      "doc": "the <levels> pair key, only where the label names two pairs"
+    },
+    "tie_basis": {
+     "title": "Tie basis",
+     "type": "enum",
+     "grammar": "fit|formal",
+     "required": false,
+     "rare": true,
+     "default": "fit",
+     "values": ["fit", "formal"],
+     "doc": "the parameters the soft ties compare: fit (those of the run's basis) or formal (in a Brune run, each tied J-group's formal parameters at B_c = -l_c; every isospin level soft)"
     }
    }
   },

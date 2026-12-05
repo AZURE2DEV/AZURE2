@@ -108,6 +108,8 @@ void BuildIsospin(Context &c, const LevelTables &tables) {
           continue;
         }
         reference = &r;
+        const Value *basis = r.Get("tie_basis");
+        spec.formalTies = basis && basis->word == "formal";
       }
       spec.nuclei.push_back(e);
     } else if (r.kind == "isospin_level") {

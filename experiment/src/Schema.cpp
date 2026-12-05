@@ -648,7 +648,11 @@ RecordKind IsospinReferenceKind() {
   k.fields = {Req("nucleus", "Nucleus", Spec(ValueType::Nucleus), "the compound nucleus, e.g. 4Li"),
               Req("threshold", "Threshold pair", Spec(ValueType::Pair),
                   "a particle pair of the nucleus by its label (section 3.5): level energies are measured from its threshold"),
-              IsospinPairKey()};
+              IsospinPairKey(),
+              Rare(Defaulted(Opt("tie_basis", "Tie basis", Words({"fit", "formal"}),
+                                 "the parameters the soft ties compare: fit (those of the run's basis) or formal (in a Brune "
+                                 "run, each tied J-group's formal parameters at B_c = -l_c; every isospin level soft)"),
+                             "fit"))};
   return k;
 }
 
