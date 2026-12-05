@@ -88,12 +88,12 @@ operator()(const MnFcn &fcn, const GradientCalculator &gc, const MnUserParameter
       print.Info("Negative G2 found - new state:", state);
    }
 
-   if (stra.Strategy() == 2 && !st.HasCovariance()) {
+   if (stra.Strategy() == 2 && !st.HasCovariance() && !fcn.CallLimitReached()) {  // AZURE2: not past the limit
       // calculate full 2nd derivative
 
       print.Debug("calling MnHesse");
 
-      MinimumState tmp = MnHesse(stra)(fcn, state, st.Trafo());
+      MinimumState tmp = MnHesse(stra)(fcn, state, st.Trafo(), fcn.MaxCalls());  // AZURE2: the caller's limit
 
       print.Info("run Hesse - Initial seeding state:", tmp);
 
@@ -211,9 +211,9 @@ MinimumSeed MnSeedGenerator::operator()(const MnFcn &fcn, const AnalyticalGradie
    }
 
    // compute Hessian above will not have posdef check as it is done if we call MnHesse
-   if (stra.Strategy() == 2 && !st.HasCovariance() && !computedHessian) {
+   if (stra.Strategy() == 2 && !st.HasCovariance() && !computedHessian && !fcn.CallLimitReached()) {  // AZURE2: not past the limit
       // can calculate full 2nd derivative
-      MinimumState tmpState = MnHesse(stra)(fcn, state, st.Trafo());
+      MinimumState tmpState = MnHesse(stra)(fcn, state, st.Trafo(), fcn.MaxCalls());  // AZURE2: the caller's limit
       print.Info("Compute full Hessian: Initial seeding state is ",tmpState);
       return MinimumSeed(tmpState, st.Trafo());
    }

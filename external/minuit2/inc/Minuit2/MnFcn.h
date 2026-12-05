@@ -37,6 +37,11 @@ public:
 
    virtual double operator()(const MnAlgebraicVector &) const;
    unsigned int NumOfCalls() const { return fNumCall; }
+   /// AZURE2 local change (docs/source/developer/architecture.rst): the caller's call limit (0: none), set by
+   /// ModularFunctionMinimizer::Minimize before the seed, so that the seed's NegativeG2LineSearch and MnHesse stop there.
+   void SetMaxCalls(unsigned int maxcalls) { fMaxCalls = maxcalls; }
+   unsigned int MaxCalls() const { return fMaxCalls; }
+   bool CallLimitReached() const { return fMaxCalls > 0 && NumOfCalls() >= fMaxCalls; }
 
    //
    // forward interface
@@ -51,6 +56,9 @@ private:
 
 protected:
    mutable int fNumCall;
+
+private:
+   unsigned int fMaxCalls = 0;
 };
 
 } // namespace Minuit2

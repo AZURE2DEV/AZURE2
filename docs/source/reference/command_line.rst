@@ -545,7 +545,13 @@ Available Options
    * - ``--max-calls=N``
      - Stop a MIGRAD or NLopt fit after about N function calls (MIGRAD checks
        the limit between its steps, so it overshoots a little, by the same
-       number of calls at any thread count); the fit ends at
+       number of calls at any thread count).  The limit also bounds Minuit2's
+       seed: its starting gradient is always computed, but the line search
+       along parameters whose second derivative starts negative, and with
+       strategy 2 the seed's Hessian, stop at the limit; a seed that used the
+       whole budget leaves MIGRAD one step, and the log says so.  Before
+       2026-12-05 the seed was not bounded (a limit of 200 ran 94,410 calls on
+       a 233-parameter fit).  The fit ends at
        the lowest objective it evaluated.  LM ignores the limit and
        say so (a ``Note:`` line, ``call_limit N (--max-calls) ignored``).  Default: no
        limit, MIGRAD's EDM criterion ends the fit.  ``0`` also means no limit.

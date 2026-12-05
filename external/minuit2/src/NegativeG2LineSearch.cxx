@@ -59,6 +59,12 @@ MinimumState NegativeG2LineSearch::operator()(const MnFcn &fcn, const MinimumSta
       for (unsigned int i = 0; i < n; i++) {
 
          if (dgrad.G2()(i) <= 0) {
+            // AZURE2 local change: the caller's call limit (MnFcn::MaxCalls) ends the search; the state reached so far
+            // seeds the minimization, which stops at the limit after its first step.
+            if (fcn.CallLimitReached()) {
+               print.Warn("Call limit", fcn.MaxCalls(), "reached in the negative-G2 line search of the seed");
+               break;
+            }
 
             // check also the gradient (if it is zero ) I can skip the param)
 
@@ -115,7 +121,7 @@ MinimumState NegativeG2LineSearch::operator()(const MnFcn &fcn, const MinimumSta
             break;
          }
       }
-   } while (iter++ < 2 * n && iterate);
+   } while (iter++ < 2 * n && iterate && !fcn.CallLimitReached());
 
    // even if we computed the Hessian it is still better to use the diagonal part, the G2
    print.Debug("Approximate new covariance after NegativeG2LS using only G2");

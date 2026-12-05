@@ -235,6 +235,17 @@ FitResult MigradOnce(AZURECalc &objective, const ROOT::Minuit2::MnUserParameters
   objective.CountCallsInto(nullptr);
   if (result.status != "stopped") {
     ReportMigrad(*minimum, calls.load(), control, result);
+    // Minuit2's seed (the starting gradient, a line search along each parameter whose second derivative is negative,
+    // and with strategy 2 a Hessian) counts against --max-calls since 2026-12-05 (external/minuit2, local change 2);
+    // a seed that used the whole budget leaves MIGRAD one step.
+    if (control.maxCalls > 0 && minimum->Seed().NFcn() >= (int)migradCalls) {
+      std::ostringstream notice;
+      notice << "MIGRAD's seed (the starting gradient and its line search over parameters with negative second "
+             << "derivatives) used " << minimum->Seed().NFcn() << " calls, the whole --max-calls budget of "
+             << migradCalls << "; the fit stopped after one step.";
+      *control.log << notice.str() << std::endl;
+      result.notices.push_back(notice.str());
+    }
     result.x = minimum->UserParameters().Params();
     result.objective = minimum->Fval();
     TakeCovariance(*minimum, start, result);

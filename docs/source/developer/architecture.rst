@@ -125,7 +125,7 @@ the link lines (``target_link_libraries`` in each ``CMakeLists.txt``).
 
 ``external/``
    Vendored upstream code, built in-tree: Minuit2 (``external/minuit2``).
-   Edited in one listed place only.
+   Edited in the listed places only.
 
    Local changes of ``external/minuit2``:
 
@@ -136,6 +136,15 @@ the link lines (``target_link_libraries`` in each ``CMakeLists.txt``).
      by ``--max-calls`` could run one more MIGRAD iteration at more threads
      (``docs/upgrade/fit_threads.md`` section 3).  Test: ``fit_threads``,
      check 3.
+   * ``inc/Minuit2/MnFcn.h``, ``src/ModularFunctionMinimizer.cxx``,
+     ``src/NegativeG2LineSearch.cxx``, ``src/MnSeedGenerator.cxx``: the seed
+     honours the caller's call limit (2026-12-05, the owner's answer).
+     ``MnFcn`` carries the limit given to ``Minimize`` (``SetMaxCalls``); the
+     seed's negative-G2 line search stops when it is reached, and the seed's
+     Hessian (strategy 2) gets the limit or is skipped past it.  Before, the
+     seed had no call check and ``--max-calls`` could be exceeded many times
+     over (94,410 calls at a limit of 200).  A limit of 0 leaves the seed as
+     upstream has it.  Test: ``fit_call_limit``, check 7.
 
 The tools ``azure2-coulomb-table`` (``src/coulomb_table_main.cpp``) and
 ``azure2-stopping`` (``stopping/tools/azure2_stopping.cpp``) are small

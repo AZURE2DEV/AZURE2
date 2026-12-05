@@ -18,6 +18,13 @@
 #      keys MIGRAD's has (one writer for every fitter), minimizer and fitter lm, call_limit "20 (--max-calls) ignored";
 #   6. MINOS (menu 4): its progress lines say they are MINOS's ("MINOS evaluation:"), no "Iteration:" line after
 #      "Performing parameter error analysis".
+#   7. Minuit2's seed counts against the limit (2026-12-05, reported by the 18O+p session): tests/13N from its fit end
+#      (13N_fit_end.sav, energy_3 at its minimum 2.3682) and from energy_3 moved to 2.45, where a second derivative
+#      starts negative and the seed runs Minuit2's NegativeG2LineSearch, with --max-calls=1.  Before, that search had
+#      no call check: 29 calls from the minimum, 275 from 2.45 (94,410 against a limit of 200 on a 233-parameter fit).
+#      Now the seed stops at the limit: the moved start ends within twice the minimum's count (53 against 29 on the
+#      first build: MIGRAD's first step from a start with a negative G2 takes a longer line search), and the log says
+#      the seed used the budget.
 #
 #   ./tests/fit_call_limit/check.sh path/to/AZURE2
 
@@ -111,6 +118,27 @@ else
   n_it=$(grep -c 'Iteration:' <<< "$after"); n_minos=$(grep -c 'MINOS evaluation:' <<< "$after")
   bad "MINOS: $n_it 'Iteration:' and $n_minos MINOS lines in it"
 fi
+
+# ---- 7. the seed counts against the limit ----------------------------------------------------------------------
+# fit13n NAME ENERGY_3: tests/13N fitted from its fit end with energy_3 set, --max-calls=1
+fit13n() {
+  local dir="$WORK/$1"
+  mkdir -p "$dir/output" "$dir/checks"
+  cp -R "$HERE/../13N/data" "$dir/data"
+  cp "$HERE/../13N/13N.azr" "$dir/"
+  awk -v e="$2" '$1 == "energy_3" { $2 = e } { print }' "$HERE/13N_fit_end.sav" > "$dir/start.sav"
+  (cd "$dir" && "$AZURE2_BIN" fit --no-gui --parameter-file=start.sav --max-calls=1 13N.azr > run.log 2>&1)
+}
+fit13n seed_min 2.3682
+fit13n seed_neg 2.45
+cmin="$(field seed_min calls)"; cneg="$(field seed_neg calls)"
+if [ -n "$cmin" ] && [ -n "$cneg" ] && [ "$cneg" -le $((2 * cmin)) ] && [ "$(field seed_neg status)" = call_limit ]; then
+  ok "--max-calls=1 from a start with a negative second derivative: $cneg calls (from the minimum: $cmin; 275 before the seed was bounded)"
+else
+  bad "--max-calls=1: $cneg calls from energy_3 = 2.45 against $cmin from the minimum (status '$(field seed_neg status)')"
+fi
+grep -q "MIGRAD's seed (the starting gradient and its line search over parameters with negative second derivatives) used" "$WORK/seed_neg/run.log" \
+  && ok "the log says the seed used the whole budget" || bad "no seed notice in the log"
 
 echo
 if [ "$failures" -gt 0 ]; then echo "FAIL: $failures check(s)"; exit 1; fi
