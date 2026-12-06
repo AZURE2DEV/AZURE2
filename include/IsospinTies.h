@@ -1,6 +1,7 @@
 #ifndef ISOSPINTIES_H
 #define ISOSPINTIES_H
 
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -37,6 +38,15 @@ class MnUserParameters;
  *  - formal (--no-brune; Hale's formulation): formal amplitudes and eigenvalues, and every J^pi group that holds an
  *    isospin level has B_c = -l_c (CompoundSystem::CalcBoundaryConditions), so that partners share their boundary values;
  *  - Brune (the default): Brune amplitudes and observed energies; no boundary value enters.
+ * With `isospin_reference ... tie_basis formal` in a Brune run (every isospin level soft), the soft ties compare the
+ * formal parameters of the tied J-groups at B_c = -l_c instead (Hale's, as in the formal basis; IsospinFormal.h):
+ * each group's Brune levels, background poles included, are transformed per evaluation, and the penalty rows carry
+ * d(formal)/d(Brune) over the group's levels.  Which groups are compared formally is chosen once, from the start
+ * values (CompoundSystem::TransformIn, reported, stored in the LevelState that every evaluation copies): a group
+ * without formal parameters there keeps the Brune comparison for the run, and a soft term is formal only when every
+ * group it reads is (DeBoer 2026-12-05: per-group choice at the start).  A state that carries no choice (never
+ * transformed) compares formally every group that has formal parameters at that state.  A formal group that a fit
+ * step takes out of the region with formal parameters is walled off (kNoFormalWall).
  * Park's basis and the RMC formalism are refused.
  *
  * A set-up fact of the compound system: built once by CompoundSystem::Fill (Read), constant afterwards, shared by every
@@ -83,6 +93,15 @@ class IsospinSet {
   const std::vector<IsospinTie> &Ties() const { return ties_; }
   bool IsDerivedSlot(int slot) const { return derived_.count(slot) > 0; }
   bool HasSoftTies() const { return !softTerms_.empty(); }
+  /// tie_basis formal in a Brune run: the soft ties compare formal parameters at B_c = -l_c (IsospinFormal.h).
+  bool FormalTies() const { return formal_; }
+  /// The groups compared formally: those of Groups() for which `hasFormal` is true.  `out`, if given, receives one
+  /// line per group kept in the Brune comparison (with `label` naming it).
+  std::vector<int> ChooseFormalGroups(const std::function<bool(int)> &hasFormal, std::ostream *out,
+                                      const std::function<std::string(int)> &label) const;
+  /// The residual of every soft-tie row of a tied J-group without formal parameters (tie_basis formal): a wall a fit
+  /// step does not cross, with no derivative.
+  static constexpr double kNoFormalWall = 1e4;
 
   /// The priors of the fitted shifts and mixes, then the soft ties, as residuals at the vector q: r and dr/dq as
   /// (index, value) pairs.  chi^2 = sum r^2.
@@ -163,9 +182,14 @@ class IsospinSet {
   /// The value at index `index` of the parameter vector as `state` holds it: a level's energy or amplitude, or an
   /// isospin parameter.
   double At(const CompoundSystem &compound, const LevelState &state, int index) const;
+  /// The soft-tie rows at `state`, in the run's basis or (formal_) in the formal one; d only with `derivatives`.
+  std::vector<PenaltyRow> SoftRows(const CompoundSystem &compound, const LevelState &state, bool derivatives) const;
 
   bool active_ = false;
   bool brune_ = false;
+  bool formal_ = false;  ///< tie_basis formal in a Brune run
+  /// The groups compared formally at `state`: its stored choice, or (none stored) every group with formal parameters.
+  std::set<int> FormalGroupsAt(const CompoundSystem &compound, const LevelState &state) const;
   std::vector<Shift> shifts_;  ///< the nuclei with a parameter (not the reference), in record order
   Shift reference_;
   std::vector<Shift> nuclei_;  ///< the reference and the shifts, in record order (the report)

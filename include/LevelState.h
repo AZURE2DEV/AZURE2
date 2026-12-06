@@ -94,6 +94,10 @@ class LevelState {
   /// The isospin parameters of the last fill (IsospinTies.h: the shifts, then the mixes); the records' values until a
   /// fill from a vector that holds them.  Empty without <isospin> records.
   const std::vector<double> &IsospinValues() const { return isospinValues_; }
+  /// isospin tie_basis formal: the J-groups whose soft ties compare formal parameters, chosen once from the start
+  /// values (CompoundSystem::TransformIn, IsospinSet::ChooseFormalGroups) and carried by every copy of the state.
+  bool FormalTieGroupsChosen() const { return formalTieGroupsChosen_; }
+  const std::vector<int> &FormalTieGroups() const { return formalTieGroups_; }
   /// The projector Pi = T^-1 P T of capture-mask slot `slot` (CompoundSystem::FormalCaptureMaskOf), row-major over the slot's
   /// levels; empty: Pi = P (no masked level, or every masked level decoupled).
   const std::vector<double> &CaptureProjector(int slot) const { return captureProjectors_[slot]; }
@@ -113,6 +117,10 @@ class LevelState {
   void SetSecondDerivativesEnergy(int j, int la, double energy) { groups_[j - 1].d2Energy[la - 1] = energy; }
   void SetGammaDecayFill(int r, GammaDecayFill fill);
   void SetIsospinValues(std::vector<double> values) { isospinValues_ = std::move(values); }
+  void SetFormalTieGroups(std::vector<int> groups) {
+    formalTieGroups_ = std::move(groups);
+    formalTieGroupsChosen_ = true;
+  }
   /// `slots` capture-mask slots, every projector empty (CompoundSystem's set-up).
   void ShapeCaptureProjectors(std::size_t slots) { captureProjectors_.assign(slots, std::vector<double>()); }
   void SetCaptureProjector(int slot, std::vector<double> projector) { captureProjectors_[slot] = std::move(projector); }
@@ -133,6 +141,8 @@ class LevelState {
   std::vector<GammaDecayFill> gammaDecayFills_;          ///< per gamma_decay record, once a fill has stored it
   std::vector<std::vector<double>> captureProjectors_;  ///< per capture-mask slot
   std::vector<double> isospinValues_;                    ///< per isospin parameter
+  std::vector<int> formalTieGroups_;                     ///< isospin tie_basis formal (FormalTieGroups)
+  bool formalTieGroupsChosen_ = false;
 };
 
 /// The shift function of channel ch between levels la and lb of J-group j at this state, as the level matrices hold
