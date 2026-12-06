@@ -130,6 +130,7 @@ FunctionMinimum ModularFunctionMinimizer::Minimize(const FCNBase &fcn, const MnU
    // need MnUserFcn for difference int-ext parameters
    MnUserFcn mfcn(fcn, st.Trafo());
    Numerical2PGradientCalculator gc(mfcn, st.Trafo(), strategy);
+   mfcn.SetMaxCalls(maxfcn);  // AZURE2: a caller's limit bounds the seed too (0: none there, as before)
 
    unsigned int npar = st.VariableParameters();
    if (maxfcn == 0)
@@ -158,6 +159,7 @@ FunctionMinimum ModularFunctionMinimizer::Minimize(const FCNGradientBase &fcn, c
         gc = std::make_unique<AnalyticalGradientCalculator>(fcn, st.Trafo());
    }
 
+   mfcn.SetMaxCalls(maxfcn);  // AZURE2: a caller's limit bounds the seed too (0: none there, as before)
    unsigned int npar = st.VariableParameters();
    if (maxfcn == 0)
       maxfcn = 200 + 100 * npar + 5 * npar * npar;
