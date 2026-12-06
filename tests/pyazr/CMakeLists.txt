@@ -963,6 +963,15 @@ add_test(NAME pyazr_parameter_records
                  ${CMAKE_CURRENT_SOURCE_DIR}/parameter_records_test.py)
 set_tests_properties(pyazr_parameter_records PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
 
+# A parameter file's level list (#levels, include/ParameterFileLevels.h) in pyazr, on tests/13N with a level switched
+# off: level_key / level_ids on the records, Parameters.level_keys = the program's line, Parameters.write writes it,
+# Session(parameter_file=) and Parameters.read renumber a tagged file as the program does, an untagged file naming a
+# level beyond the run's warns.
+add_test(NAME pyazr_parameter_level_keys
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/parameter_level_keys_test.py)
+set_tests_properties(pyazr_parameter_level_keys PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
+
 # A level's radiative decay as Gamma_gamma, branchings and mixing ratios (the gamma_decay record,
 # docs/upgrade/gamma_parametrisation.md; tests/gamma_decay/models): the record built in Python, Gauss-Newton fits in
 # both parametrisations (the same minimum, the branchings' errors equal the propagated ones) and an agent's

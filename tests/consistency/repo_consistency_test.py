@@ -1746,7 +1746,9 @@ BINDING_WITHOUT_ARITHMETIC = {
         "parameter_value_edits", "rebase_field_value"},
     # tables and texts
     "api/src/pybind_schema.cpp": {"schema", "schema_json", "covariance_file_names"},
-    "api/src/pybind_convert.cpp": {"not_format3_message", "match_parameter_file_names"},
+    "api/src/pybind_convert.cpp": {"not_format3_message", "match_parameter_file_names", "parameter_file_levels_line",
+                                   "parse_parameter_file_levels_line", "renumber_parameter_file_levels",
+                                   "parameter_file_levels_beyond"},
     "api/src/pybind_thm.cpp": {"parse_thm_cbackground", "thm_nuclides", "thm_global_opticals"},
     "api/src/pybind_describe.cpp": {"build_info", "coulomb_table_default_path", "removed_option_text",
                                     "session_options"},

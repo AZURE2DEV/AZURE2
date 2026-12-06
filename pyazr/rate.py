@@ -163,9 +163,11 @@ class RateSession:
         self.values = np.asarray(self._binding.params_all_rwa(), float).copy()
         self.source = "the project's values"
         if parameter_file is not None:
-            from .parameters import read_parameter_file
+            from .parameters import level_keys_of, read_parameter_file
             from .errors import ParameterError
-            tag, given = read_parameter_file(os.fspath(parameter_file))
+            # a file with a #levels line renumbered for this run, as the program does
+            tag, given = read_parameter_file(os.fspath(parameter_file),
+                                             level_keys=level_keys_of(self._binding.parameter_records()))
             if tag is not None and tag != self.basis:
                 raise ParameterError(f"{parameter_file} holds basis {tag} amplitudes (0 standard, 1 Brune, 2 Park); "
                                      f"the rate session uses basis {self.basis}")

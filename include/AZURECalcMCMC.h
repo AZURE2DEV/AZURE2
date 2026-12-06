@@ -294,6 +294,8 @@ class AZURECalcMCMC {
   // Name and kind (its record's) of every parameter (fixed or not), in the order of fixed_
   std::vector<std::string> paramNames_;
   std::vector<ParamKind> paramKinds_;
+  // Which level each level number names (AZUREParams::LevelKeys), for param.mcmc's #levels line
+  std::vector<std::string> levelKeys_;
   bool parametersInitialized_;
   // The fit's limits of each varying parameter: the support of the posterior (InsideFitLimits), set by
   // UpdateParameterVectors.

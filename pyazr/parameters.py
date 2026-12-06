@@ -13,6 +13,8 @@ are one table of the engine (``api/src/pybind_records.cpp``; ``pyazr.kinds()["pa
   ``bounds``; ``of_kind``, ``of_level``, ``by_name``, ``free`` select rows (a selection is again a
   :class:`Parameters`); ``put``, ``take`` write and read rows of ``x``; ``read``, ``write`` a parameter file;
   ``table()``, ``to_records()``.
+- the parameter files: :func:`read_parameter_file` (by name, a tagged file renumbered for the run),
+  :func:`read_level_keys` (a file's ``#levels`` line), :func:`level_keys_of` (a run's).
 - the particle pairs' records: :class:`pyazr.system.Pair` (:mod:`pyazr.system`).
 """
 import dataclasses
@@ -20,6 +22,7 @@ import dataclasses
 import functools
 import os
 import re
+import warnings
 from dataclasses import dataclass
 from typing import Optional
 
@@ -163,13 +166,19 @@ def _text(value):
     return str(value)
 
 
-def read_parameter_file(path):
-    """``(basis, {name: value})`` of a ``param.par`` / ``param.sav`` / ``param.fit``: ``basis`` is the
-    ``#parametrization`` tag (0 standard, 1 Brune, 2 Park), ``None`` without one.
+def read_parameter_file(path, level_keys=None):
+    """``(basis, {name: value})`` of a ``param.par`` / ``param.sav`` / ``param.fit`` / ``param.mcmc``: ``basis`` is
+    the ``#parametrization`` tag (0 standard, 1 Brune, 2 Park), ``None`` without one.
 
     Blank lines and ``#`` comments are skipped.  A parameter file is read by NAME, never by row position: AZURE2
     matches names (``AZUREParams::ReadUserParameters``), and a positional read of a file of another layout is silently
-    off by one or more rows."""
+    off by one or more rows.
+
+    ``level_keys``: the run's level keys, level 1 first (:func:`level_keys_of`, :attr:`Parameters.level_keys`).  Given,
+    a file with a ``#levels`` line is renumbered for the run as the program renumbers it (``energy_<n>`` and
+    ``width_<n>_<c>`` go to the number the same level has in the run; a level the run does not have is left out),
+    with a warning saying what moved; a file without the line is read by number, with a warning when it names a level
+    number beyond the run's levels (the program refuses that file)."""
     values, basis = {}, None
     with open(path, encoding="utf-8") as fh:
         for line in fh:
@@ -186,7 +195,62 @@ def read_parameter_file(path):
                 values[t[0]] = float(t[1])
             except ValueError:
                 continue
+    if level_keys is not None:
+        values = _renumber_levels(path, values, list(level_keys))
     return basis, values
+
+
+def read_level_keys(path):
+    """The level keys of a parameter file's ``#levels`` line, level 1 first (``"<IDs>:<J><parity>:<nucleus>"``,
+    :attr:`Parameter.level_key`), or ``None`` for a file without the line (written before the tag, or by a script)
+    and, with a warning, for a line whose count is not the number of its keys (the program reads such a file by
+    number)."""
+    with open(path, encoding="utf-8") as fh:
+        for number, line in enumerate(fh, 1):
+            t = line.split()
+            if t and t[0] == "#levels":
+                keys = _engine().parse_parameter_file_levels_line(t[1:])
+                if keys is None:
+                    warnings.warn(f"{path} line {number}: a #levels line whose count is not the number of its keys; "
+                                  f"the file is read by level number.", stacklevel=2)
+                    return None
+                return list(keys)
+    return None
+
+
+def level_keys_of(records):
+    """The level keys of a run, level 1 first, from its parameter records (``Session.parameter_records()`` dicts or
+    :class:`Parameter` rows): each level energy's ``level_key`` at its ``level_number``."""
+    def field(r, name):
+        return r.get(name) if isinstance(r, dict) else getattr(r, name, None)
+    rows = sorted((field(r, "level_number"), field(r, "level_key")) for r in records
+                  if field(r, "kind") == "energy" and field(r, "level_number"))
+    return [key for _, key in rows]
+
+
+def _renumber_levels(path, values, run_keys):
+    """``values`` of the file ``path`` renamed for a run of these level keys (the engine's
+    parameter_file_levels::Renumber, as ``AZUREParams::ReadUserParameters`` applies it)."""
+    file_keys = read_level_keys(path)
+    names = list(values)
+    if file_keys is None:
+        beyond = _engine().parameter_file_levels_beyond(names, len(run_keys))
+        if beyond:
+            warnings.warn(f"{path} names level numbers beyond this run's {len(run_keys)} levels (first: {beyond[0]}) "
+                          f"and carries no #levels line, so it is read by level number: if a level was switched off "
+                          f"or removed since it was written, later levels get their neighbours' values (the program "
+                          f"refuses this file).", stacklevel=3)
+        return values
+    r = _engine().renumber_parameter_file_levels(names, file_keys, run_keys)
+    if r["moved"] or r["missing"]:
+        said = []
+        if r["moved"]:
+            said.append(f"{r['moved']} level(s) renumbered (first: {r['first_moved']})")
+        if r["missing"]:
+            said.append(f"{r['missing']} level(s) this run does not have, not applied (first: {r['first_missing']})")
+        warnings.warn(f"{path} numbers its levels as the run that wrote it (#levels): " + "; ".join(said) + ".",
+                      stacklevel=3)
+    return {new: values[old] for old, new, drop in zip(names, r["names"], r["drop"]) if not drop}
 
 
 class Parameters(list):
@@ -256,6 +320,13 @@ class Parameters(list):
         """``(lower, upper)`` of each row, ``-inf`` / ``inf`` where the engine sets none (for an optimiser:
         ``P.free.bounds``, in the order of x)."""
         return [tuple(p.bounds) for p in self]
+
+    @property
+    def level_keys(self):
+        """The key of each level of these rows (:attr:`Parameter.level_key`), level 1 first: the ``#levels`` line
+        :meth:`write` puts in a parameter file and the order :meth:`read` renumbers a tagged file to.  Of the session's
+        table, every level of the run."""
+        return level_keys_of(self)
 
     # -- selections -------------------------------------------------------------------------------------------------
 
@@ -357,8 +428,9 @@ class Parameters(list):
         """The fit vector with the values a parameter file (``param.sav``, ``param.par``) gives its free rows, matched
         by name; a free row the file lacks keeps its start.  The file's fixed values are not applied: a session opened
         with ``parameter_file=path`` takes every value of the file, fixed ones included, as the program does.  Refused:
-        a file of another basis, a file with no name of these rows."""
-        basis, values = read_parameter_file(path)
+        a file of another basis, a file with no name of these rows.  A file with a ``#levels`` line is renumbered for
+        this run first, as the program does (:func:`read_parameter_file`)."""
+        basis, values = read_parameter_file(path, level_keys=self.level_keys)
         if basis is not None and self._basis is not None and basis != self._basis:
             raise ParameterError(f"{path} holds basis {basis} amplitudes (0 standard, 1 Brune, 2 Park), this session "
                                  f"basis {self._basis}; open the session in that basis, or convert the file.")
@@ -375,8 +447,8 @@ class Parameters(list):
         return x
 
     def write(self, path, x):
-        """Write a parameter file (as ``param.sav``): the basis tag, then every row with its value, a free one from
-        ``x``, a fixed one its start.  The table must hold every parameter of the session."""
+        """Write a parameter file (as ``param.sav``): the basis tag, the ``#levels`` line, then every row with its
+        value, a free one from ``x``, a fixed one its start.  The table must hold every parameter of the session."""
         if [p.index for p in self] != list(range(len(self))):
             raise ParameterError("write needs the session's whole table (Session.parameters), not a selection: a "
                                  "parameter file names every parameter.")
@@ -385,6 +457,11 @@ class Parameters(list):
             # The engine reads the tag and converts a file of the other alternative basis; '#' keeps it a comment for
             # readers that index rows by position.
             fh.write(f"{'#parametrization':>28s} {float(self._basis or 0): .7e} {0.0: .7e}\n")
+            # Which level each level number names, as the engine writes it (ParameterFileLevels.h), so a reader can
+            # renumber the file once a level is switched on or off.
+            levels = _engine().parameter_file_levels_line(self.level_keys)
+            if levels:
+                fh.write(levels + "\n")
             # 17 significant digits read back to the same double, as the engine's param.sav
             # (AZUREParams::WriteParameterLines): a calculation from the file is at this vector, bit for bit.
             for p in self:

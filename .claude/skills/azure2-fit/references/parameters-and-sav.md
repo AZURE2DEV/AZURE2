@@ -55,6 +55,13 @@ files) and `docs/source/user_guide/levels_channels.rst` (how level lines are gro
   refuses one too.
 - A session of the extrapolations (`pyazr.Session(path, extrapolations=True)`) is built from the `.azr`: open it with
   `parameter_file=path` as well.
+- **Levels switched on or off since the file was written.** Level parameters are numbered over the active levels, so
+  a file's `energy_<n>` can name another level in this run. A file with a `#levels` line (every file AZURE2, pyazr's
+  `Parameters.write` and the sampler's `param.mcmc` write) is renumbered by level key, `<IDs>:<J><parity>:<nucleus>`,
+  by the CLI and by `parameter_file=`, `s.parameters.read` and the rate session alike; a warning names the first level
+  moved and the first not applied. A file without the line that names a level beyond the run's is refused by the CLI
+  and only warned about by pyazr: write it again from the right model. `Parameter.level_key` / `level_ids` and
+  `pyazr.parameters.read_level_keys(path)` give the keys for a remap of your own.
 
 ## Which physical level is `energy_<N>`?
 

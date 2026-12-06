@@ -72,6 +72,17 @@ was applied with only a warning that a few names did not match, and every level
 after the one switched off got its neighbour's values.) An older AZURE2 reads
 ``#levels`` as a name it does not know and says so once.
 
+pyazr reads and writes the same line through the engine's own functions.
+``pyazr.Session(file, parameter_file=path)``, ``Parameters.read`` and the rate
+session renumber a file with the line as AZURE2 does, with a warning naming the
+first level moved and the first not applied; a file without it that names an
+``energy_<n>`` beyond the run's levels is read by number with a warning (AZURE2
+refuses it). ``Parameters.write`` and ``param.mcmc`` carry the line, and each
+level parameter's record has the key (``Parameter.level_key``) and the IDs
+(``Parameter.level_ids``); ``pyazr.parameters.read_level_keys(path)`` gives a
+file's keys and ``Parameters.level_keys`` a run's. (Until the same day pyazr
+read a file with the line by number, as before the line.)
+
 **Kinds of parameter.** A name is a label for people and files: AZURE2 does
 not read from it what a parameter is. Each parameter carries its kind and what
 it belongs to, set where the parameter is made; a name in a file is matched

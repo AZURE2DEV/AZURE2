@@ -13,6 +13,7 @@
 #include "WorkingCopy.h"
 #include "ParameterLimitsManager.h"
 #include "AZUREParams.h"
+#include "ParameterFileLevels.h"
 #include "PriorCovarianceFile.h"
 #include "GSLException.h"
 #include "ALevel.h"
@@ -224,6 +225,8 @@ void AZURECalcMCMC::AfterStep(const Run &run, int current_step, int total_steps)
                 paramOut << std::setw(20) << "#parametrization" << std::scientific << std::setw(20)
                          << (double)AZUREParams::BasisForConfig(configure())
                          << std::scientific << std::setw(20) << 0.0 << std::endl;
+                // and which level each level number names, as param.sav (ParameterFileLevels.h)
+                if (!levelKeys_.empty()) paramOut << parameter_file_levels::LevelsLine(levelKeys_) << std::endl;
                 for (size_t i = 0; i < rwaFullParams.size(); i++) {
                   paramOut << std::setw(20) << paramNames_[i]
                            << std::scientific << std::setw(20) << rwaFullParams[i]
