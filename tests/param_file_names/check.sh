@@ -45,7 +45,7 @@ run plain calculate
 [ -s "$WORK/plain/output/param.par" ] || { bad "T1 wrote no param.par"; tail -5 "$WORK/plain/run.log"; exit 1; }
 cp "$WORK/plain/output/param.par" "$WORK/start.par"
 awk '$1 == "energy_1" { $1 = "bogus_1" } { print }' "$WORK/start.par" > "$WORK/partial.par"
-awk '$1 != "#parametrization" { $1 = "old_" $1 } { print }' "$WORK/start.par" > "$WORK/none.par"
+awk '$1 !~ /^#/ { $1 = "old_" $1 } { print }' "$WORK/start.par" > "$WORK/none.par"   # header lines (#parametrization, #levels) kept
 
 # (a)
 run same 'calculate --parameter-file=start.par'
