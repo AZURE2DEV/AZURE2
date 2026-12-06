@@ -322,6 +322,15 @@ void BindNuclearPart(py::module_ &m) {
       "the rows of its J^pi group (channels not given: width 0, fixed), or one row per channel cloned from a row of "
       "its pair; the next free level ID; at the end of <levels>.");
   m.def(
+      "add_channel_edits",
+      [](const io::Document &doc, int twoJ, int parity, int pair, int l, int twoS, double width, bool fixed) {
+        return Done(ex::AddChannel(doc, twoJ, parity, ex::NewChannel{pair, l, twoS, width, fixed}));
+      },
+      py::arg("doc"), py::arg("two_j"), py::arg("parity"), py::arg("pair"), py::arg("l"), py::arg("two_s"),
+      py::kw_only(), py::arg("width"), py::arg("fixed"),
+      "The replacements that add channel (pair, l, 2s) with its width and fixed flag to every level of 2J, parity of "
+      "the pair's compound nucleus (experiment::AddChannel): one row after each level's last row.");
+  m.def(
       "add_pair_edits",
       [](const io::Document &doc, int key, int kind, int twoJLight, int parityLight, int zLight, double massLight,
          double gLight, int twoJHeavy, int parityHeavy, int zHeavy, double massHeavy, double gHeavy,

@@ -352,6 +352,20 @@ class NuclearPart:
                                  _engine_module().add_level_edits, _two_s(J), int(parity), float(energy),
                                  fixed=bool(fixed), channels=rows)
 
+    def add_channel(self, J, parity, pair, l, s, *, width=0.0, fixed=True):
+        """Add channel (pair key, l, s) to every level of spin ``J``, parity ``parity`` (+1 or -1) of the pair's
+        compound nucleus, active or not: the levels of a J^pi share one channel set, so the channel joins the set
+        (:meth:`add_level` refuses a channel outside it).  Each level gets one row after its last, with ``width`` (the
+        row's convention: eV, or fm^-1/2 for a closed channel's ANC) and ``fixed``; :meth:`set_channel` sets one
+        level's afterwards.  The way to give a J^pi the channel of a pair that opens in a new energy range, or of a
+        pair just added (:meth:`add_pair`; its pair row is removed).  Refused for an unknown pair, a J^pi with no level
+        (:meth:`add_level` adds the first), a channel the spins and parities do not allow (any l), and a channel the
+        levels have."""
+        two_j = _two_s(J)
+        return self._edit_levels(f"{_engine_module().jpi_text(two_j, int(parity))} levels, channel ({pair}, {l}, {s})",
+                                 _engine_module().add_channel_edits, two_j, int(parity), int(pair), int(l), _two_s(s),
+                                 width=float(width), fixed=bool(fixed))
+
     def allowed_channels(self, J, parity, *, l_max=2, multipolarity_max=2, multipolarities_max=2, pairs=None):
         """The channels a level of spin ``J`` and parity ``parity`` (+1 or -1) has with the project's pairs (or the
         pair keys ``pairs``), as dicts ``{pair, l, s}`` in pair order, then s and l ascending.  The rule is the Qt

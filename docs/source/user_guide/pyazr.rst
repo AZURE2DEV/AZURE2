@@ -161,7 +161,7 @@ Where a message is built from these three parts they are also attributes of the 
 ``e.fix`` (texts, each a part of the message; ``None`` where the message is the engine's own text); a
 ``pyazr.FormatError`` takes them from its first diagnostic (the validator's ``message``, ``allowed`` and ``fix``), or
 from the engine's refusal of an edit of the nuclear part (``set_pair``, ``set_channel``, ``set_level``, ``add_pair``,
-``remove_pair``, ``add_level``, ``remove_level``, ``allowed_channels``: ``e.what`` headed by the object edited, as
+``remove_pair``, ``add_level``, ``add_channel``, ``remove_level``, ``allowed_channels``: ``e.what`` headed by the object edited, as
 the message is)::
 
    try:
