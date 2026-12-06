@@ -222,7 +222,9 @@ else
   bad "group without formal parameters: not reported or the run stopped"; grep -i -m3 "error\|formal" "$WORK/wide/run.log"
 fi
 # Its penalty: the 4Li-4H terms formal, every term that reads the 4He group in Brune parameters.
-q="$(python3 - "$WORK/wide/output/isospin.out" <<'PYEOF'
+# (the script goes to a file first: bash 3.2, macOS's, scans a here-document inside "$( )" as shell text, and an
+# apostrophe in it is an unclosed quote)
+cat > "$WORK/mixed_penalty.py" <<'PYEOF'
 import sys, math
 thr, shift, lv, cur, mem = {}, {}, [], None, None
 for raw in open(sys.argv[1]):
@@ -265,7 +267,7 @@ for L in lv:
             chi2 += ((x - w["factor"] / o["factor"] * y) / 0.02) ** 2
 print("%.12e" % chi2)
 PYEOF
-)"
+q="$(python3 "$WORK/mixed_penalty.py" "$WORK/wide/output/isospin.out")"
 p="$(grep -o 'soft-tie penalty = [^ ]*' "$WORK/wide/output/isospin.out" 2>/dev/null | awk '{ print $4 }')"
 if [ -n "$p" ] && [ -n "$q" ] && awk -v a="$p" -v b="$q" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(a > 0 && d <= 1e-8 * a) }'; then
   ok "its soft penalty: 4Li-4H terms formal, the 4He group's terms Brune ($p, recomputed $q)"
