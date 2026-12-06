@@ -12,6 +12,7 @@
 #include "azure2/experiment/Build.h"
 #include "azure2/experiment/ProjectReader.h"
 #include "azure2/experiment/ParameterFileNames.h"
+#include "ParameterFileLevels.h"
 
 
 /*!
@@ -125,11 +126,22 @@ bool AZUREParams::ApplyUserParameterFile(const std::string &filename, const std:
   };
   std::string line;
   int lineNumber = 0, skipped = 0;
+  bool hasLevelList = false;
+  std::vector<std::string> fileLevelKeys;
   while (std::getline(in, line)) {
     lineNumber++;
     std::istringstream fields(line);
     std::string name, valueToken, errorToken, rest, word;
     if (!(fields >> name)) continue;  // blank line
+    if (name == "#levels") {  // which level each level number names (ParameterFileLevels.h)
+      std::vector<std::string> tokens;
+      while (fields >> word) tokens.push_back(word);
+      hasLevelList = parameter_file_levels::ParseLevelsLine(tokens, fileLevelKeys);
+      if (!hasLevelList)
+        out << "WARNING: " << filename << " line " << lineNumber << ": a #levels line whose count is not the number of"
+            << " levels it lists; the file is read by level number." << std::endl;
+      continue;
+    }
     fields >> valueToken >> errorToken;
     while (fields >> word) rest += word;
     double value, error = 0.0;
@@ -156,6 +168,7 @@ bool AZUREParams::ApplyUserParameterFile(const std::string &filename, const std:
     errors.push_back(error);
     fixed.push_back(rest == "fixed");
   }
+  if (!RenumberFileLevels(filename, out, hasLevelList, fileLevelKeys, names, values, errors, fixed)) return false;
 
   // The file's names against this run's parameters: none matching refuses the run, a partial match says which.
   {
@@ -209,6 +222,67 @@ bool AZUREParams::ApplyUserParameterFile(const std::string &filename, const std:
 }
 
 /*!
+ * A file's level names against this run's levels (ParameterFileLevels.h).  With a `#levels` line, each level number
+ * of the file becomes the number the same level has here, and the rows of a level this run does not have are taken
+ * out; both are said.  Without one the rows stay as they are, read by number, but a file naming an energy_<n> beyond
+ * this run's levels is refused: a level was switched off (or removed) since it was written, and every level after it
+ * would get its neighbour's values (before 2026-12-06 a warning that a few names did not match).
+ */
+bool AZUREParams::RenumberFileLevels(const std::string &filename, std::ostream &out, bool hasLevelList,
+                                     const std::vector<std::string> &fileLevelKeys, std::vector<std::string> &names,
+                                     vector_r &values, vector_r &errors, std::vector<bool> &fixed) const {
+  namespace pfl = parameter_file_levels;
+  if (levelKeys_.empty()) return true;
+  const int runLevels = (int)levelKeys_.size();
+  if (!hasLevelList) {
+    const std::vector<std::string> beyond = pfl::LevelNumbersBeyond(names, runLevels);
+    if (!beyond.empty()) {
+      out << "ERROR: " << filename << " names " << beyond.size() << " level(s) beyond this run's " << runLevels
+          << " active levels (first: " << beyond.front() << ") and carries no #levels line, so it is read by level"
+          << " number: it was written while more levels were active, and every level after one since switched off"
+          << " or removed would get its neighbour's values.  Switch the same levels on as when it was written, or"
+          << " write the file again with this AZURE2 (its param.sav and param.par list their levels)." << std::endl;
+      return false;
+    }
+    const int largest = pfl::LargestLevelNumber(names);
+    int named = 0;
+    for (int n = 1; n <= largest; n++)
+      for (const std::string &name : names)
+        if (name == "energy_" + std::to_string(n)) {
+          named++;
+          break;
+        }
+    if (largest > 1 && named == largest && largest < runLevels)
+      out << "Note: " << filename << " gives " << largest << " levels and this run has " << runLevels << "; it carries"
+          << " no #levels line and is read by level number, so if a level was switched on or added since it was"
+          << " written, the levels after it get their neighbours' values." << std::endl;
+    return true;
+  }
+  const pfl::Renumbered r = pfl::Renumber(names, fileLevelKeys, levelKeys_);
+  std::vector<std::string> keptNames;
+  vector_r keptValues, keptErrors;
+  std::vector<bool> keptFixed;
+  for (size_t i = 0; i < names.size(); i++) {
+    if (r.drop[i]) continue;
+    keptNames.push_back(r.names[i]);
+    keptValues.push_back(values[i]);
+    keptErrors.push_back(errors[i]);
+    keptFixed.push_back(fixed[i]);
+  }
+  names = keptNames;
+  values = keptValues;
+  errors = keptErrors;
+  fixed = keptFixed;
+  if (r.moved > 0)
+    out << "Note: " << filename << " numbers its levels as the run that wrote it (#levels): " << r.moved
+        << " level(s) renumbered for this run's active levels (first: " << r.firstMoved << ")." << std::endl;
+  if (r.missing > 0)
+    out << "Note: " << r.missing << " level(s) of " << filename << " are not active in this run (first: "
+        << r.firstMissing << "): their parameters are not applied." << std::endl;
+  return true;
+}
+
+/*!
  * This function writes the formal R-matrix parameters to a file.
  */
 
@@ -235,6 +309,7 @@ void AZUREParams::WriteParameterLines(std::ostream &out, int basis) const {
   out.precision(7);
   out << std::setw(20) << "#parametrization" << std::scientific << std::setw(25) << (double)basis << std::scientific
       << std::setw(20) << 0.0 << std::endl;
+  if (!levelKeys_.empty()) out << parameter_file_levels::LevelsLine(levelKeys_) << std::endl;
   // The value with max_digits10 significant digits (scientific: one before the point), the step with 8.
   const int valueDigits = std::numeric_limits<double>::max_digits10 - 1;
   for (int i = 0; i < GetMinuitParams().Params().size(); i++) {

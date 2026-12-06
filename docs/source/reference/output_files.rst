@@ -54,6 +54,24 @@ the file lacks keeps its value from the project, and rows are appended as
 parameters are added (``<data set>.shift.sqrt``, the THM ``cbkg_*``),
 so read them by name in your own scripts too.
 
+**Which level a number names.** A level's parameters carry its number over
+the run's *active* levels (``energy_<n>``, ``width_<n>_<c>``), so switching a
+level off or on renumbers every level after it. A second comment line,
+``#levels <count> <key> <key> ...``, therefore lists which level each number
+is: the key of level *n* is ``<IDs>:<J><parity>:<nucleus>``, its ID in
+``<levels>`` (column 9; several joined by ``+``), J^pi and compound nucleus,
+e.g. ``3:0.5+:1``. A file with the line is renumbered for the run that reads
+it, which says so ("level(s) renumbered for this run's active levels"), and
+the rows of a level that run does not have (switched off or removed) are not
+applied ("not active in this run"); that level keeps the project's values. A
+file without the line (written before 2026-12-06, or by a script) is read by
+number as before, and refused when it names an ``energy_<n>`` beyond the run's
+active levels, the mark of a level switched off since it was written: switch
+the same levels on, or write the file again. (Before 2026-12-06 such a file
+was applied with only a warning that a few names did not match, and every level
+after the one switched off got its neighbour's values.) An older AZURE2 reads
+``#levels`` as a name it does not know and says so once.
+
 **Kinds of parameter.** A name is a label for people and files: AZURE2 does
 not read from it what a parameter is. Each parameter carries its kind and what
 it belongs to, set where the parameter is made; a name in a file is matched
