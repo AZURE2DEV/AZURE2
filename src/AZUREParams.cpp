@@ -192,9 +192,11 @@ bool AZUREParams::ApplyUserParameterFile(const std::string &filename, const std:
         // by a zero.  An energy shift is not: it follows the vary flag of its .azr segment line, because its penalty
         // does (a freed shift would float with no penalty).  The .sav still sets its value.  A screening potential, a
         // fitted target density and a fitted Doppler temperature likewise follow the fit mode of their target fields, and a
-        // fitted sample thickness the vary flag of its segment line (ParamKindRow::varyFromProject).
+        // fitted sample thickness the vary flag of its segment line (ParamKindRow::varyFromProject).  A level energy or
+        // width whose <levels> line sets its fix flag is never freed: that flag is the evaluator's, not a zero's
+        // (ParameterRecord::fixedByProject; before 2026-12-06 a nonzero .sav value freed a flagged width given as 0).
         const bool varyFromProject = Record(i).Row().varyFromProject;
-        if (!varyFromProject && GetMinuitParams().Value(i) == 0.0 && values[ii] != 0.0 &&
+        if (!varyFromProject && !Record(i).fixedByProject && GetMinuitParams().Value(i) == 0.0 && values[ii] != 0.0 &&
             GetMinuitParams().Parameter(i).IsFixed()) GetMinuitParams().Release(i);
         if (!varyFromProject && GetMinuitParams().Value(i) != 0.0 && values[ii] == 0.0 &&
             !GetMinuitParams().Parameter(i).IsFixed()) GetMinuitParams().Fix(i);

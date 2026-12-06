@@ -169,6 +169,10 @@ struct ParameterRecord {
 
   std::string isospinRecord;  ///< the isospin_shift or isospin_mix record (IsospinShift, IsospinMix)
 
+  /// Fixed by the project's own flag: a level energy or a width whose <levels> line sets its fix flag (LevelEnergy,
+  /// Gamma).  A parameter file sets its value but never frees it, whatever the value (AZUREParams).
+  bool fixedByProject = false;
+
   const ParamKindRow &Row() const { return KindRow(kind); }
 
   static ParameterRecord LevelEnergy(int jGroup, int level, int levelNumber) {
