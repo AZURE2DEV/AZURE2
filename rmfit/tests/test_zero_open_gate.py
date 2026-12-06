@@ -57,7 +57,9 @@ def bench_job():
     from rmfit.bench import bench
     tmp = tempfile.mkdtemp(prefix="rmfit_zopen_bench_")
     try:
-        case = bench.load_case(os.path.join(ROOT, "rmfit", "bench", "cases", "13N_tier0_p3.json"))
+        # 13N_tier0, not its pyazr-3 twin 13N_tier0_p3: the twin pins a site engine path and is not exported
+        # (tools/export_public.py), and this part writes a job file only; both record the same zero_open_ok.
+        case = bench.load_case(os.path.join(ROOT, "rmfit", "bench", "cases", "13N_tier0.json"))
         case["_base"] = tmp
         run = next(iter(case["runs"]))
         line = next((ln for ln in open(bench.write_job(case, run)).read().splitlines() if " init --base " in ln), "")
