@@ -118,10 +118,11 @@ def tokens(lines):
     return [line.split() for line in lines]
 
 
-def compare_file(a, golden, rtol):
-    """Return (worst relative difference, list of problems) for an output file and the golden file's lines."""
+def compare_file(a, golden, rtol, drop=()):
+    """Return (worst relative difference, list of problems) for an output file and the golden file's lines.  The
+    output's lines whose first token is in `drop` are left out (header lines written after the golden files were)."""
     with open(a) as f:
-        ta = tokens(f.read().splitlines())
+        ta = [t for t in tokens(f.read().splitlines()) if not (t and t[0] in drop)]
     tb = tokens(golden)
     problems, worst = [], 0.0
     if len(ta) != len(tb):
@@ -187,7 +188,10 @@ def main():
                         continue
                     worst, problems = compare_file(os.path.join(tmp, name, mode, fname),
                                                    golden_lines(name, fname, os.path.join(gdir, fname), names),
-                                                   args.rtol)
+                                                   args.rtol,
+                                                   # param.par's level list (since 2026-12-06), which the golden
+                                                   # files predate; tests/param_level_tag checks it
+                                                   drop=("#levels",) if fname == "param.par" else ())
                     if problems:
                         failures += 1
                         print(f"  FAIL  {name} {mode} {fname}: {len(problems)} differences, e.g. {problems[0]}")
