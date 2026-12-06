@@ -15,7 +15,7 @@ is shared.  The contact points branch on :data:`PYAZR3`; the large contact layer
 
 The version is read once, from the pyazr that ``rmfit.AZURE2_ROOT`` puts first on the path.
 """
-from . import AZURE2_ROOT  # noqa: F401  (puts AZURE2_ROOT's pyazr first on sys.path)
+from . import AZURE2_ROOT, AZURE2_ROOT_FROM  # noqa: F401  (puts AZURE2_ROOT's pyazr first on sys.path)
 
 
 class BackendError(ImportError):
@@ -26,7 +26,11 @@ def _detect():
     try:
         import pyazr
     except Exception as err:  # pragma: no cover - environment problem
-        raise BackendError(f"rmfit: cannot import pyazr from AZURE2_ROOT={AZURE2_ROOT!r}: {err}") from err
+        raise BackendError(f"rmfit: cannot import pyazr from {AZURE2_ROOT!r} (chosen by {AZURE2_ROOT_FROM}): {err}.  "
+                           "Choose the engine: export AZURE2_ROOT=<engine> (a campaign's pinned engine is shown by "
+                           "`rmfit <dir> engine`), or source an engine's use_engine.sh (sets AZURE2_ENGINE), or set "
+                           "engines_dir in the site file (~/.rmfit/site.json) or $RMFIT_ENGINES_DIR to a directory "
+                           "holding a 'current' engine") from err
     ver = str(getattr(pyazr, "__version__", "") or "")
     try:
         major = int(ver.split(".")[0])
@@ -34,7 +38,11 @@ def _detect():
         major = 3 if hasattr(pyazr, "Session") else (2 if hasattr(pyazr, "AzrModel") else 0)
     if major not in (2, 3):
         raise BackendError(f"rmfit: pyazr {ver or '(no version)'} at {getattr(pyazr, '__file__', '?')} is neither "
-                           f"pyazr 2 nor pyazr 3")
+                           f"pyazr 2 nor pyazr 3 (AZURE2_ROOT {AZURE2_ROOT!r}, chosen by {AZURE2_ROOT_FROM}; another "
+                           "directory on the path may hold an unrelated pyazr package).  Choose the engine: export "
+                           "AZURE2_ROOT=<engine> (a campaign's pinned engine is shown by `rmfit <dir> engine`), or source an "
+                           "engine's use_engine.sh (sets AZURE2_ENGINE), or set engines_dir in the site file "
+                           "(~/.rmfit/site.json) or $RMFIT_ENGINES_DIR to a directory holding a 'current' engine")
     return major, ver
 
 

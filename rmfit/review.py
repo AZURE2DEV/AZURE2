@@ -12,6 +12,8 @@ What the evaluator catches by looking at the AZURE2 GUI, as detectors on the per
   follows the mean of structure the data resolve), and MeV-wide levels spanning several visible unfitted peaks;
 - levels narrower than the data spacing that covers them (eV-wide levels living on the
   target-integration grid), levels supported by one data set or by none;
+- angular distributions that the fit times sin(theta) describes far better than the fit (a Jacobian left in digitized
+  data: counts per theta bin read as d(sigma)/d(Omega));
 - optionally, on a campaign, the objective at a converged target-integration grid (``--grid-check``).
 
 Two sources for the table: ``table_from_output(azr)`` reads ``output/AZUREOut_*.out`` + ``chiSquared.out`` +
@@ -500,6 +502,21 @@ def peaks(y, err, w: int = 3, nsig: float = 3.0) -> np.ndarray:
     return np.array(out, int)
 
 
+def _profiled_chi2(m, d, e) -> Optional[float]:
+    """chi2 of data ``d`` (errors ``e``) against ``u m`` at the best scale u >= 0; None when ``m`` vanishes."""
+    den = float(np.sum(m ** 2 / e ** 2))
+    if not den > 0:
+        return None
+    u = max(0.0, float(np.sum(m * d / e ** 2)) / den)
+    return float(np.sum(((d - u * m) / e) ** 2))
+
+
+#: sin-jacobian (2026-12-05): points of one data set within this E_cm distance (MeV) form one angular distribution; the
+#: distribution needs SINJ_MIN_ANGLES angles over SINJ_MIN_SPAN_DEG; a set is flagged when chi2 drops by
+#: max(SINJ_MIN_GAIN, SINJ_MIN_FRAC x chi2) with the fit times sin(theta)
+SINJ_E_GROUP_MEV, SINJ_MIN_ANGLES, SINJ_MIN_SPAN_DEG, SINJ_MIN_GAIN, SINJ_MIN_FRAC = 1e-3, 5, 60.0, 25.0, 0.3
+
+
 def _share_count(chi2_sorted_desc, share):
     tot = chi2_sorted_desc.sum()
     if tot <= 0:
@@ -523,8 +540,10 @@ class Review:
     """Run the detectors on a point table; ``findings`` (``spec.Finding``) and markdown ``sections``."""
 
     def __init__(self, tab: PointTable, levels: Sequence[Level], segments=None, azr_text: str = "",
-                 top: int = 20, close_fraction: Optional[float] = None):
+                 top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True):
         self.close_fraction = CLOSE_GAP_FRACTION if close_fraction is None else float(close_fraction)
+        self.aaa = bool(aaa)            # model-free AAA poles vs the model's levels (rmfit.aaa; seconds per MeV of data)
+        self.aaa_result = None
         self.tab = tab
         self.levels = sorted(levels, key=lambda l: l.energy)
         self.segments = segments
@@ -570,6 +589,9 @@ class Review:
         self.fit_zigzag()
         self.level_support()
         self.close_pairs()
+        self.sin_jacobian()
+        if self.aaa:
+            self.aaa_poles()
         if figures_dir:
             try:
                 self.figures(figures_dir, nfig)
@@ -957,6 +979,27 @@ class Review:
                      f"over {d['steps']} consecutive steps at Ex {d['lo']:.4f}-{d['hi']:.4f} MeV (steps up to {100*d['amp']:.1f} %); {hint}",
                      "the GUI shows it as bumpiness on the fit curve")
 
+    # ---- AAA poles (model-free level finder, rmfit.aaa) -----------------------------------------------------------
+    def aaa_poles(self):
+        """Consensus AAA poles of the excitation curves against the model's levels.  A pole with no model level within
+        max(30 keV, half the broader width) is a LOW finding: a candidate for the level list and the level scan, not a
+        verdict (the finder is blind to levels wider than about 0.5 MeV, so a missing broad level never shows here)."""
+        from . import aaa as _aaa
+        try:
+            res = _aaa.scan(self.tab)
+        except Exception as err:          # the finder never stops the review
+            self.sections.append(("AAA poles (model-free level finder)", [f"(not run: {err})"]))
+            return
+        _aaa.match_levels(res["poles"], self.levels)
+        self.aaa_result = res
+        self.sections.append(("AAA poles (model-free level finder)", _aaa.format_md(res)[2:]))
+        for q in sorted(_aaa.unmatched(res["poles"]), key=lambda q: q.energy):
+            self.add("LOW", "aaa-pole-not-in-model",
+                     f"a pole at Ex {q.energy:.4f} MeV (Gamma {_fmt_width(q.gamma)}) seen in {q.ncurves} curves has no model level "
+                     f"within max(30 keV, half the broader width)",
+                     "; ".join(q.curves[:4]) + (" ..." if len(q.curves) > 4 else "") +
+                     " -- a candidate for the level list and `levelscan --aaa`, not a verdict")
+
     # ---- 7. level support ---------------------------------------------------------------------------------------
     def level_support(self):
         t = self.tab
@@ -1051,6 +1094,65 @@ class Review:
             self.sections.append((f"Close same-J^pi pairs (gap below {100 * f:g} % of the narrower width)", L))
 
     # ---- figures ------------------------------------------------------------------------------------------------
+    # ---- 10. a sin(theta) factor left in angular distributions (2026-12-05) ----------------------------------------
+    def sin_jacobian(self, min_angles: int = SINJ_MIN_ANGLES, min_span: float = SINJ_MIN_SPAN_DEG):
+        """sin-jacobian: an angular distribution whose values still carry a sin(theta) factor (counts per theta bin, or
+        d(sigma)/d(theta) = 2 pi sin(theta) d(sigma)/d(Omega), digitized as d(sigma)/d(Omega)).  Each distribution (one data
+        set at one energy, at least ``min_angles`` angles over ``min_span`` degrees, reaching sin(theta) < 0.8) is scored
+        against the fit with its own free scale twice: as given (chi2_A) and with the fit times sin(theta) (chi2_B).
+        MEDIUM when, summed over a data set's distributions, chi2_B is below chi2_A by max(25, 30 %) and B is the better
+        description in at least two thirds of them.
+
+        Why here and not in ``rmfit audit``: from the data alone a sin(theta) factor cannot be told from physics -- a
+        capture angular distribution (E1 ~ sin^2 theta) vanishes at 0 and 180 deg as a Jacobian does -- while against a
+        fitted model the factor shows directly.  A fit made on such data has absorbed part of the factor, so the test
+        under-states it; a model that is wrong in a way sin(theta) happens to fix can also trigger it: a question for the
+        evaluator, never a verdict."""
+        t = self.tab
+        sets: Dict[str, dict] = {}
+        for name in sorted(set(t.name)):
+            sel = np.flatnonzero((t.name == name) & np.isfinite(t.ang))
+            if sel.size < min_angles:
+                continue
+            if any((self._seg(k) is not None and self._seg(k).observable in RATIO_OBS_SKIP) for k in np.unique(t.key[sel])):
+                continue
+            sel = sel[np.argsort(t.ecm[sel], kind="stable")]
+            cut = np.flatnonzero(np.diff(t.ecm[sel]) > SINJ_E_GROUP_MEV) + 1
+            for g in np.split(sel, cut):
+                ang = t.ang[g]
+                if np.unique(np.round(ang, 1)).size < min_angles or float(np.ptp(ang)) < min_span:
+                    continue
+                sn = np.sin(np.radians(ang))
+                if float(sn.min()) > 0.8:
+                    continue
+                c, d, e = t.fit[g], t.data[g], t.err[g]
+                ok = np.isfinite(c) & np.isfinite(d) & (e > 0) & (sn > 0)
+                if ok.sum() < min_angles:
+                    continue
+                ca, cb = _profiled_chi2(c[ok], d[ok], e[ok]), _profiled_chi2(c[ok] * sn[ok], d[ok], e[ok])
+                if ca is None or cb is None:
+                    continue
+                r = sets.setdefault(name, dict(a=0.0, b=0.0, nd=0, nb=0, npts=0, keys=set()))
+                r["a"] += ca; r["b"] += cb; r["nd"] += 1; r["nb"] += int(cb < ca); r["npts"] += int(ok.sum())
+                r["keys"].update(int(k) for k in t.key[g])
+        if not sets:
+            return
+        L = ["Each angular distribution (one data set at one energy) scored against the fit with its own free scale, as given "
+             "(A) and with the fit times sin(theta) (B).  B much better means the values still carry a sin(theta) factor "
+             "(counts per theta bin, d(sigma)/d(theta)).", "",
+             "| data set | distributions | points | chi2 A | chi2 B (x sin) | B better in |", "|---|---:|---:|---:|---:|---:|"]
+        for name, r in sorted(sets.items(), key=lambda kv: kv[1]["b"] - kv[1]["a"]):
+            L.append(f"| {name} | {r['nd']} | {r['npts']} | {r['a']:.1f} | {r['b']:.1f} | {r['nb']} of {r['nd']} |")
+            gain = r["a"] - r["b"]
+            if gain >= max(SINJ_MIN_GAIN, SINJ_MIN_FRAC * r["a"]) and r["nb"] >= (2.0 / 3.0) * r["nd"]:
+                self.add("MEDIUM", "sin-jacobian",
+                         f"{name}: the fit times sin(theta) describes its angular distributions far better than the fit itself "
+                         f"(chi2 {r['a']:.1f} -> {r['b']:.1f} over {r['nd']} distribution(s), {r['npts']} points; better in {r['nb']} of "
+                         f"{r['nd']}) -- values that still carry a sin(theta) factor (counts per theta bin, d(sigma)/d(theta))?",
+                         "check the figure's axis and the digitization against the publication; data treatment stays with the evaluator "
+                         f"(segments {','.join(str(k) for k in sorted(r['keys'])[:8])}{'...' if len(r['keys']) > 8 else ''})")
+        self.sections.append(("sin(theta) factor in angular distributions", L))
+
     def figures(self, out_dir: str, nfig: int = 6):
         import matplotlib
         matplotlib.use("Agg")
@@ -1137,7 +1239,7 @@ class Review:
 # -- entry points ---------------------------------------------------------------------------------------------
 
 def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Optional[str] = None,
-                  figures: int = 6, top: int = 20, close_fraction: Optional[float] = None) -> dict:
+                  figures: int = 6, top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True) -> dict:
     """Engine-free review of a finished CLI run: ``AZUREOut_*.out`` + ``chiSquared.out`` + ``parameters.out``.
     Writes ``<out_dir>/REVIEW.md`` and ``<out_dir>/figures/review_*.png`` (default ``<azr dir>/review/``)."""
     from .model import base_segments
@@ -1152,14 +1254,17 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
     segs = base_segments(azr_path)
     out_dir = out_dir or os.path.join(os.path.dirname(azr_path), "review")
     os.makedirs(out_dir, exist_ok=True)
-    rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction).run(os.path.join(out_dir, "figures") if figures else None, figures)
+    rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction, aaa=aaa).run(os.path.join(out_dir, "figures") if figures else None, figures)
     path = os.path.join(out_dir, "REVIEW.md")
     counts = rv.write(path, header_lines=[f"model `{azr_path}`", f"levels from `{lsrc}` ({len(levels)})", ""])
-    return dict(path=path, counts=counts, findings=rv.findings, review=rv)
+    from . import claims as _claims      # claims.jsonl beside REVIEW.md, derived from the AZURE2 output (2026-12-05)
+    cpath = _claims.safe_emit(_claims.emit_review, os.path.join(out_dir, _claims.FILENAME), path, tab, rv.per_point_rows, counts,
+                              azr=azr_path, output_dir=odir)
+    return dict(path=path, counts=counts, findings=rv.findings, review=rv, claims=cpath)
 
 
 def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: int = 20, cid=None, path=None,
-                    close_fraction: Optional[float] = None) -> dict:
+                    close_fraction: Optional[float] = None, aaa: bool = True) -> dict:
     """Review of a campaign's incumbent through a fresh single session; writes ``<campaign>/REVIEW.md`` and
     ``figures/review_*.png``.  ``grid_check`` re-scores the incumbent on a converged target-integration grid
     (20/50, ``Campaign.set_grid_setting``) and flags a shift of the objective.
@@ -1170,9 +1275,11 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
     from .keys import take
     from .diagnose import theta2_table
     c = campaign
+    saved = None                       # the candidate's verified ledger objective, for the claims (reopen)
     if cid is None:
         cid, x, obj, keys = c.incumbent()
         base_azr = c.base_azr
+        saved = float(obj)
     else:
         x, keys = c.ledger.load(cid)
         base_azr = c.ledger.structure(c.ledger.candidate(cid)["structure_id"])["azr"]
@@ -1196,7 +1303,7 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
                                                 bgpoles.pair_thresholds(AzrModel.from_file(base_azr)), policy=c.policy)
         except Exception as err:
             pole_flags = [("INFO", "bg-pole-check", f"background-pole and subthreshold checks not run ({err})", "")]
-    rv = Review(tab, levels, base_segments(base_azr), open(base_azr).read(), top=top, close_fraction=close_fraction)
+    rv = Review(tab, levels, base_segments(base_azr), open(base_azr).read(), top=top, close_fraction=close_fraction, aaa=aaa)
     rv.run(os.path.join(c.dir, "figures") if figures else None, figures)
     for f in pole_flags:
         rv.add(*f)
@@ -1228,7 +1335,18 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
     path = path or os.path.join(c.dir, "REVIEW.md")
     counts = rv.write(path, header_lines=header)
     c.log(f"review: {path} " + ", ".join(f"{k} {v}" for k, v in counts.items()))
-    return dict(path=path, counts=counts, findings=rv.findings, review=rv)
+    # claims.jsonl beside REVIEW.md (2026-12-05): per-point numbers read back from the report, the ledger objective, and the
+    # re-score as a reopen claim (the fresh session must reproduce the verified objective)
+    from . import claims as _claims
+    if saved is None:
+        try:
+            saved = next((s["objective"] for s in c.ledger.scores(cid) if s["stage"] == "verified"), None)
+        except Exception:  # noqa: BLE001
+            saved = None
+    cpath = _claims.safe_emit(_claims.emit_review, os.path.join(os.path.dirname(os.path.abspath(path)), _claims.FILENAME), path, tab,
+                              rv.per_point_rows, counts, campaign_dir=c.dir, cid=cid, saved_objective=saved,
+                              single_objective=float(sc.objective))
+    return dict(path=path, counts=counts, findings=rv.findings, review=rv, claims=cpath)
 
 
 def main(argv=None):
@@ -1242,8 +1360,9 @@ def main(argv=None):
     p.add_argument("--top", type=int, default=20)
     p.add_argument("--close-fraction", type=float, default=None,
                    help=f"flag same-J^pi pairs with a gap below this fraction of the narrower width (default {CLOSE_GAP_FRACTION}; 0 = off)")
+    p.add_argument("--no-aaa", action="store_true", help="skip the model-free AAA pole section (rmfit.aaa)")
     a = p.parse_args(argv)
-    r = review_output(a.azr, a.output, a.out, figures=a.figures, top=a.top, close_fraction=a.close_fraction)
+    r = review_output(a.azr, a.output, a.out, figures=a.figures, top=a.top, close_fraction=a.close_fraction, aaa=not a.no_aaa)
     for f in r["findings"]:
         print(f.line())
     print("wrote", r["path"], r["counts"])

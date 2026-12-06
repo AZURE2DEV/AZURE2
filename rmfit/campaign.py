@@ -756,7 +756,7 @@ class Campaign:
 
     def run_population(self, restarts=4, n_flips=(6, 8, 10, 12), per_group=3, top_moves=40, jitter=0.2,
                        nfev=600, rounds_max=8, gain_tol=5e-4, passes=2, seed=None, note="",
-                       bg_restarts=0, bg_scale=3.0) -> dict:
+                       bg_restarts=0, bg_scale=3.0, basin_tol=0.005) -> dict:
         """Restarts + crossover: the basin-crossing stage (2026-11-08, from a benchmark post-mortem).
 
         ``bg_restarts`` (2026-12-02) further members restart the BACKGROUND configuration instead of the level signs
@@ -889,9 +889,26 @@ class Campaign:
             best = member(f"crossover pass {pas}: {desc}", xm, om, "population_crossover")
             pop.append(best)
             source = best["name"]
+        # near-equal alternatives (2026-12-05): members within basin_tol of the best with a DIFFERENT (gauge-free) sign
+        # pattern, kept as a record (``stats["basins"]``, the round note) -- the drive adopts only the best; about a
+        # third of the population rounds measured held 2-5 such basins within 0.5 % (DESIGN.md 2026-12-05), the input
+        # of an uncertainty over equal-quality alternatives
+        basins, kept = [], [best]
+        for m in sorted(pop, key=lambda m: m["obj"]):
+            if m is best or m["obj"] > best["obj"] * (1.0 + basin_tol):
+                continue
+            if any(sign_distance(m["x"], k["x"], ev.keys, fixed)[0] == 0 for k in kept):
+                continue
+            kept.append(m)
+            dist, diff = sign_distance(m["x"], best["x"], ev.keys, fixed)
+            basins.append(dict(name=m["name"], cid=m.get("cid"), obj=m["obj"], rel=m["obj"] / best["obj"] - 1.0,
+                               sign_distance=int(dist), differs=[str(k) for k in list(diff)[:8]]))
+        if basins:
+            self.log(f"  near-equal basins (within {basin_tol:.1%} of {best['obj']:.3f}, other sign pattern): "
+                     + "; ".join(f"{b['name']} {b['obj']:.3f} (+{b['rel']:.2%}, cid {b['cid']}, {b['sign_distance']} signs)" for b in basins))
         stats = dict(before=obj, after=best["obj"], restarts=restarts, bg_restarts=n_bg, passes=passes, polishes=n_pol[0],
                      crossover_moves=n_moves, members={m["name"]: m["obj"] for m in pop}, best=source,
-                     wall_min=(time.time() - t0) / 60)
+                     basins=basins, wall_min=(time.time() - t0) / 60)
         improved = best["obj"] < obj
         if improved:
             ncid, sc = self.verify_candidate(best["x"], ev.keys, move=dict(kind="population", round=rid, source=source),
@@ -902,7 +919,9 @@ class Campaign:
         self.note(f"population round #{rid} ({restarts} restarts{f' + {n_bg} background' if n_bg else ''}, {n_moves} crossover patterns, {n_pol[0]} polishes of {nfev}, "
                   f"{stats['wall_min']:.0f} min): {obj:.3f} -> {stats.get('verified', best['obj']):.3f} via {source}"
                   + (" (verified)" if "verified" in stats else " (no improvement)")
-                  + "; members: " + "; ".join(f"{m['name']} {m['obj']:.1f}" for m in sorted(pop, key=lambda m: m["obj"])))
+                  + "; members: " + "; ".join(f"{m['name']} {m['obj']:.1f}" for m in sorted(pop, key=lambda m: m["obj"]))
+                  + (f"; {len(basins)} near-equal basin(s) within {basin_tol:.1%} (candidates "
+                     + ", ".join(str(b["cid"]) for b in basins) + ")" if basins else ""))
         self.ledger.write_status_md()
         stats["improved"] = improved
         return stats
@@ -1049,7 +1068,7 @@ class Campaign:
                       grid: Optional[Sequence[float]] = (5.0, 20.0), stage_scales: Optional[Sequence[float]] = (1.2, 5.0),
                       refine_top: int = 3, merge_kev: float = 60.0, gamma_bounds_kev: Sequence[float] = (10.0, 1000.0),
                       seg_match: Optional[str] = None, rank: str = "chi2",
-                      ex_range: Optional[Sequence[float]] = None, note="") -> dict:
+                      ex_range: Optional[Sequence[float]] = None, note="", aaa: bool = False) -> dict:
         """Residual-driven level search (plan Phase 7): candidate energies from
         the incumbent's residual runs (or the given ``ex`` list), a template
         screen of every J^pi x width partition x sign pattern at each, and
@@ -1065,7 +1084,11 @@ class Campaign:
         residuals make candidates), ``rank`` ("chi2" | "density", see
         levelscan.candidate_energies) and ``ex_range`` (lo, hi MeV: residual
         candidates outside are dropped BEFORE the ``top`` cut -- replaces the
-        stage-1 / pick_window_energies / stage-2 double screen)."""
+        stage-1 / pick_window_energies / stage-2 double screen).
+
+        2026-12-05: ``aaa`` -- the model-free AAA poles of the incumbent's excitation curves (rmfit.aaa) that no model level
+        matches come FIRST, each with its own width as the template width under ``gamma_kev=None``; the residual clusters
+        follow.  The finder sees narrow and medium levels only (blind above about 0.5 MeV)."""
         from .levelscan import (candidate_energies, template_variant, template_screen, best_per_jpi, to_level_candidate,
                                 incumbent_on_variant, auto_gamma_kev)
         from .model import single_variant
@@ -1081,15 +1104,28 @@ class Campaign:
             with SingleSession(src, cwd=self.vdir, flags=self.flags, name="levelscan", objective=self.objective) as ev1:
                 xs = take(x, keys, ev1.keys, ev1.x0)
                 found = candidate_energies(ev1, xs, top=max(4 * top, 40), include_match=seg_match, rank=rank)
+                aaa_found = []
+                if aaa:
+                    from . import aaa as _aaa
+                    from .review import levels_from_evaluator, table_from_evaluator
+                    res = _aaa.scan(table_from_evaluator(ev1, xs), log=self.log)
+                    _aaa.match_levels(res["poles"], levels_from_evaluator(ev1, xs))
+                    aaa_found = sorted(_aaa.unmatched(res["poles"]), key=lambda q: -q.ncurves)
+                    self.log(f"  aaa: {len(res['poles'])} consensus poles, {len(aaa_found)} with no model level: "
+                             + "; ".join(f"{q.energy:.3f} ({1e3 * q.gamma:.0f} keV, {q.ncurves} curves)" for q in aaa_found))
             if ex_range:
                 lo, hi = float(ex_range[0]), float(ex_range[1])
                 nall = len(found)
                 found = [c for c in found if lo <= c.ex <= hi]
+                aaa_found = [q for q in aaa_found if lo <= q.energy <= hi]
                 self.log(f"  ex_range {lo:g}-{hi:g} MeV: {len(found)} of {nall} residual clusters kept")
             if seg_match:
                 self.log(f"  residual search restricted to segments whose data file matches /{seg_match}/")
             found = found[:max(4 * top, 20)]
             cands = [c.to_json() for c in found]
+            if aaa_found:                     # AAA poles first (model-free; width from the pole), then the residual clusters
+                cands = [dict(ex=q.energy, score=float(q.ncurves), npts=0, segments=[], runs=[], width=q.gamma, span=q.gamma,
+                              width_total=0.0, density=0.0, source="aaa", curves=q.curves) for q in aaa_found] + cands
             self.log(f"  residual-run candidates, ranked by {rank} (Ex MeV, chi2 in runs, chi2/MeV, points, run width [differential / total] and span keV, segments): "
                      + "; ".join(f"{c['ex']:.3f}: {c['score']:.0f} ({c.get('density', 0.0):.3g}/MeV, {c['npts']} pts, width {c.get('width', 0.0) * 1e3:.0f} / "
                                  f"{c.get('width_total', 0.0) * 1e3:.0f}, span {c.get('span', 0.0) * 1e3:.0f} keV, "
@@ -1323,12 +1359,23 @@ class Campaign:
         self.ledger.write_status_md()
         return stats
 
-    def export(self, path=None, note="export") -> tuple:
-        """Bake the incumbent into a GUI-reviewable .azr + .sav (fresh-session verified)."""
-        cid, x, obj, keys = self.incumbent()
+    def export(self, path=None, note="export", cid=None) -> tuple:
+        """Bake the incumbent (or the ledger candidate ``cid``, e.g. a near-equal basin for ``uq --basins``) into a
+        GUI-reviewable .azr + .sav (fresh-session verified)."""
+        explicit_cid = cid
+        if cid is None:
+            cid, x, obj, keys = self.incumbent()
+        else:
+            x, keys = self.ledger.load(int(cid))
+            sc0 = [r["objective"] for r in self.ledger.scores(int(cid)) if r["objective"] is not None]
+            obj = min(sc0) if sc0 else float("nan")
         path = path or os.path.join(self.dir, self.reaction_name() + ".azr")
+        # a ledger candidate other than the incumbent (a basin) gets an output/ beside its own file: running it later must
+        # not overwrite the campaign's output/, which holds the incumbent's (the GUI review reads it)
+        odir = os.path.join(self.dir, "output") if explicit_cid is None else os.path.join(os.path.dirname(os.path.abspath(path)), "output")
+        os.makedirs(odir, exist_ok=True)
         azr, sav, sc = bake(self.base_azr, x, keys, path, self.flags, workdir=self.vdir, objective=self.objective,
-                            output_dir=os.path.join(self.dir, "output"), name="export")
+                            output_dir=odir, name="export")
         self.log(f"exported candidate {cid} -> {azr} (+ .sav); objective {sc.objective:.3f}; round-trip {sc.roundtrip}"
                  + ("" if sc.chi2_self is None else f"; self-consistent chi2 {sc.chi2_self:.3f}"))
         self.note(f"exported candidate {cid} (objective {obj:.3f}) to {os.path.basename(azr)} + .sav; "
@@ -1868,6 +1915,11 @@ class Campaign:
                 pair = pair_verdict(ctrl_single if ctrl_single is not None else fC.objective, stop_kind(fC.status, fC.message), fC.nfev,
                                     sc.objective, stop_kind(fB.status, fB.message), fB.nfev,
                                     noise=(float(_noise) if _noise is not None else None))
+                # the two sides as judged, kept in the round's stats so a comparison claim can be re-checked (rmfit.claims)
+                pair["a"] = dict(objective=float(ctrl_single if ctrl_single is not None else fC.objective),
+                                 stop=stop_kind(fC.status, fC.message), nfev=int(fC.nfev or 0), what="control")
+                pair["b"] = dict(objective=float(sc.objective), stop=stop_kind(fB.status, fB.message), nfev=int(fB.nfev or 0),
+                                 what="level")
                 self.log(f"  PAIR (control vs level): {pair['delta']:+.1f}; {pair['why']} -> {pair['verdict'].upper()}"
                          .replace("B BETTER", "DECIDED: the level is better").replace("A BETTER", "DECIDED: the control is better"))
             except Exception as err:

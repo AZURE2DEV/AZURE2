@@ -25,7 +25,7 @@ set(RMFIT_FAST
     classify_broad classify_gate classify_width cluster_rank cluster_width dataset_table_split effective_k enginepin
     flip_floor keys ledger_signs new_level_cap nudge_zero_widths pair_family patterns_signs_memory point_weights
     sanity_same_jpi scoring_segments separate_close_levels sign_distance site_mail site_shell site_slurm
-    split_evidence template_channels total_width_floor uq_rerun width_bound width_bound_pins width_floor window_delta
+    split_evidence template_channels total_width_floor uq_rerun uq_basins width_bound width_bound_pins width_floor window_delta
     window_patterns threshold_guard azure2_root spec_decisions seed_omitted audit_subagent py_compat drive_ensdf_flags
     drive_prune_scan)
 

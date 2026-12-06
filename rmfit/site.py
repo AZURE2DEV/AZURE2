@@ -25,6 +25,10 @@ Keys:
                    unset).  A drive leg asks for DRIVE_MAX_MIN + 30 minutes, capped by slurm_time with DRIVE_MAX_MIN
                    shortened to fit.
   slurm_extra      list of further ``#SBATCH`` options, e.g. ["--mem=0", "--qos=long"]
+  engines_dir      a directory of shared frozen engines whose ``current`` entry (a link or directory) is the site's default
+                   engine (env ``RMFIT_ENGINES_DIR``).  rmfit imports pyazr from ``current`` -- resolved to the engine it
+                   names, so a new campaign pins that engine -- when neither AZURE2_ROOT nor AZURE2_ENGINE is set; the
+                   re-pin check (``rmfit.enginepin``) reads the pointer files (CURRENT, CURRENT_LOG) there.
   setup            list of shell lines run before Python in every job script rmfit writes (modules, a Python with numpy
                    and scipy on PATH, ...), in that script's shell: csh for the SGE templates, bash for the Slurm and
                    shell ones.  Unset: a comment, and the job uses the environment it starts with.

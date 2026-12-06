@@ -14,8 +14,8 @@ Run: python3 rmfit/tests/test_bake_fixed_13n.py   (a few minutes)"""
 import os, sys, shutil, tempfile, io, contextlib, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG_PARENT = os.path.normpath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, PKG_PARENT)
 sys.path.insert(0, os.environ.get("AZURE2_ROOT", os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))))
+sys.path.insert(0, PKG_PARENT)   # this rmfit ahead of an AZURE2_ROOT tree with its own rmfit/ (frozen full clones)
 from rmfit.backend import PYAZR3 as _PYAZR3  # noqa: E402
 from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
 if not _PYAZR3:

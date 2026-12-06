@@ -27,7 +27,7 @@ port had made at `.claude/skills/rmfit-campaign/` of the repository's root was d
 pinned 2.x builds older campaigns run on, e.g. `AZURE2_frozen_b60aed09`: `.azr` text projects, `pyazr.azure2`,
 `AzrModel`).  New campaigns use pyazr 3; a project is converted when a new dated directory starts from it (the evaluator
 2026-11-25, "convert on use": `AZURE2 --convert OLD NEW`, `AZURE2 --convert-params OLD.sav NEW.sav --project OLD`),
-and a campaign stays on the engine it was pinned to at `init`.  `backend.py` reads the version of the pyazr that `AZURE2_ROOT` provides; everything that does not touch
+and a campaign stays on the engine it was pinned to at `init`.  With no `AZURE2_ROOT`, rmfit takes `$AZURE2_ENGINE` (set by an engine's `use_engine.sh`), then the site's engine pointer `<engines_dir>/current` (`$RMFIT_ENGINES_DIR` or `engines_dir` in `~/.rmfit/site.json`), then `~/AZURE2`; `rmfit <dir> engine` shows which.  `backend.py` reads the version of the pyazr that `AZURE2_ROOT` provides; everything that does not touch
 the engine or the project file (search, ledger, driver logic, review criteria, keys) is one code, and the contact
 points branch on `backend.PYAZR3`.  On pyazr 3:
 

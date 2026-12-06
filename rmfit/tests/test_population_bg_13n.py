@@ -35,7 +35,9 @@ def campaign(tmp, name, bg_energy):
     base = mdl.write(os.path.join(d, "13N.azr"))
     camp = os.path.join(d, "camp")
     rc = cli.main([camp, "init", "--base", base, "--nshards", "2", "--flags", json.dumps(FLAGS),
-                   "--policy", json.dumps(dict(bg_energy=bg_energy))])
+                   "--policy", json.dumps(dict(bg_energy=bg_energy)),
+                   # the fixture's two open channels at width 0: refused without a reason on format 3 since 2026-12-05
+                   "--zero-open-ok", "13N test fixture: two closed-in-practice channels left at zero on purpose"])
     return camp, rc
 
 
@@ -72,6 +74,17 @@ def main():
         log = open(os.path.join(camp, "campaign.log")).read()
         check("the log names the pole amplitudes and the scale", "background restart 1:" in log and "pole amplitudes x [1/2.5, 2.5]" in log)
         check("the incumbent is never made worse", obj2 <= obj1 * (1 + 1e-12) and obj1 <= obj0 * (1 + 1e-12), f"{obj0} {obj1} {obj2}")
+        # near-equal basins (2026-12-05): a list in the stats; each entry within the tolerance, another sign pattern
+        b = st.get("basins")
+        check("stats carry the near-equal basins (a list; each within 0.5 %, another sign pattern)", isinstance(b, list)
+              and all(x["rel"] <= 0.005 + 1e-12 and x["sign_distance"] > 0 and x["cid"] for x in b), str(b))
+        rc = cli.main([camp, "population"] + common + ["--bg-restarts", "2", "--basin-tol", "100"])
+        ks, rounds, _ = kinds(camp)
+        st = json.loads(rounds[-1]["stats"]) if isinstance(rounds[-1]["stats"], str) else rounds[-1]["stats"]
+        b = st.get("basins") or []
+        npat = st.get("members", {})
+        check("--basin-tol 100: every member of another sign pattern is recorded once, with its candidate id",
+              all(x["sign_distance"] > 0 and x["cid"] and x["name"] in npat for x in b) and len({x["name"] for x in b}) == len(b), str(b))
         camp, rc = campaign(tmp, "B", 500.0)
         rc = cli.main([camp, "population"] + common + ["--bg-restarts", "2"])
         ks, rounds, _ = kinds(camp)

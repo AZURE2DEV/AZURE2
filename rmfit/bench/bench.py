@@ -23,6 +23,7 @@ from typing import Dict, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results.tsv")
+CLAIMS = os.path.join(HERE, "claims.jsonl")      # one claim per number / verdict a score prints, derived from its results.tsv row
 COLUMNS = ["date", "case", "tier", "run", "label", "status", "reference_objective", "objective", "objective_rel_pct", "data_chi2",
            "data_chi2_ref", "penalty", "penalty_ref", "sign_distance", "wait_decisions", "human_turns", "node_hours", "slots",
            "new_flags", "pass_data", "pass_objective", "pass_decisions", "pass_flags", "verdict", "exact_1e-4", "note"]
@@ -244,13 +245,16 @@ def _review_cid(path: str) -> Optional[int]:
     return None
 
 
-def append_rows(rows: List[dict]):
+def append_rows(rows: List[dict]) -> List[int]:
+    """Append the rows to results.tsv; returns their line numbers in the file (1 = the header)."""
     new = not os.path.exists(RESULTS)
+    first = 2 if new else sum(1 for _ in open(RESULTS)) + 1
     with open(RESULTS, "a") as fh:
         if new:
             fh.write("\t".join(COLUMNS) + "\n")
         for row in rows:
             fh.write("\t".join(str(row.get(c, "")).replace("\t", " ") for c in COLUMNS) + "\n")
+    return list(range(first, first + len(rows)))
 
 
 def print_rows(rows: List[dict]):
@@ -286,7 +290,7 @@ if ($status != 0) exit 1
 set RM = "python3 -m rmfit.cli"
 {chisq}if (! -e {refdir}/campaign.json) then
   echo "`date` reference init"
-  $RM {refdir} init --base {refazr} {savarg}{reffixed} --nshards {nshards} {flagsarg} {policyarg} {searcharg} --note "bench {case} reference"
+  $RM {refdir} init --base {refazr} {savarg}{reffixed}{refzook} --nshards {nshards} {flagsarg} {policyarg} {searcharg} --note "bench {case} reference"
   if ($status != 0) then
     echo "`date` reference init FAILED"; exit 1
   endif
@@ -322,7 +326,7 @@ python3 -c "import rmfit, rmfit.drive, pyazr; print('imports', pyazr.__file__, r
 RM="python3 -m rmfit.cli"
 {chisq}if [ ! -e {refdir}/campaign.json ]; then
   echo "$(date) reference init"
-  $RM {refdir} init --base {refazr} {savarg}{reffixed} --nshards {nshards} {flagsarg} {policyarg} {searcharg} --note "bench {case} reference"
+  $RM {refdir} init --base {refazr} {savarg}{reffixed}{refzook} --nshards {nshards} {flagsarg} {policyarg} {searcharg} --note "bench {case} reference"
   if [ $? -ne 0 ]; then
     echo "$(date) reference init FAILED"; exit 1
   fi
@@ -363,6 +367,12 @@ def write_job(case: dict, run_name: str) -> str:
         dst = os.path.join(output_dir_of(os.path.join(base, azr)), "chiSquared.out")
         return f"mkdir -p {os.path.dirname(dst)}\ncp -p {os.path.join(base, src)} {dst}\n"
     chisq = chisq_copy(ref, ref["azr"]) + (chisq_copy(start, start["azr"]) if start.get("azr") else "")
+
+    def zook(side):
+        # a model with OPEN channels at width 0 is refused by `rmfit init` (audit zero-open HIGH; the default on both
+        # project formats since 2026-12-05) unless a reason is recorded: the case's "zero_open_ok" text, on the reference or the start
+        why = side.get("zero_open_ok")
+        return " --zero-open-ok '" + str(why).replace("'", "") + "'" if why else ""
     sched = site.scheduler()
     slurm = sched != "sge"          # bash syntax (Slurm and plain shell); the name predates the shell kind
     # shell syntax of the generated snippets: csh for the SGE job, bash for the Slurm and plain-shell ones
@@ -389,7 +399,7 @@ def write_job(case: dict, run_name: str) -> str:
         # of the reference: the run campaign is initialised on it with the reference's engine settings
         startblock = (f"  echo \"{DATE} start from {start['azr']}\"\n"
                       f"  $RM {run['dir']} init --base {start['azr']} {('--sav ' + start['sav']) if start.get('sav') else ''}"
-                      f"{(' --sav-fixed ' + start['sav_fixed']) if start.get('sav_fixed') else ''} "
+                      f"{(' --sav-fixed ' + start['sav_fixed']) if start.get('sav_fixed') else ''}{zook(start) or zook(ref)} "
                       f"--nshards {int(ref.get('nshards') or 8)} {jarg('--flags', 'flags')} {jarg('--policy', 'policy')} {jarg('--search', 'search')} "
                       f"--note \"bench {case['name']} start {start['azr']}\"\n"
                       f"{FAIL_CHECK('start init')}")
@@ -434,7 +444,7 @@ def write_job(case: dict, run_name: str) -> str:
                       refazr=ref["azr"], flips=start["flips"], seed=start["seed"], jitter=start["jitter"], ekick=start["ekick"],
                       pnfev=start["polish_nfev"], spec=spec, casefile=case["_path"], azure2_root=ref.get("azure2_root") or os.path.expanduser("~/AZURE2"),
                       rmatrix=rmatrix, base=base, savarg=(f"--sav {ref['sav']}" if ref.get("sav") else ""), nshards=int(ref.get("nshards") or 8),
-                      reffixed=(f" --sav-fixed {ref['sav_fixed']}" if ref.get("sav_fixed") else ""),
+                      reffixed=(f" --sav-fixed {ref['sav_fixed']}" if ref.get("sav_fixed") else ""), refzook=zook(ref),
                       flagsarg=jarg("--flags", "flags"), policyarg=jarg("--policy", "policy"), searcharg=jarg("--search", "search"),
                       rundir=run["dir"], searchpatch=searchpatch, polish=polish, startblock=startblock, chisq=chisq)
     path = os.path.join(base, f"run_crc_bench_{run_name}")
@@ -492,8 +502,10 @@ def main(argv=None):
     rows = [score_run(case, r, review_missing=a.review) for r in runs]
     print_rows(rows)
     if not a.no_append:
-        append_rows(rows)
+        lines = append_rows(rows)
         print("appended to", RESULTS)
+        from rmfit import claims as _claims
+        _claims.safe_emit(_claims.emit_bench, CLAIMS, RESULTS, rows, lines)
 
 
 if __name__ == "__main__":

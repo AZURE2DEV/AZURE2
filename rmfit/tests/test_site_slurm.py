@@ -103,9 +103,11 @@ def main():
             script = enginepin.guard_lines_sh({"azure2_root": os.path.join(tmp, "eng"), "so_md5": rec_md5}) + 'echo "guard passed $AZURE2_ROOT"\n'
             r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
             check(f"(d) sh guard: {label}", r.returncode == want and (("guard passed" in r.stdout) == (want == 0)), r.stdout + r.stderr)
-        r = subprocess.run(["bash", "-c", enginepin.guard_lines_sh(None) + 'echo "$AZURE2_ROOT"'], capture_output=True, text=True,
+        g = enginepin.guard_lines_sh(None)      # since 8a119cf an unpinned script leaves the choice to rmfit (no $HOME/AZURE2)
+        r = subprocess.run(["bash", "-c", g + 'echo "root=$AZURE2_ROOT"'], capture_output=True, text=True,
                            env=dict(os.environ, HOME="/h", AZURE2_ROOT=""))
-        check("(d) sh guard without a pin: $HOME/AZURE2", r.stdout.strip() == "/h/AZURE2", r.stdout)
+        check("(d) sh guard without a pin: no export, rmfit chooses the engine",
+              r.returncode == 0 and r.stdout.strip() == "root=" and "export AZURE2_ROOT" not in g, r.stdout + g)
     finally:
         for k, v in saved.items():
             os.environ.pop(k, None)

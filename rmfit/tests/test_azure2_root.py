@@ -5,7 +5,7 @@
   (b) the same rmfit with $AZURE2_ROOT naming ANOTHER tree that is later on PYTHONPATH (a campaign pinned to a frozen
       engine, the order the job templates write): pyazr comes from $AZURE2_ROOT, not from the tree rmfit sits in;
   (c) rmfit beside AZURE2 (a directory that is not an AZURE2 tree, as in a development archive), $AZURE2_ROOT set:
-      pyazr from it; without $AZURE2_ROOT: ~/AZURE2;
+      pyazr from it; without $AZURE2_ROOT (and no AZURE2_ENGINE, no site engine pointer): ~/AZURE2;
   (d) the job scripts' import guard (rmfit first, then pyazr) passes in case (b);
   (e) $AZURE2_ROOT names a tree with its OWN rmfit/ (every clone of the upgrade branch tracks an old copy): the parent
       and a multiprocessing "spawn" child (how Sharded / SingleSession start their workers) both import THIS rmfit and
@@ -32,7 +32,10 @@ def fake_tree(path, name, azure2=True):
 
 
 def probe(pythonpath, azure2_root=None, code=None):
-    env = {k: v for k, v in os.environ.items() if k not in ("AZURE2_ROOT", "PYTHONPATH")}
+    # the engine-choice rule (rmfit._resolve_root) also reads AZURE2_ENGINE, RMFIT_ENGINES_DIR and the site file: keep the
+    # job's own engine out of the probe, so "no $AZURE2_ROOT" means nothing else chooses either
+    env = {k: v for k, v in os.environ.items() if k not in ("AZURE2_ROOT", "PYTHONPATH", "AZURE2_ENGINE", "RMFIT_ENGINES_DIR")}
+    env["RMFIT_SITE"] = os.path.join(tempfile.gettempdir(), "rmfit_azure2_root_no_site.json")
     env["PYTHONPATH"] = pythonpath
     if azure2_root:
         env["AZURE2_ROOT"] = azure2_root

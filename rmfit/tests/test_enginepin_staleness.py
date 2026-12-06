@@ -2,6 +2,10 @@
 """enginepin.pin_staleness (2026-12-03): a campaign's pin against the shared pointer (CURRENT, CURRENT_LOG), engine-free."""
 import os, sys, tempfile, datetime as dt
 sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
+# the cases below build their own engines directories: keep the machine's site file (its engines_dir) and
+# $RMFIT_ENGINES_DIR out, or the real pointer is read instead of the fixture's
+os.environ.pop("RMFIT_ENGINES_DIR", None)
+os.environ["RMFIT_SITE"] = os.path.join(tempfile.gettempdir(), "rmfit_staleness_no_site.json")
 from rmfit import enginepin as E
 
 fails = []
