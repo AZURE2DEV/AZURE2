@@ -11,7 +11,8 @@
   "policy": "policy.json",
   "note": "the AZURE2 tests/13N fixture (16 segments, 593 points; a plain-calculation regression file whose chiSquared.out 336,522 is NOT a fit) with meyer_84's norm free at 5 %, POLISHED to convergence by the bench job (6 x 200 tightening rounds) as the reference",
   "polish_rounds": 6,
-  "polish_nfev": 200
+  "polish_nfev": 200,
+  "zero_open_ok": "13N test fixture of AZURE2: two closed-in-practice channels left at width 0 on purpose"
  },
  "runs": {
   "pert4f": {
@@ -24,7 +25,8 @@
     "seed": 0,
     "jitter": 0.0,
     "ekick": 0.0,
-    "polish_nfev": 150
+    "polish_nfev": 150,
+    "zero_open_ok": "13N test fixture of AZURE2: two closed-in-practice channels left at width 0 on purpose"
    },
    "note": "first run (a queue job, before the reference polish) reached 26,678 from 29,709: REFERENCE-SUSPECT, row removed"
   }

@@ -17,6 +17,9 @@ Commands (all idempotent and resumable from the ledger):
   relocate --level 9/2+#1 --ex 8.4654 [--window keV]           move an existing level and re-polish with its energy confined near --ex
   verify <cid>                                                  re-score a ledger candidate on a fresh single session
   export [--path file.azr]                                      bake the incumbent for the GUI
+  uq [--uq JSON] [--stop-after S] | uq --basins [--basin-ids 12,15] [--basin-tol T]
+                                                                uncertainty of the incumbent (rmfit.uq); --basins: linear uq of the
+                                                                incumbent and each recorded near-equal basin, compared (rmfit.uq_basins)
   log "text"                                                    append a note to the readme
   engine                                                        the campaign's pinned engine vs the one this process imports (2026-11-07)
   spec check|render|derive [--spec spec.json]                   fit specification vs the .azr / campaign.json; SPEC.md; derived init config
@@ -32,6 +35,12 @@ Commands (all idempotent and resumable from the ledger):
                                                                 one leg per call, state in drive_state.json, DRIVE.md for the supervisor
   decisions                                                     pending entries of DECISIONS.md
   decide <id> "<choice>" [--by who] [--note ...]                answer one
+
+  rmfit claimcheck <claims.jsonl> [--rederive] [--readme FILE] [--id ID]   (no campaign directory; rmfit/claims.py)
+                                                                check the claims status / review / bench score append to a
+                                                                claims.jsonl beside their output: the verdict rules, and with
+                                                                --rederive every value against its record; --readme checks the
+                                                                ids a readme cites as [claim:<id>].  Exit 0 ok, 1 FAIL, 2 WARN
 
 Engine pin (2026-11-07): ``init`` records the imported engine (AZURE2_ROOT, _azure2 .so md5, commit) in
 campaign.json; every evaluating command refuses to run on another engine unless RMFIT_ALLOW_ENGINE_CHANGE=1.
@@ -80,6 +89,10 @@ def _pin_note(c):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] == "claimcheck":            # the one command without a campaign directory
+        from rmfit.claims import main as claimcheck
+        sys.exit(claimcheck(argv[1:]))
     ap = argparse.ArgumentParser(prog="rmfit")
     ap.add_argument("campaign")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -136,6 +149,8 @@ def main(argv=None):
     p.add_argument("--rank", default="chi2", choices=["chi2", "density"],
                    help="order residual clusters by chi2 (old) or chi2 per MeV of structure (2026-09-24)")
     p.add_argument("--ex-range", default=None, help="lo,hi MeV: drop residual candidates outside before the --top cut")
+    p.add_argument("--aaa", action="store_true", help="screen first the model-free AAA poles that no model level matches (rmfit.aaa; "
+                                                      "with --gamma auto each at its own width), then the residual clusters")
     p.add_argument("--scales", default="1", help="comma-separated multipliers of --gamma to try")
     p.add_argument("--jpi", nargs="*")
     p.add_argument("--gn-top", type=int, default=20)
@@ -209,6 +224,16 @@ def main(argv=None):
     p.add_argument("--top", type=int, default=20, help="rows in the top-points / runs tables")
     p.add_argument("--close-fraction", type=float, default=None,
                    help="flag same-J^pi pairs with a gap below this fraction of the narrower width (default 0.10; 0 = off)")
+    p.add_argument("--no-aaa", action="store_true", help="skip the model-free AAA pole section (rmfit.aaa)")
+    p = sub.add_parser("aaa", help="model-free level finder on the incumbent: AAA poles of every excitation curve in 1-MeV windows, "
+                                   "consensus across curves, matched against the model's levels -> AAA.md + aaa.json (narrow and "
+                                   "medium levels; blind above ~0.5 MeV)")
+    p.add_argument("--window", type=float, default=1.0, help="window width in MeV (default 1, the validated setting)")
+    p.add_argument("--lo", type=float, default=None, help="lowest Ex (MeV); default: the data's")
+    p.add_argument("--hi", type=float, default=None, help="highest Ex (MeV); default: the data's")
+    p.add_argument("--boot", type=int, default=30, help="bootstrap resamplings per curve (default 30)")
+    p.add_argument("--min-curves", type=int, default=3, help="curves a pole must appear in (default 3)")
+    p.add_argument("--cid", type=int, default=None, help="a ledger candidate instead of the incumbent")
     p = sub.add_parser("uq", help="uncertainty quantification of the incumbent (rmfit.uq): export -> saturation -> Laplace -> NUTS -> gates -> "
                                   "linear vs sampled bands -> UQ.md; resumable (uq/uq_state.json); settings from spec.json 'uq' or --uq JSON")
     p.add_argument("--uq", default="{}", help="JSON overriding the spec's uq section (chains, warmup, draws, bands, ...)")
@@ -216,6 +241,12 @@ def main(argv=None):
     p.add_argument("--threads", type=int, default=1, help="OMP threads per chain process")
     p.add_argument("--stop-after", choices=("EXPORT", "SETUP", "SAMPLE", "GATES", "BANDS", "REPORT"))
     p.add_argument("--reset", action="store_true", help="start the stage over (the old uq_state.json is kept with a timestamp)")
+    p.add_argument("--basins", action="store_true",
+                   help="linear (Laplace) uq of the incumbent and of each near-equal basin recorded by the population stage, "
+                        "compared (spread between basins vs within-basin error) -> UQ.md section + uq/basins.json; no NUTS (rmfit.uq_basins)")
+    p.add_argument("--basin-ids", default=None, help="with --basins: only these recorded basins (candidate ids, comma-separated)")
+    p.add_argument("--basin-tol", type=float, default=0.005,
+                   help="with --basins: compute the recorded basins whose ledger objective is within this fraction of the incumbent's (default 0.005)")
     p = sub.add_parser("drive", help="the closed loop: run states from drive_state.json until DONE / WAITING / STOP or --max-minutes")
     p.add_argument("--base", default=None, help="first call of the build phase: the base .azr (then <dir>/spec.json must exist)")
     p.add_argument("--sav", default=None, help="its parameter file (.sav)")
@@ -357,10 +388,17 @@ def main(argv=None):
             c.note(f"audit: {', '.join(f'{k} {v}' for k, v in counts.items())} (AUDIT.md)")
         elif a.cmd == "review":
             from rmfit.review import review_campaign
-            r = review_campaign(c, grid_check=a.grid_check, figures=a.figures, top=a.top, close_fraction=a.close_fraction)
+            r = review_campaign(c, grid_check=a.grid_check, figures=a.figures, top=a.top, close_fraction=a.close_fraction,
+                                aaa=not a.no_aaa)
             for f in r["findings"]:
                 print(f.line())
             print("wrote", r["path"], r["counts"])
+        elif a.cmd == "aaa":
+            from rmfit.aaa import campaign_aaa
+            r = campaign_aaa(c, window=a.window, lo=a.lo, hi=a.hi, boot=a.boot, min_curves=a.min_curves, cid=a.cid)
+            for q in sorted(r["unmatched"], key=lambda q: q.energy):
+                print(f"not in the model: Ex {q.energy:.4f} MeV, Gamma {1e3 * q.gamma:.1f} keV, {q.ncurves} curves")
+            print("wrote", r["path"], f"({len(r['result']['poles'])} poles, {len(r['unmatched'])} not in the model)")
         elif a.cmd == "decisions":
             items = c.decisions.all() if a.all else c.decisions.pending()
             for d in items:
@@ -389,6 +427,8 @@ def main(argv=None):
             else:
                 c.ledger.write_status_md()
                 print(open(os.path.join(c.dir, "STATUS.md")).read())
+            from rmfit import claims as _claims
+            _claims.safe_emit(_claims.emit_status, c.dir, c.ledger, c.base_azr)      # claims.jsonl (2026-12-05); note on stderr
         elif a.cmd == "levels":
             from rmfit import levels as _lv
             if a.ok:
@@ -457,7 +497,7 @@ def main(argv=None):
                             differential_window_kev=a.differential_window, grid=grid,
                             stage_scales=(None if str(a.stage_scales).lower() == "none"
                                           else [float(v) for v in a.stage_scales.split(",")]),
-                            refine_top=a.refine_top, merge_kev=a.merge_kev, note=a.note)
+                            refine_top=a.refine_top, merge_kev=a.merge_kev, note=a.note, aaa=a.aaa)
         elif a.cmd == "relocate":
             c.run_relocate(a.level, a.ex, half_window_kev=a.window, max_nfev=a.nfev, note=a.note)
         elif a.cmd == "verify":
@@ -474,6 +514,14 @@ def main(argv=None):
                 from rmfit import site as _site
                 print(f"uq needs the engine for hours: {_site.submit_hint('run_crc_rmfit', 'uq ...')} (RMFIT_UQ_LOCAL=1 for a fixture test)")
                 return 2
+            if a.basins:
+                from rmfit import uq_basins as _ub
+                ids = [int(v) for v in str(a.basin_ids).replace(",", " ").split()] if a.basin_ids else None
+                if a.stop_after:
+                    print("uq --basins: --stop-after is ignored (each candidate runs EXPORT, SETUP and the linear band)")
+                r = _ub.run(c, spec_uq=su, log=c.log, basin_ids=ids, basin_tol=a.basin_tol, reset=a.reset)
+                print("UQ_BASINS:", r["status"].upper(), "->", r.get("path") or r.get("message"))
+                return 2 if r["status"] == "unknown-ids" else 0
             st = _uq.run(campaign=c, spec_uq=su, log=c.log, nprocs=a.nprocs, threads=a.threads, stop_after=a.stop_after, reset=a.reset)
             g = st["stages"].get("GATES", {})
             print("UQ_STATUS:", "PASS" if g.get("passed") else ("FAIL" if g else "INCOMPLETE"), "->", os.path.join(c.dir, "UQ.md"))

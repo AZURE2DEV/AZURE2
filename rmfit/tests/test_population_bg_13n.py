@@ -35,7 +35,9 @@ def campaign(tmp, name, bg_energy):
     base = mdl.write(os.path.join(d, "13N.azr"))
     camp = os.path.join(d, "camp")
     rc = cli.main([camp, "init", "--base", base, "--nshards", "2", "--flags", json.dumps(FLAGS),
-                   "--policy", json.dumps(dict(bg_energy=bg_energy))])
+                   "--policy", json.dumps(dict(bg_energy=bg_energy)),
+                   # the fixture's two open channels at width 0: refused without a reason on format 3 since 2026-12-05
+                   "--zero-open-ok", "13N test fixture: two closed-in-practice channels left at zero on purpose"])
     return camp, rc
 
 

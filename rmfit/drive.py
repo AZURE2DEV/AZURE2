@@ -63,6 +63,7 @@ DEFAULT_BUDGET = dict(polish_nfev=150, polish_rounds_max=4, sign_rounds_max=4, l
                       # configuration (pole amplitudes scaled and sign-flipped, levels untouched; rmfit.bgpoles)
                       bg_restarts_per_cycle=2)
 DEFAULT_STRUCTURE = dict(seed_omitted=True, broad_first_kev=10.0, narrow_phase=True, levelscan_per_cycle=1, levelscan_top=3,
+                         levelscan_aaa=False,
                          levelscan_gamma_kev=None, local_release_mev=0.5, local_nfev=80, recall_levels=2, recall_min_pass=0.5,
                          # PRUNE (the evaluator 2026-11-21 "prune-own"): backward elimination over the levels THIS run adopted only
                          prune_own=True, prune_nfev=None,
@@ -1224,7 +1225,7 @@ class Driver:
         from .levelscan import to_level_candidate
         res = c.run_levelscan(top=int(self.structure.get("levelscan_top") or 3), gamma_kev=self.structure.get("levelscan_gamma_kev"),
                               ex_range=((lo if lo is not None else 0.0, top) if top is not None else None), refit=0,
-                              note="rmfit drive LEVELSCAN")
+                              note="rmfit drive LEVELSCAN", aaa=bool(self.structure.get("levelscan_aaa")))
         added = []
         for r in res.get("results", []):
             bg = [row for row in (r.get("best_global") or []) if row.get("gain", 0) > 0]

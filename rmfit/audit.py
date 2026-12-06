@@ -13,7 +13,8 @@ Checks (code -> severity):
   pair-mass             pair masses vs AME2020 (pyazr.masses), integer masses, S vs table        MEDIUM / HIGH (> 1 keV)
   zero-width            free (unfixed) channel widths exactly 0 on active levels                 MEDIUM (count)
   zero-open             OPEN particle channels (Gamma_W >= 10 keV) at width exactly 0, fixed or free  HIGH (INFO once accepted
-                        in campaign.json "audit": {"zero_open_ok": "<why>"}); trial method 1, 2026-11-29
+                        in campaign.json "audit": {"zero_open_ok": "<why>"}); trial method 1, 2026-11-29; both formats
+                        HIGH unless RMFIT_ZERO_OPEN_GATE=0 (format 3 since 2026-12-05, format 2 since 2026-12-05 later)
   level-merge           two active levels of one J^pi read as one (same ID within 1 keV, or same energy)  HIGH
   level-close           two active levels of one J^pi within 1 keV, different IDs (two levels since dev e239a12)  MEDIUM
   norm-nominal          active segment with nominal norm != 1                                   MEDIUM
@@ -35,6 +36,9 @@ Checks (code -> severity):
   frames                A_y (isDiff 7) or differential data with angles > 180 / < 0             MEDIUM
   frame-label           a data file whose name or header names one angle frame (CM / lab, theta_cm, ANG-CM) while the
                         active segments reading it use the other                                   MEDIUM
+  ecm-levels            a data window (Ex, per entrance pair) with no level near it while >= 2 levels sit in the same
+                        window less the pair's separation energy: levels entered as E_cm, not Ex     MEDIUM when >= 2 of
+                        them, moved up by S, land on extrema of the data (above chance); LOW otherwise
 The three idle-time reviews (input file, data, literature) are subagent PROMPTS, not checks here:
 `rmfit <campaign> audit --kind input|data|literature|all` (audit_subagent.py, templates/audit_*.md).
 """
@@ -55,8 +59,8 @@ from .backend import PYAZR3
 ZERO_OPEN_EV = 1.0e4
 #: The gate (trial method 1, the evaluator 2026-11-29, background poles counted like real levels): HIGH, so `rmfit init` refuses and
 #: the drive asks audit-high, unless a reason is recorded (campaign.json "audit": {"zero_open_ok": "<why>"}, `init
-#: --zero-open-ok "<why>"`, or spec.json pre_authorized.zero_open_ok for a drive).  Until the gate is announced to the
-#: sessions whose queue jobs import rmfit it is on only with RMFIT_ZERO_OPEN_GATE=1 (MEDIUM otherwise).
+#: --zero-open-ok "<why>"`, or spec.json pre_authorized.zero_open_ok for a drive).  On by default on both project formats;
+#: RMFIT_ZERO_OPEN_GATE=0 turns it off (MEDIUM).
 
 # -- angle frame of a data file against the segment's (2026-12-05) -------------------------------------------------------
 #: file-name tokens that name the frame of a whole file
@@ -132,8 +136,159 @@ def frame_label_findings(segs, base_dir):
                                "with the evaluator"))
     return out
 
+# -- level energies entered as E_cm instead of Ex (2026-12-05) ---------------------------------------------------------
+#: a level within max(ECM_PAD_MEV, ECM_PAD_FRAC x width) of a data window in Ex counts as a level of that window
+ECM_PAD_MEV, ECM_PAD_FRAC = 0.15, 0.1
+#: slack (MeV) on the window shifted down by the entrance pair's separation energy
+ECM_TOL_MEV = 0.03
+#: below this separation energy (MeV) the window and its shifted copy overlap too much to tell the frames apart
+ECM_MIN_SHIFT_MEV = 0.3
+#: levels in the shifted window (with none in the window itself) that make a finding
+ECM_MIN_LEVELS = 2
+#: a shifted level "sits on structure" when E + S is within this distance (MeV) of a local extremum of the data
+ECM_PEAK_TOL_MEV = 0.01
+
+
+def data_extrema(rows, w=3, nsig=3.0, min_points=7):
+    """Lab energies of the local maxima and minima of each excitation function in ``rows`` (E, angle, value, error; one
+    curve per angle) that stand more than ``nsig`` errors out of their neighbourhood of ``w`` points on each side."""
+    out = []
+    rows = np.asarray(rows, float)
+    if rows.ndim != 2 or rows.shape[0] < min_points:
+        return out
+    for a in np.unique(rows[:, 1]):
+        r = rows[rows[:, 1] == a]
+        if r.shape[0] < min_points:
+            continue
+        r = r[np.argsort(r[:, 0], kind="stable")]
+        y, u = r[:, 2], np.abs(r[:, 3])
+        for i in range(1, len(y) - 1):
+            left, right = y[max(0, i - w):i], y[i + 1:i + 1 + w]
+            if y[i] > y[i - 1] and y[i] >= y[i + 1]:
+                prom = y[i] - max(left.min(), right.min())
+            elif y[i] < y[i - 1] and y[i] <= y[i + 1]:
+                prom = min(left.max(), right.max()) - y[i]
+            else:
+                continue
+            if u[i] > 0 and prom > nsig * u[i]:
+                out.append(float(r[i, 0]))
+    return out
+
+
+def segment_ex_window(seg, e_lab, pairs, rows=None):
+    """(entrance key, Ex low, Ex high, shift, Ex of the data's extrema) of the data an active segment reads, from its lab
+    energies (MeV): Ex = shift + E_lab M2 / (M1 + M2), shift = the entrance pair's separation energy plus its
+    excitation; the extrema (:func:`data_extrema`) when ``rows`` are given.  None when the entrance pair is unknown or
+    not a particle pair, or no row is in the window."""
+    ec = pairs.get(seg.entrance_key)
+    if ec is None or len(e_lab) == 0 or int(getattr(ec, "ptype", 0) or 0) != 0:
+        return None
+    try:
+        shift = float(ec.sep_energy) + float(ec.excitation)
+        cm = float(ec.M2) / (float(ec.M1) + float(ec.M2))
+    except Exception:
+        return None
+    ext = [shift + cm * e for e in data_extrema(rows)] if rows is not None else []
+    return (seg.entrance_key, shift + cm * float(np.min(e_lab)), shift + cm * float(np.max(e_lab)), shift, ext)
+
+
+def merge_ex_windows(windows, gap=ECM_PAD_MEV):
+    """The windows of one entrance pair joined where they overlap or lie within ``gap`` MeV:
+    [(key, lo, hi, shift, extrema)]."""
+    by = defaultdict(list)
+    for w in windows:
+        k, lo, hi, sh = w[:4]
+        by[(k, round(sh, 6))].append((lo, hi, list(w[4]) if len(w) > 4 else []))
+    out = []
+    for (k, sh), ivs in sorted(by.items()):
+        cur = None
+        for lo, hi, ext in sorted(ivs, key=lambda t: (t[0], t[1])):
+            if cur is not None and lo <= cur[1] + gap:
+                cur[1] = max(cur[1], hi)
+                cur[2].extend(ext)
+            else:
+                if cur is not None:
+                    out.append((k, cur[0], cur[1], sh, sorted(set(cur[2]))))
+                cur = [lo, hi, list(ext)]
+        out.append((k, cur[0], cur[1], sh, sorted(set(cur[2]))))
+    return out
+
+
+def _covered_fraction(points, tol, lo, hi):
+    """Fraction of [lo, hi] within ``tol`` of one of ``points`` (the chance that a random energy lands on one)."""
+    if hi <= lo or len(points) == 0:
+        return 0.0
+    cov, end = 0.0, -np.inf
+    for x in sorted(points):
+        a, b = max(x - tol, lo, end), min(x + tol, hi)
+        if b > a:
+            cov += b - a
+        end = max(end, min(x + tol, hi))
+    return min(1.0, cov / (hi - lo))
+
+
+def ecm_level_findings(levels, windows):
+    """ecm-levels: a data window that holds no model level while two or more levels sit in the same window shifted down
+    by its entrance pair's separation energy -- the signature of resonance energies entered as E_cm (or E_lab x
+    M2/(M1+M2)) where AZURE2 reads the excitation energy Ex.  Such levels make no structure where the data are; the fit
+    absorbs the misfit with widths, norms and background, and nothing warns.  MEDIUM when two or more of those levels,
+    moved up by S, land on local extrema of the data (more than twice the number expected by chance); LOW otherwise
+    (a real level can lie E_data - S below a stretch of data that the model describes with tails).
+
+    ``levels``: (label, Ex MeV, pairs) of the active levels that are switched on, ``pairs`` the keys of the pairs their
+    active channels name (None: not known, counted for every pair); ``windows``: (entrance key, Ex low, Ex high, shift,
+    Ex of the data's extrema) joined per entrance pair (:func:`merge_ex_windows`).  Any level near the window makes it
+    "not empty"; only a level with a channel in the window's entrance pair counts in the shifted window (a model of two
+    compound nuclei holds levels of the other one at its own Ex).  A window whose shift is below ECM_MIN_SHIFT_MEV is
+    skipped.  The finding is a question for the evaluator, not a verdict."""
+    levels = [(t[0], t[1], t[2] if len(t) > 2 else None) for t in levels]
+    out = []
+    for w in windows:
+        key, lo, hi, sh = w[:4]
+        ext = np.asarray(sorted(w[4]) if len(w) > 4 else [], float)
+        if sh < ECM_MIN_SHIFT_MEV:
+            continue
+        pad = max(ECM_PAD_MEV, ECM_PAD_FRAC * (hi - lo))
+        if any(lo - pad <= e <= hi + pad for _, e, _ in levels):
+            continue
+        shifted = [(lb, e) for lb, e, prs in levels if lo - sh - ECM_TOL_MEV <= e <= hi - sh + ECM_TOL_MEV
+                   and (prs is None or key in prs)]
+        if len(shifted) < ECM_MIN_LEVELS:
+            continue
+        on = [lb for lb, e in shifted if ext.size and float(np.min(np.abs(ext - (e + sh)))) <= ECM_PEAK_TOL_MEV]
+        chance = len(shifted) * _covered_fraction(ext, ECM_PEAK_TOL_MEV, lo, hi)
+        supported = len(on) >= 2 and len(on) > 2 * chance
+        names = ", ".join(f"{lb}" for lb, _ in shifted[:6]) + (" ..." if len(shifted) > 6 else "")
+        out.append(Finding("MEDIUM" if supported else "LOW", "ecm-levels",
+                           f"pair {key}: the data cover Ex {lo:.3f}-{hi:.3f} MeV with no model level within {pad * 1e3:.0f} keV, "
+                           f"while {len(shifted)} levels sit at Ex {lo - sh:.3f}-{hi - sh:.3f}, the same window less the pair's "
+                           f"separation energy {sh:.4f} MeV" + (f", and {len(on)} of them moved up by it land on extrema of the "
+                                                                 "data" if supported else "") +
+                           ": levels entered as E_cm where AZURE2 reads Ex?",
+                           f"levels {names}; {len(on)} within {ECM_PEAK_TOL_MEV * 1e3:.0f} keV of a data extremum ({ext.size} extrema in "
+                           f"the window, {chance:.1f} expected by chance); Ex = E_cm + S -- check each against its source (ENSDF Ex, `rmfit levels`)"))
+    return out
+
+
+def model_levels_on(model):
+    """(label, Ex, pair keys of the active channels) of the model's active levels, without the switched-off ones (every
+    channel fixed at width 0)."""
+    out = []
+    for lv in model.levels:
+        if not lv.active:
+            continue
+        ch = [c for c in lv.channels if c.active]
+        if ch and all(bool(c.channel_fixed) and float(c.gamma) == 0.0 for c in ch):
+            continue
+        out.append((f"{lv.jpi}@{float(lv.energy):.4f}", float(lv.energy), {c.pair for c in ch}))
+    return out
+
+
 def _zero_open_severity():
-    return "HIGH" if os.environ.get("RMFIT_ZERO_OPEN_GATE", "0") == "1" else "MEDIUM"
+    """HIGH unless RMFIT_ZERO_OPEN_GATE=0, on both project formats (format 3 from 2026-12-05; format 2 the same day, the evaluator:
+    "Make zero-open HIGH on format 2 as well").  The check is read at ``rmfit init`` and the drive's AUDIT state only, so a
+    running campaign is not affected."""
+    return "MEDIUM" if os.environ.get("RMFIT_ZERO_OPEN_GATE", "") == "0" else "HIGH"
 
 
 def zero_open_finding(azr_path, campaign_cfg=None):
@@ -409,6 +564,7 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
     # the highest Ex of any data point in an active window, for the background-pole checks; unknown (None at the end)
     # as soon as one active file could not be read row by row
     ex_top, ex_known = None, bool(active_files)
+    ex_windows = []                 # (entrance key, Ex low, Ex high, shift) per active segment, for ecm-levels
     try:
         _pairs = pair_lines(model) if model is not None else {}
     except Exception:
@@ -444,6 +600,9 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
             used |= mwin
             ec = _pairs.get(s.entrance_key)
             if mwin.any():
+                w = segment_ex_window(s, E[mwin], _pairs, rows=None if is_ay else d[mwin])
+                if w is not None:
+                    ex_windows.append(w)
                 try:
                     ex = float(ec.sep_energy) + float(ec.excitation) + float(E[mwin].max()) * ec.M2 / (ec.M1 + ec.M2)
                     ex_top = ex if ex_top is None else max(ex_top, ex)
@@ -499,6 +658,11 @@ def audit_model(azr_path: str, campaign_dir: Optional[str] = None, campaign_cfg:
                 out.append(Finding("LOW", "data-spikes", f"{name}: {len(hits)} isolated spikes/dips (> 1.8x or < 0.55x the neighbours, > 5 sigma)",
                                    "; ".join(f"E {h[0]:.5g} ang {h[1]:g} ratio {h[2]:.2f} ({h[3]:.0f} sigma)" for h in hits[:4])))
         keysets[name] = {(round(r_[0], 4), float(f"{r_[2]:.5g}"), float(f"{r_[3]:.4g}")) for r_ in d}
+    if model is not None and ex_windows:
+        try:
+            out.extend(ecm_level_findings(model_levels_on(model), merge_ex_windows(ex_windows)))
+        except Exception as err:  # noqa: BLE001 -- a check must never stop the audit
+            out.append(Finding("INFO", "ecm-levels", f"level-frame check skipped ({err})"))
     names = sorted(keysets)
     for i, a in enumerate(names):
         for b in names[i + 1:]:

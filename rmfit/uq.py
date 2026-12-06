@@ -656,6 +656,14 @@ def _bands_p2(azr, flags, kinds, x_full, C_full, samples_full, cfg, outdir):
             lin = {}
             for q, ks in by_q.items():
                 lin.update({(k, q): b for k, b in uncertainty_bands(m, keys=ks, params=xr, covariance=Cr, quantity=q).items()})
+            if samples_full is None:          # linear band only (uq --basins): no posterior draws
+                for q, ks in by_q.items():
+                    for k in ks:
+                        b = lin[(k, q)]
+                        out["grids"].append(dict(key=int(k), label=grids[k - 1].get("label", ""), quantity=q, npts=int(b.energy.size),
+                                                 e_cm=b.energy.tolist(), best=b.value.tolist(), sigma_lin=b.sigma.tolist(),
+                                                 rel_lin_min=float(b.relative.min()), rel_lin_max=float(b.relative.max())))
+                return out
             S = np.asarray(samples_full, float)
             vals = {q: [] for q in by_q}
             for d in range(S.shape[0]):
@@ -725,6 +733,14 @@ def _bands_p3(azr, flags, kinds, x_full, C_full, samples_full, cfg, outdir):
             lin = {}
             for q, ks in by_q.items():
                 lin.update({(k, q): b for k, b in uncertainty_bands(m, keys=ks, params=xr, covariance=Cr, quantity=q).items()})
+            if samples_full is None:          # linear band only (uq --basins): no posterior draws
+                for q, ks in by_q.items():
+                    for k in ks:
+                        b = lin[(k, q)]
+                        out["grids"].append(dict(key=int(k), label=grids[k - 1].get("label", ""), quantity=q, npts=int(b.energy.size),
+                                                 e_cm=b.energy.tolist(), best=b.value.tolist(), sigma_lin=b.sigma.tolist(),
+                                                 rel_lin_min=float(b.relative.min()), rel_lin_max=float(b.relative.max())))
+                return out
             S = np.asarray(samples_full, float)
             vals = {q: [] for q in by_q}
             for d in range(S.shape[0]):
@@ -786,13 +802,17 @@ def _figure(g, path, chi2nu):
 # the stage
 
 class UQ:
-    def __init__(self, directory, cfg: dict, log: Callable = print, azr=None, sav=None, flags=None, campaign=None, nprocs=None, threads=None):
+    def __init__(self, directory, cfg: dict, log: Callable = print, azr=None, sav=None, flags=None, campaign=None, nprocs=None, threads=None,
+                 cid=None, out=None):
+        """``cid`` exports that ledger candidate instead of the incumbent and ``out`` puts every product there instead of
+        ``<directory>/uq`` (both for ``uq --basins``, :mod:`rmfit.uq_basins`)."""
         self.dir = os.path.abspath(directory)
-        self.out = os.path.join(self.dir, "uq")
+        self.out = os.path.abspath(out) if out else os.path.join(self.dir, "uq")
         os.makedirs(self.out, exist_ok=True)
         self.cfg = cfg
         self.log = log
         self.campaign = campaign
+        self.cid = cid
         self.azr, self.sav, self.flags = azr, sav, dict(flags or (campaign.flags if campaign is not None else {}))
         self.nprocs = int(nprocs or cfg["chains"])
         self.threads = int(threads or 1)
@@ -820,7 +840,8 @@ class UQ:
         if self.campaign is not None:
             name = os.path.splitext(os.path.basename(self.campaign.base_azr))[0]
             path = os.path.join(self.out, name + ".azr")
-            azr, sav, sc = self.campaign.export(path=path, note="uq export")
+            azr, sav, sc = (self.campaign.export(path=path, note="uq export") if self.cid is None
+                            else self.campaign.export(path=path, note=f"uq export of candidate {self.cid}", cid=self.cid))
             self.azr, self.sav = azr, sav
             self.log(f"uq EXPORT: {os.path.basename(azr)} objective {sc.objective:.3f}")
             obj = float(sc.objective)
@@ -1060,6 +1081,11 @@ class UQ:
               "of a sigma says the posterior is skewed or wide along a direction the Jacobian misses (a saturating width, a sign-ambiguous amplitude).",
               "- R-hat above the gate with a small ESS on one parameter names the slow direction (`uq/gates_<tag>.json`, `rhat` / `ess` per parameter).",
               "- Everything here is conditional on the model and the spec's data decisions; it says nothing about either."]
+        # the multi-basin section of an earlier ``uq --basins`` (rmfit.uq_basins) is kept
+        bmd = os.path.join(self.out, "basins.md")
+        if os.path.exists(bmd):
+            from .uq_basins import section_block
+            L += ["", section_block(open(bmd).read())]
         path = os.path.join(self.dir, "UQ.md")
         with open(path, "w") as fh:
             fh.write("\n".join(L) + "\n")
