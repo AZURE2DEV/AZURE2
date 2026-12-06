@@ -4,9 +4,15 @@ Why: a site retired its shared ~/AZURE2 build, and rmfit's last fallback (~/AZUR
 import with a bare "pyazr._azure2 is not built".  Order now: $AZURE2_ROOT; the AZURE2 checkout rmfit sits in;
 $AZURE2_ENGINE (a frozen engine's use_engine.sh sets it); the site's engine pointer <engines_dir>/current
 ($RMFIT_ENGINES_DIR or the site file's ``engines_dir``), resolved to the engine it names; ~/AZURE2.  A failed import
-names the rule that chose the root and how to choose another.  Each case runs in a fresh interpreter."""
+names the rule that chose the root and how to choose another.  Each case runs in a fresh interpreter.
+
+The cases import a copy of the package placed outside any AZURE2 checkout, so they hold where rmfit/ sits at the top of
+an AZURE2 tree too (AZURE2's ctest, 2026-12-06: in-tree, "the checkout rmfit sits in" answered every case); the
+checkout rule itself is tested on a copy inside a minimal fake checkout."""
+import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,17 +28,36 @@ def check(cond, msg):
         fails.append(msg)
 
 
-def probe(env_set, code="import rmfit, json; print(json.dumps([rmfit.AZURE2_ROOT, rmfit.AZURE2_ROOT_FROM]))"):
+def copy_package(parent):
+    """The package's modules (no tests, data or docs) as <parent>/rmfit; returns parent."""
+    dst = os.path.join(parent, "rmfit")
+    os.makedirs(dst)
+    for f in glob.glob(os.path.join(PKG_PARENT, "rmfit", "*.py")):
+        shutil.copy(f, dst)
+    return parent
+
+
+def probe(env_set, code="import rmfit, json; print(json.dumps([rmfit.AZURE2_ROOT, rmfit.AZURE2_ROOT_FROM]))", parent=None):
+    parent = parent or OUTSIDE
     env = {k: v for k, v in os.environ.items()
            if k not in ("AZURE2_ROOT", "AZURE2_ENGINE", "RMFIT_ENGINES_DIR", "RMFIT_SITE", "RMFIT_ENGINE_WARNED")}
-    env["PYTHONPATH"] = PKG_PARENT
+    env["PYTHONPATH"] = parent
     env.update(env_set)
-    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=PKG_PARENT)
+    r = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=parent)
     return r
 
 
+OUTSIDE = None
+
+
 def main():
+    global OUTSIDE
     tmp = tempfile.mkdtemp(prefix="rmfit_engres_")
+    OUTSIDE = copy_package(os.path.join(tmp, "outside"))
+    checkout = copy_package(os.path.join(tmp, "AZURE2_checkout"))     # rmfit/ at the top of a (minimal) AZURE2 tree
+    os.makedirs(os.path.join(checkout, "pyazr")); os.makedirs(os.path.join(checkout, "src"))
+    open(os.path.join(checkout, "pyazr", "__init__.py"), "w").close()
+    open(os.path.join(checkout, "src", "AZURE2.cpp"), "w").close()
     eng = os.path.join(tmp, "engines")
     frozen = os.path.join(eng, "AZURE2_frozen_0123abcd")
     os.makedirs(os.path.join(frozen, "pyazr"))
@@ -63,6 +88,22 @@ def main():
         except Exception:  # noqa: BLE001
             got = None
         check(got == [root, how], f"{name}: {got} (want {[root, how]}){'' if r.returncode == 0 else ' stderr: ' + r.stderr[-300:]}")
+
+    # inside an AZURE2 checkout: the checkout comes right after AZURE2_ROOT, ahead of AZURE2_ENGINE and the pointer
+    for name, env, root, how in [
+        ("in a checkout: AZURE2_ROOT still wins", dict(AZURE2_ROOT="/x/root", AZURE2_ENGINE="/y/eng"), "/x/root", "AZURE2_ROOT"),
+        ("in a checkout: the checkout before AZURE2_ENGINE and the site pointer", dict(AZURE2_ENGINE="/y/eng", RMFIT_ENGINES_DIR=eng),
+         checkout, "the AZURE2 checkout rmfit sits in"),
+    ]:
+        r = probe(env, parent=checkout)
+        try:
+            got = json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception:  # noqa: BLE001
+            got = None
+        real = lambda d: os.path.realpath(d) if os.path.isdir(d) else d
+        got = got and [real(got[0]), got[1]]
+        want = [real(root), how]
+        check(got == want, f"{name}: {got} (want {want}){'' if r.returncode == 0 else ' stderr: ' + r.stderr[-300:]}")
 
     # AZURE2_ENGINE is used now, so the "AZURE2_ENGINE set but not used" warning is not printed for it
     r = probe(dict(AZURE2_ENGINE="/y/eng", RMFIT_SITE=nosite))
