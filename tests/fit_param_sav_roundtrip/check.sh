@@ -47,12 +47,13 @@ else
   bad "13N: fit exit $rc_fit chi2 '$fit', calculation from param.sav exit $rc_calc chi2 '$calc'"
 fi
 
-# (b) every value of param.sav with 17 significant digits (d.dddddddddddddddde+XX)
+# (b) every value of param.sav with 17 significant digits (d.dddddddddddddddde+XX); the header lines (#parametrization,
+# #levels since 2026-12-06) are not values
 if [ -s "$d/fitted.sav" ] &&
-   awk 'NR > 1 && NF >= 3 { n++; if ($2 !~ /^-?[0-9]\.[0-9]{16}e[-+][0-9]+$/) { bad = 1 } } END { exit !(n > 0 && !bad) }' "$d/fitted.sav"; then
+   awk '$1 !~ /^#/ && NF >= 3 { n++; if ($2 !~ /^-?[0-9]\.[0-9]{16}e[-+][0-9]+$/) { bad = 1 } } END { exit !(n > 0 && !bad) }' "$d/fitted.sav"; then
   ok "param.sav: every value with 17 significant digits"
 else
-  bad "param.sav values: $(sed -n 2p "$d/fitted.sav" 2>/dev/null)"
+  bad "param.sav values: $(awk '$1 !~ /^#/ { print; exit }' "$d/fitted.sav" 2>/dev/null)"
 fi
 
 if [ "$failures" -ne 0 ]; then echo "  FAIL ($failures)"; exit 1; fi

@@ -11,6 +11,7 @@
 #include "Config.h"
 #include "Minuit2/MnUserParameters.h"
 #include "EngineChannelFunctions.h"
+#include "ParameterFileLevels.h"
 
 namespace phys = azure2::physics;
 
@@ -82,6 +83,14 @@ void CompoundSystem::FillMnParams(AZUREParams &params, const LevelState &state, 
       }
     }
   }
+  // Which level each level number names, for the #levels line of the parameter files (ParameterFileLevels.h).
+  std::vector<std::string> keys(this->ParameterLayout().Levels().size());
+  for (const LevelParameterLayout::Level &slots : this->ParameterLayout().Levels()) {
+    const JGroup *group = this->GetJGroup(slots.group);
+    keys.at(slots.levelNumber - 1) = parameter_file_levels::LevelKey(group->GetLevel(slots.level)->IDs(), group->GetJ(),
+                                                                     group->GetPi(), group->GetNucleus());
+  }
+  params.SetLevelKeys(keys);
   // The isospin parameters (the shifts, then the mixes), with the derived slots of the level block written and fixed
   // (IsospinTies.h).
   isospin_->AddParameters(params);
