@@ -1,6 +1,9 @@
 #ifndef AZURE2_PHYSICS_OBSERVABLECOUPLING_H
 #define AZURE2_PHYSICS_OBSERVABLECOUPLING_H
 
+#include <complex>
+#include <vector>
+
 namespace azure2 {
 namespace physics {
 
@@ -50,6 +53,19 @@ double upos_interference(int l1, int l1p, int two_j1, int l2, int two_j2, int tw
  * against a substate sum (tests/secondary_particle).  two_J, two_s doubled.
  */
 double secondary_particle_rk(int two_J, int l, int lp, int two_s, int k);
+
+/*!
+ * Statistical tensors of a state of spin J from its density matrix rho (row M, column M', both ordered J, J-1, ...,
+ * -J; (2J+1)^2 values):
+ *   t_kq = (2J+1)^(1/2) sum_{M M'} (-1)^(J - M') (J M J -M' | k q) rho(M, M') / tr rho,   t_00 = 1,
+ * for k = 0 .. 2J, q = -k .. k, at index k^2 + q + k.  With them the decay of the state into a particle of orbital
+ * angular momentum l and channel spin s is distributed as
+ *   W(Omega) = sum_kq t_kq R_k (4 pi / (2k+1))^(1/2) Y_kq(Omega)      (angle average 1),
+ * R_k = secondary_particle_rk (checked against a substate sum for a general rho, tests/pyazr/
+ * secondary_correlation_test.py).  For a diagonal rho only q = 0 remains and t_k0 is the t_k of Brune and deBoer
+ * (2020).  An empty result for a zero trace.  two_J doubled.
+ */
+std::vector<std::complex<double>> statistical_tensors(int two_J, const std::vector<std::complex<double>> &rho);
 
 /// One capture pathway t = {p L b l s} of Seyler and Weller: photon mode p (1 electric, 0 magnetic), multipolarity
 /// L, compound spin b, entrance orbital angular momentum l, channel spin s.

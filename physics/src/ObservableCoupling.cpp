@@ -57,6 +57,25 @@ double secondary_particle_rk(int two_J, int l, int lp, int two_s, int k) {
          racah_w(2 * l, 2 * lp, two_J, two_J, 2 * k, two_s);
 }
 
+std::vector<std::complex<double>> statistical_tensors(int two_J, const std::vector<std::complex<double>> &rho) {
+  const int d = two_J + 1;
+  std::complex<double> trace(0.0, 0.0);
+  for (int i = 0; i < d; i++) trace += rho[(std::size_t)i * d + i];
+  if (std::abs(trace) == 0.0) return {};
+  std::vector<std::complex<double>> t((std::size_t)d * d, std::complex<double>(0.0, 0.0));
+  for (int k = 0; k <= two_J; k++)
+    for (int i = 0; i < d; i++)
+      for (int j = 0; j < d; j++) {
+        const int two_M = two_J - 2 * i, two_Mp = two_J - 2 * j, q = (two_M - two_Mp) / 2;
+        if (q < -k || q > k) continue;
+        const double c = clebsch_gordan(two_J, two_M, two_J, -two_Mp, 2 * k, 2 * q);
+        if (c == 0.0) continue;
+        t[(std::size_t)(k * k + q + k)] += PhaseOfTwice(two_J - two_Mp) * c * rho[(std::size_t)i * d + j];
+      }
+  for (std::complex<double> &x : t) x *= HatOfTwice(two_J) / trace;
+  return t;
+}
+
 CaptureAyCoefficients capture_ay_coefficients(const CapturePathway &t1, const CapturePathway &t2, int k, int two_x,
                                               int two_a, int two_c) {
   CaptureAyCoefficients out;

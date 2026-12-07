@@ -159,6 +159,16 @@ class AmplitudeMatrix {
   complex PathwayAdjoint(int jNum, int chNum, int chpNum,
                          const std::vector<complex> &bar) const;
 
+  /*!
+   * The spin density matrix of the exit pair's HEAVY particle (spin j4) at this angle, summed over the light
+   * particle's projections and averaged over the entrance ones:
+   *   rho(M, M') = sum_{m3, m1, m2} F(m3 M; m1 m2) F*(m3 M'; m1 m2) / ((2 j1 + 1)(2 j2 + 1)),
+   * F of ProductBasis; (2 j4 + 1)^2 values, row M, column M', each ordered j4, j4 - 1, ..., -j4.  Its trace is
+   * UnpolarizedCrossSection().  The orientation a secondary decay of the heavy particle starts from (the
+   * secondary_correlation door, AZUREAPISecondary.cpp).
+   */
+  std::vector<complex> HeavyDensity() const;
+
   //! Largest |M| with v != v' -- the spin-flip strength, which is what makes
   //! a vector analyzing power non-zero. Diagnostic.
   double MaxSpinFlip() const;

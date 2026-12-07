@@ -594,7 +594,22 @@ appears with the following fields:
    branching to :math:`c + D`). The line shape of a broad :math:`B` is not
    included. ``secondary_gamma`` and ``secondary_particle`` together are
    refused, and so are :math:`l, s` that do not couple to the spin :math:`J`
-   of :math:`B` (``tests/secondary_particle``).
+   of :math:`B` (``tests/secondary_particle``). The channel spins are those of
+   the engine, light particle first; the interference of two exit channel spins
+   (:math:`n +` :math:`^{16}`\ O(3\ :sup:`-`), channel spins 5/2 and 7/2)
+   depends on that order, and an independent substate calculation in it
+   agrees with the engine to :math:`4\times 10^{-11}`.
+
+   The primary direction, which this data kind integrates over, is kept by
+   ``Session.secondary_correlation(entrance, exit, e_x, theta)`` of pyazr: at
+   each primary c.m. angle it returns :math:`d\sigma/d\Omega_b` and the
+   statistical tensors :math:`t_{kq}` (and density matrix) of :math:`B`, so that
+   :math:`d^2\sigma/d\Omega_b\,d\Omega_c = d\sigma/d\Omega_b\;
+   W(\Omega_c)/4\pi` with
+   :math:`W = \sum_{kq} t_{kq} R_k \sqrt{4\pi/(2k+1)}\,Y_{kq}(\Omega_c)`, the
+   :math:`R_k` above (z along the beam, the primary in the xz plane). A Monte
+   Carlo of a detector setup weights its events with it; integrated over the
+   primary it is this data kind (``tests/pyazr/secondary_correlation_test.py``).
 
 Editing and Managing Data Segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

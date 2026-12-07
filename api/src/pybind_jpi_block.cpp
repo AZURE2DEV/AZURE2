@@ -1,15 +1,20 @@
 // The binding's dict of one J^pi block on an energy grid (JpiBlockReport.h, AZUREAPI::JpiBlockAllRWA): pyazr's
 // Session.jpi_block (pyazr/session_physics.py) and its row of pyazr/session_functions.py.  Plain copies of the engine's
-// arrays; no physics here.
+// arrays; no physics here.  Also the dict of the secondary correlation (SecondaryCorrelationReport.h, AZUREAPI::
+// SecondaryCorrelationAllRWA): pyazr's Session.secondary_correlation.
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
 #include <cmath>
 #include <complex>
+#include <stdexcept>
 #include <vector>
 
+#include "AZUREAPI.h"
 #include "JpiBlockReport.h"
+#include "SecondaryCorrelationReport.h"
+#include "pybind_engine_call.h"
 
 namespace py = pybind11;
 
@@ -114,4 +119,40 @@ py::dict JpiBlockDict(const JpiBlockReport &r) {
   for (std::size_t e = 0; e < ne; e++) singular.mutable_data()[e] = r.singular[e] != 0;
   d["singular"] = singular;
   return d;
+}
+
+py::dict JpiBlockCall(AZUREAPI &api, const vector_r &p, int jgroup, const vector_r &excitation) {
+  JpiBlockReport r;
+  try {
+    EngineCallScope engine;
+    r = api.JpiBlockAllRWA(p, jgroup, excitation);
+  } catch (const std::invalid_argument &x) {
+    throw py::value_error(x.what());
+  }
+  return JpiBlockDict(r);
+}
+
+py::dict SecondaryCorrelationCall(AZUREAPI &api, const vector_r &p, int entrance, int exit, const vector_r &ex,
+                                  const vector_r &angles) {
+  SecondaryCorrelationReport r;
+  try {
+    EngineCallScope engine;
+    r = api.SecondaryCorrelationAllRWA(p, entrance, exit, ex, angles);
+  } catch (const std::invalid_argument &x) {
+    throw py::value_error(x.what());
+  }
+  const py::ssize_t ne = (py::ssize_t)r.ex.size(), nt = (py::ssize_t)r.theta.size();
+  const py::ssize_t d = (py::ssize_t)std::lround(2.0 * r.J + 1.0);
+  py::dict out;
+  out["entrance"] = r.entranceKey;
+  out["exit"] = r.exitKey;
+  out["J"] = r.J;
+  out["E_x"] = py::array_t<double>(ne, r.ex.data());
+  out["theta"] = py::array_t<double>(nt, r.theta.data());
+  out["E_cm"] = py::array_t<double>(ne, r.ecm.data());
+  out["E_cm_exit"] = py::array_t<double>(ne, r.ecmExit.data());
+  out["dsigma_domega"] = py::array_t<double>({ne, nt}, r.dsdo.data());
+  out["rho"] = py::array_t<std::complex<double>>({ne, nt, d, d}, r.rho.data());
+  out["tensors"] = py::array_t<std::complex<double>>({ne, nt, d * d}, r.tensors.data());
+  return out;
 }
