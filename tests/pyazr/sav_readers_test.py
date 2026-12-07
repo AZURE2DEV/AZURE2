@@ -111,7 +111,9 @@ with tempfile.TemporaryDirectory() as tmp:
         check("the written file lists every parameter", all(n in written for n in names))
         check("the written file holds x's value of the nudged width",
               np.isclose(written[target.name], allrwa[target.index] * 1.10))
-        check("numpy.loadtxt sees only parameter rows", np.loadtxt(new, usecols=(1,)).size == len(lines) - 1)
+        check("the written file's second line is the #levels line", lines[1][0] == "#levels")
+        check("numpy.loadtxt sees only parameter rows",
+              np.loadtxt(new, usecols=(1,)).size == sum(1 for l in lines if not l[0].startswith("#")))
 
         # --- new layout with the tag, and the 10-06 spelling without the '#'
         for tagname in ("#parametrization", "parametrization"):
