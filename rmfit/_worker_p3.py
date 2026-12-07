@@ -183,7 +183,10 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                                              start=float(p.start), value=p.value, J=p.J, parity=p.parity,
                                              level=p.level, jgroup=p.jgroup, level_label=p.level_label,
                                              pair_key=p.pair_key, L=p.L, S=p.S, segment_key=p.segment_key,
-                                             fn_term=p.fn_term) for p in P],
+                                             fn_term=p.fn_term, level_key=getattr(p, "level_key", None))
+                                        for p in P],
+                            # the run's level keys, level 1 first (pyazr from AZURE2 dev 020f1d0f; None before)
+                            level_keys=(list(P.level_keys) if hasattr(P, "level_keys") else None),
                             pairs=[q.to_dict() for q in m.pairs],
                             names=[p.name for p in P],
                             fixed=[bool(p.fixed) for p in P],
