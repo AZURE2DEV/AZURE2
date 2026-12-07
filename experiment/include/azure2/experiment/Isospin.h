@@ -81,6 +81,9 @@ struct IsospinSpec {
   std::vector<IsospinMixEntry> mixes;
   std::vector<IsospinFactorEntry> factors;
   std::vector<IsospinPairEntry> pairs;
+  /// isospin_reference tie_basis formal: in a Brune run the soft ties compare the formal parameters of the tied
+  /// J-groups at B_c = -l_c (IsospinTies.h); fit (the default): the parameters of the run's basis.
+  bool formalTies = false;
   bool Empty() const { return nuclei.empty() && levels.empty() && mixes.empty() && factors.empty() && pairs.empty(); }
   /// Does an isospin_level record declare this level ID?  (Its <levels> lines may then span compound nuclei.)
   bool Declares(int levelId) const {

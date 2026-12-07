@@ -8,6 +8,7 @@
 #include "CompoundSystem.h"
 #include "ExternalCaptureAmplitudes.h"
 #include "Config.h"
+#include "IsospinFormal.h"
 #include "JGroup.h"
 #include <cmath>
 #include <iostream>
@@ -229,6 +230,25 @@ bool CompoundSystem::TransformIn(const Config &configure, LevelState &state, Lev
       for (std::size_t lb = 0; lb < levels.size(); lb++)
         for (std::size_t k = 0; k < nc; k++) inputs.SetGamma(j, levels[lb], (int)k + 1, gamma[lb * nc + k]);
     }
+    // 4. isospin tie_basis formal (a Brune run): the groups whose soft ties compare formal parameters at B_c = -l_c,
+    // chosen once per run from the start values; a group without them keeps the Brune comparison (IsospinTies.h).
+    if (isospin_->FormalTies() && !state.FormalTieGroupsChosen())
+      state.SetFormalTieGroups(isospin_->ChooseFormalGroups(
+          [&](int j) {
+            std::vector<double> E, gamma;
+            for (int la : FormalGroupLevels(*this, j)) {
+              E.push_back(inputs.E(j, la));
+              for (int ch = 1; ch <= this->GetJGroup(j)->NumChannels(); ch++) gamma.push_back(inputs.Gamma(j, la, ch));
+            }
+            return FormalOfGroup(*this, j, E, gamma, false).ok;
+          },
+          &configure.outStream,
+          [&](int j) {
+            const JGroup *g = this->GetJGroup(j);
+            std::ostringstream o;
+            o << "J^pi = " << g->GetJ() << (g->GetPi() > 0 ? "+" : "-") << " in " << this->NucleusLabel(g->GetNucleus());
+            return o.str();
+          }));
   } catch (const std::exception &e) {
     inputs.SetTransformError(std::string("Parameter transformation: ") + e.what());
     return false;

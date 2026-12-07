@@ -188,6 +188,30 @@ nucleus's own excitation energy), declared by the records of ``<isospin>``
   passes to the free slots it follows); the sampler and a session take
   parameters in the fit's basis only, since the transformation from observed
   widths would mix the derived members into the free ones.
+- Soft ties on formal parameters in a Brune run: ``tie_basis formal`` on the
+  ``isospin_reference`` record (default ``fit``, the run's basis) keeps the
+  fit in the Brune basis but makes the soft ties compare formal parameters, as
+  Hale's relations are stated (Brune, Phys. Rev. C 102, 034328 (2020),
+  Sec. VII). At every evaluation each tied J-group's Brune levels, background
+  poles included, are transformed to formal parameters at
+  :math:`B_c = -l_c`, and the soft penalties are formed from those; their
+  derivatives pass through the transformation (central differences of it) to
+  every Brune energy and amplitude of the group, for the gradient and the
+  least-squares rows. Every isospin level must then be soft (hard formal ties
+  are the formal basis's, ``--no-brune``); the soft slots start on the file's
+  values, since the targets are formal values. ``isospin.out`` gives each
+  member's formal energy and amplitudes beside its Brune ones. A tied group
+  whose Brune levels have no formal counterpart (the matrix
+  :math:`1 - \sum_c \gamma_c \gamma_c' \, dS_c/dE` not positive definite:
+  levels too wide for the channel radius, often a background pole sharing a
+  channel with a level) at the start keeps the Brune comparison for the whole
+  run: the start-up log and ``isospin.out`` name it, and a soft term is formal
+  only when every group it reads is. The choice is made once, so the penalty
+  stays continuous during a fit; a formal group that a fit step takes out of
+  the region with formal parameters gets a wall (residual :math:`10^4` per
+  row). With
+  ``--no-brune`` the field changes nothing: the fitted parameters are those
+  formal ones already.
 - Photon and beta channels of a J-group that holds an isospin level stay
   outside the ties: Hale's relations are between the particle reduced-width
   amplitudes of isospin partners, and an electromagnetic or weak amplitude is

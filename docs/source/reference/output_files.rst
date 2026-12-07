@@ -438,6 +438,11 @@ members, nucleus by nucleus: the fitted energy (formal, or observed in the
 Brune basis), and per particle channel the boundary value (formal basis), the
 factor, the fitted amplitude, whether it is free, derived, forbidden or soft,
 and its isospin channel.  With soft ties the first lines give their penalty.
+With ``tie_basis formal`` in a Brune run each member's line also gives its
+formal energy and each amplitude its formal value at :math:`B_c = -l_c` (what
+the soft ties compare), or ``formal: none`` with the reason for a J-group
+that has no formal parameters there; a group kept in the Brune comparison for
+the run (no formal parameters at the start) is listed in the first lines.
 
 modelData.out
 ^^^^^^^^^^^^^
