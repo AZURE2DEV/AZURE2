@@ -68,8 +68,10 @@ class AZUREAPI {
   // Reads the parameters values
   bool UpdateParameters();
   // Replace every parameter value, fixed ones included (RWA basis), without
-  // calculating anything.  Returns false if p has the wrong length.
-  bool SetParamsAllRWA(const vector_r &p);
+  // calculating anything.  Returns false if p has the wrong length.  `start`:
+  // p is the session's start (a parameter file), so isospin tie_basis formal
+  // chooses its formal groups again from it (CompoundSystem::ChooseFormalTieGroups).
+  bool SetParamsAllRWA(const vector_r &p, bool start = false);
   // Reads the norms values
   void UpdateNorms();
   // Set AZURE2 to calculate data points

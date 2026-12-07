@@ -183,6 +183,9 @@ void AZURECalcMCMC::UpdateParameterVectors(const vector_r &physicalParams) {
   support_ = PosteriorSupportOfFit(configure(), compound(), levels_.state, levels_.inputs, data(), params);
 
   compound()->FillCompoundFromParams(params.GetMinuitParams().Params(), levels_.state);
+  // tie_basis formal: a parameter file is the run's start, so the formal groups are chosen from its values.
+  if (configure().paramMask & Config::USE_PREVIOUS_PARAMETERS)
+    compound()->ChooseFormalTieGroups(levels_.state, &configure().outStream);
   compound()->CalcShiftFunctions(configure(), levels_.state);
   const ObservedLevelTable observed = compound()->TransformOut(configure(), levels_.state, levels_.inputs);
 

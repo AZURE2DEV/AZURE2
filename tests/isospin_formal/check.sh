@@ -19,6 +19,11 @@
 #     comparison for the run, named in the log and isospin.out; the penalty mixes the two accordingly.
 # (g) One level per group (level 2 removed) and a very wide soft_energy: the formal soft penalty equals the one
 #     recomputed from the Brune amplitudes (the formal amplitudes of a lone level are its Brune ones).
+# (h) The per-group choice is made at the run's start, which a parameter file sets (A=13 session, 2026-12-06): the
+#     project of (a), whose <levels> rows have formal parameters, run from the parameter file of (f)'s wide run (the
+#     same values) chooses as (f) does -- the log and isospin.out name the 4He group, and the penalty is (f)'s, not the
+#     1e4 wall of a group compared formally without formal parameters.  The same through pyazr's parameter_file=
+#     (skipped without the extension): the two projects give one objective.
 #
 #   ./tests/isospin_formal/check.sh path/to/AZURE2
 
@@ -292,6 +297,43 @@ if [ -n "$a" ] && [ -n "$b" ] && awk -v a="$a" -v b="$b" 'BEGIN { d = a - b; if 
   ok "one level per group: the formal soft penalty equals the one from the Brune amplitudes ($a, $b)"
 else
   bad "one level per group: formal penalty '$a', from the Brune amplitudes '$b'"; grep -i -m3 error "$WORK/oneF/run.log"
+fi
+
+# ---- (h) the choice at the run's start: a parameter file --------------------------------------------
+cp "$WORK/wide/output/param.par" "$WORK/wide.par"
+run fromPar "$WORK/formal.azr" extrapolate "--use-brune --parameter-file=../wide.par"
+o="$WORK/fromPar/output/isospin.out"
+p="$(grep -o 'soft-tie penalty = [^ ]*' "$WORK/wide/output/isospin.out" 2>/dev/null | awk '{ print $4 }')"
+a="$(grep -o 'soft-tie penalty = [^ ]*' "$o" 2>/dev/null | awk '{ print $4 }')"
+if grep -q "tie_basis formal: J^pi = 2- in Z=2 A=4 has no formal parameters at B_c = -l_c at the start" "$WORK/fromPar/run.log" &&
+   grep -q "compared in Brune parameters (no formal parameters at the start): J=2- in Z=2 A=4" "$o" 2>/dev/null &&
+   [ -n "$a" ] && awk -v a="$a" -v b="$p" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(a > 0 && d <= 1e-8 * a) }'; then
+  ok "a parameter file sets the start: the formal project from (f)'s values chooses as (f) (penalty $a = $p)"
+else
+  bad "parameter-file start: penalty '$a' against (f)'s '$p', or the 4He group not reported"; grep -i -m3 "error\|formal" "$WORK/fromPar/run.log"
+fi
+ROOT="$(cd "$HERE/../.." && pwd)"
+if (cd /tmp && PYTHONPATH="$ROOT" python3 -c "import pyazr._azure2" > /dev/null 2>&1); then
+  mkdir -p "$WORK/py/output" "$WORK/py/checks"
+  cp "$WORK/formal.azr" "$WORK/wide.azr" "$WORK/wide.par" "$WORK/py/"
+  for f in nt.dat ptn.dat ddp.dat ddn.dat; do [ -f "$WORK/$f" ] && cp "$WORK/$f" "$WORK/py/"; done
+  out="$(cd "$WORK/py" && PYTHONPATH="$ROOT" python3 - <<'PYEOF' 2>&1
+from pyazr import Session
+f = {}
+for name in ("formal", "wide"):
+    with Session(name + ".azr", cwd=".", use_brune=True, parameter_file="wide.par") as s:
+        f[name] = float(s.objective()(s.parameters.x0))
+print("OBJ", f["formal"], f["wide"])
+PYEOF
+)"
+  read -r fa fb <<< "$(echo "$out" | awk '/^OBJ/ { print $2, $3 }')"
+  if [ -n "${fa:-}" ] && awk -v a="$fa" -v b="$fb" 'BEGIN { d = a - b; if (d < 0) d = -d; exit !(b > 0 && d <= 1e-8 * b) }'; then
+    ok "pyazr parameter_file= sets the start too: one objective from both projects ($fa, $fb)"
+  else
+    bad "pyazr parameter_file= start: objectives '${fa:-}' and '${fb:-}': $(echo "$out" | tail -3)"
+  fi
+else
+  echo "  skip  (h) pyazr extension not importable"
 fi
 
 echo

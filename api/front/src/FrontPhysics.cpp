@@ -302,7 +302,7 @@ bool PhysicsSession::Open(const std::string &projectFile, const std::string &par
       }
       params.ApplyFileWidthMask(s.api->compound(), s.api->state(), config);
       const std::vector<double> values = params.GetMinuitParams().Params();
-      if (values.size() != s.x.size() || !s.api->SetParamsAllRWA(vector_r(values.begin(), values.end()))) {
+      if (values.size() != s.x.size() || !s.api->SetParamsAllRWA(vector_r(values.begin(), values.end()), true)) {
         why = parameterFile + ": the parameter vector does not match the session's (" + std::to_string(values.size()) +
               " against " + std::to_string(s.x.size()) + " values)";
         out = PhysicsSession();

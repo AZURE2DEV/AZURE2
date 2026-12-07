@@ -106,6 +106,14 @@ namespace {
 //! 2j as an integer, for the physics/ coupling coefficients (docs/upgrade/cnuc_split.md section 9).
 int Twice(double j) { return (int)std::lround(2.0 * j); }
 
+/// "J^pi = 2- in Z=2 A=4": a J-group as the tie_basis formal start-up lines name it.
+std::string FormalTieGroupLabel(const CompoundSystem &c, int j) {
+  const JGroup *g = c.GetJGroup(j);
+  std::ostringstream o;
+  o << "J^pi = " << g->GetJ() << (g->GetPi() > 0 ? "+" : "-") << " in " << c.NucleusLabel(g->GetNucleus());
+  return o.str();
+}
+
 }  // namespace
 
 /*!
@@ -232,6 +240,8 @@ bool CompoundSystem::TransformIn(const Config &configure, LevelState &state, Lev
     }
     // 4. isospin tie_basis formal (a Brune run): the groups whose soft ties compare formal parameters at B_c = -l_c,
     // chosen once per run from the start values; a group without them keeps the Brune comparison (IsospinTies.h).
+    // A run that starts from a parameter file chooses again from the file's values (ChooseFormalTieGroups), so
+    // this choice from the <levels> rows is not reported there.
     if (isospin_->FormalTies() && !state.FormalTieGroupsChosen())
       state.SetFormalTieGroups(isospin_->ChooseFormalGroups(
           [&](int j) {
@@ -242,18 +252,19 @@ bool CompoundSystem::TransformIn(const Config &configure, LevelState &state, Lev
             }
             return FormalOfGroup(*this, j, E, gamma, false).ok;
           },
-          &configure.outStream,
-          [&](int j) {
-            const JGroup *g = this->GetJGroup(j);
-            std::ostringstream o;
-            o << "J^pi = " << g->GetJ() << (g->GetPi() > 0 ? "+" : "-") << " in " << this->NucleusLabel(g->GetNucleus());
-            return o.str();
-          }));
+          (configure.paramMask & Config::USE_PREVIOUS_PARAMETERS) ? nullptr : &configure.outStream,
+          [&](int j) { return FormalTieGroupLabel(*this, j); }));
   } catch (const std::exception &e) {
     inputs.SetTransformError(std::string("Parameter transformation: ") + e.what());
     return false;
   }
   return true;
+}
+
+void CompoundSystem::ChooseFormalTieGroups(LevelState &state, std::ostream *out) const {
+  if (!isospin_->FormalTies()) return;
+  state.SetFormalTieGroups(isospin_->ChooseFormalGroups([&](int j) { return FormalOfGroup(*this, state, j, false).ok; },
+                                                        out, [&](int j) { return FormalTieGroupLabel(*this, j); }));
 }
 
 /*!

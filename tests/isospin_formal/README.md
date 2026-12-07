@@ -9,6 +9,7 @@ J-group, transformed from all of its Brune levels (background poles included), a
 
 `check.sh path/to/AZURE2` uses the toy A = 4 model of `tests/isospin_levels` (`models/iso_soft.azr`, with the T=0
 level made soft too, so that the 4He J-group holds two soft-tied levels that mix). Its header lists the checks, (a) to
-(g): the report and the penalty recomputed from the formal values; the formal values against a `--no-brune` run; the
+(h): the report and the penalty recomputed from the formal values; the formal values against a `--no-brune` run; the
 soft slots' start; the gradient check through the formal rows; MIGRAD against least squares; the refusals (a hard
-level; a tied group with no formal parameters, named at the start); one level per group.
+level; a tied group with no formal parameters, named at the start); one level per group; the choice made at the
+run's start when a parameter file sets it (CLI and pyazr `parameter_file=`).

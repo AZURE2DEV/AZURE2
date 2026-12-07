@@ -206,8 +206,10 @@ nucleus's own excitation energy), declared by the records of ``<isospin>``
   levels too wide for the channel radius, often a background pole sharing a
   channel with a level) at the start keeps the Brune comparison for the whole
   run: the start-up log and ``isospin.out`` name it, and a soft term is formal
-  only when every group it reads is. The choice is made once, so the penalty
-  stays continuous during a fit; a formal group that a fit step takes out of
+  only when every group it reads is. The start is the run's: the values of a
+  parameter file when one is given (``--parameter-file``, a session's
+  ``parameter_file=``), otherwise the ``<levels>`` rows. The choice is made
+  once, so the penalty stays continuous during a fit; a formal group that a fit step takes out of
   the region with formal parameters gets a wall (residual :math:`10^4` per
   row). With
   ``--no-brune`` the field changes nothing: the fitted parameters are those

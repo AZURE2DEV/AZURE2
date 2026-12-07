@@ -339,10 +339,10 @@ class Session {
     expect_free(v, "update_segments_rwa");
     return api_->UpdateSegmentsRWA(v);
   }
-  void set_params_all_rwa(const py::array_t<double, py::array::forcecast> &p) {
+  void set_params_all_rwa(const py::array_t<double, py::array::forcecast> &p, bool start) {
     vector_r v = to_vector(p);
     expect_all(v, "set_params_all_rwa");
-    api_->SetParamsAllRWA(v);
+    api_->SetParamsAllRWA(v, start);
   }
   int update_segments_all_rwa(const py::array_t<double, py::array::forcecast> &p) {
     vector_r v = to_vector(p);
@@ -887,9 +887,11 @@ PYBIND11_MODULE(_azure2, m) {
       .def("update_segments_rwa", &Session::update_segments_rwa,
            py::call_guard<EngineCallScope>(), py::arg("params"))
       .def("set_params_all_rwa", &Session::set_params_all_rwa,
-           py::call_guard<EngineCallScope>(), py::arg("params"),
+           py::call_guard<EngineCallScope>(), py::arg("params"), py::arg("start") = false,
            "Set every parameter, fixed ones included (params_all_rwa layout), "
-           "without calculating.  Fixed values are what the free-vector calls use.")
+           "without calculating.  Fixed values are what the free-vector calls use.  "
+           "start=True: the values are the session's start (a parameter file), and "
+           "isospin tie_basis formal chooses its formal groups again from them.")
       .def("update_segments_all_rwa", &Session::update_segments_all_rwa,
            py::call_guard<EngineCallScope>(), py::arg("params"))
       .def("transform_all_rwa", &Session::transform_all_rwa, PrecisionGuard(), py::arg("params"),
