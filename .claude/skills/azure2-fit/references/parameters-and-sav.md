@@ -51,8 +51,9 @@ files) and `docs/source/user_guide/levels_channels.rst` (how level lines are gro
   path)` returns the file's fit vector without changing `s` (a second session made with `parameter_file=` reads it)
   and raises `pyazr.ParameterError` when the file sets a fixed parameter to another value than `s` holds: then make
   the session with `parameter_file=path`. `parameter_file=` does not change the free/fixed split (the CLI frees a
-  parameter fixed at 0 that the file sets nonzero) and refuses a file tagged with another basis; `s.parameters.read`
-  refuses one too.
+  parameter fixed at 0 that the file sets nonzero, but never one whose `<levels>` fix flag is set;
+  builds before 2026-12-06 (expires: 2027-02-01) freed a flagged one too) and refuses a file tagged with another
+  basis; `s.parameters.read` refuses one too.
 - A session of the extrapolations (`pyazr.Session(path, extrapolations=True)`) is built from the `.azr`: open it with
   `parameter_file=path` as well.
 

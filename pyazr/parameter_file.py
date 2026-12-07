@@ -9,8 +9,9 @@ the whole file when it is made: every later call (``evaluate``, ``objective``, `
 file's fixed values, and ``Session.parameters.x0`` is the file's free values.
 
 Names are matched as the program matches them (``experiment::MatchParameterFileNames``).  The free / fixed split is the
-project's (the program frees a parameter fixed at 0 that the file gives a value, and fixes a free one the file sets to
-0; a value is applied either way, so a calculation agrees).  In an extrapolation run the file's entries of data-set
+project's (the program frees a parameter fixed at 0 that the file gives a value -- not one whose ``<levels>`` fix flag
+is set, since 2026-12-06 -- and fixes a free one the file sets to 0; a value is applied either way, so a calculation
+agrees).  In an extrapolation run the file's entries of data-set
 parameters (normalizations, energy shifts) are not applied: they belong to the data sets, not to the extrapolations.
 """
 

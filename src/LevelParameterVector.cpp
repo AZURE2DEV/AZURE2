@@ -48,7 +48,9 @@ void CompoundSystem::FillMnParams(AZUREParams &params, const LevelState &state, 
     const std::string varname = LevelParameterLayout::Name(slot);
     if (slot.kind == LevelParameterLayout::Slot::Kind::kEnergy) {
       const double energy = inputs.E(j, la);
-      params.Add(varname, energy, 0.1 * energy, ParameterRecord::LevelEnergy(j, la, slot.levelNumber));
+      ParameterRecord record = ParameterRecord::LevelEnergy(j, la, slot.levelNumber);
+      record.fixedByProject = level->EnergyFixed();  // a parameter file never frees it (AZUREParams)
+      params.Add(varname, energy, 0.1 * energy, record);
       bool isUnbound = false;
       for (int ir = 1; ir <= this->NumPairs(); ir++) {
         const PPair *pair = this->GetPair(ir);
@@ -65,7 +67,9 @@ void CompoundSystem::FillMnParams(AZUREParams &params, const LevelState &state, 
     if (gammaDecays_->AddParameter(params, inputs.GammaDecayNumbers(), j, la, ch, slot.levelNumber))
       continue;  // a gamma_decay record's number
     const double gamma = inputs.Gamma(j, la, ch);
-    params.Add(varname, gamma, 0.1 * gamma, ParameterRecord::Width(j, la, ch, slot.levelNumber));
+    ParameterRecord record = ParameterRecord::Width(j, la, ch, slot.levelNumber);
+    record.fixedByProject = level->ChannelFixed(ch);  // a parameter file never frees it, even from 0 (AZUREParams)
+    params.Add(varname, gamma, 0.1 * gamma, record);
     // A width given as 0 is not fitted, in every basis: the input decides, not the transformed amplitude, which
     // in the formal basis is 0 or rounding by the order of the sums (external_capture.md section 9).  Without a
     // transformation the input is the parameter.
