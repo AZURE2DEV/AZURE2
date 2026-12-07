@@ -222,6 +222,19 @@ class WorkingCopy {
   std::string ECSignature(const CompoundSystem *, const Config &);
   /// The sidecar that records the signature of an intEC file: the file name with ".sig" appended.
   static std::string ECSignaturePath(const std::string &integralsFile);
+  /// A temporary name beside an intEC file, new at every call: the file is written there and renamed into place
+  /// when complete (ECReplaceFile), so that two runs writing into one output directory never interleave in it.
+  static std::string ECTemporaryPath(const std::string &file);
+  /// Moves `temporary` onto `file`, replacing it (a copy where the rename is refused, as for a file open on
+  /// Windows); false, with `temporary` removed, when neither works.
+  static bool ECReplaceFile(const std::string &temporary, const std::string &file);
+  /// The leaves' part of the intEC file: opens `out` for appending on a temporary copy of `file` (which holds the
+  /// data segments' amplitudes) and returns the temporary's name.
+  static std::string ECOpenAppend(const std::string &file, std::ofstream &out);
+  /// Closes the leaves' temporary, renames it onto the intEC file and writes the signature beside it (also by
+  /// rename); a failed write is reported and leaves no file a later run would reuse.  `ok` false (a stopped or
+  /// failed leaf calculation): the temporary is only removed.
+  void ECFinishFile(const Config &configure, const std::string &temporary, std::ofstream &out, bool ok);
   /// The leaves after the segments: their frames with their own pairs, energy-dependent values, Legendre
   /// polynomials, Coulomb amplitudes and external-capture amplitudes (appended to the intEC file).
   int InitializeLeaves(const CompoundSystem *, const Config &);

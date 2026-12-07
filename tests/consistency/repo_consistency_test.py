@@ -933,7 +933,7 @@ OLD_DATA_NAME = re.compile(r"\b(?:EData|ESegment|EPoint)\b")
 #     Two texts output files carry, kept as they were written so that those files stay byte-identical: the header of
 #     intEC.dat.sig (changes with the next signature version) and a comment the converter writes into a format-3
 #     project (changes with the converter's next fixture regeneration).
-OLD_DATA_NAME_OUTPUT = {("src/WorkingCopy.cpp", "see EData::ECSignature)"),
+OLD_DATA_NAME_OUTPUT = {("src/ExternalCaptureSetup.cpp", "see EData::ECSignature)"),
                         ("convert/src/BuildData.cpp", "(the same index, EData::MakePoints)")}
 for rel in tracked_files():
     if not rel.startswith(("src/", "include/", "api/", "tests/", "experiment/", "convert/", "io/", "physics/", "inference/")):
