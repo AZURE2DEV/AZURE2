@@ -405,8 +405,11 @@ the same whoever uses it), so there is nothing to save by leaving points
 unfolded, and the fold is never replaced by an approximation: no energy windows,
 no blend at window edges, no automatic tolerance and no single "effective energy"
 for a thin target.  What a data set sets for its fold is the effect itself
-(``target``, ``beam``, ``detector``) and, optionally, the numerical settings of
-the mesh (``quadrature``).  For a resonance much narrower than the beam spread,
+(``target``, ``beam``, ``detector``) and the numerical settings of the mesh,
+``quadrature points <n> [width_multiplier <m>] [per_width <k>]``: the line is
+required on every folded data set (``points`` has no default; ``--validate``
+reports ``E_FIELD_REQUIRED`` without it), ``width_multiplier`` and ``per_width``
+are optional.  For a resonance much narrower than the beam spread,
 ``per_width 50`` folds to a few 10⁻⁴; ``per_width 200`` (or ``--refine-quadrature=4``)
 brings it to a few 10⁻⁵ (``examples/verify_fold_beam_target``: a 100 eV resonance under a
 2 keV beam).  A thin target whose energy loss is smaller than one
@@ -602,7 +605,9 @@ A detector record of a format-3 project may give its energy resolution as a wind
    detector D
        energy_resolution rectangular width 20 keV fixed
 
-The point's value is then the average of the cross section over :math:`[E_0 - fw/2, E_0 + fw/2]` (c.m.; :math:`f` the
+Every data set that names the detector is folded, so it also carries a ``quadrature points <n>`` line (section
+`Every Point of a Folded Data Set Is Folded`_; ``--validate`` reports ``E_FIELD_REQUIRED`` without it).  The point's
+value is then the average of the cross section over :math:`[E_0 - fw/2, E_0 + fw/2]` (c.m.; :math:`f` the
 pair's c.m./lab energy factor).  The width is written as every fitted number of a record is (the areal density, the
 Doppler temperature, the stopping scale): ``fixed``, or ``fit`` with an optional Gaussian prior (centred on the number
 written after ``prior``) and an optional ``grid_max``, the largest width the sub-point grid must span (default: :math:`w_0 + 3\sigma`, at
