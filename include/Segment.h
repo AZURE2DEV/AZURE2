@@ -120,6 +120,8 @@ class Segment {
   double GetLineWindow() const { return lineWindow_; };
   /// Unobserved-primary, observed-secondary reaction?
   bool IsUPOS() const;
+  /// A UPOS segment whose secondary is a particle (secondary_particle), not a gamma ray.
+  bool IsSecondaryParticle() const { return secondaryParticle_; }
   /// Number of segments summed for total capture; 0 if this is not a total-capture segment.
   int IsTotalCapture() const;
   /// Returns the cross section component this segment is compared against (0 = full, 1 = E1 only, 2 = E2 only).
@@ -583,6 +585,7 @@ class Segment {
   std::shared_ptr<const azure2::physics::SpinObservable> spinObservable_;
   double lineWindow_ = 0.0;
   bool isUPOS_;
+  bool secondaryParticle_ = false;
   int secondaryDecayL_;
   double Ic_;
   double delta_;

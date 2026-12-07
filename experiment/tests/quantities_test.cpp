@@ -175,7 +175,8 @@ int main() {
   // Plausible values of every quantity-dependent field, to try them where the row does not list them.
   const std::map<std::string, std::string> plausible = {
       {"target", "t1"}, {"beam", "b1"}, {"detector", "d1"}, {"J", "1/2"}, {"l", "0"}, {"s", "1/2"},
-      {"expansion", "absolute"}, {"multipole", "E1"}, {"secondary_gamma", "L 1 Ic 1 delta 0"}, {"charge_state", "1"},
+      {"expansion", "absolute"}, {"multipole", "E1"}, {"secondary_gamma", "L 1 Ic 1 delta 0"},
+      {"secondary_particle", "l 1 s 1/2 delta 0"}, {"charge_state", "1"},
       {"efficiency", "0.1 fixed"}, {"thm", "global"}, {"level", "1"}, {"reaction", "15N(p,a)12C"}, {"frame", "E_x"},
       {"pair", "p+15N"}, {"imag", "1 fm"}, {"imag_error", "1 fm"}, {"orders", "0 2"}, {"shape", "0.46 1/MeV"},
       {"reference", "data/ref.dat"}, {"operator", "b:y"}, {"line_window", "39 keV"}};

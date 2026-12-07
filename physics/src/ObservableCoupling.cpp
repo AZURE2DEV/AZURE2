@@ -51,6 +51,12 @@ double upos_interference(int l1, int l1p, int two_j1, int l2, int two_j2, int tw
          racah_w(2 * k, two_sp, two_j2, 2 * l1p, two_sp2, two_j1) * racah_w(2 * k, two_j1, 2 * l2, two_s, two_j2, 2 * l1);
 }
 
+double secondary_particle_rk(int two_J, int l, int lp, int two_s, int k) {
+  return HatOfTwice(two_J) * std::sqrt(2. * l + 1.) * std::sqrt(2. * lp + 1.) *
+         PhaseOfTwice(two_J - two_s + 2 * (l - lp + k)) * clebsch_gordan(2 * lp, 0, 2 * l, 0, 2 * k, 0) *
+         racah_w(2 * l, 2 * lp, two_J, two_J, 2 * k, two_s);
+}
+
 CaptureAyCoefficients capture_ay_coefficients(const CapturePathway &t1, const CapturePathway &t2, int k, int two_x,
                                               int two_a, int two_c) {
   CaptureAyCoefficients out;

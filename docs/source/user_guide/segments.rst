@@ -570,6 +570,32 @@ appears with the following fields:
    (Segments Without Data) cannot be UPOS; to draw a UPOS curve, give a data
    segment a grid of pseudo-data.
 
+**Secondary particle** (``secondary_particle l <l> s <s> [delta <d>]``, format 3)
+   The same unobserved primary with a **particle** as the observed secondary:
+   :math:`B \to c + D`, with :math:`c` detected, e.g. the neutron of
+   :math:`^{13}`\ C\ :sup:`*` :math:`\to n +` :math:`^{12}`\ C after
+   :math:`^{10}`\ B(:math:`\alpha,p`). :math:`l` is the orbital angular
+   momentum of the decay and :math:`s` its channel spin (the spins of
+   :math:`c` and :math:`D` coupled; 1/2 for a nucleon and a spin-0 daughter);
+   ``delta`` mixes in :math:`l + 2` at the same :math:`s`, as the ratio
+   :math:`a_{l+2}/a_l` of the amplitudes multiplying
+   :math:`(l\,m\,s\,\sigma|J\,M)\,Y_{lm}`, taken real (a relative Coulomb or
+   hard-sphere phase of the two decay amplitudes is not included). The
+   statistical tensors of :math:`B` are those of the secondary gamma ray; the
+   radiation parameter is the particle one,
+   :math:`R_k = [(2J+1)(2l+1)(2l'+1)]^{1/2} (-1)^{J-s+l-l'+k}
+   (l'0\,l0|k0)\,W(l\,l'\,J\,J;k\,s)` (:math:`R_0 = 1`). Parity is not
+   checked (the daughter's parity is not given): choose :math:`l` accordingly.
+   The angle is that of :math:`c` in the rest frame of :math:`B`, relative to
+   the beam: give it as ``theta_cm``. A laboratory angle is refused, because
+   the velocity of :math:`B` depends on the unobserved primary direction and
+   the two-step conversion is not built yet. An angle-integrated
+   ``secondary_particle`` data set is the cross section to :math:`B` (100 %
+   branching to :math:`c + D`). The line shape of a broad :math:`B` is not
+   included. ``secondary_gamma`` and ``secondary_particle`` together are
+   refused, and so are :math:`l, s` that do not couple to the spin :math:`J`
+   of :math:`B` (``tests/secondary_particle``).
+
 Editing and Managing Data Segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

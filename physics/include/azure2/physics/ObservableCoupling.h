@@ -39,6 +39,18 @@ double photon_interference(int l1, int L1, int two_j1, int l2, int L2, int two_j
 double upos_interference(int l1, int l1p, int two_j1, int l2, int two_j2, int two_s, int two_sp, int two_sp2,
                          int two_jb, int two_jB, int k);
 
+/*!
+ * Radiation parameter R_k of a secondary PARTICLE emitted by a state of spin J in orbital angular momentum l (and l',
+ * for the interference of l with l' = l + 2) and channel spin s of the particle and its daughter: the analogue of the
+ * gamma-ray R_k of Brune and deBoer (2020), Eq. (4), with (l' 0 l 0 | k 0) in place of (L' 1 L -1 | k 0),
+ *   R_k = [(2J+1)(2l+1)(2l'+1)]^(1/2) (-1)^(J - s + l - l' + k) (l' 0 l 0 | k 0) W(l l' J J; k s),
+ * so that R_0 = 1 for l = l'.  The distribution of the decay of a state with statistical tensors rho_k is then
+ * sum_k rho_k R_k P_k, as for a gamma ray; with mixing, (R_ll + 2 delta R_ll' + delta^2 R_l'l') / (1 + delta^2) for
+ * delta = a_l'/a_l, the ratio of the amplitudes that multiply (l m s sigma | J M) Y_lm.  Zero for odd k.  Checked
+ * against a substate sum (tests/secondary_particle).  two_J, two_s doubled.
+ */
+double secondary_particle_rk(int two_J, int l, int lp, int two_s, int k);
+
 /// One capture pathway t = {p L b l s} of Seyler and Weller: photon mode p (1 electric, 0 magnetic), multipolarity
 /// L, compound spin b, entrance orbital angular momentum l, channel spin s.
 struct CapturePathway {

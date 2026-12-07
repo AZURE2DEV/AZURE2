@@ -1,0 +1,61 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none #Compond Nucleus Check
+none #Boundary Condition Check
+none #Data Check
+none #Lo-Matrix and Penetrability Check
+none #Legendre Polynomial Check
+none #Coulomb Amplitudes Check
+none #Reaction Pathway Check
+none #Angular Distributions Check
+format=3
+</config>
+<levels>
+2.5  1  11.0  1  1  2  1  6  1  1  1  1000.0  0  1  0.5  -1  0  4.0026  13.0033  2  6  4.14313  6.35869  0  0  0.0  0  5.4  0  0  0
+2.5  1  11.0  1  1  6  3  2  1  1  1  10000.0  0  1  1.5  -1  3.6845  4.0026  13.0033  2  6  4.14313  6.35869  0  0  0.0  0  5.4  0  0  0
+2.5  1  11.0  1  1  6  3  6  1  1  1  -3000.0  0  1  1.5  -1  3.6845  4.0026  13.0033  2  6  4.14313  6.35869  0  0  0.0  0  5.4  0  0  0
+
+</levels>
+<data>
+# <segmentsData> line 1
+dataset mixing_upos
+    reaction        13C(a,a)13C[3.6845]
+    quantity        dsigma_domega
+    unit            b/sr
+    secondary_particle l 1 s 1/2
+    file            data/mixing_upos.dat
+    columns         E_lab[MeV] theta_cm[deg] value error
+    energy_window   5.569971 6.569971 MeV
+    angle_window    0 180 deg
+    norm            1 fixed
+    shift           offset 0 MeV fit prior 0 0.02
+
+# <segmentsData> line 2
+dataset mixing_int
+    reaction       13C(a,a)13C[3.6845]
+    quantity       sigma
+    unit           b
+    file           data/mixing_int.dat
+    columns        E_lab[MeV] _ value error
+    energy_window  5.569971 6.569971 MeV
+    norm           1 fixed
+    shift          offset 0 MeV fit prior 0 0.02
+
+# <segmentsData> line 3
+dataset mixing_part
+    reaction       13C(a,a)13C[3.6845]
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/mixing_part.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  5.569971 6.569971 MeV
+    angle_window   0 180 deg
+    norm           1 fixed
+    shift          offset 0 MeV fit prior 0 0.02
+</data>
+<extrapolations>
+</extrapolations>
+<targets>
+</targets>

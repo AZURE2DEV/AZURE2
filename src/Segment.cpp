@@ -137,6 +137,7 @@ Segment::Segment(const azure2::experiment::DatasetSpec &spec) : parameterNames_(
   thicknessCentre_ = spec.thicknessCentre.Or(GetNominalThickness());
   thicknessGroup_ = spec.thicknessGroup;
   isUPOS_ = spec.upos;
+  secondaryParticle_ = spec.secondaryParticle;
   secondaryDecayL_ = spec.secondaryDecayL;
   Ic_ = spec.secondaryFinalSpin;
   delta_ = spec.secondaryMixingRatio;
@@ -184,6 +185,7 @@ Segment::Segment(const azure2::experiment::ExtrapolationSpec &spec) : parameterN
   // a test segment has no thickness parameter: it uses its own sample thickness (SetReaction)
 
   isUPOS_ = false;
+  secondaryParticle_ = false;
   secondaryDecayL_ = 0;
   Ic_ = 0.0;
   delta_ = 0.0;
@@ -779,6 +781,7 @@ std::shared_ptr<TermSettings> Segment::MakeOwnSettings() const {
   t->lineWindow = GetLineWindow();
   t->total = IsTotalTerm();
   t->upos = IsUPOS();
+  t->secondaryParticle = secondaryParticle_;
   t->coefficientAbsolute = IsCoefficientAbsolute();
   t->maxAngDistOrder = GetMaxAngDistOrder();
   t->j = GetJ();

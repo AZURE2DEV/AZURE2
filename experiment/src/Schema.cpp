@@ -181,7 +181,7 @@ std::vector<FieldDef> Concat(std::vector<std::vector<FieldDef>> lists) {
 
 // ---------------------------------------------------------------- structured values (sections 3.3-3.10)
 struct Forms {
-  FormSpec shift, quadrature, secondaryGamma, orders, function, param, epoch, stopping, straggling,
+  FormSpec shift, quadrature, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
       isotope, isotopeSum, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
   FormSpec branching, remainder, mixing, decaySign;
   FormSpec reference;
@@ -200,6 +200,10 @@ Forms MakeForms() {
   f.secondaryGamma = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
                                 Kw("delta", Num(), "mixing ratio")},
                                "unobserved primary, observed secondary photon (UPOS)")}};
+  f.secondaryParticle = {{Unkeyed({Kw("l", IntAtLeast(0), "orbital angular momentum of the secondary decay"),
+                                   Kw("s", Spec(ValueType::Spin), "channel spin of the secondary decay (particle + daughter)"),
+                                   OptionalKw("delta", Num(), "amplitude ratio of l + 2 to l (same s)", "0")},
+                                  "unobserved primary, observed secondary particle")}};
   f.orders = {{Unkeyed({Pos("first", IntAtLeast(0)), Pos("last", IntAtLeast(0))}, "the Legendre orders first..last")}};
   f.reference = {{Unkeyed({Pos("file", Spec(ValueType::Path), "two columns: energy (the data set's energy role, frame and "
                                                                   "unit), cross section"),
@@ -360,6 +364,8 @@ std::vector<FieldDef> QuantityFields() {
           Rare(ByQ("shape", "Shape constant g", WithUnit("inverse_energy"),
                    "g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C")),
           Rare(ByQ("secondary_gamma", "Secondary gamma", Structured(f.secondaryGamma), "UPOS: L, Ic, delta")),
+          Rare(ByQ("secondary_particle", "Secondary particle", Structured(f.secondaryParticle),
+                   "UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)")),
           ByQ("charge_state", "Charge state", IntAtLeast(1), "the beam's charge state q; per-charge units need it (F8)"),
           ByQ("efficiency", "Efficiency x branching", Nuis(""), "detection efficiency times branching of counted photons (F9)"),
           Rare(ByQ("thm", "THM experiment", Spec(ValueType::Name), "the experiment[<name>] of <thm>, or global")),

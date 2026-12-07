@@ -778,10 +778,16 @@ bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &
     ok = false;
   }
   if (const Value *cov = r.Get("covariance")) d.covarianceFile = cov->word;
-  if (const Value *g = r.Get("secondary_gamma")) {
+  const Value *sg = r.Get("secondary_gamma"), *sp = r.Get("secondary_particle");
+  if (sg && sp) {
+    c.Error(codes::kFieldTwice, r, "secondary_particle", "secondary_gamma and secondary_particle together; a data set has one secondary");
+    ok = false;
+  }
+  if (const Value *g = sg ? sg : sp) {  // secondary_particle: l, channel spin s, delta of l + 2 in the same slots
     d.upos = true;
-    if (const Value *L = g->Get("L")) d.secondaryDecayL = (int)L->integer;
-    if (const Value *Ic = g->Get("Ic")) d.secondaryFinalSpin = Ic->spin.twice / 2.0;
+    d.secondaryParticle = !sg;
+    if (const Value *L = g->Get(sg ? "L" : "l")) d.secondaryDecayL = (int)L->integer;
+    if (const Value *Ic = g->Get(sg ? "Ic" : "s")) d.secondaryFinalSpin = Ic->spin.twice / 2.0;
     if (const Value *delta = g->Get("delta")) d.secondaryMixingRatio = delta->number.value;
   }
   if (const Value *thm = r.Get("thm")) {

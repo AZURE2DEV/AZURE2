@@ -29,6 +29,7 @@ struct TermSettings {
   const azure2::physics::SpinObservable *spinObservable = nullptr;
   bool total = false;                ///< the total cross section of the entrance pair (optical theorem)
   bool upos = false;                 ///< unobserved primary, observed secondary
+  bool secondaryParticle = false;    ///< UPOS: the secondary is a particle (l, channel spin s, delta of l + 2)
   bool coefficientAbsolute = false;  ///< angular-coefficient data are A_k (b/sr), not a_k
   int maxAngDistOrder = 0;
   double j = 0.0;                    ///< total spin of a phase shift
@@ -71,7 +72,7 @@ inline bool SameObservable(const TermSettings &a, const TermSettings &b) {
   return a.entranceKey == b.entranceKey && a.exitKey == b.exitKey && a.differential == b.differential &&
          a.phase == b.phase && a.thm == b.thm && a.angularDist == b.angularDist && a.analyzingPower == b.analyzingPower &&
          SameSpinObservable(a.spinObservable, b.spinObservable) &&
-         a.total == b.total && a.upos == b.upos && a.j == b.j && a.l == b.l && a.phaseS == b.phaseS &&
+         a.total == b.total && a.upos == b.upos && a.secondaryParticle == b.secondaryParticle && a.j == b.j && a.l == b.l && a.phaseS == b.phaseS &&
          a.secondaryDecayL == b.secondaryDecayL && a.ic == b.ic && a.delta == b.delta &&
          a.crossSectionComponent == b.crossSectionComponent && a.lineWindow == b.lineWindow &&
          SameThmWeight(a.thmWeight, b.thmWeight) &&

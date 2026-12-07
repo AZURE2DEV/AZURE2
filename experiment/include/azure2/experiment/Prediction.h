@@ -50,6 +50,7 @@ struct PredictionSetup {
   bool upos = false;         ///< unobserved primary, observed secondary gamma (UPOS)
   int uposL = 0;
   double uposIc = 0.0, uposDelta = 0.0;
+  bool uposParticle = false;  ///< the secondary is a particle (uposL = l, uposIc = channel spin s)
   std::vector<PredictionTerm> terms;  ///< term 0 first (never empty)
   int sample = 0;            ///< the 1-based sample of the abundances weighting the terms, 0 for none
   std::string sampleName;    ///< its name as written ("1" for the default sample), for the text form

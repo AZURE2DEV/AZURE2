@@ -58,6 +58,7 @@ experiment::PredictionSetup PredictionSetupOf(const Segment &segment, const Comp
     s.uposL = segment.GetSecondaryDecayL();
     s.uposIc = segment.GetIc();
     s.uposDelta = segment.GetDelta();
+    s.uposParticle = segment.IsSecondaryParticle();
   }
   experiment::PredictionTerm base;
   base.entranceKey = segment.GetEntranceKey();
