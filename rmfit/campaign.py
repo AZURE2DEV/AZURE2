@@ -259,20 +259,35 @@ class Campaign:
         """The base model's free vector, with the values of a ``.sav`` companion applied."""
         x = ev.x0.copy()
         if sav:
-            from pyazr.parameters import read_parameter_file
-            file_basis, vals = read_parameter_file(sav)
+            import warnings
+            from pyazr import parameters as _pp
             snap = ev.worker.call("snapshot", None)
+            # A file with a #levels line (AZURE2 dev 2bc15ac7 writes it; pyazr renumbers by it from 020f1d0f) names
+            # each level number's level, so pyazr renames its energy_N / width_N_c onto this model's numbering and
+            # leaves out levels the model lacks: the level values are then safe after a level add/remove.
+            run_keys = snap.get("level_keys")
+            tagged = (run_keys is not None and hasattr(_pp, "read_level_keys")
+                      and _pp.read_level_keys(sav) is not None)
+            with warnings.catch_warnings(record=True) as said:
+                warnings.simplefilter("always")
+                file_basis, vals = (_pp.read_parameter_file(sav, level_keys=run_keys) if tagged
+                                    else _pp.read_parameter_file(sav))
+            for w in said:
+                self.log(f"init: {os.path.basename(sav)}: {w.message}")
             if file_basis is not None and str(file_basis) != str(snap["basis"]):
                 raise ValueError(f"init: {os.path.basename(sav)} holds amplitudes of the basis {file_basis!r}, the "
                                  f"campaign's sessions fit in {snap['basis']!r}: its values are not this vector's")
-            # A parameter file names level parameters POSITIONALLY (energy_N, width_N_c).  After any
+            # An untagged parameter file names level parameters POSITIONALLY (energy_N, width_N_c).  After any
             # level add/remove those names point at the wrong levels, and seeding from them
             # produces a garbage vector (an objective about twenty times too large).
             # The exported <levels> block already carries the fitted R-matrix values, so if
             # the file's level count disagrees with the model's, seed the nuisances only.
             sav_levels = {int(k.split("_")[1]) for k in vals if k.startswith("energy_")}
             model_levels = {int(p["name"].split("_")[1]) for p in snap["parameters"] if p["kind"] == "energy"}
-            skip_levels = bool(sav_levels) and (max(sav_levels) != max(model_levels | {0}))
+            skip_levels = (not tagged) and bool(sav_levels) and (max(sav_levels) != max(model_levels | {0}))
+            if tagged:
+                self.log(f"init: {os.path.basename(sav)} carries a #levels line: its level values are matched to "
+                         f"this model's levels by level key")
             if skip_levels:
                 self.log(f"init: WARNING {os.path.basename(sav)} indexes {max(sav_levels)} levels but the "
                          f"model has {max(model_levels | {0})}: a positional parameter file is invalid after a level "
