@@ -17,6 +17,7 @@
 #include "Config.h"
 #include "LevelsOnPotential.h"
 #include "LevelsOutOfReach.h"
+#include "ParameterFileLevels.h"
 #include "ProjectOptions.h"
 #include "pybind_engine_call.h"
 #include <sstream>
@@ -58,6 +59,42 @@ void BindConvert(py::module_ &m) {
       "The names of a parameter file against a run's parameters, as AZURE2 matches them when it reads a param.sav "
       "(experiment::MatchParameterFileNames): at most one diagnostic, as JSON -- E_PARAMETER_FILE_NO_MATCH when no "
       "name of the file is a parameter of the run, W_PARAMETER_FILE_NAMES when some are not.");
+  // The #levels line of the parameter files (ParameterFileLevels.h): pyazr writes, reads and applies it through these,
+  // so a file pyazr writes is the engine's, and a file pyazr reads is renumbered as AZUREParams::ReadUserParameters does.
+  m.def("parameter_file_levels_line", &parameter_file_levels::LevelsLine, py::arg("keys"),
+        "The #levels line of these level keys, level 1 first ('' when there are none), as param.sav writes it.");
+  m.def(
+      "parse_parameter_file_levels_line",
+      [](const std::vector<std::string> &tokens) -> py::object {
+        std::vector<std::string> keys;
+        if (!parameter_file_levels::ParseLevelsLine(tokens, keys)) return py::none();
+        return py::cast(keys);
+      },
+      py::arg("tokens"),
+      "The level keys of a #levels line split after its first word (the count first), or None when the count is not "
+      "the number of keys that follow.");
+  m.def(
+      "renumber_parameter_file_levels",
+      [](const std::vector<std::string> &names, const std::vector<std::string> &fileKeys,
+         const std::vector<std::string> &runKeys) {
+        const parameter_file_levels::Renumbered r = parameter_file_levels::Renumber(names, fileKeys, runKeys);
+        py::dict out;
+        out["names"] = r.names;
+        out["drop"] = r.drop;
+        out["moved"] = r.moved;
+        out["missing"] = r.missing;
+        out["first_moved"] = r.firstMoved;
+        out["first_missing"] = r.firstMissing;
+        return out;
+      },
+      py::arg("names"), py::arg("file_keys"), py::arg("run_keys"),
+      "A tagged file's names renumbered for a run by the two level lists, as AZUREParams::ReadUserParameters does: a "
+      "dict with names (level names renumbered), drop (a name of a level the run does not have), moved, missing, "
+      "first_moved, first_missing.");
+  m.def("parameter_file_levels_beyond", &parameter_file_levels::LevelNumbersBeyond, py::arg("names"),
+        py::arg("run_levels"),
+        "Of an untagged file's names, the energy_<n> with n beyond a run's run_levels levels (the mark of a level "
+        "switched off since the file was written), in file order: the program refuses such a file.");
   m.def(
       "validate_format3_text",
       [](const std::string &text, const std::string &fileName, const std::string &projectDir) -> py::tuple {

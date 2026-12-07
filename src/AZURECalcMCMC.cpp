@@ -169,6 +169,7 @@ void AZURECalcMCMC::UpdateParameterVectors(const vector_r &physicalParams) {
   fixed_.clear();
   paramNames_.clear();
   paramKinds_.clear();
+  levelKeys_.clear();
 
   AZUREParams params;
   compound()->FillMnParams(params, levels_.state, levels_.inputs, &configure());
@@ -195,6 +196,7 @@ void AZURECalcMCMC::UpdateParameterVectors(const vector_r &physicalParams) {
     if (!par.IsFixed()) rwa_.push_back(par.Value());
   }
 
+  levelKeys_ = params.LevelKeys();
   all_physical_ = compound()->GetTransformParams(levels_.state, observed);
   data()->Data().Abundances().AppendTo(all_rwa_, all_physical_);
   // Add missing parameters

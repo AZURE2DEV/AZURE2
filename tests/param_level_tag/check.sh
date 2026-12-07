@@ -17,6 +17,7 @@
 #   4. full's own param.sav read by full: no renumbering note, and the fit's chi^2 again;
 #   5. off's param.sav (11 levels) read by full: renumbered, the 1/2+ 2.3682 level keeps the project's values; chi^2 =
 #      the hand-renumbered reference.
+#   6. param.mcmc (a short sampler run on "off") carries off's #levels line, as param.sav does.
 #
 #   ./tests/param_level_tag/check.sh path/to/AZURE2
 
@@ -129,6 +130,15 @@ if [ $st -eq 0 ] && grep -q "renumbered for this run's active levels (first: ene
    ! grep -q "not active in this run" "$WORK/full/tagged.log" && [ -n "$refchi" ] && [ "$tagchi" = "$refchi" ]; then
   ok "level 3 on again: renumbered, level 3 keeps the project's values, chi^2 $tagchi = the hand-renumbered file's"
 else bad "level 3 on again: exit $st, chi^2 ${tagchi:-none} vs ${refchi:-none}"; awk '/Note|WARNING|ERROR/ && ++n <= 5' "$WORK/full/tagged.log"; fi
+
+# ---- 6. param.mcmc lists its levels as param.sav --------------------------------
+(cd "$WORK/off" && "$AZURE2_BIN" mcmc --walkers=4 --steps=100 --parameter-spread=0.5 --sampler-threads=1 --basis=rwa \
+   --overwrite-samples --no-gui 13N.azr > mcmc.log 2>&1)
+mline="$(awk '$1 == "#levels"' "$WORK/off/output/param.mcmc" 2>/dev/null)"
+sline="$(awk '$1 == "#levels"' "$OFFSAV" 2>/dev/null)"
+if [ -n "$mline" ] && [ "$mline" = "$sline" ] && [ "$(echo "$mline" | awk '{ print $2 }')" = 11 ]; then
+  ok "param.mcmc: the #levels line of param.sav (11 levels)"
+else bad "param.mcmc: #levels ${mline:-none}, param.sav's ${sline:-none}"; tail -3 "$WORK/off/mcmc.log"; fi
 
 echo
 if [ $failures -eq 0 ]; then echo "param_level_tag: all checks passed"; exit 0; fi

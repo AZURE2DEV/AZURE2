@@ -22,7 +22,7 @@ import warnings
 import numpy as np
 
 from .errors import ParameterError
-from .parameters import read_parameter_file
+from .parameters import level_keys_of, read_parameter_file
 
 
 def apply_parameter_file(engine, project_file, path, basis, extrapolations):
@@ -33,16 +33,17 @@ def apply_parameter_file(engine, project_file, path, basis, extrapolations):
     (the program converts it; this does not).  ``extrapolations`` is True for an extrapolation run.  Raises
     :class:`pyazr.ParameterError` (a ``ValueError``) for a file of another basis or one that names no parameter of the
     run; warns for names the project lacks and for run parameters the file leaves out."""
-    tag, values = read_parameter_file(path)
+    from . import _azure2
+    records = engine.parameter_records()
+    # A file with a #levels line is renumbered for this run, as the program renumbers it (read_parameter_file).
+    tag, values = read_parameter_file(path, level_keys=level_keys_of(records))
     if tag is not None and tag != basis:
         raise ParameterError(f"{path} holds basis {tag} amplitudes (0 standard, 1 Brune, 2 Park) but this session uses "
                              f"basis {basis}; open the session with the matching use_brune / use_park, or convert the "
                              f"file with the program.")
-    from . import _azure2
     fixed = np.asarray(engine.params_fixed(), bool)
     full = np.asarray(engine.params_all_rwa(), float).copy()
     segment_field = {k["key"]: k["segment_field"] for k in _azure2.parameter_kinds()}
-    records = engine.parameter_records()
     names = [engine.params_names(i) for i in range(len(records))]
     _match_names(project_file, path, list(values), names, fixed, records, segment_field)
     hit = skipped = 0

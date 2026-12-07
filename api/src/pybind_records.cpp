@@ -28,6 +28,7 @@
 #include "JGroup.h"
 #include "LevelInputMessages.h"
 #include "PPair.h"
+#include "ParameterFileLevels.h"
 #include "InferenceTypes.h"
 #include "Segment.h"
 #include "TargetEffect.h"
@@ -196,6 +197,16 @@ const std::vector<ParameterField> &ParameterFields() {
        [](const ParameterView &v) -> py::object {
          auto it = v.levelLabels->find({v.record->jGroup, v.record->level});
          return it == v.levelLabels->end() ? py::object(py::none()) : py::object(py::str(it->second));
+       }},
+      {"level_ids", "", kLevel, false,
+       "the level's IDs in <levels> (column 9), a tuple: several when level lines were merged into one level",
+       [](const ParameterView &v) -> py::object { return py::tuple(py::cast(v.level->IDs())); }},
+      {"level_key", "", kLevel, false,
+       "the level's key in a parameter file's #levels line, '<IDs>:<J><parity>:<nucleus>' (ParameterFileLevels.h): "
+       "it stays when another level is switched on or off, as level_number does not",
+       [](const ParameterView &v) -> py::object {
+         return py::str(parameter_file_levels::LevelKey(v.level->IDs(), v.group->GetJ(), v.group->GetPi(),
+                                                        v.group->GetNucleus()));
        }},
       // -- a channel's amplitude (and the THM background's entrance channel)
       {"channel", "", kChannel | kMix | Kinds({ParamKind::ThmCoherent}), false,
