@@ -209,13 +209,14 @@ bool AZUREAPI::UpdateParameters() {
  * fixed values differ from the .azr's: 11B+alpha 10-12-26, 10 fixed widths,
  * chi2 9925.03 against the CLI's 9868.04.  This is how a session takes them.
  */
-bool AZUREAPI::SetParamsAllRWA(const vector_r &p) {
+bool AZUREAPI::SetParamsAllRWA(const vector_r &p, bool start) {
   if (p.size() != all_rwa_.size()) return false;
   all_rwa_ = p;
 
   // Physical values: the R-matrix block through the same transform as
   // UpdateParameters; norms and shifts are the same in both bases.
   compound()->FillCompoundFromParams(all_rwa_, state());
+  if (start) compound()->ChooseFormalTieGroups(state(), &configure().outStream);
   data()->FillAbundancesFromVector(all_rwa_);
   compound()->CalcShiftFunctions(configure(), state());
   all_ = compound()->GetTransformParams(state(), compound()->TransformOut(configure(), state(), inputs()));

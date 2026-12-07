@@ -61,7 +61,7 @@ def apply_parameter_file(engine, project_file, path, basis, extrapolations):
     if hit == 0:
         raise ParameterError(f"{path}: no parameter name matches this project (a file of another project?); "
                              f"Session.parameters.names lists the names.")
-    engine.set_params_all_rwa(full)
+    engine.set_params_all_rwa(full, start=True)  # the session's start: tie_basis formal chooses from these values
 
 
 def _match_names(project_file, path, in_file, names, fixed, records, segment_field):

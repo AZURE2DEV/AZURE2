@@ -132,6 +132,11 @@ class CompoundSystem {
   /// levels' N_f^1/2 and Park's J in `state`.  Returns false if a level could not be transformed;
   /// inputs.TransformError() says why.
   bool TransformIn(const Config &, LevelState &state, LevelInputs &inputs) const;
+  /// isospin tie_basis formal: chooses the J-groups whose soft ties compare formal parameters from the fit values in
+  /// `state` (FillCompoundFromParams), and names on `out` (if given) each group kept in the Brune comparison.  The
+  /// choice belongs to the run's start: TransformIn makes it from the <levels> rows, and a run that starts from a
+  /// parameter file makes it again here once the file's values are in `state`.  Without tie_basis formal, nothing.
+  void ChooseFormalTieGroups(LevelState &state, std::ostream *out) const;
   /// Formal basis with external capture to a final state that shares its J^pi block with other levels: the final
   /// state's capture amplitude is its Brune amplitude, recomputed with the fit parameters (cnuc_split.md section 8).
   bool HasFormalECFinalBlocks() const;

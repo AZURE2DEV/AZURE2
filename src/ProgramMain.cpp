@@ -231,6 +231,8 @@ static int runMCMC(Config &configure, const RunRequest &request) {
 
     // Setup compound nucleus from parameters
     compound->FillCompoundFromParams(params.GetMinuitParams().Params(), state);
+    // tie_basis formal: a parameter file is the run's start, so the formal groups are chosen from its values.
+    if (configure.paramMask & Config::USE_PREVIOUS_PARAMETERS) compound->ChooseFormalTieGroups(state, &configure.outStream);
     if (configure.paramMask & Config::USE_BRUNE_FORMALISM) {
       compound->CalcShiftFunctions(configure, state);
     }
