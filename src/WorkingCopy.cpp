@@ -494,6 +494,7 @@ int WorkingCopy::InitializeLeaves(const CompoundSystem *compound, const Config &
     bool usePrevious = ecUsePrevious_;
     std::ifstream in;
     std::ofstream out;
+    std::string temporary;  // the copy of the intEC file the leaves append to (ECOpenAppend)
     if (usePrevious) {
       in.open(configure.OpenPath(configure.integralsfile).c_str());
       // Resume reading right after the regular-segment integrals recorded earlier.
@@ -504,34 +505,16 @@ int WorkingCopy::InitializeLeaves(const CompoundSystem *compound, const Config &
         outputfile = configure.outputdir + "intEC.dat";
       else
         outputfile = configure.outputdir + "intEC.extrap";
-      // Append the component-segment integrals after the regular-segment ones.
-      out.open(configure.OpenPath(outputfile).c_str(), std::ios::app);
+      // Append the component-segment integrals after the regular-segment ones, in a copy renamed into place.
+      temporary = ECOpenAppend(configure.OpenPath(outputfile), out);
       if (!out) configure.outStream << "Could not append to EC Amplitude File." << std::endl;
-      out.precision(17);  // as the data-segment amplitudes (CalculateECAmplitudes)
       if (!(configure.paramMask & Config::USE_API))
         configure.outStream << "Calculating EC Amplitudes for Component Segments..." << std::endl;
     }
-    if (this->LeafECAmplitudes(compound, configure, usePrevious, in, out) == -1) return -1;
-    if (out.is_open()) {
-      out.flush();
-      out.close();
-      // A write that failed part way leaves an incomplete file: said so, and no signature vouches for it.
-      if (out.fail() && !ecOutputFile_.empty()) {
-        configure.ReportWriteFailure(ecOutputFile_);
-        ecOutputFile_.clear();
-      }
-      // The file is complete: record what it was computed for.  (Only when
-      // CalculateECAmplitudes started it, which is what set the signature.)
-      std::ofstream sig;
-      if (!ecOutputFile_.empty() && !ecSignature_.empty()) sig.open(configure.OpenPath(ECSignaturePath(ecOutputFile_)).c_str());
-      if (sig.is_open()) {
-        sig << "# External-capture integral signature for " << ecOutputFile_ << std::endl
-            << "# (FNV-1a 64 of the energies, pairs and options the integrals depend on;"
-            << " see EData::ECSignature)" << std::endl
-            << "AZURE2-EC-SIGNATURE 1 " << ecSignature_ << std::endl;
-      }
-    }
+    const bool leavesOk = this->LeafECAmplitudes(compound, configure, usePrevious, in, out) != -1;
+    this->ECFinishFile(configure, temporary, out, leavesOk);  // rename into place, then the signature
     if (in.is_open()) in.close();
+    if (!leavesOk) return -1;
   }
 
   return this->RefuseUnfoldedNoParticle(compound, configure);

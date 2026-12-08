@@ -2,16 +2,22 @@
 // reading from the intEC file of an earlier run, the count and the signature that decide whether that file belongs
 // to this calculation, and the progress bar of the amplitude loops.
 #include <atomic>
+#include <chrono>
 #include <cinttypes>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
+#include <functional>
 #include <fstream>
 #include <iomanip>
+#include <random>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
+#include <thread>
 
 #include "CompoundSystem.h"
 #include "Config.h"
@@ -329,6 +335,76 @@ std::string WorkingCopy::ECSignaturePath(const std::string &integralsFile) {
   return integralsFile + ".sig";
 }
 
+std::string WorkingCopy::ECTemporaryPath(const std::string &file) {
+  // Two runs on one output directory (a pyazr session opened while a CLI calculate writes there) once garbled
+  // intEC.dat with interleaved lines (15N+a, 2026-12-07).  Distinct names for every writer: entropy, the clock and
+  // the thread, so no two calls share one, in one process or in two.
+  std::random_device entropy;
+  std::ostringstream name;
+  name << file << ".tmp-" << std::hex << entropy() << entropy() << '-'
+       << std::chrono::steady_clock::now().time_since_epoch().count() << '-'
+       << (std::hash<std::thread::id>{}(std::this_thread::get_id()) & 0xffffff);
+  return name.str();
+}
+
+bool WorkingCopy::ECReplaceFile(const std::string &temporary, const std::string &file) {
+  std::error_code ec;
+  std::filesystem::rename(temporary, file, ec);
+  if (!ec) return true;
+  ec.clear();
+  std::filesystem::copy_file(temporary, file, std::filesystem::copy_options::overwrite_existing, ec);
+  std::error_code ignored;
+  std::filesystem::remove(temporary, ignored);
+  return !ec;
+}
+
+std::string WorkingCopy::ECOpenAppend(const std::string &file, std::ofstream &out) {
+  const std::string temporary = ECTemporaryPath(file);
+  std::error_code ec;
+  std::filesystem::copy_file(file, temporary, std::filesystem::copy_options::overwrite_existing, ec);
+  if (!ec) out.open(temporary.c_str(), std::ios::app);
+  out.precision(17);  // as the data-segment amplitudes (CalculateECAmplitudes)
+  return temporary;
+}
+
+void WorkingCopy::ECFinishFile(const Config &configure, const std::string &temporary, std::ofstream &out, bool ok) {
+  std::error_code ignored;
+  if (!out.is_open()) {  // nothing written (read back, or the copy failed), or closed by a stopped leaf calculation
+    if (!temporary.empty()) std::filesystem::remove(temporary, ignored);
+    return;
+  }
+  out.flush();
+  out.close();
+  // A write that failed part way leaves an incomplete file: said so, and no signature vouches for it.
+  if (ok && out.fail() && !ecOutputFile_.empty()) {
+    configure.ReportWriteFailure(ecOutputFile_);
+    ecOutputFile_.clear();
+  }
+  if (!ok || ecOutputFile_.empty()) {
+    std::filesystem::remove(temporary, ignored);
+    return;
+  }
+  if (!ECReplaceFile(temporary, configure.OpenPath(ecOutputFile_))) {
+    configure.ReportWriteFailure(ecOutputFile_);
+    ecOutputFile_.clear();
+    return;
+  }
+  // The file is complete: record what it was computed for.  (Only when CalculateECAmplitudes started it, which is
+  // what set the signature.)
+  if (ecSignature_.empty()) return;
+  const std::string sigFile = configure.OpenPath(ECSignaturePath(ecOutputFile_)), sigTemporary = ECTemporaryPath(sigFile);
+  std::ofstream sig(sigTemporary.c_str());
+  sig << "# External-capture integral signature for " << ecOutputFile_ << std::endl
+      << "# (FNV-1a 64 of the energies, pairs and options the integrals depend on;"
+      << " see EData::ECSignature)" << std::endl
+      << "AZURE2-EC-SIGNATURE 1 " << ecSignature_ << std::endl;
+  sig.close();
+  if (sig.fail() || !ECReplaceFile(sigTemporary, sigFile)) {
+    std::filesystem::remove(sigTemporary, ignored);
+    configure.ReportWriteFailure(sigFile);
+  }
+}
+
 namespace {
 
 // The 25-cell bar of the EC amplitude loops (CalculateECAmplitudes, InitializeLeaves) after `done` of
@@ -379,7 +455,7 @@ void WorkingCopy::ECProgressRedraw(const Config &configure, const char *segmentK
 int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Config &configure) {
   std::ifstream in;
   std::ofstream out;
-  std::string outputfile;
+  std::string outputfile, temporary;  // temporary: where the file is written until it is complete (ECTemporaryPath)
   if (configure.paramMask & Config::CALCULATE_WITH_DATA)
     outputfile = configure.outputdir + "intEC.dat";
   else
@@ -472,7 +548,8 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
     // with no signature -- which is recomputed -- rather than one whose old
     // signature still vouches for it.
     std::remove(configure.OpenPath(ECSignaturePath(outputfile)).c_str());
-    out.open(configure.OpenPath(outputfile).c_str());
+    temporary = ECTemporaryPath(configure.OpenPath(outputfile));
+    out.open(temporary.c_str());
     if (!out) configure.outStream << "Could not write to EC Amplitude File." << std::endl;
     // Every digit (17 significant): the default 6 left a run that reads the file back ~1e-6 off the run that
     // wrote it (tests/13N chi2 by 0.62, 2026-10-30).
@@ -537,6 +614,7 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
                 }
                 if (configure.StopRequested() || localStop) {
                   if (out.is_open()) out.close();
+                  if (!temporary.empty()) std::remove(temporary.c_str());
                   if (in.is_open()) in.close();
                   return -1;
                 }
@@ -584,10 +662,13 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
     out.flush();
     out.close();
     // a write that failed part way (a full disk): the file is incomplete, said so, and gets no signature (the leaves'
-    // append below writes it only with ecOutputFile_ set), so that no later run reuses it
-    if (out.fail()) {
+    // append below writes it only with ecOutputFile_ set), so that no later run reuses it.  A complete one is
+    // renamed into place (the leaves append to a copy of it, ECOpenAppend; AZUREAPI::CalculateExternalCapture
+    // stops here).
+    if (out.fail() || !ECReplaceFile(temporary, configure.OpenPath(outputfile))) {
       configure.ReportWriteFailure(outputfile);
       ecOutputFile_.clear();
+      std::remove(temporary.c_str());
     }
   }
   if (!usePrevious && configure.useECTable && !(configure.paramMask & Config::USE_API) &&
