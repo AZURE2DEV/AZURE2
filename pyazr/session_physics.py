@@ -281,6 +281,47 @@ class SessionPhysics:
         energies = np.atleast_1d(np.asarray(e_x, float)).ravel()
         return self._engine.jpi_block(self._all_rwa(x), int(jgroup), energies)
 
+    @engine_call
+    def secondary_correlation(self, entrance, exit, e_x, theta, params=None):
+        """The primary's dsigma/dOmega and the spin state of the residual nucleus B it leaves, for a sequential decay.
+
+        For the reaction from pair ``entrance`` to pair ``exit`` (keys; two different particle pairs) at the
+        excitation energy ``e_x`` (MeV) and primary c.m. angles ``theta`` (deg): z along the beam, the primary
+        (the exit pair's light particle b) in the xz plane.  B is the exit pair's heavy particle, of spin J.
+
+        Returns
+        -------
+        dict: ``entrance``, ``exit``, ``J``, ``E_x``, ``E_cm`` and ``E_cm_exit`` (MeV, the two pairs' c.m.
+        energies), ``theta``; over ``theta``: ``dsigma_domega`` (b/sr, c.m.; the data kind's value at that angle),
+        ``tensors_re``/``tensors_im`` (per angle the (2J+1)^2 statistical tensors t_kq of B, index k^2 + q + k,
+        k = 0 .. 2J, t_00 = 1) and ``rho_re``/``rho_im`` (per angle B's density matrix rho(M, M') / tr rho, row-major,
+        M = J, J-1, ..., -J).  NaN where either pair is closed.
+
+        The decay of B into a particle c of orbital angular momentum l and channel spin s (``secondary_particle``)
+        is distributed in B's rest frame, same axes, as
+
+            W(Omega_c) = sum_kq t_kq R_k sqrt(4 pi/(2k+1)) Y_kq(Omega_c)    (angle average 1),
+
+        R_k the particle radiation parameter of the ``secondary_particle`` data kind (``docs/source/user_guide/
+        segments.rst``), so d^2 sigma/dOmega_b dOmega_c = dsigma_domega W / (4 pi); for a primary at azimuth phi_b,
+        evaluate W at phi_c - phi_b.  Integrated over Omega_b, W is the ``secondary_particle`` angular distribution;
+        isotropy is t_kq = 0 for k > 0.  The T-matrix is ``jpi_block``'s (the R-matrix levels; no external capture
+        and no Coulomb amplitude, so entrance = exit is refused); the channels are coupled as in the UPOS tensors, the
+        light particle first in a channel spin and |(l s) J>.  Raises ``ValueError`` for an unknown or non-particle
+        pair, :class:`pyazr.ParameterVectorError` for a vector of another length.
+        """
+        x = session_checks.fit_vector(self.parameters.x0 if params is None else params, len(self.parameters.x0),
+                                      "secondary_correlation")
+        angles = np.atleast_1d(np.asarray(theta, float)).ravel()
+        r = self._engine.secondary_correlation(self._all_rwa(x), int(entrance), int(exit),
+                                               np.array([float(e_x)]), angles)
+        n = angles.size
+        t, rho = np.asarray(r["tensors"])[0], np.asarray(r["rho"])[0].reshape(n, -1)
+        return {"entrance": r["entrance"], "exit": r["exit"], "J": r["J"], "E_x": float(e_x),
+                "E_cm": float(r["E_cm"][0]), "E_cm_exit": float(r["E_cm_exit"][0]), "theta": angles,
+                "dsigma_domega": np.asarray(r["dsigma_domega"])[0], "tensors_re": t.real.copy(),
+                "tensors_im": t.imag.copy(), "rho_re": rho.real.copy(), "rho_im": rho.imag.copy()}
+
     # -- dimensionless widths -------------------------------------------------
 
     @property

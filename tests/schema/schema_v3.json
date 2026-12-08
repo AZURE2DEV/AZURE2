@@ -498,6 +498,48 @@
      ],
      "doc": "UPOS: L, Ic, delta"
     },
+    "secondary_particle": {
+     "title": "Secondary particle",
+     "type": "structured",
+     "grammar": "l <integer >= 0> s <J> [delta <number>]",
+     "by_quantity": true,
+     "rare": true,
+     "alternatives": [
+      {
+       "keyword": "",
+       "parts": [
+        {
+         "name": "l",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 0>",
+         "optional": false,
+         "min": 0,
+         "doc": "orbital angular momentum of the secondary decay"
+        },
+        {
+         "name": "s",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": false,
+         "doc": "channel spin of the secondary decay (particle + daughter)"
+        },
+        {
+         "name": "delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "amplitude ratio of l + 2 to l (same s)"
+        }
+       ],
+       "doc": "unobserved primary, observed secondary particle"
+      }
+     ],
+     "doc": "UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)"
+    },
     "charge_state": {
      "title": "Charge state",
      "type": "integer",
@@ -995,6 +1037,48 @@
       }
      ],
      "doc": "UPOS: L, Ic, delta"
+    },
+    "secondary_particle": {
+     "title": "Secondary particle",
+     "type": "structured",
+     "grammar": "l <integer >= 0> s <J> [delta <number>]",
+     "by_quantity": true,
+     "rare": true,
+     "alternatives": [
+      {
+       "keyword": "",
+       "parts": [
+        {
+         "name": "l",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 0>",
+         "optional": false,
+         "min": 0,
+         "doc": "orbital angular momentum of the secondary decay"
+        },
+        {
+         "name": "s",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": false,
+         "doc": "channel spin of the secondary decay (particle + daughter)"
+        },
+        {
+         "name": "delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "amplitude ratio of l + 2 to l (same s)"
+        }
+       ],
+       "doc": "unobserved primary, observed secondary particle"
+      }
+     ],
+     "doc": "UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)"
     },
     "charge_state": {
      "title": "Charge state",
@@ -2799,6 +2883,9 @@
     "secondary_gamma": {
      "required": false
     },
+    "secondary_particle": {
+     "required": false
+    },
     "thm": {
      "required": false
     }
@@ -2984,6 +3071,9 @@
      "required": false
     },
     "secondary_gamma": {
+     "required": false
+    },
+    "secondary_particle": {
      "required": false
     },
     "thm": {

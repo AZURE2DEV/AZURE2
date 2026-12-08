@@ -142,6 +142,8 @@ class Site {
   double ScreeningFactor() const { return (screen_param_ > 0 && values_.screen_k != 0.0) ? std::exp(values_.screen_k * values_.screen_ue) : 1.0; }
   /// Unobserved-primary, observed-secondary point?
   bool IsUPOS() const;
+  /// A UPOS point whose secondary is a particle (secondary_particle): l, channel spin s, delta of l + 2.
+  bool IsSecondaryParticle() const;
   /// Entrance pair key, as written in the input files; not necessarily its PPair position.
   int GetEntranceKey() const;
   /// Exit pair key, as written in the input files.

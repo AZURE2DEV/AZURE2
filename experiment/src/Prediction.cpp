@@ -56,7 +56,10 @@ LeafSelector Leaf(const PredictionSetup &s, int t, LeafPart part) {
   if (part == LeafPart::Reference) kind = "reference";
   if (part == LeafPart::E1) options += "; mult=E1";
   if (part == LeafPart::E2) options += "; mult=E2";
-  if (s.upos) options += "; upos L=" + std::to_string(s.uposL) + "; Ic=" + Number(s.uposIc) + "; delta=" + Number(s.uposDelta);
+  if (s.upos && s.uposParticle)
+    options += "; upos particle l=" + std::to_string(s.uposL) + "; s=" + Number(s.uposIc) + "; delta=" + Number(s.uposDelta);
+  else if (s.upos)
+    options += "; upos L=" + std::to_string(s.uposL) + "; Ic=" + Number(s.uposIc) + "; delta=" + Number(s.uposDelta);
   if (term.hasAngle) options += "; angle=" + Number(term.angle);
   LeafSelector leaf;
   leaf.term = t;

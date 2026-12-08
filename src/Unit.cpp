@@ -172,6 +172,10 @@ bool Site::IsUPOS() const {
   return settings_->upos;
 }
 
+bool Site::IsSecondaryParticle() const {
+  return settings_->secondaryParticle;
+}
+
 /*!
  * Returns the secondary decay angular momentum for a UPOS point.
  */

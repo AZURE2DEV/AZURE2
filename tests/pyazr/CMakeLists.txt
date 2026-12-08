@@ -877,6 +877,15 @@ add_test(NAME pyazr_collision_matrix_session
                  ${CMAKE_CURRENT_SOURCE_DIR}/collision_matrix_session_test.py)
 set_tests_properties(pyazr_collision_matrix_session PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# Session.secondary_correlation (api/src/AZUREAPISecondary.cpp): the primary's dsigma/dOmega and the residual nucleus's
+# density matrix and tensors on the single-level models of tests/secondary_particle, against the engine's cross
+# section, Seyler's amplitudes rebuilt from jpi_block's T, a substate sum off the xz plane, and (integrated over the
+# primary) the secondary_particle distribution of tests/secondary_particle/expected.
+add_test(NAME pyazr_secondary_correlation
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/secondary_correlation_test.py)
+set_tests_properties(pyazr_secondary_correlation PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # pyazr.physics.optical_scattering: elastic scattering in an optical potential (physics/transfer through
 # api/src/pybind_optical.cpp) against FRESCO's reference files of physics/tests/data/fresco, closed forms, the errors.
 add_test(NAME pyazr_optical_scattering

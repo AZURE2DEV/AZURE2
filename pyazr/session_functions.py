@@ -1,6 +1,7 @@
 """The session's diagnostic calls described as rows (``Session.describe()["functions"]``): :meth:`Session.channel_functions`,
 :meth:`Session.potential_box_states`, :meth:`Session.potential_bound_state`,
-:meth:`Session.potential_wave_function`, :meth:`Session.potential_scattering_length`, :meth:`Session.potential_depth_for`, :meth:`Session.jpi_block` and the
+:meth:`Session.potential_wave_function`, :meth:`Session.potential_scattering_length`, :meth:`Session.potential_depth_for`, :meth:`Session.jpi_block`,
+:meth:`Session.secondary_correlation` and the
 five THM calls of :mod:`pyazr.session_thm`.
 
 Each row has the shape of a row of the physics table (``pyazr.kinds()["physics"]``): ``name``, ``summary``, ``doc``,
@@ -257,6 +258,34 @@ SESSION_FUNCTIONS = {
          _r("log10_abs_det", "", "log10 |det A^-1|, least near a resonance"),
          _r("singular", "", "A^-1 singular at E_x (bool)")],
         axis="e_x"),
+    "secondary_correlation": _row(
+        "secondary_correlation", "The primary's dsigma/dOmega and the residual nucleus's spin state, over the primary angle.",
+        "For the reaction between two particle pairs at E_x, over the primary's c.m. angle theta (z along the beam, the "
+        "primary in the xz plane): dsigma/dOmega and the statistical tensors t_kq and density matrix of the exit pair's "
+        "heavy particle B, so that its decay into a particle (l, s) is W(Omega_c) = sum t_kq R_k sqrt(4 pi/(2k+1)) "
+        "Y_kq(Omega_c) in its rest frame (the secondary_particle data kind's R_k).  The T-matrix is jpi_block's.",
+        [dict(_ARG, name="entrance", kind="integer", doc="the entrance pair's key", domain="integer >= 1", lower=1.0,
+              example=1),
+         dict(_ARG, name="exit", kind="integer", doc="the exit pair's key (a particle pair, not the entrance)",
+              domain="integer >= 1", lower=1.0, example=2),
+         dict(_ARG, name="e_x", kind="real", unit="MeV", doc="excitation energy E_x of the compound nucleus",
+              domain="finite", example=2.0),
+         dict(_ARG, name="theta", kind="real", unit="deg", doc="the primary's c.m. angle to the beam",
+              domain="0 to 180", lower=0.0, upper=180.0, example=90.0,
+              sweep={"lower": 0.0, "upper": 180.0, "spacing": "linear"}),
+         _PARAMS],
+        [_r("entrance", "", "the entrance pair", "scalar"), _r("exit", "", "the exit pair", "scalar"),
+         _r("J", "", "spin of B, the exit pair's heavy particle", "scalar"),
+         _r("E_x", "MeV", "the excitation energy", "scalar"),
+         _r("E_cm", "MeV", "the entrance pair's c.m. energy", "scalar"),
+         _r("E_cm_exit", "MeV", "the exit pair's c.m. energy", "scalar"),
+         _r("theta", "deg", "the primary's angles"),
+         _r("dsigma_domega", "b/sr", "the primary's c.m. differential cross section"),
+         _r("tensors_re", "", "Re t_kq of B at each angle, index k^2 + q + k (t_00 = 1)", "axis x nodes"),
+         _r("tensors_im", "", "Im t_kq", "axis x nodes"),
+         _r("rho_re", "", "Re rho(M, M') / tr rho of B at each angle, row-major, M = J .. -J", "axis x nodes"),
+         _r("rho_im", "", "Im rho(M, M') / tr rho", "axis x nodes")],
+        axis="theta"),
     "thm_experiments": _row(
         "thm_experiments", "Every THM experiment as a chi-squared evaluation at params profiles it.",
         "Per experiment (the answer's keys are their names): its data sets, the profiled norm n* and background b(E) = "

@@ -269,6 +269,19 @@ int main() {
                         }
   const double photonWorst = worst;
 
+  // The radiation parameter of a secondary particle against exact values (sympy.physics.wigner); the full
+  // substate check is tests/secondary_particle.  {2J, l, l', 2s, k, R_k}.
+  struct ParticleRk { int two_J, l, lp, two_s, k; double want; };
+  const ParticleRk rks[] = {{2, 1, 1, 0, 2, -std::sqrt(2.)},           {5, 2, 2, 1, 2, -2. * std::sqrt(14.) / 7.},
+                            {7, 4, 4, 1, 2, -5. * std::sqrt(21.) / 21.}, {7, 4, 4, 1, 4, 9. * std::sqrt(77.) / 77.},
+                            {3, 1, 1, 1, 2, -1.},                        {6, 2, 4, 2, 2, 1. / 7.},
+                            {6, 2, 4, 2, 4, -5. * std::sqrt(66.) / 77.}, {6, 4, 4, 2, 4, 27. * std::sqrt(22.) / 154.},
+                            {5, 3, 3, 1, 0, 1.},                         {5, 2, 2, 1, 3, 0.}};
+  for (const ParticleRk &r : rks)
+    close("secondary particle R_" + std::to_string(r.k) + " 2J=" + std::to_string(r.two_J) + " l=" +
+              std::to_string(r.l) + std::to_string(r.lp) + " 2s=" + std::to_string(r.two_s),
+          azure2::physics::secondary_particle_rk(r.two_J, r.l, r.lp, r.two_s, r.k), r.want, 1e-13);
+
   std::printf("  9j with a zero:         %ld checks, largest difference %.2g\n", zeroChecks, zeroWorst);
   std::printf("  9j vs six-3j sum:       %ld checks (%ld non-zero), largest difference %.2g\n", sumChecks, nonzero,
               sumWorst);

@@ -22,6 +22,7 @@
 #include "ThmExperiment.h"
 #include "ThmReports.h"
 #include "JpiBlockReport.h"
+#include "SecondaryCorrelationReport.h"
 
 class Config;
 class WorkingCopy;
@@ -309,6 +310,15 @@ class AZUREAPI {
    * vector of another length or a group that is not there.  AZUREAPIBlockMatrices.cpp.
    */
   JpiBlockReport JpiBlockAllRWA(const vector_r &p, int jgroup, const vector_r &excitation);
+  /*!
+   * The joint correlation of the reaction from pair `entranceKey` to pair `exitKey` and the decay of the exit pair's
+   * heavy particle B, at every parameter value of `p` (the params_all_rwa() layout), on the excitation energies
+   * `excitation` (E_x, MeV) and primary c.m. angles `angles` (deg): dsigma/dOmega_b and B's density matrix and
+   * statistical tensors (SecondaryCorrelationReport.h).  std::invalid_argument for a vector of another length, a pair
+   * that is not a particle pair, or entrance = exit.  AZUREAPISecondary.cpp.
+   */
+  SecondaryCorrelationReport SecondaryCorrelationAllRWA(const vector_r &p, int entranceKey, int exitKey,
+                                                        const vector_r &excitation, const vector_r &angles);
 
   /*!
    * Data covariances ("covariance <file>" segments): forget the model frozen for their

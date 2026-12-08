@@ -101,7 +101,7 @@ Quantity Sigma() {
   q.reaction = {R::kSum | R::kRatio | R::kNoChargedElastic, "sums and ratios; no charged-particle elastic"};
   q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("multipole", kGammaExit),
               Allows("line_window", kGammaExit),
-              Allows("secondary_gamma"), Allows("thm")};
+              Allows("secondary_gamma"), Allows("secondary_particle"), Allows("thm")};
   q.targetKinds = {"layer", "none"};
   q.tree = "Sigma(r) [amplitude filter]; Sum/Scale/Ratio from the reaction; Weighted if the target has isotopes; folds "
            "inside the leaf (M4)";
@@ -180,8 +180,8 @@ Quantity DsigmaDomega() {
   q.angle = Quantity::RequiredAngle;
   q.windowRoles = true;  // a beam-profile kernel on differential data (tests/beam_profile_kernel)
   q.reaction = {R::kSum | R::kRatio | R::kNoTotal, "sums and ratios; no [total] exit"};
-  q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("secondary_gamma"), Allows("thm"),
-              Allows("line_window", kGammaExit)};
+  q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("secondary_gamma"), Allows("secondary_particle"),
+              Allows("thm"), Allows("line_window", kGammaExit)};
   q.targetKinds = {"layer", "none"};
   q.tree = "dsdo_cm(r, theta); lab data converted at load";
   q.exfor = {",DA", "PAR,DA"};

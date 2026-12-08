@@ -238,6 +238,10 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - ``L <integer >= 1> Ic <J> delta <number>``
      - by quantity
      - UPOS: L, Ic, delta
+   * - ``secondary_particle``
+     - ``l <integer >= 0> s <J> [delta <number>]``
+     - by quantity
+     - UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)
    * - ``charge_state``
      - ``<integer >= 1>``
      - by quantity
@@ -424,6 +428,10 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
      - ``L <integer >= 1> Ic <J> delta <number>``
      - by quantity
      - UPOS: L, Ic, delta
+   * - ``secondary_particle``
+     - ``l <integer >= 0> s <J> [delta <number>]``
+     - by quantity
+     - UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)
    * - ``charge_state``
      - ``<integer >= 1>``
      - by quantity
@@ -1019,6 +1027,8 @@ Cross section (``dataset``, ``extrapolation``).  Angle-integrated cross section 
      - allowed when the reaction has a photon exit
    * - ``secondary_gamma``
      - allowed
+   * - ``secondary_particle``
+     - allowed
    * - ``thm``
      - allowed
    * - target kinds
@@ -1136,6 +1146,8 @@ Differential cross section (``dataset``, ``extrapolation``).  dsigma/dOmega at t
    * - ``detector``
      - allowed
    * - ``secondary_gamma``
+     - allowed
+   * - ``secondary_particle``
      - allowed
    * - ``thm``
      - allowed

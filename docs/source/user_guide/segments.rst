@@ -570,6 +570,47 @@ appears with the following fields:
    (Segments Without Data) cannot be UPOS; to draw a UPOS curve, give a data
    segment a grid of pseudo-data.
 
+**Secondary particle** (``secondary_particle l <l> s <s> [delta <d>]``, format 3)
+   The same unobserved primary with a **particle** as the observed secondary:
+   :math:`B \to c + D`, with :math:`c` detected, e.g. the neutron of
+   :math:`^{13}`\ C\ :sup:`*` :math:`\to n +` :math:`^{12}`\ C after
+   :math:`^{10}`\ B(:math:`\alpha,p`). :math:`l` is the orbital angular
+   momentum of the decay and :math:`s` its channel spin (the spins of
+   :math:`c` and :math:`D` coupled; 1/2 for a nucleon and a spin-0 daughter);
+   ``delta`` mixes in :math:`l + 2` at the same :math:`s`, as the ratio
+   :math:`a_{l+2}/a_l` of the amplitudes multiplying
+   :math:`(l\,m\,s\,\sigma|J\,M)\,Y_{lm}`, taken real (a relative Coulomb or
+   hard-sphere phase of the two decay amplitudes is not included). The
+   statistical tensors of :math:`B` are those of the secondary gamma ray; the
+   radiation parameter is the particle one,
+   :math:`R_k = [(2J+1)(2l+1)(2l'+1)]^{1/2} (-1)^{J-s+l-l'+k}
+   (l'0\,l0|k0)\,W(l\,l'\,J\,J;k\,s)` (:math:`R_0 = 1`). Parity is not
+   checked (the daughter's parity is not given): choose :math:`l` accordingly.
+   The angle is that of :math:`c` in the rest frame of :math:`B`, relative to
+   the beam: give it as ``theta_cm``. A laboratory angle is refused, because
+   the velocity of :math:`B` depends on the unobserved primary direction and
+   the two-step conversion is not built yet. An angle-integrated
+   ``secondary_particle`` data set is the cross section to :math:`B` (100 %
+   branching to :math:`c + D`). The line shape of a broad :math:`B` is not
+   included. ``secondary_gamma`` and ``secondary_particle`` together are
+   refused, and so are :math:`l, s` that do not couple to the spin :math:`J`
+   of :math:`B` (``tests/secondary_particle``). The channel spins are those of
+   the engine, light particle first; the interference of two exit channel spins
+   (:math:`n +` :math:`^{16}`\ O(3\ :sup:`-`), channel spins 5/2 and 7/2)
+   depends on that order, and an independent substate calculation in it
+   agrees with the engine to :math:`4\times 10^{-11}`.
+
+   The primary direction, which this data kind integrates over, is kept by
+   ``Session.secondary_correlation(entrance, exit, e_x, theta)`` of pyazr: at
+   each primary c.m. angle it returns :math:`d\sigma/d\Omega_b` and the
+   statistical tensors :math:`t_{kq}` (and density matrix) of :math:`B`, so that
+   :math:`d^2\sigma/d\Omega_b\,d\Omega_c = d\sigma/d\Omega_b\;
+   W(\Omega_c)/4\pi` with
+   :math:`W = \sum_{kq} t_{kq} R_k \sqrt{4\pi/(2k+1)}\,Y_{kq}(\Omega_c)`, the
+   :math:`R_k` above (z along the beam, the primary in the xz plane). A Monte
+   Carlo of a detector setup weights its events with it; integrated over the
+   primary it is this data kind (``tests/pyazr/secondary_correlation_test.py``).
+
 Editing and Managing Data Segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

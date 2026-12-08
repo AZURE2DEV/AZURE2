@@ -456,6 +456,23 @@ std::vector<complex> AmplitudeMatrix::ProductBasis(std::vector<std::vector<std::
   return F;
 }
 
+std::vector<complex> AmplitudeMatrix::HeavyDensity() const {
+  const int d1 = (int)std::lround(2.0 * j1_ + 1.0), d2 = (int)std::lround(2.0 * j2_ + 1.0);
+  const int d3 = (int)std::lround(2.0 * jp1_ + 1.0), d4 = (int)std::lround(2.0 * jp2_ + 1.0);
+  const int din = d1 * d2;
+  const std::vector<complex> F = ProductBasis(nullptr);
+  std::vector<complex> rho((std::size_t)d4 * d4, complex(0.0, 0.0));
+  for (int r3 = 0; r3 < d3; r3++)
+    for (int M = 0; M < d4; M++)
+      for (int Mp = 0; Mp < d4; Mp++) {
+        complex sum(0.0, 0.0);
+        for (int in = 0; in < din; in++)
+          sum += F[(std::size_t)(r3 * d4 + M) * din + in] * std::conj(F[(std::size_t)(r3 * d4 + Mp) * din + in]);
+        rho[(std::size_t)M * d4 + Mp] += sum / (double)din;
+      }
+  return rho;
+}
+
 double AmplitudeMatrix::SpinObservableValue(const azure2::physics::SpinObservable &obs) const {
   return azure2::physics::SpinObservableValue(obs, j1_, j2_, jp1_, jp2_, ProductBasis(nullptr));
 }

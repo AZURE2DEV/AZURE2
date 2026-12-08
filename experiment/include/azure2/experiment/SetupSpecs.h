@@ -201,6 +201,9 @@ struct DatasetSpec {
   int secondaryDecayL = 0;
   double secondaryFinalSpin = 0.0;   ///< I_c
   double secondaryMixingRatio = 0.0; ///< delta
+  /// secondary_particle: the secondary is a particle; secondaryDecayL is its l, secondaryFinalSpin the channel spin s of
+  /// the decay, secondaryMixingRatio the amplitude ratio delta of l + 2 to l.
+  bool secondaryParticle = false;
 };
 
 /// An extrapolation: points on a grid, no data.

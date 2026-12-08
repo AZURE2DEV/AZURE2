@@ -987,6 +987,24 @@ data spin2_zero_part: dsdo_cm(2->5)
 == tests/secondary_gamma/models/twolevel.azr
 data twolevel_upos: dsdo_cm(2->6; upos L=1; Ic=0.5; delta=-0.094)
 data twolevel_upos2: dsdo_cm(2->6; upos L=1; Ic=0.5; delta=0)
+== tests/secondary_particle/models/grad.azr
+data grad_upos: dsdo_cm(2->5; upos particle l=3; s=0; delta=0)
+== tests/secondary_particle/models/mixing.azr
+data mixing_upos: dsdo_cm(2->6; upos particle l=1; s=0.5; delta=0)
+data mixing_int: sigma(2->6)
+data mixing_part: dsdo_cm(2->6)
+== tests/secondary_particle/models/spin2_minus.azr
+data spin2_minus_upos: dsdo_cm(2->5; upos particle l=3; s=1; delta=0)
+data spin2_minus_int: sigma(2->5)
+data spin2_minus_part: dsdo_cm(2->5)
+== tests/secondary_particle/models/spin2_multil.azr
+data spin2_multil_upos: dsdo_cm(2->5; upos particle l=2; s=1; delta=0.4)
+data spin2_multil_int: sigma(2->5)
+data spin2_multil_part: dsdo_cm(2->5)
+== tests/secondary_particle/models/spin2_plus.azr
+data spin2_plus_upos: dsdo_cm(2->5; upos particle l=3; s=0; delta=0)
+data spin2_plus_int: sigma(2->5)
+data spin2_plus_part: dsdo_cm(2->5)
 == tests/shift_fn/shift_fn.azr
 data xs_40: dsdo_cm(1->1)
 data xs_40_2: dsdo_cm(1->1)

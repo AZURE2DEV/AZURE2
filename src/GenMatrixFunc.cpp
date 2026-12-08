@@ -5,6 +5,8 @@
 #include "Unit.h"
 #include "GenMatrixFunc.h"
 #include "PolarizationFunc.h"
+#include "azure2/physics/ObservableCoupling.h"
+#include <cmath>
 #include <assert.h>
 #include <iostream>
 #include <stdexcept>
@@ -308,13 +310,27 @@ void GenMatrixFunc::BuildOrderProducts(const azure2::EntrancePathways &P, const 
  * The R_k coefficients of a UPOS point's secondary gamma ray for the orders below `numOrders`: Eq. (7) of Brune and
  * deBoer (2020), with the multipole mixing ratio of the data set.  Zero for odd k (a gamma-ray distribution after an
  * unobserved radiation has even orders only).  j2f is the spin of the decaying state; the point gives the
- * multipolarity, the spin of the state fed and the mixing ratio.
+ * multipolarity, the spin of the state fed and the mixing ratio.  A secondary particle (secondary_particle) takes the
+ * particle R_k of physics::secondary_particle_rk with the point's l, channel spin s and delta (l + 2 to l).
  */
 std::vector<double> GenMatrixFunc::SecondaryRk(const Site *point, double j2f, int numOrders) {
   const double finalL = (double)point->GetSecondaryDecayL();
   const double Ic = point->GetIc();
   const double delta = point->GetDelta();
   std::vector<double> rL((std::size_t)std::max(numOrders, 0), 0.0);
+  if (point->IsSecondaryParticle()) {
+    // A secondary particle (secondary_particle): l, channel spin s (in Ic's slot), delta = a_(l+2) / a_l.
+    const int l = point->GetSecondaryDecayL(), two_J = (int)std::lround(2. * j2f), two_s = (int)std::lround(2. * Ic);
+    for (int lOrder = 0; lOrder < numOrders; lOrder += 2) {
+      using azure2::physics::secondary_particle_rk;
+      double R = secondary_particle_rk(two_J, l, l, two_s, lOrder);
+      if (delta != 0.)
+        R = azure2::physics::upos_mixed_rk(R, secondary_particle_rk(two_J, l, l + 2, two_s, lOrder),
+                                           secondary_particle_rk(two_J, l + 2, l + 2, two_s, lOrder), delta);
+      rL[lOrder] = R;
+    }
+    return rL;
+  }
   for (int lOrder = 0; lOrder < numOrders; lOrder += 2) {
     double R_L = this->GetRk(j2f, finalL, finalL, Ic, lOrder);
     if (delta != 0.) {

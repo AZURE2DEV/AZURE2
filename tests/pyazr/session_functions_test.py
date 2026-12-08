@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The session's diagnostic calls described as rows (pyazr.session_functions, Session.describe()["functions"]).
 
-  (a) Session.describe()["functions"] has a row for channel_functions, jpi_block and the five THM calls, each with the
+  (a) Session.describe()["functions"] has a row for channel_functions, jpi_block, secondary_correlation (on the
+      single-level model of tests/secondary_particle) and the five THM calls, each with the
       shape of a physics row (arguments with kind and unit, returns with unit, path and shape, the axis an argument);
   (b) the rows describe the answers as they are: on T1 (channel_functions, jpi_block of two J groups), on two copies of tests/18O_p_a_thm whose
       THM data sets form an experiment with a Coulomb distortion factor and the line shape, or with a coherent
@@ -103,8 +104,18 @@ with warnings.catch_warnings():
         answers["potential_wave_function"] = [s.potential_wave_function(1, l=1, J=1.5, energy=-1.5)]
         answers["potential_scattering_length"] = [s.potential_scattering_length(1, l=0, J=0.5)]
         answers["potential_depth_for"] = [s.potential_depth_for(1, 40.0, l=0, J=0.5)]
-check("twelve rows", sorted(described) == sorted(["channel_functions", "potential_box_states", "potential_bound_state",
-                                                  "potential_wave_function",
+# the correlation of a sequential decay, on the single-level model of tests/secondary_particle (13C(a,n)16O(3-))
+SEQ_DIR = tempfile.mkdtemp(prefix="session_functions_seq_")
+for sub_dir in ("output", "checks"):
+    os.makedirs(os.path.join(SEQ_DIR, sub_dir))
+shutil.copytree(os.path.join(ROOT, "tests", "secondary_particle", "models", "data"), os.path.join(SEQ_DIR, "data"))
+shutil.copy(os.path.join(ROOT, "tests", "secondary_particle", "models", "spin2_plus.azr"), SEQ_DIR)
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore")
+    with pyazr.Session(os.path.join(SEQ_DIR, "spin2_plus.azr")) as s:
+        answers["secondary_correlation"] = [s.secondary_correlation(2, 5, 11.0, np.linspace(0.0, 180.0, ENERGIES.size))]
+check("thirteen rows", sorted(described) == sorted(["channel_functions", "potential_box_states", "potential_bound_state",
+                                                  "potential_wave_function", "secondary_correlation",
                                                   "potential_scattering_length", "potential_depth_for",
                                                   "jpi_block", "thm_experiments", "thm_background", "thm_lineshape",
                                                   "thm_vertex", "thm_distortion"]),
@@ -172,6 +183,7 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
     shutil.rmtree(POT_DIR, ignore_errors=True)
+    shutil.rmtree(SEQ_DIR, ignore_errors=True)
 
 if failures:
     print(f"FAIL: {len(failures)} check(s): {failures}")
