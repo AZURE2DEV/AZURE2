@@ -281,6 +281,7 @@ class SessionPhysics:
         energies = np.atleast_1d(np.asarray(e_x, float)).ravel()
         return self._engine.jpi_block(self._all_rwa(x), int(jgroup), energies)
 
+    @engine_call
     def secondary_correlation(self, entrance, exit, e_x, theta, params=None):
         """The primary's dsigma/dOmega and the spin state of the residual nucleus B it leaves, for a sequential decay.
 
