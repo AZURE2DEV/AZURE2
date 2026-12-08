@@ -109,8 +109,8 @@ def main(argv=None):
     import pyazr
     opts = {k: option_value(v) for k, v in (o.split("=", 1) for o in a.option)}
     try:
-        with pyazr.Session(a.azr, extrapolations=a.extrapolations, **opts) as s:
-            x = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+        with pyazr.Session(a.azr, extrapolations=a.extrapolations, parameter_file=a.parameter_file, **opts) as s:
+            x = s.parameters.x0  # the file's values, fixed rows included
             r = decompose(s, x, a.level, a.dataset, a.other, a.zero_bound)
     except (KeyError, pyazr.Error) as err:
         print(f"error: {err}", file=sys.stderr)

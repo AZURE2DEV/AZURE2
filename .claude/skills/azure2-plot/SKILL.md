@@ -57,8 +57,10 @@ arrays.
   output files); never re-derive the Sommerfeld factor.
 - **Bare or folded, say which.** An extrapolation is folded by the target, beam or detector it names, and only by
   those; the model at the data points is folded as the data set is (azure2-calculate, "Extrapolation").
-- **Evaluate at the fit's parameters** (`s.parameters.read("output/param.sav")`), not at the
-  `.azr`'s `<levels>`, unless the figure is about the `.azr` itself.
+- **Evaluate at the fit's parameters** (`pyazr.Session(azr, parameter_file="output/param.sav")`, then
+  `s.parameters.x0`), not at the `.azr`'s `<levels>`, unless the figure is about the `.azr` itself.
+  `s.parameters.read(path)` applies only the file's free rows: a fixed value the file sets differently from the
+  project is dropped without a warning (on a 17F mirror fit the extrapolated cross section was 0.65-1.54 x off).
 
 ## Recipes
 

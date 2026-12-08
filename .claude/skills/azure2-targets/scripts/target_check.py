@@ -65,8 +65,8 @@ def main(argv=None):
     projectile = re.match(r"\s*\S+?\((\w+),", reaction).group(1)
     proj = {"p": "p", "d": "d", "t": "t", "a": "a", "3He": "3He"}.get(projectile, projectile)
 
-    with pyazr.Session(str(azr)) as s:
-        x = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+    with pyazr.Session(str(azr), parameter_file=a.parameter_file) as s:
+        x = s.parameters.x0  # the file's values, fixed rows included
         d = next(d for d in s.evaluate(x).data if d.name == a.dataset)
         e_lab = np.asarray(d.extra["energy_lab"], float)
         folded = np.asarray(d.model, float)
@@ -81,8 +81,8 @@ def main(argv=None):
     q.set_config(output_dir=f"{out.name}/")
     copy = q.save(azr.with_name(f"{azr.stem}_target_check.azr"))
     try:
-        with pyazr.Session(str(copy), extrapolations=True) as s:
-            xb = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+        with pyazr.Session(str(copy), extrapolations=True, parameter_file=a.parameter_file) as s:
+            xb = s.parameters.x0
             sigma = np.asarray(next(d for d in s.evaluate(xb).data if d.name == "target_check_bare").model, float)
     finally:
         Path(copy).unlink(missing_ok=True)

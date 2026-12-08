@@ -84,8 +84,8 @@ def main(argv=None):
     centre = own[a.pair]
     order = sorted(a.radii, key=lambda r: abs(r - centre))
     start = {}
-    with pyazr.Session(str(azr), **opts) as s0:
-        x = s0.parameters.read(a.parameter_file) if a.parameter_file else s0.parameters.x0
+    with pyazr.Session(str(azr), parameter_file=a.parameter_file, **opts) as s0:
+        x = s0.parameters.x0  # the file's values, fixed rows included
         start = dict(zip(s0.parameters.free.names, x))
     fitted = {}  # radius -> {name: value}
     rows, failed = [], 0
@@ -99,7 +99,7 @@ def main(argv=None):
         done = [q for q in fitted if (q - centre) * (r - centre) >= 0] or list(fitted)
         seed = fitted[min(done, key=lambda q: abs(q - r))] if done else start
         try:
-            with pyazr.Session(str(path), **opts) as s:
+            with pyazr.Session(str(path), parameter_file=a.parameter_file, **opts) as s:  # the file's fixed values too
                 names = s.parameters.free.names
                 x0 = np.array([seed.get(n, v) for n, v in zip(names, s.parameters.x0)], float)
                 f0 = float(s.objective()(x0))

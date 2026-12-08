@@ -86,12 +86,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     import pyazr
     try:
-        s = pyazr.Session(a.azr, **{k: option_value(v) for k, v in (o.split("=", 1) for o in a.option)})
+        s = pyazr.Session(a.azr, parameter_file=a.parameter_file,
+                          **{k: option_value(v) for k, v in (o.split("=", 1) for o in a.option)})
     except Exception as err:
         print(f"error: {err}", file=sys.stderr)
         return 2
     with s:
-        x = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+        x = s.parameters.x0  # the file's values, fixed rows included
         channels, levels = widths_report(s, x)
     flags = []
     fmt = lambda v, f: "-" if v is None else format(v, f)
