@@ -1279,6 +1279,12 @@ set_tests_properties(pyazr_cli PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1;AZURE2_
 add_test(NAME pyazr_objective_object COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/objective_object_test.py)
 set_tests_properties(pyazr_objective_object PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
 
+# pyazr.surrogate on tests/13N: coordinate maps, interpolation of the training points, held-out gates, the Objective
+# calls of SurrogateObjective (gradient and Jacobian against central differences), save/load and the provenance
+# refusal, engine reweighting against a known shift, worker and shard determinism, the driver hooks (about 60 s at one thread).
+add_test(NAME pyazr_surrogate COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/surrogate_test.py)
+set_tests_properties(pyazr_surrogate PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # The session's lock: every public member that reaches the engine takes it; two threads on one session get what each
 # gets alone, bit for bit.
 add_test(NAME pyazr_session_lock COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/session_lock_test.py)
