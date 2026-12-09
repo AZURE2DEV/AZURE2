@@ -639,7 +639,7 @@ private working directory (links to the project's files, its own ``output/`` and
 not depend on the worker. ``generate(s, points, out=dir, shard=(k, K))`` evaluates the k-th of K blocks (an SGE array
 task) and ``TrainingSet.load(dir)`` joins them. ``validate`` reports the row errors (the rows are residuals in units
 of the data errors, so the row error is in sigma) and the objective differences against ``ps.GATES`` (largest row
-error 0.3, median |objective difference| 0.1). ``Surrogate.save(path)`` and ``ps.load(path, session)`` keep a
+error 0.3, median absolute objective difference 0.1). ``Surrogate.save(path)`` and ``ps.load(path, session)`` keep a
 surrogate with its provenance (checksums of the project, its data files and the engine module, the options, the free
 parameters); ``load`` refuses any other with ``ps.SurrogateMismatch``. Checked on ``tests/13N``
 (``tests/pyazr/surrogate_test.py``).
