@@ -70,6 +70,7 @@ try:
     from . import sources
     from . import stopping
     from . import endf
+    from . import surrogate
     from . import physics
     from .physics import whittaker_wave
     from .outputs import fitted_norms
@@ -131,5 +132,5 @@ __all__ = ["Session", "convert_azr", "convert_params", "ScatteringLength", "whit
            "kinds",
            "Error", "ParameterError", "ParameterKeyError", "ParameterIndexError", "ParameterVectorError",
            "EngineError", "AZURE2Error", "DomainError", "DomainZeroDivision", "SessionClosed", "MissingFile",
-           "FormatRefused", "SpinOperatorError", "EngineWarning", "spin_operator", "Objective", "Evaluation", "EvaluatedData", "endf"]
-__version__ = '3.0.0.dev10'
+           "FormatRefused", "SpinOperatorError", "EngineWarning", "spin_operator", "Objective", "Evaluation", "EvaluatedData", "endf", "surrogate"]
+__version__ = '3.0.0.dev11'

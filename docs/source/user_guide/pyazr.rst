@@ -605,6 +605,45 @@ project's. Which to use: ``sample_with_engine`` for the program's chain without 
 with emcee or a gradient sampler (``fit_emcee.py``, the skill ``azure2-uncertainty``) for a sampler of your choice,
 its diagnostics and a seed.
 
+Surrogate posteriors (``pyazr.surrogate``)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Where one evaluation of the engine is slow (target integration, external capture, a large model), a posterior can
+be sampled on a surrogate: a smooth fit to engine evaluations of the objective's rows (``objective().residuals``,
+whose sum of squares is the objective), so that normalisations, priors and covariance files stay the engine's. The
+surrogate is principal components of the rows, a quadratic polynomial and a thin-plate spline per component, in
+whitened coordinates in which every bounded parameter is unbounded (``atanh`` between two bounds, ``log`` against
+one). A posterior drawn on it is corrected with engine evaluations before it is reported: M draws are evaluated and
+weighted by exp(-(f_engine - f_surrogate)/2); weighted quantiles are the engine's posterior up to the effective sample
+size ESS = 1/sum(w\ :sup:`2`), and a reweighting whose ESS/M is below 0.5 does not pass.
+
+.. code-block:: python
+
+   import pyazr, pyazr.surrogate as ps
+   s = pyazr.Session("model.azr")
+   f = s.objective()
+   ref = ps.Reference.from_laplace(f, x_best)            # or ps.Reference.from_chain(f.names, draws)
+   design = ps.Design(f, ref, scale=2.5, seed=1)          # inputs=[...] to emulate a subset
+   train = ps.generate(s, design.points(6000), workers=8)
+   sur = ps.fit(design, train)
+   print(ps.validate(sur, s, design.points(500, scale=1.0, seed=2), workers=8))
+   g = sur.objective()            # the calls of Objective, and values / log_prob_batch for vectorised samplers
+   # ... draws = a chain of g.log_prob_batch (emcee.EnsembleSampler(..., vectorize=True))
+   rw = ps.reweight(sur, s, draws, m=2000, workers=8)
+   if not rw.passed:
+       sur = ps.fit(design, train.extend(ps.refine_points(rw, 500)))   # and sample again
+   print(rw.quantiles((0.16, 0.5, 0.84)), rw.ess_fraction)
+
+``workers`` runs separate Python processes (``python -m pyazr.surrogate._worker``), each with its own session in a
+private working directory (links to the project's files, its own ``output/`` and ``checks/``); the rows of a point do
+not depend on the worker. ``generate(s, points, out=dir, shard=(k, K))`` evaluates the k-th of K blocks (an SGE array
+task) and ``TrainingSet.load(dir)`` joins them. ``validate`` reports the row errors (the rows are residuals in units
+of the data errors, so the row error is in sigma) and the objective differences against ``ps.GATES`` (largest row
+error 0.3, median |objective difference| 0.1). ``Surrogate.save(path)`` and ``ps.load(path, session)`` keep a
+surrogate with its provenance (checksums of the project, its data files and the engine module, the options, the free
+parameters); ``load`` refuses any other with ``ps.SurrogateMismatch``. Checked on ``tests/13N``
+(``tests/pyazr/surrogate_test.py``).
+
 Editing the model
 -----------------
 
@@ -1584,7 +1623,8 @@ The names of the package
 ``from pyazr import *`` gives these names (``pyazr.__all__``; the repository's consistency test compares the two
 lists): the classes and functions above, the libraries' functions of ``pyazr.sources.nds``, the modules
 ``system``, ``sources``, ``stopping``, ``physics``, ``endf``, ``priors`` (:doc:`prior_builder`), ``covariance``
-(:doc:`covariance_builder`), ``rate`` and ``rate_formats`` (:doc:`reaction_rate`), and the error classes.
+(:doc:`covariance_builder`), ``rate`` and ``rate_formats`` (:doc:`reaction_rate`), ``surrogate`` (surrogate
+posteriors, above), and the error classes.
 
 .. code-block:: text
 
@@ -1600,7 +1640,7 @@ lists): the classes and functions above, the libraries' functions of ``pyazr.sou
    records_from_csv ProjectLevel ProjectChannel ProjectPair DescribedDataset DescribedDatasets DescribedExtrapolation
    DescribedExtrapolations kinds Error ParameterError ParameterKeyError ParameterIndexError ParameterVectorError
    EngineError AZURE2Error DomainError DomainZeroDivision SessionClosed MissingFile FormatRefused EngineWarning
-   Objective Evaluation EvaluatedData endf SpinOperatorError spin_operator
+   Objective Evaluation EvaluatedData endf SpinOperatorError spin_operator surrogate
 
 Earlier names
 -------------
