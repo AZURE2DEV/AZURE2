@@ -69,8 +69,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     import pyazr
     opts = {k: option_value(v) for k, v in (o.split("=", 1) for o in a.option)}
-    with pyazr.Session(a.azr, **opts) as s:
-        x = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+    with pyazr.Session(a.azr, parameter_file=a.parameter_file, **opts) as s:
+        x = s.parameters.x0  # the file's values, fixed rows included
         reports = inspect(s, x, a.distortion)
     if not reports:
         print("error: the project has no THM experiment (<thm> experiment[...] lines)", file=sys.stderr)

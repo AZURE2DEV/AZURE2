@@ -11,6 +11,10 @@ directory:
   (``Project.remove_level``; to 1e-6, measured 3e-8), the level does something at its resonance (full - off), and the
   pairwise term of the 1/2+ and the 3/2- level, which have different J^pi, vanishes for the angle-integrated capture
   cross section (to 1e-9 of the cross section).
+- --params applies every value of the parameter file, fixed rows included, as the program does: with the fixed
+  background-pole width width_4_1 halved in the file (a 0.1-1 % change of the model), extrapolate.py and decompose.py
+  give the data-mode model of a Session opened with parameter_file=<file> (to 1e-8 and 1e-6), not the project's (before
+  2026-12-08 they evaluated at Parameters.read, which applies only the free rows).
 
 Needs pyazr with its engine (PYAZR_ENGINE_DIR) and AZURE2_COULOMB_TABLE as the pyazr tests have them.
 PASS/FAIL lines; exit 0, 1 on a failure, 77 (skip) without the engine. About 10 s at one thread.
@@ -108,6 +112,42 @@ def test_decompose(work):
           f"max |pair term| / max sigma = {worst:.1e}")
 
 
+def test_params_fixed_rows(work):
+    import re
+    import pyazr
+    name, e_cm, _ = capture_set(work)
+    with pyazr.Session(str(work / "T1.azr")) as s:
+        assert next(p for p in s.parameters if p.name == "width_4_1").fixed, "T1's width_4_1 is no longer fixed"
+        s.parameters.write(work / "base.sav", s.parameters.x0)
+    txt = (work / "base.sav").read_text()
+    m = re.search(r"^(\s*width_4_1\s+)(\S+)", txt, re.M)
+    (work / "mod.sav").write_text(txt[:m.start(2)] + f"{0.5 * float(m.group(2)):.16e}" + txt[m.end(2):])
+
+    def model(par):
+        with pyazr.Session(str(work / "T1.azr"), parameter_file=str(work / par)) as s:
+            return np.asarray(next(d for d in s.evaluate(s.parameters.x0).data if d.name == name).model, float)
+    base, mod = model("base.sav"), model("mod.sav")
+    moved = np.max(np.abs(mod / base - 1))
+    check("params: the halved fixed width changes the model", moved > 1e-3, f"max rel. change {moved:.1e}")
+    reaction = pyazr.Project.open(work / "T1.azr")[name]["reaction"]
+    grid = "list " + " ".join(repr(float(e)) for e in e_cm) + " MeV cm"
+    r = run("extrapolate.py", "T1.azr", "--params", "mod.sav", "--reaction", reaction, "--energies", grid,
+            "--out", "xp.txt", cwd=work)
+    if r.returncode:
+        check("params: extrapolate.py runs", False)
+    else:
+        rel = np.max(np.abs(table(work / "xp.txt")[:, 3] / mod - 1))
+        check("params: extrapolate.py applies the file's fixed values", rel < 1e-8,
+              f"largest rel. difference {rel:.1e}")
+    r = run("decompose.py", "T1.azr", "--params", "mod.sav", "--level", "1/2+ 2.365", "--dataset", name,
+            "--out", "dp.txt", cwd=work)
+    if r.returncode:
+        check("params: decompose.py runs", False)
+    else:
+        rel = np.max(np.abs(table(work / "dp.txt")[:, 2] / mod - 1))  # measured 2.5e-8; the bug was 2e-3
+        check("params: decompose.py applies the file's fixed values", rel < 1e-6, f"largest rel. difference {rel:.1e}")
+
+
 def main():
     argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args()
     try:
@@ -123,7 +163,7 @@ def main():
         shutil.copy(T1 / "T1.azr", work / "T1.azr")
         for d in ("output", "checks"):
             (work / d).mkdir()
-        for test in (test_extrapolate, test_decompose):
+        for test in (test_extrapolate, test_decompose, test_params_fixed_rows):
             try:
                 test(work)
             except Exception as err:

@@ -70,8 +70,8 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     opts = {k: option_value(v) for k, v in (o.split("=", 1) for o in a.option)}
     status = 0
-    with pyazr.Session(a.azr, **opts) as s:
-        x = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+    with pyazr.Session(a.azr, parameter_file=a.parameter_file, **opts) as s:
+        x = s.parameters.x0  # the file's values, fixed rows included
         ev = s.evaluate(x)
         for d in ev.data:
             if a.dataset and d.name not in a.dataset:

@@ -37,10 +37,10 @@ def option_value(text):
         return text
 
 
-def open_session(azr, options):
+def open_session(azr, options, parameter_file=None):
     import pyazr
     opts = dict(o.split("=", 1) for o in options)
-    return pyazr.Session(azr, **{k: option_value(v) for k, v in opts.items()})
+    return pyazr.Session(azr, parameter_file=parameter_file, **{k: option_value(v) for k, v in opts.items()})
 
 
 def longest_run(signs):
@@ -102,12 +102,12 @@ def main(argv=None):
     ap.add_argument("--json", help="write the report as JSON to this path")
     a = ap.parse_args(argv)
     try:
-        s = open_session(a.azr, a.option)
+        s = open_session(a.azr, a.option, a.parameter_file)
     except Exception as err:  # the engine's refusal names the problem
         print(f"error: {err}", file=sys.stderr)
         return 2
     with s:
-        x = s.parameters.read(a.parameter_file) if a.parameter_file else s.parameters.x0
+        x = s.parameters.x0  # the file's values, fixed rows included
         rep = report(s, x)
     print(f"{'data set':24s} {'N':>5s} {'chi2':>11s} {'chi2/N':>8s} {'norm':>7s} {'max pt':>9s} {'share':>6s} "
           f"{'<1s':>5s} {'<2s':>5s} {'med|r|':>6s} {'run':>4s}")

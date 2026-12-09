@@ -79,8 +79,9 @@ python3 $S/decompose.py model.azr --params output/param.sav --level "1/2+ 2.365"
 
 ```python
 import pyazr
-with pyazr.Session("project.azr") as s:          # cwd defaults to the project's directory
-    x = s.parameters.read("output/param.sav")    # the fit vector, matched by name (or s.parameters.x0)
+with pyazr.Session("project.azr", parameter_file="output/param.sav") as s:  # cwd: the project's directory
+    x = s.parameters.x0                          # the file's values, fixed rows included, as the CLI applies them
+    # (s.parameters.read(path) applies only the file's FREE rows: fixed values it sets differently are dropped)
     ev = s.evaluate(x)                           # every number of one evaluation
     d = ev.data[0]                               # per data set: model, energies (c.m.), angles, values, errors
     print(ev.chi2, d.name, d.model[:3])
@@ -129,8 +130,8 @@ p = pyazr.Project.open("model.azr")
 p.add("extrapolation", "sfac", reaction="12C(p,g)13N", quantity="sigma", unit="b",
       energies="range 0.001 0.6 MeV cm points 200 log")
 p.save("model_grid.azr")                  # beside the original: relative paths hold
-with pyazr.Session("model_grid.azr", extrapolations=True) as s:
-    d = next(d for d in s.evaluate(s.parameters.read("output/param.sav")).data if d.name == "sfac")
+with pyazr.Session("model_grid.azr", extrapolations=True, parameter_file="output/param.sav") as s:
+    d = next(d for d in s.evaluate(s.parameters.x0).data if d.name == "sfac")
 ```
 
 1. **A grid states its frame** (`MeV lab` or `MeV cm`); returned energies are always c.m. Grid grammar:
