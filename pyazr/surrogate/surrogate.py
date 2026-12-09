@@ -16,7 +16,7 @@ from .design import Design
 from .emulator import Emulator
 from .provenance import provenance_of, check_provenance
 
-FORMAT = 1        # the layout of a saved surrogate (Surrogate.save)
+FORMAT = 2        # the layout of a saved surrogate (Surrogate.save); 2: the design records its coordinates
 
 
 class Surrogate:
@@ -61,6 +61,7 @@ class Surrogate:
         the provenance)."""
         meta = {"format": FORMAT, "names": self.design.names, "inputs": self.design.inputs,
                 "bounds_all": self.design.bounds_all, "scale": self.design.scale, "seed": self.design.seed,
+                "coordinates": self.design.coordinates,
                 "reference": self.design.reference, "provenance": self.provenance,
                 "training_points": self.training_points, "validation": self.validation}
         arrays = {f"design_{k}": v for k, v in self.design.state().items()}
@@ -107,7 +108,8 @@ def load(path, session):
         if meta.get("format") != FORMAT:
             raise ParameterError(f"surrogate.load: {path} has format {meta.get('format')}; this pyazr reads {FORMAT}.")
         design = Design.from_state(meta["names"], meta["inputs"], meta["bounds_all"], meta["scale"], meta["seed"],
-                                   meta["reference"], {k[7:]: z[k] for k in z.files if k.startswith("design_")})
+                                   meta["reference"], {k[7:]: z[k] for k in z.files if k.startswith("design_")},
+                                   coordinates=meta["coordinates"])
         em = Emulator.from_state({k[9:]: z[k] for k in z.files if k.startswith("emulator_")})
     check_provenance(meta["provenance"], provenance_of(session), f"surrogate.load({path!r})")
     return Surrogate(design, em, meta["provenance"], meta["training_points"], meta.get("validation"))
