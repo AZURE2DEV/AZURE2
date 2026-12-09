@@ -10,7 +10,8 @@
 (d) save and load give the same rows; load refuses a session of a changed project file (SurrogateMismatch).
 (e) reweight on a stand-in whose objective is the surrogate's plus 2 t.(x - c): the weighted mean of Gaussian draws
     moves by Sigma t, as it must (exp(t.(x - c)) times N(c, Sigma) is N(c + Sigma t, Sigma)); with t = 0 every weight
-    is equal; refine_points returns the draws with the largest objective differences, with their engine rows.
+    is equal; refine_points returns the draws with the largest objective differences, with their engine rows; the
+    driver hooks (inputs=, objective=) with the default's objective reproduce the default's weights and statistics.
 (f) The same seed gives the same design points; one worker and two give the same rows; two shards joined by
     TrainingSet.load equal one generate call, and a shard already written is reused.
 
@@ -160,6 +161,18 @@ try:
           len(top) == 5 and np.isclose(np.abs(df - np.median(df)).max(),
                                        np.abs(df - np.median(df))[np.all(rw.points == top.x[0], axis=1)][0])
           and np.allclose(np.sum(top.rows ** 2, axis=1), rw.f_engine[np.argsort(-np.abs(df - np.median(df)))[:5]]))
+
+    # (e) the driver hooks: draws with an extra column and an explicit objective give the default's weights
+    extra = np.column_stack([draws[:100], np.linspace(0.9, 1.1, 100)])
+    rw_d = ps.reweight(sur, s, draws[:100], m=100)
+    rw_h = ps.reweight(sur, s, extra, m=100, inputs=lambda a: a[:, :14],
+                       objective=lambda rows, a: np.sum(rows * rows, axis=1) + 0.0 * a[:, 14])
+    check("(e) inputs= and objective= hooks reproduce the default reweighting",
+          np.allclose(rw_h.weights, rw_d.weights, rtol=1e-12, atol=1e-15) and rw_h.draws.shape[1] == 15
+          and rw_h.names[-1] == "column_14")
+    rep_h = ps.validate(sur, s, test[:10], objective=lambda rows, x: np.sum(rows * rows, axis=1))
+    rep_d = ps.validate(sur, s, test[:10])
+    check("(e) validate's objective= hook reproduces the default", rep_h.stats == rep_d.stats)
 
     # (f) determinism, workers, shards
     p1, p2 = design.points(8, seed=3), design.points(8, seed=3)

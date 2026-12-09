@@ -43,18 +43,25 @@ class ValidationReport:
         return f"ValidationReport({g})"
 
 
-def validate(surrogate, session, points, gates=None, workers=1, scratch=None):
+def _sum_squares(rows, points):
+    return np.sum(rows * rows, axis=1)
+
+
+def validate(surrogate, session, points, gates=None, workers=1, scratch=None, objective=None):
     """Compare ``surrogate`` with the engine at ``points`` (full free vectors; their input columns are used, the other
     parameters held at the reference centre as in the surrogate).  ``gates``: limits on the statistics (default
-    :data:`GATES`: the largest row error 0.3 sigma, the median |objective difference| 0.1).  The report is also kept
-    in ``surrogate.validation``."""
+    :data:`GATES`: the largest row error 0.3 sigma, the median |objective difference| 0.1).  ``objective``: a callable
+    ``objective(rows, points) -> f`` (rows (k, m), points (k, n_free), f (k)) for a driver whose objective adds terms
+    computed outside the engine; default the sum of squares of the rows, the engine's objective.  The report is also
+    kept in ``surrogate.validation``."""
     d = surrogate.design
     xin = d.inputs_of(np.atleast_2d(np.asarray(points, float)))
     xfull = d.full(xin)
     re = _engine_rows(surrogate, session, xfull, workers, scratch)
     rs = surrogate.rows(xin)
     err = np.abs(rs - re)
-    df = np.sum(rs * rs, axis=1) - np.sum(re * re, axis=1)
+    obj = _sum_squares if objective is None else objective
+    df = np.asarray(obj(rs, xfull), float) - np.asarray(obj(re, xfull), float)
     stats = {"points": int(len(xin)), "row_error_median": float(np.median(err)),
              "row_error_p99": float(np.percentile(err, 99)), "row_error_max": float(err.max()),
              "objective_median": float(np.median(df)), "objective_median_abs": float(np.median(np.abs(df))),
@@ -76,9 +83,9 @@ def _wquantile(x, w, q):
 
 
 class Reweighting:
-    """Engine-weighted draws (:func:`reweight`): ``draws`` (M, d) input vectors, ``points`` their full free vectors,
+    """Engine-weighted draws (:func:`reweight`): ``draws`` (M, p) as given, ``points`` their full free vectors,
     ``rows`` their engine rows, ``f_engine``, ``f_surrogate``, normalised ``weights``, ``ess``, ``ess_fraction`` = ESS/M, ``passed``
-    (ess_fraction >= threshold); ``quantiles(q)`` weighted, per input."""
+    (ess_fraction >= threshold); ``quantiles(q)``, ``mean()``, ``sd()`` weighted, per column of the draws."""
 
     def __init__(self, names, draws, points, rows, f_engine, f_surrogate, threshold, provenance):
         self.names = list(names)
@@ -119,22 +126,40 @@ class Reweighting:
                 f"{'passed' if self.passed else 'FAILED'})")
 
 
-def reweight(surrogate, session, draws, m=2000, seed=0, threshold=0.5, workers=1, scratch=None):
-    """Correct draws of a surrogate posterior (input vectors, (k, d)) to the engine's posterior: ``m`` of them chosen
-    at random (seed ``seed``; all if k <= m) are evaluated with the engine and weighted by
-    exp(-(f_engine - f_surrogate)/2).  Returns a :class:`Reweighting`."""
+def reweight(surrogate, session, draws, m=2000, seed=0, threshold=0.5, workers=1, scratch=None, inputs=None,
+             objective=None, names=None):
+    """Correct draws of a surrogate posterior to the engine's posterior: ``m`` of them chosen at random (seed ``seed``;
+    all if there are no more than m) are evaluated with the engine and weighted by exp(-(f_engine - f_surrogate)/2).
+
+    Parameters
+    ----------
+    draws : (k, p) posterior draws: the surrogate's input vectors (p = d), or a driver's vectors with more columns.
+    inputs : a callable ``inputs(draws) -> (k, d)`` input vectors, for draws with more columns than the inputs (a
+        driver's own nuisances); default the draws themselves.
+    objective : a callable ``objective(rows, draws) -> f`` (rows (k, m), f (k)) for a driver whose objective adds
+        terms computed outside the engine; default the sum of squares of the rows.  The same callable is applied to
+        the engine's rows and to the surrogate's.
+    names : column names of the draws (default the inputs' names when p = d).
+
+    Returns a :class:`Reweighting`."""
     draws = np.atleast_2d(np.asarray(draws, float))
     d = surrogate.design
-    if draws.shape[1] != len(d.inputs):
-        raise ParameterError(f"reweight: draws must have one column per input ({len(d.inputs)}: {d.inputs}); got "
-                             f"{draws.shape[1]}.")
+    xin_of = (lambda a: a) if inputs is None else inputs
     if len(draws) > m:
         draws = draws[np.sort(np.random.default_rng(seed).choice(len(draws), int(m), replace=False))]
-    xfull = d.full(draws)
+    xin = np.atleast_2d(np.asarray(xin_of(draws), float))
+    if xin.shape != (len(draws), len(d.inputs)):
+        raise ParameterError(f"reweight: the input vectors have shape {xin.shape}; ({len(draws)}, {len(d.inputs)}) is "
+                             f"needed (one column per input: {d.inputs}); pass inputs=callable for draws with other "
+                             "columns.")
+    if names is None:
+        names = d.inputs if draws.shape[1] == len(d.inputs) else [f"column_{j}" for j in range(draws.shape[1])]
+    obj = _sum_squares if objective is None else (lambda r, x: np.asarray(objective(r, draws), float))
+    xfull = d.full(xin)
     re = _engine_rows(surrogate, session, xfull, workers, scratch)
-    fe = np.sum(re * re, axis=1)
-    fs = surrogate.values(draws)
-    return Reweighting(d.inputs, draws, xfull, re, fe, fs, threshold, surrogate.provenance)
+    fe = obj(re, xfull)
+    fs = surrogate.values(xin) if objective is None else obj(surrogate.rows(xin), xfull)
+    return Reweighting(names, draws, xfull, re, fe, fs, threshold, surrogate.provenance)
 
 
 def refine_points(reweighting, n):
