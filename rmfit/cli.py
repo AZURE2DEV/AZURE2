@@ -46,7 +46,7 @@ Engine pin (2026-11-07): ``init`` records the imported engine (AZURE2_ROOT, _azu
 campaign.json; every evaluating command refuses to run on another engine unless RMFIT_ALLOW_ENGINE_CHANGE=1.
 status/report/log/engine only warn.
 """
-READ_ONLY_CMDS = {"status", "report", "log", "engine", "spec", "audit", "decisions", "decide", "levels"}
+READ_ONLY_CMDS = {"status", "report", "log", "engine", "spec", "audit", "decisions", "decide", "levels", "lanes"}
 
 import argparse
 import json
@@ -195,18 +195,23 @@ def main(argv=None):
     p.add_argument("--top", type=int, default=3,
                    help="remove: how many of the cheapest-to-remove levels get an honest refit")
     p = sub.add_parser("engine", help="show the pinned engine and the imported one")
-    p = sub.add_parser("spec", help="fit specification: check / render / derive")
-    p.add_argument("what", choices=["check", "render", "derive"])
+    p = sub.add_parser("lanes", help="parallel lanes for the sign and population stages (rmfit.lanes): show, or set with N "
+                                     "(campaign.json \"lanes\"; a job then needs about nshards x N slots; $RMFIT_LANES overrides)")
+    p.add_argument("n", nargs="?", type=int, default=None, help="lanes (1 = serial, the default)")
+    p = sub.add_parser("spec", help="fit specification: check / render / derive / fields (the declared field table: types, units, ranges)")
+    p.add_argument("what", choices=["check", "render", "derive", "fields"])
     p.add_argument("--spec", default=None, help="path (default <campaign>/spec.json)")
     p.add_argument("--azr", default=None, help="model to check (default the campaign's base model)")
-    p = sub.add_parser("levels", help="the compound nucleus's known levels (ENSDF) against the model -> LEVELS.md; required before the "
-                                      "first polish (trial method 2); --set records a disposition for a missing level")
+    p = sub.add_parser("levels", help="the compound nucleus's known levels (ENSDF) and its mirror's against the model -> LEVELS.md; required "
+                                      "before the first polish (trial methods 2, 9); --set records a disposition for a missing level")
     p.add_argument("--cn", default=None, help="compound nucleus, e.g. 16O (default: spec.json compound_nucleus)")
     p.add_argument("--ex", nargs=2, type=float, default=None, metavar=("LO", "HI"), help="Ex range, MeV (default: the active data's)")
     p.add_argument("--set", nargs=2, default=None, metavar=("EX", "DISPOSITION"))
     p.add_argument("--why", default="")
     p.add_argument("--who", default="")
     p.add_argument("--ok", default=None, metavar="WHY", help="record in campaign.json that the table does not apply (benchmark, fixture)")
+    p.add_argument("--no-mirror", action="store_true", help="do not compare the mirror nucleus's ENSDF levels")
+    p.add_argument("--mirror-kev", type=float, default=500.0, help="pairing window for mirror levels (keV, default 500)")
     p = sub.add_parser("audit", help="pre-flight checks -> AUDIT.md; --kind writes a subagent prompt; --findings lists their reports")
     p.add_argument("--azr", default=None, help="model (default the campaign's base model)")
     p.add_argument("--no-target-energies", action="store_true")
@@ -330,10 +335,12 @@ def main(argv=None):
         _pin_note(c)
     try:
         if a.cmd == "spec":
-            from rmfit.spec import FitSpec, write_findings_md
+            from rmfit.spec import FitSpec, write_findings_md, fields_md
             sp = a.spec or os.path.join(c.dir, "spec.json")
-            fs = FitSpec.load(sp)
-            if a.what == "render":
+            fs = FitSpec.load(sp) if a.what != "fields" else None
+            if a.what == "fields":
+                print(fields_md(), end="")
+            elif a.what == "render":
                 out = os.path.join(c.dir, "SPEC.md")
                 open(out, "w").write(fs.render_md())
                 print("wrote", out)
@@ -413,6 +420,19 @@ def main(argv=None):
             d = c.decisions.answer(a.id, a.choice, by=a.by, note=a.note)
             c.note(f"decision {d.id} ({d['slug']}): {a.choice}" + (f" -- {a.by}" if a.by else "") + (f"; {a.note}" if a.note else ""))
             print(f"{d.id} answered: {a.choice}")
+        elif a.cmd == "lanes":
+            from rmfit.lanes import lanes_setting
+            if a.n is not None:
+                if a.n < 1:
+                    raise SystemExit("lanes: N >= 1")
+                c.cfg["lanes"] = int(a.n)
+                with open(os.path.join(c.dir, "campaign.json"), "w") as f:
+                    json.dump(c.cfg, f, indent=2)
+                c.note(f"lanes set to {a.n}: sign and population stages run on {a.n} parallel copies of the evaluator "
+                       f"(about {c.nshards * a.n} slots)")
+            k = lanes_setting(c.cfg)
+            print(f"lanes {k}" + (" ($RMFIT_LANES)" if os.environ.get("RMFIT_LANES") else "")
+                  + f"; nshards {c.nshards}; a job needs about {c.nshards * k} slots")
         elif a.cmd == "engine":
             from rmfit import enginepin
             rec = c.cfg.get("engine")
@@ -444,11 +464,14 @@ def main(argv=None):
                 print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
             else:
                 cn = a.cn or (c.spec.get("compound_nucleus") if getattr(c, "spec", None) is not None else None)
-                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex)
+                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex, mirror=not a.no_mirror, mirror_kev=a.mirror_kev)
                 print(open(os.path.join(c.dir, "LEVELS.md")).read())
-                nopen = len(_lv.open_rows(res["rows"]))
+                nopen = len(_lv.open_rows(list(res["rows"]) + list(res["mirror_rows"])))
+                mcn = (res.get("mirror") or {}).get("cn")
                 c.note(f"levels: LEVELS.md written ({res['cn']}, Ex {res['ex'][0]:.3f}-{res['ex'][1]:.3f} MeV): {len(res['rows'])} known levels, "
-                       f"{sum(r['status'] == 'MISSING' for r in res['rows'])} missing from the model, {nopen} open")
+                       f"{sum(r['status'] == 'MISSING' for r in res['rows'])} missing from the model"
+                       + (f", mirror {mcn}: {sum(r['status'] == 'MIRROR ONLY' for r in res['mirror_rows'])} mirror-only" if mcn else "")
+                       + f", {nopen} open")
         elif a.cmd == "polish":
             from rmfit import levels as _lv
             _why = _lv.gate_reason(c.dir, c.cfg) if _lv.gate_on() else None

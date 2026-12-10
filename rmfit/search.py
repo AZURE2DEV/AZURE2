@@ -129,9 +129,21 @@ def move_cols(ev: Evaluator, x, mv: Move, cfg: SearchConfig, policy: Optional[Bo
 
 
 def screen(ev: Evaluator, x, moves: Sequence[Move], bounds: Bounds, cfg: SearchConfig,
-           log=print, policy: Optional[BoundsPolicy] = None) -> List[ScreenResult]:
-    """Flip + one damped Gauss-Newton step on the group's columns per move."""
+           log=print, policy: Optional[BoundsPolicy] = None, sort=True, lanes=None) -> List[ScreenResult]:
+    """Flip + one damped Gauss-Newton step on the group's columns per move.  ``lanes`` (rmfit.lanes, 2026-12-09): the
+    moves are screened in parts on the lanes and put back in the round's order, so the sorted list is the serial one.
+    ``sort=False`` returns ``[(index, ScreenResult)]`` in the order screened (the lanes' part)."""
     x = np.asarray(x, float)
+    if lanes is not None and getattr(lanes, "alive", False) and len(moves) > 1:
+        nparts = min(len(moves), 4 * len(lanes.live))
+        parts = [list(range(j, len(moves), nparts)) for j in range(nparts)]
+        res = lanes.map([("screen", dict(x=x, moves=[moves[i] for i in idx], index=idx, bounds=bounds, cfg=cfg,
+                                          policy=policy)) for idx in parts], ev, log)
+        got = sorted((pair for part in res for pair in part), key=lambda t: t[0])
+        out = [r for _, r in got]
+        if sort:
+            out.sort(key=lambda s: s.obj_gn)
+        return out
     out = []
     t0 = time.time()
     for i, mv in enumerate(moves):
@@ -159,10 +171,13 @@ def screen(ev: Evaluator, x, moves: Sequence[Move], bounds: Bounds, cfg: SearchC
         except EvalError as err:
             log(f"    screen {mv.description}: engine failure ({err})")
             continue
-        out.append(ScreenResult(mv, of, og, xg))
+        out.append((i, ScreenResult(mv, of, og, xg)))
         if cfg.verbose > 1 or (i + 1) % 10 == 0:
             log(f"    screened {i+1}/{len(moves)} ({time.time()-t0:.0f}s) last: {mv.description}: "
                 f"flip {of:.1f} -> gn {og:.1f}")
+    if not sort:
+        return out
+    out = [r for _, r in out]
     out.sort(key=lambda s: s.obj_gn)
     return out
 
@@ -196,7 +211,7 @@ def polish_flip(ev: Evaluator, x_ref, mv: Move, policy: BoundsPolicy, cfg: Searc
 # -- the round --------------------------------------------------------------------------
 
 def sign_round(ev: Evaluator, x_inc, obj_inc: float, cfg: SearchConfig, policy: BoundsPolicy,
-               skip: Sequence[str] = (), log=print) -> tuple:
+               skip: Sequence[str] = (), log=print, lanes=None) -> tuple:
     """One sign round from the incumbent ``x_inc`` (objective ``obj_inc``).
 
     Returns ``(x_best, obj_best, RoundStat, trials)`` on the *sharded*
@@ -249,11 +264,23 @@ def sign_round(ev: Evaluator, x_inc, obj_inc: float, cfg: SearchConfig, policy: 
         if extra:
             t0 = time.time()
             frozen = []
-            for mv in extra:
-                try:
-                    frozen.append((ev.objective(bounds.clip(apply(x_inc, ev.keys, mv))), mv))
-                except EvalError:
-                    continue
+            if lanes is not None and getattr(lanes, "alive", False) and len(extra) > 1:
+                from .lanes import pmap
+                xs_e = [bounds.clip(apply(x_inc, ev.keys, mv)) for mv in extra]
+                nparts = min(len(extra), 4 * len(lanes.live))
+                parts = [list(range(j, len(extra), nparts)) for j in range(nparts)]
+                res = pmap(lanes, ev, [("objectives", dict(xs=[xs_e[i] for i in idx])) for idx in parts], log)
+                objs = [None] * len(extra)
+                for idx, part in zip(parts, res):
+                    for i, o in zip(idx, part):
+                        objs[i] = o
+                frozen = [(o, mv) for o, mv in zip(objs, extra) if o is not None]
+            else:
+                for mv in extra:
+                    try:
+                        frozen.append((ev.objective(bounds.clip(apply(x_inc, ev.keys, mv))), mv))
+                    except EvalError:
+                        continue
             frozen.sort(key=lambda t: t[0])
             # per J^pi group: half of the quota by frozen objective (which
             # favours flips of small amplitudes -- they change little), half
@@ -278,11 +305,11 @@ def sign_round(ev: Evaluator, x_inc, obj_inc: float, cfg: SearchConfig, policy: 
     log(f"  round: {len(moves)} proposals GN-screened ({len(extra)} channel pairs pre-screened) over "
         f"{len(groups)} J^pi groups; incumbent {obj_inc:.3f}")
 
-    return finish_round(ev, x_inc, obj_inc, moves, bounds, cfg, policy, stat, t_round, log=log)
+    return finish_round(ev, x_inc, obj_inc, moves, bounds, cfg, policy, stat, t_round, log=log, lanes=lanes)
 
 
 def finish_round(ev: Evaluator, x_inc, obj_inc: float, moves: Sequence[Move], bounds: Bounds,
-                 cfg: SearchConfig, policy: BoundsPolicy, stat: RoundStat, t_round: float, log=print) -> tuple:
+                 cfg: SearchConfig, policy: BoundsPolicy, stat: RoundStat, t_round: float, log=print, lanes=None) -> tuple:
     """The second half of any round: GN-screen the proposals, control-polish the
     incumbent, polish the best proposals (top_k plus multi_top multi-level
     patterns) sign-locked then released, classify, greedy union.  Returns
@@ -290,7 +317,7 @@ def finish_round(ev: Evaluator, x_inc, obj_inc: float, moves: Sequence[Move], bo
     if getattr(cfg, "local_release", 0.0) and cfg.local_release > 0:
         log(f"  local release: screen and stage-1 polish free every level within +-{1000 * cfg.local_release:.0f} keV "
             f"of the flipped one, all background widths (>= {policy.bg_energy} MeV) and the norms")
-    scr = screen(ev, x_inc, moves, bounds, cfg, log=log, policy=policy)
+    scr = screen(ev, x_inc, moves, bounds, cfg, log=log, policy=policy, lanes=lanes)
     stat.n_screened = len(scr)
     stat.n_improving_screen = sum(1 for s in scr if s.obj_gn < obj_inc)
     stat.screen = [dict(move=s.move.description, kind=s.move.kind, frozen=float(s.obj_flip), gn=float(s.obj_gn))
@@ -331,17 +358,24 @@ def finish_round(ev: Evaluator, x_inc, obj_inc: float, moves: Sequence[Move], bo
     # gets, so a flip is credited only with what it gains *beyond* the plain
     # continuation of the incumbent (an incumbent left at max_nfev keeps
     # improving on its own by hundreds of chi2 units per polish)
-    ctrl = polish(ev, x_inc, bounds=default_bounds(ev, x_inc, policy), policy=policy,
-                  max_nfev=cfg.stage2_nfev, log=log)
+    # the control and every flip polish are independent: one batch (on the lanes if any, else in order here)
+    from .lanes import pmap
+    batch = [("polish", dict(x0=x_inc, kw=dict(bounds=default_bounds(ev, x_inc, policy), policy=policy,
+                                               max_nfev=cfg.stage2_nfev)))]
+    batch += [("polish_flip", dict(x_ref=x_inc, move=s.move, policy=policy, cfg=cfg, x_start=s.x_gn)) for s in to_polish]
+    if lanes is not None and getattr(lanes, "alive", False):
+        log(f"  control + {len(to_polish)} flip polishes on {len(lanes.live)} lane(s): "
+            + ", ".join(f"{s.move.description} (screen {s.obj_gn:.1f})" for s in to_polish))
+    done = pmap(lanes, ev, batch, log)
+    ctrl = done[0]
     obj_ref = min(obj_inc, ctrl.objective)
     x_ctrl = ctrl.x if ctrl.objective < obj_inc else x_inc
     stat.control_after = float(ctrl.objective)
     log(f"  control polish of the incumbent: {obj_inc:.3f} -> {ctrl.objective:.3f} ({ctrl.status}); "
         f"flips are judged against {obj_ref:.3f}")
     trials: List[FlipTrial] = []
-    for s in to_polish:
+    for s, tr in zip(to_polish, done[1:]):
         log(f"  polish {s.move.description} (screen {s.obj_gn:.1f})")
-        tr = polish_flip(ev, x_inc, s.move, policy, cfg, x_start=s.x_gn, log=log)
         stat.n_polished += 1
         if tr.outcome == "candidate":
             tr.gain = obj_ref - tr.objective
@@ -402,7 +436,7 @@ def finish_round(ev: Evaluator, x_inc, obj_inc: float, moves: Sequence[Move], bo
 
 
 def crossover_round(ev: Evaluator, x_inc, obj_inc: float, x_donor, cfg: SearchConfig, policy: BoundsPolicy,
-                    log=print, label="donor") -> tuple:
+                    log=print, label="donor", lanes=None) -> tuple:
     """Basin crossover: where the donor vector's interference-sign pattern differs
     from the incumbent's (modulo the gauge symmetries), apply the donor's pattern
     per channel, per J^pi group and all at once, and polish every proposal.  The
@@ -423,4 +457,4 @@ def crossover_round(ev: Evaluator, x_inc, obj_inc: float, x_donor, cfg: SearchCo
         stat.best_after = obj_inc
         return x_inc, obj_inc, stat, []
     cfg2 = dataclasses.replace(cfg, top_k=len(moves), multi_top=len(moves))
-    return finish_round(ev, x_inc, obj_inc, moves, bounds, cfg2, policy, stat, t_round, log=log)
+    return finish_round(ev, x_inc, obj_inc, moves, bounds, cfg2, policy, stat, t_round, log=log, lanes=lanes)

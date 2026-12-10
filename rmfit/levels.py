@@ -20,6 +20,10 @@ distance) or MISSING; every MISSING level needs a disposition before the table i
     to test                     queued as a level-add test (candidates.json); counts as open
 
 Model levels in the range without an ENSDF partner are listed too (not an error: background poles, new levels).
+
+The mirror nucleus's ENSDF levels are compared as well (2026-12-09, ``match_mirror``; ``--no-mirror`` to skip): a mirror
+level with no known partner and no model level of its J^pi near its expected energy is a MIRROR ONLY row, which needs a
+disposition like a MISSING one.
 The gate (``gate_reason``): a campaign may not be polished while LEVELS.md is missing or has open rows.  Until the gate
 is announced to the sessions whose queue jobs import rmfit it is on only with RMFIT_LEVELS_GATE=1.
 """
@@ -97,6 +101,136 @@ def match_levels(known: Sequence[dict], model: Sequence[Tuple[str, float]], matc
     return rows, extra
 
 
+# ---- mirror levels (2026-12-09) ----------------------------------------------------------------------------------------
+# the evaluator 2026-12-09: "another piece of physics information we should consider are mirror levels in other systems ...
+# when looking on ENSDF for levels to consider."  The mirror nucleus (Z and N exchanged) has the same level scheme up to
+# Coulomb and Thomas-Ehrman shifts, and the two are often known unevenly (neutron data fix many 17O levels whose 17F
+# partners are not in ENSDF).  So the table also lists the mirror's ENSDF levels in the range: a mirror level paired with
+# a known level of the compound nucleus confirms it; one paired with nothing, and with no model level of its J^pi near
+# its expected energy, is a MIRROR ONLY row that needs a disposition like a MISSING one; a mirror level next to a
+# compound-nucleus level of unknown or tentative J^pi is shown as a J^pi hint.  Pairs are made on firm J^pi within
+# MIRROR_KEV; Thomas-Ehrman shifts of s-wave states near threshold can exceed it (17O/17F 1/2+: 376 keV, 13C/13N 1/2+:
+# 724 keV), so a mirror row is a candidate for a test with its energy free, not a level placement.  A self-conjugate
+# compound nucleus (N = Z: 14N, 20Ne, 10B) has no mirror; its analog states are in the neighbouring T = 1 nuclei and are
+# not listed here.
+
+MIRROR_KEV = 500.0
+_SYMBOLS = ("n H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y "
+            "Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe").split()
+
+
+def mirror_of(cn: str) -> Optional[str]:
+    """``"17F" -> "17O"``, ``"13N" -> "13C"``; None for a self-conjugate nucleus (N = Z) or a name it cannot read."""
+    m = re.fullmatch(r"\s*(\d+)\s*([A-Za-z]{1,2})\s*", cn or "")
+    if not m:
+        return None
+    a, sym = int(m.group(1)), m.group(2).capitalize()
+    if sym not in _SYMBOLS:
+        return None
+    z = _SYMBOLS.index(sym)
+    n = a - z
+    if n == z or not (0 < n < len(_SYMBOLS)):
+        return None
+    return f"{a}{_SYMBOLS[n]}"
+
+
+THRESHOLD_KEV = 2.0
+_LIGHT = (("n", 0, 1), ("p", 1, 1), ("a", 2, 4))
+
+
+def separation_energies(cn: str) -> List[Tuple[str, float]]:
+    """[("S_n", MeV), ("S_p", ...), ("S_a", ...)] of a nucleus from AME2020 (pyazr.sources.masses, pyazr 3); [] when
+    the table is not available (pyazr 2) or the nucleus is not read."""
+    m = re.fullmatch(r"\s*(\d+)\s*([A-Za-z]{1,2})\s*", cn or "")
+    if not m or m.group(2).capitalize() not in _SYMBOLS:
+        return []
+    a, z = int(m.group(1)), _SYMBOLS.index(m.group(2).capitalize())
+    try:
+        from pyazr.sources import masses
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for name, zl, al in _LIGHT:
+        if z - zl < 1 or a - al < 1 or (a - al) < (z - zl):
+            continue
+        try:
+            out.append((f"S_{name}", float(masses.separation_energy(name, (z - zl, a - al)))))
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+def at_threshold(level: dict, seps: Sequence[Tuple[str, float]], tol_kev: float = THRESHOLD_KEV) -> Optional[str]:
+    """``"S_n 4.1431"`` when an ENSDF entry without a width sits within ``tol_kev`` of a separation energy: usually the
+    thermal-capture state of a (n,g) or (p,g) data set (17O "1/2+ 4143.27" = S_n), not a level of the R-matrix."""
+    if level.get("width_kev"):
+        return None
+    for name, e in seps:
+        if abs(float(level["energy"]) - e) <= tol_kev * 1e-3:
+            return f"{name} {e:.4f}"
+    return None
+
+
+def match_mirror(known: Sequence[dict], mirror: Sequence[dict], model: Sequence[Tuple[str, float]], ex: Tuple[float, float],
+                 window_kev: float = MIRROR_KEV, mirror_seps: Sequence[Tuple[str, float]] = ()) -> Tuple[List[dict], float]:
+    """Pair the mirror's levels with the compound nucleus's known levels (same firm J^pi, nearest within ``window_kev``,
+    each used once, closest pairs first).  Returns (rows, shift): one row per mirror level whose expected energy
+    (mirror Ex + shift, shift = the median Ex(cn) - Ex(mirror) of the pairs, 0 without pairs) lies in ``ex``, with
+    ``status`` "partner" (paired with a known level), "in model" (no known partner, but a model level of its J^pi within
+    the window) or "MIRROR ONLY"; ``hint`` names a known level of non-firm J^pi within the window."""
+    w = float(window_kev) * 1e-3
+    kn = [dict(k, jpi=clean_jpi(k.get("jp", ""))) for k in known]
+    mi = [dict(m, jpi=clean_jpi(m.get("jp", "")), thr=at_threshold(m, mirror_seps)) for m in mirror]
+    cand = sorted(((abs(float(k["energy"]) - float(m["energy"])), i, j) for i, m in enumerate(mi) if m["jpi"] and not m["thr"]
+                   for j, k in enumerate(kn) if k["jpi"] == m["jpi"] and abs(float(k["energy"]) - float(m["energy"])) <= w))
+    pair, used = {}, set()
+    for _, i, j in cand:
+        if i not in pair and j not in used:
+            pair[i] = j
+            used.add(j)
+    shifts = sorted(float(kn[j]["energy"]) - float(mi[i]["energy"]) for i, j in pair.items())
+    # second pass, by order: the levels of one J^pi left unpaired on both sides, taken in energy order, within twice the
+    # window -- a Thomas-Ehrman shift larger than the window (13C 1/2+ 3.089 -> 13N 2.365, -724 keV) pairs here when the
+    # lists start low enough (``run`` fetches both from Ex 0)
+    by_order = set()
+    for jp in sorted({m["jpi"] for m in mi if m["jpi"] and not m["thr"]}):
+        a = sorted((i for i, m in enumerate(mi) if m["jpi"] == jp and not m["thr"] and i not in pair), key=lambda i: float(mi[i]["energy"]))
+        b = sorted((j for j, k in enumerate(kn) if k["jpi"] == jp and j not in used), key=lambda j: float(kn[j]["energy"]))
+        for i, j in zip(a, b):
+            if abs(float(kn[j]["energy"]) - float(mi[i]["energy"])) <= 2 * w:
+                pair[i] = j
+                used.add(j)
+                by_order.add(i)
+    shift = shifts[len(shifts) // 2] if shifts else 0.0
+    rows = []
+    for i, m in enumerate(mi):
+        e_exp = float(m["energy"]) + shift
+        if not (ex[0] <= e_exp <= ex[1]):
+            continue
+        row = dict(mirror_energy=float(m["energy"]), jp=m.get("jp") or "", jpi=m["jpi"], width_kev=m.get("width_kev"),
+                   expected=e_exp, status="MIRROR ONLY", partner="", hint="", model="")
+        if i in pair:
+            k = kn[pair[i]]
+            row.update(status="partner", partner=f"{float(k['energy']):.4f} {k.get('jp') or '?'} "
+                                                 f"({1e3 * (float(k['energy']) - float(m['energy'])):+.0f} keV"
+                                                 + (", by order" if i in by_order else "") + ")")
+        elif m["thr"]:
+            row.update(status="at threshold", model=f"at {m['thr']}: likely the capture state, not a level")
+        elif not m["jpi"]:
+            row["status"] = "J unknown"
+        else:
+            near = [(abs(float(me) - e_exp), mj, float(me)) for mj, me in model if mj == m["jpi"] and abs(float(me) - e_exp) <= w]
+            if near:
+                d, mj, me = min(near)
+                row.update(status="in model", model=f"{mj} {me:.4f} ({1e3 * (me - e_exp):+.0f} keV)")
+            hints = [k for k in kn if not k["jpi"] and abs(float(k["energy"]) - e_exp) <= w]
+            if hints:
+                k = min(hints, key=lambda q: abs(float(q["energy"]) - e_exp))
+                row["hint"] = f"{float(k['energy']):.4f} {k.get('jp') or '?'} (J^pi not firm in ENSDF)"
+        rows.append(row)
+    return rows, shift
+
+
 def apply_dispositions(rows: List[dict], old: Optional[dict]) -> List[dict]:
     """Carry the dispositions of an earlier levels.json over by energy (within 1 keV); a row now in the model needs none."""
     prev = {round(float(r["energy"]), 3): r for r in (old or {}).get("rows", []) if r.get("disposition")}
@@ -109,17 +243,39 @@ def apply_dispositions(rows: List[dict], old: Optional[dict]) -> List[dict]:
     return rows
 
 
+def apply_mirror_dispositions(rows: List[dict], old: Optional[dict]) -> List[dict]:
+    """As apply_dispositions for the mirror rows (keyed by the mirror level's energy)."""
+    prev = {round(float(r["mirror_energy"]), 3): r for r in (old or {}).get("mirror_rows", []) if r.get("disposition")}
+    for r in rows:
+        p = prev.get(round(r["mirror_energy"], 3))
+        if r["status"] == "MIRROR ONLY" and p:
+            r["disposition"], r["why"], r["who"], r["date"] = p["disposition"], p.get("why", ""), p.get("who", ""), p.get("date", "")
+        else:
+            r.setdefault("disposition", "")
+    return rows
+
+
 def open_rows(rows: Sequence[dict]) -> List[dict]:
-    return [r for r in rows if r["status"] == "MISSING" and r.get("disposition", "") not in CLOSED]
+    """MISSING known levels and MIRROR ONLY mirror levels without a closing disposition."""
+    return [r for r in rows if r["status"] in ("MISSING", "MIRROR ONLY") and r.get("disposition", "") not in CLOSED]
+
+
+def _row_label(r: dict) -> str:
+    if "mirror_energy" in r:
+        return f"mirror {r['mirror_energy']:.4f} {r['jp'] or '?'}"
+    return f"{r['energy']:.4f} {r['jp'] or '?'}"
 
 
 def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict], extra: Sequence[dict], model: str,
-                note: str = "") -> None:
-    nopen = len(open_rows(rows))
+                note: str = "", mirror: Optional[dict] = None) -> None:
+    mrows = (mirror or {}).get("rows") or []
+    nopen = len(open_rows(list(rows) + list(mrows)))
     nmiss = sum(r["status"] == "MISSING" for r in rows)
     L = [f"# Known levels of {cn} against the model", "",
          f"Model `{model}`; ENSDF adopted levels of {cn} in Ex {ex[0]:.3f}-{ex[1]:.3f} MeV; written by `rmfit levels` {time.strftime('%Y-%m-%d %H:%M')}.",
-         f"{len(rows)} known levels: {len(rows) - nmiss} in the model, {nmiss} MISSING, of which **{nopen} open** (no disposition).",
+         f"{len(rows)} known levels: {len(rows) - nmiss} in the model, {nmiss} MISSING"
+         + (f"; mirror {mirror['cn']}: {sum(r['status'] == 'MIRROR ONLY' for r in mrows)} MIRROR ONLY" if mirror and mirror.get("cn") else "")
+         + f"; **{nopen} open** (no disposition).",
          ""]
     if note:
         L += [note, ""]
@@ -135,6 +291,28 @@ def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict
         L.append(f"| {r['energy']:.4f} | {r['jp'] or '?'} | {w} | {r['status']} | {ml} | {disp} | {why} |")
     L += ["", f"Dispositions: {', '.join(CLOSED)} close a row; `to test` keeps it open.  Set one with",
           "`rmfit <campaign> levels --set <Ex> \"<disposition>\" --why \"...\" --who <name>` (or `python3 -m rmfit.levels <model> --set ...`).", ""]
+    if mirror and mirror.get("cn"):
+        L += [f"## Mirror levels: ENSDF {mirror['cn']}", "",
+              f"Mirror levels whose expected {cn} energy (mirror Ex {mirror['shift'] * 1e3:+.0f} keV, the median shift of the "
+              f"{mirror.get('npairs', 0)} pairs) is in the range.  Pairs: same firm J^pi within {mirror['window_kev']:g} keV.  "
+              "partner = the mirror of a known level (\"by order\": the n-th unpaired level of that J^pi on both sides, within twice the window); in model = no known partner, but a model level of its J^pi within the "
+              "window; MIRROR ONLY = a level the mirror has and neither ENSDF nor the model has here: it needs a disposition "
+              "(a test with the energy free; Thomas-Ehrman shifts of s-wave levels near threshold can exceed the window); "
+              "at threshold = an entry without a width at a separation energy of the mirror (a capture state).", ""]
+        if mirror.get("note"):
+            L += [mirror["note"], ""]
+        L += ["| mirror Ex (MeV) | J^pi | Gamma (keV) | expected Ex | status | partner / model level | J^pi hint | disposition | why / who / date |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        for r in mrows:
+            w = f"{r['width_kev']:g}" if r.get("width_kev") else ""
+            mo = r["status"] == "MIRROR ONLY"
+            disp = (r.get("disposition") or "**OPEN**") if mo else ""
+            why = "; ".join(x for x in (r.get("why", ""), r.get("who", ""), r.get("date", "")) if x) if mo else ""
+            L.append(f"| {r['mirror_energy']:.4f} | {r['jp'] or '?'} | {w} | {r['expected']:.3f} | {r['status']} | "
+                     f"{r.get('partner') or r.get('model') or ''} | {r.get('hint', '')} | {disp} | {why} |")
+        L.append("")
+    elif mirror and mirror.get("note"):
+        L += ["## Mirror levels", "", mirror["note"], ""]
     if extra:
         L += [f"Model levels in the range without an ENSDF partner ({len(extra)}; background poles and new levels are expected here):", ""]
         L += [f"- {e['jpi']} at {e['energy']:.4f} MeV" for e in sorted(extra, key=lambda q: q["energy"])]
@@ -198,8 +376,10 @@ def known_levels(cn: str, ex: Tuple[float, float]) -> List[dict]:
 
 
 def run(model_path: str, out_dir: str, cn: Optional[str] = None, ex: Optional[Sequence[float]] = None,
-        known: Optional[List[dict]] = None, match_kev: float = MATCH_KEV) -> dict:
-    """Build LEVELS.md / levels.json in ``out_dir``.  ``known`` replaces the ENSDF fetch (tests, a literature list)."""
+        known: Optional[List[dict]] = None, match_kev: float = MATCH_KEV, mirror: bool = True,
+        mirror_known: Optional[List[dict]] = None, mirror_kev: float = MIRROR_KEV) -> dict:
+    """Build LEVELS.md / levels.json in ``out_dir``.  ``known`` replaces the ENSDF fetch (tests, a literature list);
+    ``mirror_known`` the mirror's (with ``known`` given and no ``mirror_known`` the mirror part is skipped)."""
     os.makedirs(out_dir, exist_ok=True)
     jpath = os.path.join(out_dir, "levels.json")
     old = json.load(open(jpath)) if os.path.exists(jpath) else None
@@ -221,13 +401,38 @@ def run(model_path: str, out_dir: str, cn: Optional[str] = None, ex: Optional[Se
     else:
         source = "level list given by the caller"
         note = "Known levels: a list given by the caller, not the ENSDF fetch."
-    rows, extra = match_levels(known, [m for m in model_levels(model_path) if ex[0] <= m[1] <= ex[1]], match_kev)
+    mlev = model_levels(model_path)
+    rows, extra = match_levels(known, [m for m in mlev if ex[0] <= m[1] <= ex[1]], match_kev)
     rows = apply_dispositions(rows, old)
+    mir = dict(cn=None, rows=[], shift=0.0, npairs=0, window_kev=float(mirror_kev), note="")
+    mcn = mirror_of(cn)
+    if not mirror:
+        mir["note"] = "Mirror levels not compared (--no-mirror)."
+    elif mcn is None:
+        mir["note"] = (f"{cn} is self-conjugate (N = Z) or not read as a nucleus name: no mirror; its T = 1 analog states are "
+                       "in the neighbouring nuclei and are not listed here.")
+    elif mirror_known is None and source != "ENSDF adopted levels (pyazr.fetch_levels)":
+        mir["note"] = "Mirror levels not compared (a caller-given level list without a mirror list)."
+    else:
+        w = float(mirror_kev) * 1e-3
+        try:
+            mk = mirror_known if mirror_known is not None else known_levels(mcn, (0.0, ex[1] + 2 * w))
+            allk = known if mirror_known is not None else known_levels(cn, (0.0, ex[1] + 2 * w))
+            mrows, shift = match_mirror(allk, mk, mlev, ex, mirror_kev, mirror_seps=separation_energies(mcn))
+            mir.update(cn=mcn, rows=apply_mirror_dispositions(mrows, old), shift=shift,
+                       npairs=sum(r["status"] == "partner" for r in mrows))
+        except Exception as err:  # noqa: BLE001  (ENSDF unreachable: the table is still written)
+            mir["note"] = f"Mirror {mcn}: ENSDF fetch failed ({type(err).__name__}: {err}); not compared."
     res = dict(cn=cn, ex=list(ex), ex_given=given, model=os.path.abspath(model_path), source=source, rows=rows, extra=extra,
+               mirror=dict((k, v) for k, v in mir.items() if k != "rows"), mirror_rows=mir["rows"],
                written=time.strftime("%Y-%m-%d %H:%M"))
     json.dump(res, open(jpath, "w"), indent=1)
-    write_table(os.path.join(out_dir, "LEVELS.md"), cn, ex, rows, extra, os.path.basename(model_path), note)
+    write_table(os.path.join(out_dir, "LEVELS.md"), cn, ex, rows, extra, os.path.basename(model_path), note, mirror=mir)
     return res
+
+
+def _mirror_of_res(res: dict) -> dict:
+    return dict(res.get("mirror") or {}, rows=res.get("mirror_rows") or [])
 
 
 def set_disposition(out_dir: str, energy: float, disposition: str, why: str = "", who: str = "") -> dict:
@@ -238,16 +443,18 @@ def set_disposition(out_dir: str, energy: float, disposition: str, why: str = ""
         raise SystemExit(f"rmfit levels --set: disposition must be one of {CLOSED + OPEN}")
     res = json.load(open(jpath))
     hit = [r for r in res["rows"] if abs(r["energy"] - float(energy)) <= 1.5e-3]
+    hit += [r for r in res.get("mirror_rows") or [] if abs(r["mirror_energy"] - float(energy)) <= 1.5e-3]
     if len(hit) != 1:
-        raise SystemExit(f"rmfit levels --set: {len(hit)} rows within 1.5 keV of Ex {energy} (energies as in LEVELS.md)")
-    if hit[0]["status"] != "MISSING":
-        raise SystemExit(f"rmfit levels --set: the level at {hit[0]['energy']:.4f} is in the model; nothing to record")
+        raise SystemExit(f"rmfit levels --set: {len(hit)} rows within 1.5 keV of Ex {energy} (energies as in LEVELS.md; "
+                         "a mirror row by its mirror Ex)")
+    if hit[0]["status"] not in ("MISSING", "MIRROR ONLY"):
+        raise SystemExit(f"rmfit levels --set: {_row_label(hit[0])} is {hit[0]['status']}; nothing to record")
     if disposition != "to test" and disposition != "added" and not why:
         raise SystemExit("rmfit levels --set: give the reason (--why)")
     hit[0].update(disposition=disposition, why=why, who=who, date=time.strftime("%Y-%m-%d"))
     json.dump(res, open(jpath, "w"), indent=1)
     write_table(os.path.join(out_dir, "LEVELS.md"), res["cn"], tuple(res["ex"]), res["rows"], res["extra"],
-                os.path.basename(res["model"]))
+                os.path.basename(res["model"]), mirror=_mirror_of_res(res))
     return hit[0]
 
 
@@ -266,10 +473,14 @@ def gate_reason(campaign_dir: str, cfg: Optional[dict] = None) -> Optional[str]:
         return ("no LEVELS.md: run `rmfit <campaign> levels --cn <nucleus>` (the known levels against the model) before the "
                 'first polish, or record why it does not apply as campaign.json "levels": {"ok": "<why, who, date>"}')
     res = json.load(open(jpath))
-    op = open_rows(res["rows"])
+    opk = open_rows(list(res["rows"]))
+    opm = open_rows(list(res.get("mirror_rows") or []))
+    op = opk + opm
     if op:
-        return (f"LEVELS.md has {len(op)} known level(s) missing from the model without a disposition ("
-                + ", ".join(f"{r['energy']:.4f} {r['jp'] or '?'}" for r in op[:6]) + (" ..." if len(op) > 6 else "")
+        what = " and ".join(x for x in (f"{len(opk)} known level(s)" if opk else "",
+                                        f"{len(opm)} mirror level(s)" if opm else "") if x)
+        return (f"LEVELS.md has {what} missing from the model without a disposition ("
+                + ", ".join(_row_label(r) for r in op[:6]) + (" ..." if len(op) > 6 else "")
                 + "): add them, queue them as tests and run those first, or set a disposition (`rmfit <campaign> levels --set ...`)")
     return None
 
@@ -282,6 +493,8 @@ def main(argv=None):
     p.add_argument("--ex", nargs=2, type=float, default=None, metavar=("LO", "HI"), help="Ex range (MeV); default: the active data's")
     p.add_argument("--out", default=None, help="directory for LEVELS.md and levels.json (default: the model's)")
     p.add_argument("--match-kev", type=float, default=MATCH_KEV)
+    p.add_argument("--no-mirror", action="store_true", help="do not compare the mirror nucleus's levels")
+    p.add_argument("--mirror-kev", type=float, default=MIRROR_KEV, help="pairing window for mirror levels (keV)")
     p.add_argument("--set", nargs=2, default=None, metavar=("EX", "DISPOSITION"))
     p.add_argument("--why", default="")
     p.add_argument("--who", default="")
@@ -291,9 +504,9 @@ def main(argv=None):
         r = set_disposition(out, float(a.set[0]), a.set[1], a.why, a.who)
         print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
         return 0
-    res = run(a.model, out, cn=a.cn, ex=a.ex, match_kev=a.match_kev)
+    res = run(a.model, out, cn=a.cn, ex=a.ex, match_kev=a.match_kev, mirror=not a.no_mirror, mirror_kev=a.mirror_kev)
     print(open(os.path.join(out, "LEVELS.md")).read())
-    return 0 if not open_rows(res["rows"]) else 3
+    return 0 if not open_rows(list(res["rows"]) + list(res["mirror_rows"])) else 3
 
 
 if __name__ == "__main__":

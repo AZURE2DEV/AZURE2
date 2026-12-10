@@ -178,6 +178,30 @@ def local_gain(res: dict, m: float = 3.0) -> dict:
                 frac=frac, verdict=verdict)
 
 
+# Default of policy.min_local_gain_frac (the evaluator 2026-12-08, "go ahead and gate adds on the local split", after a drive
+# adopted two NONLOCAL levels, one with -11 % and one with 42 % of its gain inside +-3 Gamma).
+# 0 in a campaign's policy turns the gate off (report only, the behaviour before).
+MIN_LOCAL_GAIN_FRAC = 0.5
+
+
+def local_gate(lg: Optional[dict], frac_min: float = MIN_LOCAL_GAIN_FRAC):
+    """Does the local split stop an accepted level add?  Returns (stop, why).  ``lg`` is a :func:`local_gain` result, or
+    None when the window table could not be made (then nothing is stopped: the add stands on the other criteria, and
+    ``why`` says the split was not measured).  Stopped: a positive data-chi2 gain with less than ``frac_min`` of it
+    inside E_R +- 3 Gamma (a re-polish, not a level), and no data-chi2 gain at all (the objective gained only through
+    the penalties).  ``frac_min`` <= 0: never stopped."""
+    if frac_min is None or float(frac_min) <= 0:
+        return False, "local gate off (policy min_local_gain_frac 0)"
+    if lg is None:
+        return False, "local split not measured: not gated"
+    if lg.get("frac") is None:
+        return True, (f"no data-chi2 gain (total {lg['total']:+.1f}; the objective gained only through the penalties)")
+    if lg["frac"] < float(frac_min):
+        return True, (f"{100 * lg['frac']:.0f}% of the gain ({lg['inside']:+.1f} of {lg['total']:+.1f}) is inside "
+                      f"+-{lg['m']:g} Gamma, below min_local_gain_frac {float(frac_min):g}: a re-polish, not a level")
+    return False, f"{100 * lg['frac']:.0f}% of the gain inside +-{lg['m']:g} Gamma"
+
+
 def format_local_gain(lg: dict) -> str:
     return (f"LOCAL GAIN (plain data chi2, level vs equal-budget control): {lg['inside']:+.1f} inside E_R +-{lg['m']:g} Gamma "
             f"(Ex {lg['lo']:.3f}-{lg['hi']:.3f}, N {lg['n']}), {lg['outside']:+.1f} outside, total {lg['total']:+.1f}"

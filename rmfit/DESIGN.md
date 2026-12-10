@@ -43,7 +43,10 @@ of several one-nucleus projects (`mixture.py`) exists on pyazr 2 only.
 | `structure.py`, `levelscan.py`, `windows.py` | level add / remove / relocate with a required hypothesis per candidate; residual-driven level search; energy-window variants |
 | `keys.py` | sign-pattern keys and distances between solutions |
 | `covariance.py` | data covariance matrices, normalization groups, shift groups, model-scaled (relative) terms with a fixed reference model |
-| `spec.py`, `decisions.py` | the declared objective and the decision queue |
+| `spec.py`, `decisions.py` | the declared objective (with a declared field table: type, unit and range of every field, checked on load) and the decision queue |
+| `claims.py` | typed claims of the outcomes a command reports, checked against their own rules |
+| `levels.py` | the compound nucleus's known levels (ENSDF), and its mirror nucleus's, against the model; the level list required before the first polish |
+| `lanes.py` | parallel lanes: copies of the sharded evaluator in processes of the job, for the independent polishes and screens of the sign and population stages |
 | `audit.py`, `audit_subagent.py` | machine pre-flight checks (pair masses, dead channels, normalization conventions, data integrity, target energies, legacy parameter names, output paths) and templated prompts for three agent audits (input file, data, literature) |
 | `review.py` | the automated "GUI eye": per-point summary, top chi-squared carriers, normalization direction and trends, residual runs, broad levels averaging narrow peaks, levels below the resolution, grid exploitation, close same-J^pi pairs |
 | `drive.py` | the closed loop (state machine, below) |
@@ -65,6 +68,26 @@ levels before level adds are trusted on a new reaction), sign rounds after an ad
 sets, review, export; another cycle while it gains, then UQ if enabled.  Every state has a budget; stop rules end a
 stage on small gains.  The decision kinds that stop the drive are the evaluator's: adopting a level (unless
 pre-authorized), switching a data set off, a new high-severity review flag, failed UQ gates.
+
+Local gate of a level add (default since 2026-12-08): a level add is measured against a control fit run with the same
+evaluation budget but without the level, and the data-chi2 gain is split into the part inside E_R +- 3 Gamma of the
+candidate and the part outside it.  An add that passes the acceptance criteria but has less than half of its gain inside
+(or gains only through the penalties) is a re-polish, not a level: it ends with outcome `nonlocal` and the base model is
+unchanged.  `policy.min_local_gain_frac` sets the threshold (default 0.5; 0 turns the gate off and only reports the
+split); `policy.nonlocal_to_decision` sends such an add to the evaluator as a decision instead.  Every accepted add logs a
+`LOCAL GATE:` line.
+
+Level list before the first polish: `rmfit <dir> levels` writes a table of the compound nucleus's known levels in the
+fitted range against the model, and of the mirror nucleus's levels (Z and N exchanged) paired with them by J^pi and
+energy (Coulomb and Thomas-Ehrman shifts reach several hundred keV for s-wave levels near threshold; a widthless entry at
+a separation energy is a capture state and is dropped).  Every known level missing from the model, and every mirror level
+with no partner and no model level of its J^pi nearby, needs a disposition before the first polish; the drive's candidate
+bank queues them, mirror levels with their energy free.
+
+Parallel lanes: with `lanes` L > 1 the sign rounds and the population stage run their independent tasks (the GN screen,
+the control and flip polishes, restart chains, crossover patterns) on L copies of the evaluator at once; results are
+taken in the serial order, so the decisions are the serial ones.  A job then asks for about nshards x L slots, and each
+lane's trust-region solve gets 1/L of the BLAS threads.
 
 ## Uncertainty quantification
 
