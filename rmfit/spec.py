@@ -13,7 +13,9 @@ owner (an MCMC study's "Standing decisions") it worked.  The spec is that docume
 * the driver and the level-add adoption read ``pre_authorized`` and ``stop_rules``; anything outside the spec goes to
   DECISIONS.md (``rmfit.decisions``), never to a chat gate.
 
-Schema (every section optional; unknown keys are kept and reported, never refused)::
+Schema (every section optional; unknown keys are kept and reported, never refused).  The declared field table with
+types, units and ranges is ``FIELDS`` below (``rmfit <dir> spec fields`` prints it); ``validate`` checks a spec
+against it::
 
     reaction, compound_nucleus, campaign, owners[]
     engine: {azure2_root, so_md5, rmfit, flags{...}}         flags -> campaign flags
@@ -24,8 +26,8 @@ Schema (every section optional; unknown keys are kept and reported, never refuse
                   norm {nominal, fixed, prior_sigma (fraction), group}, window [lo, hi] (lab MeV), excluded_rows,
                   systematic_source, covariance_file, target_int {active, energy_kind}, note}
     bounds:    BoundsPolicy fields        objective: ObjectiveSpec fields        search: SearchConfig fields
-    nshards, budget{...}, pre_authorized{adopt_level: bool | {max_gamma_kev, min_gain_rel, require_jpi_in_literature,
-    forbid_near_same_jpi_kev}, flip_adopt, dataset_off_adopt, drop_rows, change_norm_prior, extend_window,
+    nshards, budget{...}, pre_authorized{adopt_level: bool | {max_gamma_kev, min_gain_rel (fraction), forbid_near_same_jpi (bool),
+    max_top_dataset_share (fraction)}, flip_adopt, dataset_off_adopt, drop_rows, change_norm_prior, extend_window,
     add_pairs_on_window_extension, shifts_free}, stop_rules{...}
     standing_decisions[]: {date, who, text}      open_decisions[]: strings
     uq: {enabled, chains, warmup, draws, target_accept, j_saturated, sample_norms, priors{name: [mean, sigma]}, bands[], gates...}
@@ -35,13 +37,10 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import time
 from typing import List, Optional
 
-KNOWN_TOP = {"_status", "reaction", "compound_nucleus", "campaign", "owners", "engine", "parametrization", "model",
-             "data_sets", "bounds", "objective", "search", "nshards", "budget", "pre_authorized", "stop_rules", "structure",
-             "standing_decisions", "open_decisions", "notes", "uq"}
-ROLES = {"anchor", "anchor_geometry", "free", "excluded", "excluded_in_window", "screen"}
 
 
 @dataclasses.dataclass
@@ -60,6 +59,259 @@ def sha256_of(path):
     with open(path, "rb") as fh:
         h.update(fh.read())
     return h.hexdigest()
+
+
+# -- the declared field table (2026-12-09) ---------------------------------------------------------------------------
+# Every field rmfit reads from spec.json, with its JSON type, unit and allowed values or range.  ``FitSpec.validate``
+# walks the spec against it: a wrong type or a value outside its choices or range is a finding, a key the table does
+# not declare is reported (kept, never refused).  The units are where the recurring input errors sit (a norm prior
+# written in percent where a fraction is read, a c.m. or E_x window, keV for MeV), so each such field says what an
+# out-of-range value usually means.  Standard library only (no schema package): rmfit and its public copy need only
+# numpy/scipy/matplotlib/pyazr.  ``rmfit <dir> spec fields`` prints the table.
+#   path   dotted; ``[]`` = every item of a list, ``*`` = every value of a dict with free keys
+#   types  JSON types allowed: str int num bool list dict null pair (= [lo, hi] of numbers, lo < hi)
+#   open   a dict whose keys are not declared here (checked elsewhere, or free-form)
+
+@dataclasses.dataclass(frozen=True)
+class Field:
+    path: str
+    types: tuple
+    unit: str = ""
+    choices: tuple = ()
+    lo: Optional[float] = None
+    hi: Optional[float] = None
+    hint: str = ""             # what a value outside [lo, hi] usually means
+    range_sev: str = "MEDIUM"
+    sev: str = "MEDIUM"        # severity of a wrong type or choice
+    code: str = "spec-field"
+    open: bool = False
+    note: str = ""
+
+
+_KEV_FOR_MEV = "a window above 200 MeV is keV written where MeV is read"
+FIELDS = (
+    Field("", ("dict",)),
+    Field("_status", ("str",), sev="LOW"),
+    Field("reaction", ("str",), sev="LOW"),
+    Field("compound_nucleus", ("str",), sev="LOW"),
+    Field("campaign", ("str",), sev="LOW"),
+    Field("owners", ("list",), sev="LOW"),
+    Field("owners[]", ("str",), sev="LOW"),
+    Field("notes", ("str", "list", "dict"), open=True, sev="LOW"),
+    Field("engine", ("dict",)),
+    Field("engine.azure2_root", ("str",)),
+    Field("engine.so_md5", ("str",), note="32 hex digits, or empty"),
+    Field("engine.rmfit", ("str",), sev="LOW"),
+    Field("engine.flags", ("dict",)),
+    Field("engine.flags.*", ("bool",), code="spec-flags", note="campaign flags (use_brune, ignore_externals, ...)"),
+    Field("parametrization", ("str",), choices=("brune", "park", "standard"), code="spec-parametrization"),
+    Field("model", ("dict",)),
+    Field("model.fit_window", ("dict",), note="keys E_lab_MeV (projectile lab energy) or Ex_MeV; no c.m. window"),
+    Field("model.fit_window.E_lab_MeV", ("pair",), unit="MeV, lab", lo=0, hi=200, hint=_KEV_FOR_MEV),
+    Field("model.fit_window.Ex_MeV", ("pair",), unit="MeV, excitation", lo=0, hi=200, hint=_KEV_FOR_MEV),
+    Field("model.frozen_block", ("str",), sev="LOW"),
+    Field("model.pairs_required", ("list",)),
+    Field("model.pairs_required[]", ("dict", "int")),
+    Field("model.pairs_required[].key", ("int",), lo=1),
+    Field("model.pairs_required[].label", ("str",), sev="LOW"),
+    Field("model.radius_fm", ("dict",)),
+    Field("model.radius_fm.*", ("num",), unit="fm", lo=1.0, hi=15.0,
+          hint="a channel radius outside 1-15 fm is a unit error (m, or a radius parameter r0 written as the radius)"),
+    Field("model.bg_poles", ("dict",)),
+    Field("model.bg_poles.energy_MeV", ("num",), unit="MeV, excitation", lo=0, hi=200, hint=_KEV_FOR_MEV),
+    Field("model.bg_poles.cap", ("num",), unit="theta^2 (Wigner units)", lo=0),
+    Field("model.candidates_file", ("str",), sev="LOW"),
+    Field("model.seed_frac", ("num",), unit="fraction of the Wigner width", lo=0, hi=1,
+          hint="a fraction: 1 = the Wigner limit; a value above 1 is a percent"),
+    Field("model.photon_seed_ev", ("num",), unit="eV", lo=0),
+    Field("model.ladder_Ex", ("list",)),
+    Field("model.ladder_Ex[]", ("num",), unit="MeV, excitation", lo=0, hi=200, hint=_KEV_FOR_MEV),
+    Field("data_sets", ("list",)),
+    Field("data_sets[]", ("dict",)),
+    Field("data_sets[].file", ("str",), note="a substring of the data file name"),
+    Field("data_sets[].segments", ("list",)),
+    Field("data_sets[].segments[]", ("int",), lo=1),
+    Field("data_sets[].role", ("str",), choices=tuple(sorted({"anchor", "anchor_geometry", "free", "excluded",
+                                                              "excluded_in_window", "screen"})), code="spec-role"),
+    Field("data_sets[].norm", ("dict",)),
+    Field("data_sets[].norm.nominal", ("num",), unit="multiplier", lo=0.01, hi=100,
+          hint="the nominal norm multiplies the model; 1 is no rescaling"),
+    Field("data_sets[].norm.fixed", ("bool",)),
+    Field("data_sets[].norm.prior_sigma", ("num",), unit="FRACTION (0.1 = 10 %; the .azr's normError is in percent)",
+          lo=0, hi=1, range_sev="HIGH",
+          hint="prior_sigma is a fraction: a value above 1 is a percent (10 here means a 1000 % prior); write 0.10 for 10 %"),
+    Field("data_sets[].norm.group", ("str", "int"), sev="LOW"),
+    Field("data_sets[].window", ("pair",), unit="MeV, lab", lo=0, hi=200, hint=_KEV_FOR_MEV, sev="LOW",
+          code="spec-window"),
+    Field("data_sets[].excluded_rows", ("list", "str"), note="row numbers, or a description"),
+    Field("data_sets[].excluded_rows[]", ("int", "str")),
+    Field("data_sets[].systematic_source", ("str",), sev="LOW"),
+    Field("data_sets[].covariance_file", ("str",)),
+    Field("data_sets[].target_int", ("dict",)),
+    Field("data_sets[].target_int.active", ("bool",)),
+    Field("data_sets[].target_int.energy_kind", ("str",), choices=("beam", "effective"),
+          note="beam = the surface energy (target integration on); effective = E_beam - dE/2"),
+    Field("data_sets[].note", ("str",), sev="LOW"),
+    Field("bounds", ("dict",), open=True, note="rmfit.local.BoundsPolicy fields (checked against the dataclass)"),
+    Field("objective", ("dict",), open=True, note="rmfit.engine.ObjectiveSpec fields"),
+    Field("search", ("dict",), open=True, note="rmfit.search.SearchConfig fields"),
+    Field("nshards", ("int",), lo=1),
+    Field("budget", ("dict",), open=True),
+    Field("stop_rules", ("dict",), open=True),
+    Field("structure", ("dict",), open=True),
+    Field("pre_authorized", ("dict",)),
+    Field("pre_authorized.adopt_level", ("bool", "dict")),
+    Field("pre_authorized.adopt_level.max_gamma_kev", ("num",), unit="keV", lo=0),
+    Field("pre_authorized.adopt_level.min_gain_rel", ("num",), unit="fraction of the objective", lo=0, hi=1,
+          hint="a fraction: a value above 1 is a percent"),
+    Field("pre_authorized.adopt_level.forbid_near_same_jpi", ("bool",)),
+    Field("pre_authorized.adopt_level.max_top_dataset_share", ("num",), unit="fraction", lo=0, hi=1,
+          hint="a fraction: a value above 1 is a percent"),
+    *(Field(f"pre_authorized.{k}", ("bool",)) for k in (
+        "flip_adopt", "dataset_off_adopt", "drop_rows", "change_norm_prior", "extend_window",
+        "add_pairs_on_window_extension", "shifts_free", "skip_subagent_audits")),
+    Field("pre_authorized.zero_open_ok", ("str", "bool"), note="the reason zero-width open channels are accepted"),
+    Field("standing_decisions", ("list",)),
+    Field("standing_decisions[]", ("dict",)),
+    Field("standing_decisions[].date", ("str",), note="YYYY-MM-DD"),
+    Field("standing_decisions[].who", ("str",)),
+    Field("standing_decisions[].text", ("str",)),
+    Field("open_decisions", ("list",)),
+    Field("open_decisions[]", ("str", "dict")),
+    Field("open_decisions[].date", ("str",), note="YYYY-MM-DD"),
+    Field("open_decisions[].for", ("str",)),
+    Field("open_decisions[].text", ("str",)),
+    Field("uq", ("dict",)),
+    Field("uq.enabled", ("bool",)),
+    Field("uq.chains", ("int",), lo=1),
+    Field("uq.warmup", ("int",), lo=0),
+    Field("uq.draws", ("int",), lo=1),
+    Field("uq.target_accept", ("num",), lo=0, hi=1),
+    Field("uq.max_tree_depth", ("int",), lo=1),
+    Field("uq.j_saturated", ("num",), lo=0),
+    Field("uq.sample_norms", ("bool",)),
+    Field("uq.priors", ("dict",)),
+    Field("uq.priors.*", ("pair", "list"), note="[mean, sigma]"),
+    Field("uq.bands", ("list",)),
+    Field("uq.bands[]", ("dict",), open=True, note="{entrance, exit, e_min, e_max, e_step (lab MeV), observable, quantity, label}"),
+    Field("uq.rhat_max", ("num",), lo=1),
+    Field("uq.ess_min", ("num",), lo=0),
+    Field("uq.divergent_max_frac", ("num",), lo=0, hi=1),
+    Field("uq.bfmi_min", ("num",), lo=0),
+    Field("uq.max_attempts", ("int",), lo=1),
+)
+FIELD_BY_PATH = {f.path: f for f in FIELDS}
+KNOWN_TOP = {f.path for f in FIELDS if f.path and "." not in f.path and "[" not in f.path}
+ROLES = set(FIELD_BY_PATH["data_sets[].role"].choices)
+_DATE_RE = r"^\d{4}-\d{2}-\d{2}$"
+# names a spec may plausibly use that rmfit does not read: say which field is meant
+_DID_YOU_MEAN = {
+    "pre_authorized.adopt_level.forbid_near_same_jpi_kev": "forbid_near_same_jpi (a bool)",
+    "pre_authorized.adopt_level.require_jpi_in_literature": "nothing: rmfit does not read it",
+    "model.fit_window.E_cm_MeV": "E_lab_MeV (projectile lab energy) or Ex_MeV: there is no c.m. window",
+    "model.fit_window.Ecm_MeV": "E_lab_MeV (projectile lab energy) or Ex_MeV: there is no c.m. window",
+    "model.fit_window.E_lab_keV": "E_lab_MeV (in MeV)",
+    "model.fit_window.Ex_keV": "Ex_MeV (in MeV)",
+    "data_sets[].norm.prior_sigma_pct": "prior_sigma, as a FRACTION",
+    "data_sets[].norm.error": "prior_sigma, as a FRACTION",
+    "data_sets[].norm.sigma": "prior_sigma, as a FRACTION",
+}
+
+
+def _jtype(v) -> str:
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "bool"
+    if isinstance(v, int):
+        return "int"
+    if isinstance(v, float):
+        return "num"
+    if isinstance(v, str):
+        return "str"
+    if isinstance(v, list):
+        return "list"
+    if isinstance(v, dict):
+        return "dict"
+    return type(v).__name__
+
+
+def _type_ok(v, types) -> bool:
+    t = _jtype(v)
+    if t in types or (t == "int" and "num" in types):
+        return True
+    if "pair" in types and isinstance(v, list) and len(v) == 2 and all(_isnum(x) for x in v):
+        return True
+    return False
+
+
+def field_findings(data, fields=None) -> List[Finding]:
+    """Walk ``data`` against the field table: types, choices, ranges, unknown keys.  Nothing is changed."""
+    by = FIELD_BY_PATH if fields is None else {f.path: f for f in fields}
+    out: List[Finding] = []
+
+    def show(path, idx):
+        return path if not idx else path.replace("[]", "[{}]").format(*idx)
+
+    def walk(v, path, idx):
+        f = by.get(path)
+        where = show(path, idx) or "spec"
+        if f is None:
+            return
+        if not _type_ok(v, f.types):
+            want = " or ".join("[lo, hi] with lo < hi" if t == "pair" else t for t in f.types)
+            out.append(Finding(f.sev, f.code, f"{where}: {_jtype(v)} {json.dumps(v)[:60]}, expected {want}"
+                                              + (f" ({f.unit})" if f.unit else "")))
+            return
+        if f.choices and isinstance(v, str) and v.lower() not in f.choices:
+            out.append(Finding(f.sev, f.code, f"{where}: {v!r} not in {list(f.choices)}"))
+        if f.path.endswith(".date") and isinstance(v, str) and v and not re.match(_DATE_RE, v):
+            out.append(Finding("LOW", f.code, f"{where}: date {v!r} is not YYYY-MM-DD"))
+        if f.path == "engine.so_md5" and v and not re.match(r"^[0-9a-f]{32}$", v):
+            out.append(Finding("MEDIUM", f.code, f"{where}: {v!r} is not an md5 (32 hex digits)"))
+        nums = [v] if _isnum(v) else (list(v) if "pair" in f.types and isinstance(v, list) and all(_isnum(x) for x in v) else [])
+        if "pair" in f.types and len(nums) == 2 and not nums[0] < nums[1]:
+            out.append(Finding(f.sev, f.code, f"{where}: [{nums[0]}, {nums[1]}] is not [lo, hi] with lo < hi"))
+        bad = [x for x in nums if (f.lo is not None and x < f.lo) or (f.hi is not None and x > f.hi)]
+        if bad:
+            rng = f"[{'' if f.lo is None else f.lo}, {'' if f.hi is None else f.hi}]"
+            out.append(Finding(f.range_sev, f.code, f"{where}: {bad[0]} outside {rng}" + (f" {f.unit}" if f.unit else "")
+                               + (f" -- {f.hint}" if f.hint else "")))
+        if isinstance(v, dict) and not f.open:
+            for k, x in v.items():
+                if str(k).startswith("_") and path:
+                    continue
+                sub = f"{path}.{k}" if path else str(k)
+                if sub in by:
+                    walk(x, sub, idx)
+                elif f"{path}.*" in by:
+                    walk(x, f"{path}.*", idx)
+                else:
+                    dm = _DID_YOU_MEAN.get(sub)
+                    out.append(Finding("MEDIUM" if dm else "LOW", "spec-unknown-key",
+                                       f"unknown key {show(sub, idx)!r} (kept, not read by rmfit)"
+                                       + (f"; did you mean {dm}?" if dm else "")))
+        elif isinstance(v, list) and f"{path}[]" in by:
+            for i, x in enumerate(v):
+                walk(x, f"{path}[]", idx + [i])
+    walk(data, "", [])
+    return out
+
+
+def fields_md() -> str:
+    """The field table as markdown (``rmfit <dir> spec fields``)."""
+    L = ["| field | type | unit | allowed | note |", "|---|---|---|---|---|"]
+    for f in FIELDS:
+        if not f.path:
+            continue
+        rng = ""
+        if f.choices:
+            rng = ", ".join(f.choices)
+        elif f.lo is not None or f.hi is not None:
+            rng = f"[{'' if f.lo is None else f.lo}, {'' if f.hi is None else f.hi}]"
+        note = "; ".join(x for x in (f.note, ("keys free" if f.open else ""), f.hint) if x)
+        L.append(f"| `{f.path}` | {' / '.join(f.types)} | {f.unit} | {rng} | {note} |")
+    return "\n".join(L) + "\n"
 
 
 class FitSpec:
@@ -107,23 +359,12 @@ class FitSpec:
         return flags
 
     def validate(self) -> List[Finding]:
-        """Structural problems of the spec itself (unknown sections, bad roles, non-numeric windows)."""
-        out = []
-        for k in self.data:
-            if k not in KNOWN_TOP:
-                out.append(Finding("LOW", "spec-unknown-key", f"unknown top-level key {k!r} (kept, not read by rmfit)"))
+        """Structural problems of the spec itself: the field table (types, units, choices, ranges, unknown keys; see
+        ``FIELDS``) and the bounds / objective / search keys against their dataclasses."""
+        out = field_findings(self.data)
         for i, ds in enumerate(self.data_sets):
-            if not (ds.get("file") or ds.get("segments")):
+            if isinstance(ds, dict) and not (ds.get("file") or ds.get("segments")):
                 out.append(Finding("MEDIUM", "spec-dataset-id", f"data_sets[{i}] names neither file nor segments"))
-            role = ds.get("role", "free")
-            if role not in ROLES:
-                out.append(Finding("MEDIUM", "spec-role", f"data_sets[{i}] role {role!r} not in {sorted(ROLES)}"))
-            w = ds.get("window")
-            if w is not None and not (isinstance(w, (list, tuple)) and len(w) == 2 and all(_isnum(v) for v in w)):
-                out.append(Finding("LOW", "spec-window", f"data_sets[{i}] window {w!r} is not [lo, hi] (ignored by check)"))
-        par = (self.data.get("parametrization") or "").lower()
-        if par and par not in ("brune", "park", "standard"):
-            out.append(Finding("MEDIUM", "spec-parametrization", f"parametrization {par!r} unknown"))
         for sec, cls in (("bounds", "rmfit.local.BoundsPolicy"), ("objective", "rmfit.engine.ObjectiveSpec"),
                          ("search", "rmfit.search.SearchConfig")):
             d = self.data.get(sec)

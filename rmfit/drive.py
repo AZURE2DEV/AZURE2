@@ -907,7 +907,8 @@ class Driver:
 
     def _s_candidates(self):
         """candidates.json: kept if present (every entry needs a hypothesis); else built from the ENSDF adopted levels of
-        spec.compound_nucleus inside the fit window that have no active level within 30 keV, broad first."""
+        spec.compound_nucleus inside the fit window that have no active level within 30 keV, and the mirror nucleus's levels
+        with no partner (rmfit.levels.match_mirror, energy free), broad first."""
         path = os.path.join(self.dir, "candidates.json")
         if os.path.exists(path):
             bank = json.load(open(path)).get("candidates", [])
@@ -946,13 +947,38 @@ class Driver:
             cands.append(dict(energy=round(ex, 4), jpi=jpi, energy_fixed=True, channels=[], source="ensdf",
                               width_kev=w, hypothesis=f"ENSDF adopted level {ex:.4f} MeV {jp or '(J unknown)'}"
                               + (f", Gamma {w:g} keV" if w else "") + " has no level in the model within 30 keV"))
+        # mirror levels (2026-12-09, trial method 9): a level the mirror nucleus has with no partner among the known
+        # levels and no model level of its J^pi within rmfit.levels.MIRROR_KEV of its expected energy; energy free
+        # (Thomas-Ehrman shifts), J^pi from the mirror
+        nmir = 0
+        try:
+            from . import levels as _lv
+            mcn = _lv.mirror_of(cn)
+            if mcn:
+                hi = top if top is not None else 1e9
+                w = _lv.MIRROR_KEV * 1e-3
+                mk = _lv.known_levels(mcn, (0.0, hi + 2 * w))
+                kk = _lv.known_levels(cn, (0.0, hi + 2 * w))
+                mrows, shift = _lv.match_mirror(kk, mk, have, (lo, hi), mirror_seps=_lv.separation_energies(mcn))
+                for r in mrows:
+                    if r["status"] != "MIRROR ONLY" or any(abs(r["expected"] - c["energy"]) < 0.030 for c in cands):
+                        continue
+                    cands.append(dict(energy=round(r["expected"], 4), jpi=r["jpi"], energy_fixed=False, channels=[], source="mirror",
+                                      width_kev=r.get("width_kev"),
+                                      hypothesis=f"mirror level {mcn} {r['mirror_energy']:.4f} MeV {r['jp']}"
+                                      + (f" (Gamma {r['width_kev']:g} keV in {mcn})" if r.get("width_kev") else "")
+                                      + f" has no partner in {cn} ENSDF and no model level of its J^pi within {_lv.MIRROR_KEV:g} keV of "
+                                      f"Ex {r['expected']:.3f} (mirror Ex {shift * 1e3:+.0f} keV); energy free"))
+                    nmir += 1
+        except Exception as err:  # noqa: BLE001  (the mirror is extra information: never stop the stage on it)
+            self.note(f"CANDIDATES: mirror levels not compared ({type(err).__name__}: {err})")
         cands.sort(key=lambda c: (-(c["width_kev"] or 0.0), c["energy"]))     # broad first (skill: Gamma > 10 keV first)
         nmax = int(self.budget["level_tests_max"])
         json.dump(dict(candidates=cands[:nmax], dropped_by_budget=len(cands) - min(len(cands), nmax),
                        note=f"ENSDF {cn} levels in Ex {lo:g}-{top if top is not None else 'top'} MeV without a model level within 30 keV; "
                             f"broad first; written by rmfit drive {_now()}"), open(path, "w"), indent=1)
         self._finding_rows("CANDIDATES", [f"{c['energy']:.4f} {c['jpi'] or 'scan'} {c['hypothesis']}" for c in cands[:nmax]])
-        self.note(f"CANDIDATES: candidates.json written from ENSDF {cn}: {min(len(cands), nmax)} levels "
+        self.note(f"CANDIDATES: candidates.json written from ENSDF {cn} ({nmir} of them mirror levels): {min(len(cands), nmax)} levels "
                   f"({len(cands) - min(len(cands), nmax)} more dropped by budget.level_tests_max {nmax}), broad first")
         return "next", f"{min(len(cands), nmax)} ENSDF candidates"
 
@@ -1882,6 +1908,8 @@ def write_job_script(directory, spec: FitSpec, cfg: Optional[dict], name="run_cr
     parent = os.path.basename(os.path.dirname(os.path.abspath(directory)))
     reaction = parent if "+" in parent else os.path.basename(os.path.abspath(directory))
     slots = int(spec.get("nshards") or (cfg or {}).get("nshards") or 8)
+    from .lanes import lanes_setting
+    slots *= lanes_setting(dict(lanes=(cfg or {}).get("lanes") or spec.get("lanes")))   # rmfit.lanes: nshards per lane
     text = open(tpl).read()
     if slurm:
         leg, tmin = site.drive_leg_minutes(max_minutes)

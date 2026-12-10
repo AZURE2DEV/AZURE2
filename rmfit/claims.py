@@ -23,6 +23,7 @@ Claim schema (one JSON object per line)
   tol, atol  relative / absolute tolerance of the re-derivation (a value read back from a rounded report needs ``atol``)
   tool, ts   the emitting command and the time
   plus the fields of its kind (below).  Paths in derives are relative to the claims file's directory (or ``base``).
+  Types: ``CLAIM_FIELDS`` (below); a line with a wrongly typed field is refused when written and FAILs the check.
 
 Derive specs
 ------------
@@ -76,6 +77,73 @@ _NUM = r"[-+]?(?:\d[\d,]*\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 BUDGET_TOL = 0.15          # rmfit.diagnose.pair_verdict's equal-budget tolerance
 WINDOW_SHARE_WARN = 0.25
 
+# The declared field table of a claim line (2026-12-09): JSON types per field ("num" admits an int).  A line whose
+# field has the wrong type is refused when written (ClaimWriter.add raises) and FAILs the check, so a malformed claim
+# is rejected instead of misread (a chi2 written as the string "195,221", a count as 3.0, a verdict as true).  Fields
+# not named here are allowed: an emitter may add the fields its kind needs and a ``derive_<field>`` for each.
+CLAIM_FIELDS = {
+    "schema": ("int",), "id": ("str",), "name": ("str",), "kind": ("str",), "scope": ("str",), "source": ("str",),
+    "derive": ("dict", "str", "num", "null"), "tol": ("num",), "atol": ("num",), "tool": ("str",), "ts": ("str",),
+    "base": ("str",), "cid": ("int", "str", "null"), "case": ("str",), "run": ("str",), "n": ("int", "null"),
+    # window
+    "summed_gain": ("num", "null"), "merged_gain": ("num", "null"),
+    # comparison
+    "a": ("dict",), "b": ("dict",), "noise": ("num", "null"), "verdict": ("str",), "budget_tol": ("num",),
+    "tool_comparable": ("bool", "null"), "tool_why": ("str", "null"),
+    # level_test
+    "gain_in": ("num", "null"), "gain_out": ("num", "null"), "delta_in": ("num", "null"), "delta_out": ("num", "null"),
+    "control_gain": ("num", "null"), "control_delta": ("num", "null"), "against": ("str",),
+    # reopen, constraint
+    "saved_chi2": ("num", "null"), "start_chi2": ("num", "null"), "violations": ("int", "null"), "holds": ("bool",),
+}
+SIDE_FIELDS = {"objective": ("num", "null"), "nfev": ("int", "null"), "converged": ("bool", "null"), "stop": ("str", "null")}
+VALUE_TYPES = {"number": ("num",), "model_chi2": ("num",), "text": ("str",)}
+CHOICES = {"against": ("control", "incumbent")}
+
+
+def _jt(v) -> str:
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "bool"
+    if isinstance(v, int):
+        return "int"
+    if isinstance(v, float):
+        return "num"
+    return {str: "str", list: "list", dict: "dict"}.get(type(v), type(v).__name__)
+
+
+def _ok(v, types) -> bool:
+    t = _jt(v)
+    return t in types or (t == "int" and "num" in types)
+
+
+def shape(c) -> List[Tuple[str, str]]:
+    """The field table on one claim: [(level, message)], FAIL for a wrong type, WARN for another schema."""
+    if not isinstance(c, dict):
+        return [("FAIL", f"a claim line must be a JSON object, not {_jt(c)}")]
+    out: List[Tuple[str, str]] = []
+    for k, v in c.items():
+        want = CLAIM_FIELDS.get(k) or (("dict", "str", "num") if k.startswith("derive_") else None)
+        if want and not _ok(v, want):
+            out.append(("FAIL", f"field {k!r} is {_jt(v)} {json.dumps(v)[:40]}, expected {' or '.join(want)}"))
+        elif k in CHOICES and v not in CHOICES[k]:
+            out.append(("FAIL", f"field {k!r} is {v!r}, expected one of {list(CHOICES[k])}"))
+    for side in ("a", "b"):
+        if isinstance(c.get(side), dict):
+            for k, v in c[side].items():
+                if k in SIDE_FIELDS and not _ok(v, SIDE_FIELDS[k]):
+                    out.append(("FAIL", f"field {side}.{k} is {_jt(v)} {json.dumps(v)[:40]}, expected {' or '.join(SIDE_FIELDS[k])}"))
+    vt = VALUE_TYPES.get(c.get("kind"))
+    if vt and c.get("value") is not None and not _ok(c["value"], vt):
+        out.append(("FAIL", f"value is {_jt(c['value'])} {json.dumps(c['value'])[:40]}, a {c.get('kind')} claim needs {' or '.join(vt)}"))
+    for k in ("tol", "atol"):
+        if _ok(c.get(k), ("num",)) and c[k] < 0:
+            out.append(("FAIL", f"{k} {c[k]} is negative"))
+    if "schema" in c and c["schema"] != SCHEMA and _ok(c["schema"], ("int",)):
+        out.append(("WARN", f"schema {c['schema']}, this rmfit reads schema {SCHEMA}"))
+    return out
+
 
 # -- writing ------------------------------------------------------------------------------------------------------
 
@@ -94,7 +162,7 @@ class ClaimWriter:
         self.stamp = stamp or time.strftime("%y%m%d-%H%M%S")
         self.claims: List[dict] = []
         self.skipped = 0
-        old = read_claims(self.path) if os.path.exists(self.path) else []
+        old = read_claims(self.path, bad=[]) if os.path.exists(self.path) else []
         self.last: Dict[str, dict] = {}            # name -> the last claim of this tool with that name
         for c in old:
             if c.get("tool") == tool:
@@ -123,6 +191,9 @@ class ClaimWriter:
         c = dict(schema=SCHEMA, id=f"{self.prefix}-{name}", name=name, kind=kind, value=_plain(value), scope=scope,
                  source=source, derive=_plain(derive), tool=self.tool, ts=time.strftime("%Y-%m-%d %H:%M:%S"))
         c.update({k: _plain(v) for k, v in fields.items()})
+        bad = [m for lvl, m in shape(c) if lvl == "FAIL"]
+        if bad:
+            raise ValueError(f"claim {c['id']} refused: " + "; ".join(bad))
         prev = self.last.get(name)
         if prev is not None and unchanged(prev, c):
             self.skipped += 1
@@ -182,13 +253,24 @@ def _plain(v):
     return v
 
 
-def read_claims(path: str) -> List[dict]:
+def read_claims(path: str, bad: Optional[list] = None) -> List[dict]:
+    """The claims of a file.  A line that is not a JSON object raises, or with ``bad`` (a list) is skipped and recorded
+    there as (line number, message), so a check reports it and a writer still appends."""
     out = []
     with open(path) as fh:
-        for line in fh:
+        for i, line in enumerate(fh, 1):
             line = line.strip()
             if line and not line.startswith("#"):
-                out.append(json.loads(line))
+                try:
+                    c = json.loads(line)
+                    if not isinstance(c, dict):
+                        raise ValueError(f"a JSON {_jt(c)}, not an object")
+                except ValueError as err:
+                    if bad is None:
+                        raise
+                    bad.append((i, str(err)[:120]))
+                    continue
+                out.append(c)
     return out
 
 
@@ -406,8 +488,10 @@ def comparable(a: dict, b: dict, budget_tol: float = BUDGET_TOL) -> Tuple[Option
 
 def rules(c: dict) -> List[Tuple[str, str]]:
     """The verdict rules of one claim on its stated fields: [(level, message)], level FAIL / WARN / ok."""
+    out: List[Tuple[str, str]] = shape(c)
+    if not isinstance(c, dict):
+        return out
     k = c.get("kind")
-    out: List[Tuple[str, str]] = []
     if not c.get("id"):
         out.append(("WARN", "claim without an id cannot be cited"))
     if k in ("number", "model_chi2", "text"):
@@ -551,11 +635,12 @@ def check_file(path: str, rederive: bool = False, readme: Optional[str] = None, 
     """Check a claims file; print one line per claim and a summary; return the exit code (0 ok, 1 FAIL, 2 WARN)."""
     out = out or sys.stdout
     base = base or os.path.dirname(os.path.abspath(path))
-    claims = read_claims(path)
+    bad_lines: list = []
+    claims = read_claims(path, bad=bad_lines)
     by_id: Dict[str, dict] = {}
     for c in claims:
         by_id[c.get("id", "")] = c                 # the last line of an id wins
-    extra: List[Tuple[str, str, str]] = []         # (level, id, message) of the readme check
+    extra: List[Tuple[str, str, str]] = [("FAIL", f"line {i}", f"not a claim: {msg}") for i, msg in bad_lines]
     if readme:
         cites = readme_citations(readme)
         sel = []

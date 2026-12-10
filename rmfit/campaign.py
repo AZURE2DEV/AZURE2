@@ -58,6 +58,7 @@ class Campaign:
         os.makedirs(self.vdir, exist_ok=True)
         self.ledger = Ledger(os.path.join(self.dir, "ledger.sqlite"))
         self._sharded: Optional[Sharded] = None
+        self._lanes = None                          # rmfit.lanes (2026-12-09): parallel copies of the evaluator
         self._log_fh = None
         # engine pin (enginepin.py): a campaign is one engine; objectives across engines are not comparable
         self.engine, mismatch = enginepin.check(self.cfg.get("engine"), strict=enforce_engine, log=self.log)
@@ -104,7 +105,33 @@ class Campaign:
                      f"{self._sharded.npts} points, {len(self._sharded.keys)} free, {time.time()-t0:.0f}s")
         return self._sharded
 
+    @property
+    def lanes(self):
+        """The parallel lanes of this campaign (rmfit.lanes; campaign.json "lanes" or $RMFIT_LANES), or None for one
+        lane.  Started on first use and rebuilt when the base model changes (an adoption closes them)."""
+        from .lanes import Lanes, lanes_setting
+        k = lanes_setting(self.cfg)
+        if k <= 1:
+            return None
+        if self._lanes is not None:
+            if self._lanes.base_azr == os.path.abspath(self.base_azr) and self._lanes.alive:
+                return self._lanes
+            self._lanes.close()
+            self._lanes = None
+        ev = self.sharded
+        cov = getattr(ev, "cov", None)
+        if cov is not None and getattr(cov, "relative", False) and not getattr(cov, "has_reference", False):
+            self.log(f"lanes: {k} requested, but the data covariance has model-scaled terms without a saved reference "
+                     f"(objective.cov_reference): each lane would freeze its own model -- running serially")
+            return None
+        self._lanes = Lanes(self.base_azr, os.path.join(self.vdir, "lanes"), k, self.nshards, self.flags,
+                            self.cfg.get("weights"), self.objective, ev, log=self.log)
+        return self._lanes if self._lanes.alive else None
+
     def close(self):
+        if self._lanes is not None:
+            self._lanes.close()
+            self._lanes = None
         if self._sharded is not None:
             self._sharded.close()
             self._sharded = None
@@ -173,9 +200,17 @@ class Campaign:
             return parent
         return os.path.splitext(os.path.basename(self.cfg.get("base_azr", "fit.azr")))[0]
 
+    def _job_slots(self) -> int:
+        """Slots of the campaign's SGE job script: 24 (the template's since 2026-11-07), or nshards x lanes when the
+        campaign runs parallel lanes (rmfit.lanes) and that is more."""
+        from .lanes import lanes_setting
+        k = lanes_setting(self.cfg)
+        return 24 if k <= 1 else max(24, self.nshards * k)
+
     def write_job_script(self, name="run_crc_rmfit", overwrite=False) -> str:
         """The job script for this campaign from ``rmfit/templates`` (SGE, Slurm or plain shell: site.scheduler())."""
         from . import site
+        from .lanes import lanes_setting
         path = os.path.join(self.dir, name)
         if os.path.exists(path) and not overwrite:
             return path
@@ -187,7 +222,7 @@ class Campaign:
             text = f.read()
         jobname = "rmfit_" + self.reaction_name().replace("+", "")
         if slurm:
-            text = text.replace("{slurm_header}", site.slurm_header(jobname, int(self.cfg.get("nshards") or 24), "rmfit_slurm.log", "abe"))
+            text = text.replace("{slurm_header}", site.slurm_header(jobname, int(self.cfg.get("nshards") or 24) * lanes_setting(self.cfg), "rmfit_slurm.log", "abe"))
         if sched == "shell":
             text = (text.replace("{lock_lines}", site.shell_lock_lines(os.path.join(self.dir, site.SHELL_LOCK)))
                         .replace("{nshards}", str(int(self.cfg.get("nshards") or 24))))
@@ -195,7 +230,7 @@ class Campaign:
         guard = enginepin.guard_lines_csh if sched == "sge" else enginepin.guard_lines_sh
         text = (text.replace("{mail_line}", site.mail_line())
                     .replace("{queue_line}", site.queue_line())
-                    .replace("{pe_line}", site.pe_line(24))         # the SGE template's 24 slots (2026-11-07 on)
+                    .replace("{pe_line}", site.pe_line(self._job_slots()))   # 24 slots (2026-11-07 on), more with lanes
                     .replace("{jobname}", jobname)
                     .replace("{campaign_dir}", self.dir)
                     .replace("{engine_guard}", guard(self.cfg.get("engine")))
@@ -716,7 +751,7 @@ class Campaign:
         skip = [k for k, outs in self.ledger.flip_outcomes(self.structure_id).items()
                 if outs and outs[-1][0] in ("reverts", "worse", "unphysical", "crashed")]
         rid = self.ledger.start_round(self.structure_id, "sign", note or (",".join(cfg.jpi) if cfg.jpi else "all"))
-        x_best, obj_best, stat, trials = sign_round(ev, xs, obj, cfg, self.policy, skip=skip, log=self.log)
+        x_best, obj_best, stat, trials = sign_round(ev, xs, obj, cfg, self.policy, skip=skip, log=self.log, lanes=self.lanes)
         return self._record_round(rid, cid, ev, obj, x_best, obj_best, stat, trials, kind="sign round")
 
     def _record_round(self, rid, cid, ev, obj, x_best, obj_best, stat, trials, kind="sign round") -> dict:
@@ -766,7 +801,7 @@ class Campaign:
         label = f"candidate {donor_cid}" + (f" of {os.path.basename(os.path.abspath(donor_dir))}" if donor_dir else "")
         rid = self.ledger.start_round(self.structure_id, "crossover", note or label)
         x_best, obj_best, stat, trials = crossover_round(ev, xs, obj, xds, self.search, self.policy,
-                                                         log=self.log, label=label)
+                                                         log=self.log, label=label, lanes=self.lanes)
         return self._record_round(rid, cid, ev, obj, x_best, obj_best, stat, trials, kind="crossover round")
 
     def run_population(self, restarts=4, n_flips=(6, 8, 10, 12), per_group=3, top_moves=40, jitter=0.2,
@@ -802,21 +837,21 @@ class Campaign:
         rng = np.random.default_rng(rid if seed is None else seed)
         t0 = time.time()
         n_pol = [0]
+        from .lanes import pmap
+        lanes = self.lanes
 
-        def rounds(x0, label, first_bounds=None, max_rounds=rounds_max):
-            xx = np.asarray(x0, float)
-            prev = float(ev.objective(xx))
-            for i in range(max_rounds):
-                b = first_bounds if (i == 0 and first_bounds is not None) else default_bounds(ev, xx, self.policy)
-                f = polish(ev, xx, bounds=b, policy=self.policy, max_nfev=nfev)
-                n_pol[0] += 1
-                gain = (prev - f.objective) / prev if prev else 0.0
-                self.log(f"    {label} round {i+1}: {prev:.3f} -> {f.objective:.3f} ({100*gain:.3f} %, {f.status}, "
-                         f"{(time.time()-t0)/60:.0f} min)")
-                xx, prev = f.x, float(f.objective)
-                if f.status == "crashed" or gain < gain_tol:
-                    break
-            return xx, prev
+        def chain(x0, label, locked_bounds=None, max_rounds=rounds_max, raw_label=None):
+            """A population chain (rmfit.lanes._t_chain): one locked round with ``locked_bounds`` if given, then rounds of
+            ``nfev`` until the gain is below ``gain_tol``."""
+            return ("chain", dict(x0=np.asarray(x0, float), label=label, locked_bounds=locked_bounds, max_rounds=max_rounds,
+                                  rounds_max=rounds_max, nfev=nfev, gain_tol=gain_tol, policy=self.policy, t0=t0,
+                                  raw_label=raw_label))
+
+        def run(tasks):
+            out = pmap(lanes, ev, tasks, self.log)
+            for _, _, npol in out:
+                n_pol[0] += npol
+            return [(x_, o_) for x_, o_, _ in out]
 
         def member(name, xv, ov, kind):
             mcid = self.ledger.add_candidate(self.structure_id, xv, ev.keys, move=dict(kind=kind, round=rid, name=name),
@@ -826,12 +861,13 @@ class Campaign:
 
         self.log(f"population round #{rid}: incumbent {cid} {obj:.3f}; {restarts} restarts of {n_flips} flips (<= {per_group} per "
                  f"J^pi group from the {top_moves} highest-exposure amplitudes, jitter {jitter}), polish {nfev} x <= {rounds_max} "
-                 f"until < {100*gain_tol:.2f} %, then <= {passes} crossover passes")
-        pop = []
-        xc, oc = rounds(xs, "control")
-        pop.append(member("control", xc, oc, "population_control"))
+                 f"until < {100*gain_tol:.2f} %, then <= {passes} crossover passes"
+                 + (f"; {len(lanes.live)} lanes" if lanes is not None else ""))
+        # the control, the restarts and the background restarts are independent chains: drawn here in the serial order
+        # (the same random numbers as before 2026-12-09), polished at once on the lanes, recorded here in order
         expo = exposure(ev, xs)
         moves = single_flips(xs, ev.keys, exposure_map=expo, fixed=fixed)[:top_moves]
+        tasks, names = [chain(xs, "control")], [("control", "population_control")]
         for i in range(int(restarts)):
             n = int(n_flips) if isinstance(n_flips, (int, np.integer)) else int(rng.choice(list(n_flips)))
             chosen = random_flip_set(moves, rng, n, per_group=per_group)
@@ -845,13 +881,9 @@ class Campaign:
             lock = {k: (1 if xp[pos[k]] > 0 else -1) for mv in chosen for k in mv.targets}
             b1 = default_bounds(ev, xs, self.policy, sign_lock=lock)
             xp = b1.clip(xp)
-            self.log(f"  restart {i+1}: {len(chosen)} flips " + ", ".join(str(m.targets[0]) for m in chosen)
-                     + f"; raw {ev.objective(xp):.1f}")
-            x1, _ = rounds(xp, f"restart {i+1} locked", first_bounds=b1, max_rounds=1)
-            x2, o2 = rounds(x1, f"restart {i+1}")
-            d = sign_distance(x2, xs, ev.keys, fixed)[0]
-            self.log(f"  restart {i+1}: {o2:.3f}, sign distance to the incumbent {d}" + (" (same basin)" if d == 0 else ""))
-            pop.append(member(f"restart {i+1}", x2, o2, "population_restart"))
+            self.log(f"  restart {i+1}: {len(chosen)} flips " + ", ".join(str(m.targets[0]) for m in chosen))
+            tasks.append(chain(xp, f"restart {i+1}", locked_bounds=b1, raw_label=f"restart {i+1}"))
+            names.append((f"restart {i+1}", "population_restart"))
         n_bg = 0
         for i in range(int(bg_restarts or 0)):
             from .bgpoles import perturb_poles
@@ -865,14 +897,17 @@ class Campaign:
             b1 = default_bounds(ev, xs, self.policy, sign_lock=lock)
             xp = b1.clip(xp)
             self.log(f"  background restart {i+1}: {npole} pole amplitudes x [1/{bg_scale:g}, {bg_scale:g}], {len(flipped)} signs "
-                     f"flipped (" + ", ".join(str(k) for k in flipped[:8]) + (" ..." if len(flipped) > 8 else "")
-                     + f"); raw {ev.objective(xp):.1f}")
-            x1, _ = rounds(xp, f"background restart {i+1} locked", first_bounds=b1, max_rounds=1)
-            x2, o2 = rounds(x1, f"background restart {i+1}")
-            d = sign_distance(x2, xs, ev.keys, fixed)[0]
-            self.log(f"  background restart {i+1}: {o2:.3f}, sign distance to the incumbent {d}")
-            pop.append(member(f"background restart {i+1}", x2, o2, "population_bg_restart"))
+                     f"flipped (" + ", ".join(str(k) for k in flipped[:8]) + (" ..." if len(flipped) > 8 else "") + ")")
+            tasks.append(chain(xp, f"background restart {i+1}", locked_bounds=b1, raw_label=f"background restart {i+1}"))
+            names.append((f"background restart {i+1}", "population_bg_restart"))
             n_bg += 1
+        pop = []
+        for (name, kind), (x2, o2) in zip(names, run(tasks)):
+            if kind != "population_control":
+                d = sign_distance(x2, xs, ev.keys, fixed)[0]
+                self.log(f"  {name}: {o2:.3f}, sign distance to the incumbent {d}"
+                         + (" (same basin)" if d == 0 and kind == "population_restart" else ""))
+            pop.append(member(name, x2, o2, kind))
         self.log("  population: " + "; ".join(f"{m['name']} {m['obj']:.3f}" for m in sorted(pop, key=lambda m: m["obj"])))
         best = min(pop, key=lambda m: m["obj"])
         n_moves, source = 0, best["name"]
@@ -888,10 +923,10 @@ class Campaign:
                     continue
                 seen.append(d)
                 for mv in crossover_moves(best["x"], d["x"], ev.keys, fixed=fixed, label=d["name"]):
-                    xm = apply(best["x"], ev.keys, mv)
-                    xm, om = rounds(xm, mv.description, max_rounds=1)
-                    n_moves += 1
-                    cand.append((om, xm, mv.description))
+                    cand.append((apply(best["x"], ev.keys, mv), mv.description))
+            n_moves += len(cand)
+            cand = [(om, xm, desc) for (xm, om), (_, desc) in
+                    zip(run([chain(x_, desc, max_rounds=1) for x_, desc in cand]), cand)]
             if not cand:
                 self.log(f"  crossover pass {pas}: no member differs from {best['name']} in sign pattern")
                 break
@@ -900,7 +935,7 @@ class Campaign:
                      f"best '{desc}' {om:.3f}")
             if om >= best["obj"]:
                 break
-            xm, om = rounds(xm, f"crossover pass {pas} winner")
+            (xm, om), = run([chain(xm, f"crossover pass {pas} winner")])
             best = member(f"crossover pass {pas}: {desc}", xm, om, "population_crossover")
             pop.append(best)
             source = best["name"]
@@ -1230,7 +1265,7 @@ class Campaign:
         self.ledger.write_status_md()
         if refit:
             picks = sorted([(r["best_global"][0]["gain"], r["best_global"][0]["ex"], r["best_global"][0])
-                            for r in results if r.get("best_global")], reverse=True)[:refit]
+                            for r in results if r.get("best_global")], key=lambda t: (t[0], t[1]), reverse=True)[:refit]   # key: ties must not compare the dicts (2026-12-08)
             for gain, exv, row in picks:
                 row = dict(row, gain=gain)
                 cand = to_level_candidate(row, exv)
@@ -1389,7 +1424,16 @@ class Campaign:
         # not overwrite the campaign's output/, which holds the incumbent's (the GUI review reads it)
         odir = os.path.join(self.dir, "output") if explicit_cid is None else os.path.join(os.path.dirname(os.path.abspath(path)), "output")
         os.makedirs(odir, exist_ok=True)
-        azr, sav, sc = bake(self.base_azr, x, keys, path, self.flags, workdir=self.vdir, objective=self.objective,
+        # a ledger candidate is baked onto ITS structure's model: a candidate of a structure that was not adopted (a level
+        # add judged marginal) has parameters the base model lacks, and baking it on the base dropped them without a
+        # word (2026-12-08: a candidate verified at 21,558 was exported as 28,066 although the round trip passed)
+        model_azr = self.base_azr
+        if explicit_cid is not None:
+            try:
+                model_azr = self.ledger.structure(self.ledger.candidate(int(cid))["structure_id"])["azr"] or self.base_azr
+            except KeyError:
+                model_azr = self.base_azr
+        azr, sav, sc = bake(model_azr, x, keys, path, self.flags, workdir=self.vdir, objective=self.objective,
                             output_dir=odir, name="export")
         self.log(f"exported candidate {cid} -> {azr} (+ .sav); objective {sc.objective:.3f}; round-trip {sc.roundtrip}"
                  + ("" if sc.chi2_self is None else f"; self-consistent chi2 {sc.chi2_self:.3f}"))
@@ -1943,14 +1987,22 @@ class Campaign:
                              and bool((self.cfg.get("policy") or {}).get("require_decided_pair", False)))
             if undecided:
                 self.log("  UNDECIDED PAIR (policy require_decided_pair): not adopted by the criteria")
-            # trial method 3 (2026-11-29): with policy.min_local_gain_frac > 0, an accept whose gain is mostly outside
-            # E_R +- 3 Gamma is not adopted by the criteria alone; it goes to a decision like any non-pre-authorized accept
-            _mlg = float((self.cfg.get("policy") or {}).get("min_local_gain_frac", 0.0) or 0.0)
-            nonlocal_gain = bool(outcome == "accept" and _mlg > 0 and lgain is not None and lgain["frac"] is not None
-                                 and lgain["frac"] < _mlg)
-            if nonlocal_gain:
-                self.log(f"  NONLOCAL: {100 * lgain['frac']:.0f}% of the gain is inside +-{lgain['m']:g} Gamma (policy "
-                         f"min_local_gain_frac {_mlg:g}): not adopted by the criteria")
+            # trial method 3 (2026-11-29; a gate by default since 2026-12-08, the evaluator "go ahead and gate adds on the local
+            # split"): an accept whose data-chi2 gain is mostly outside E_R +- 3 Gamma (or that has none) is a re-polish,
+            # not a level -> outcome "nonlocal", not adopted.  policy.min_local_gain_frac (default
+            # diagnose.MIN_LOCAL_GAIN_FRAC = 0.5; 0 = report only); policy.nonlocal_to_decision true sends it to an
+            # evaluator decision instead (the behaviour of the key before 2026-12-08)
+            from .diagnose import local_gate, MIN_LOCAL_GAIN_FRAC
+            _pol3 = self.cfg.get("policy") or {}
+            _mlg = _pol3.get("min_local_gain_frac")
+            _mlg = MIN_LOCAL_GAIN_FRAC if _mlg is None else float(_mlg or 0.0)
+            nonlocal_gain = False
+            if outcome == "accept":
+                nonlocal_gain, _why3 = local_gate(lgain, _mlg)
+                self.log(f"  LOCAL GATE: {'NOT ADOPTED -- ' if nonlocal_gain else 'passed -- '}{_why3}")
+                if nonlocal_gain and not _pol3.get("nonlocal_to_decision"):
+                    outcome = "nonlocal"
+                    nonlocal_gain = False                  # decided here: no decision queued below
             if outcome == "accept" and (nonlocal_gain or undecided or not self._spec_allows_adopt(best.jpi, cand, level_gamma_ev, delta, obj_ref, near, top_share)):
                 outcome = "accept-pending"
                 did = self.decisions.add(f"adopt-level-{best.jpi}-{cand.energy:.3f}",

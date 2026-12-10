@@ -100,6 +100,20 @@ class BoundsPolicy:
                                           # (the evaluator's choice): the collective 7/2+ pole a cap or a level removal only moved
     narrow_window: Optional[dict] = None   # {gamma_kev, factor, min_kev}: a level whose total width is below
                                            # gamma_kev keeps its energy within +-max(min_kev, factor*Gamma) instead of e_window
+    e_window_windows: list = field(default_factory=list)   # [[e_min, e_max, half_mev(, cross_thresholds)], ...] (MeV): a
+                                           # level whose SEED energy lies in a window gets +-half_mev instead of e_window (and
+                                           # instead of narrow_window); with a 4th element true its window is not cut at particle
+                                           # thresholds (threshold_margin_mev is not applied to it).  First match wins.
+                                           # 2026-12-08 (the evaluator: "Widen the energy window to 1 MeV" for the eight broad
+                                           # 12.800 MeV levels only, trial method 6), without widening every other level.
+
+    def e_window_for(self, e_seed: float):
+        """(half window in MeV, cross_thresholds) for a level at seed energy e_seed: the first e_window_windows entry that
+        contains it, else (e_window, False)."""
+        for w in self.e_window_windows or []:
+            if float(w[0]) <= e_seed <= float(w[1]):
+                return float(w[2]), bool(w[3]) if len(w) >= 4 and w[3] is not None else False
+        return float(self.e_window), False
 
     @staticmethod
     def seed_window(energy: float, cap: float, half_kev: float = 0.5) -> list:
@@ -500,15 +514,17 @@ def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
             if e_seed >= policy.bg_energy and not policy.bg_energy_free:
                 fixed[j] = True
             else:
-                half = policy.e_window
+                half, cross = policy.e_window_for(e_seed)
+                own = any(float(w[0]) <= e_seed <= float(w[1]) for w in (policy.e_window_windows or []))
                 nw = policy.narrow_window
-                if nw and k.level in narrow_width:
+                if nw and not own and k.level in narrow_width:
                     g = narrow_width[k.level]                       # keV, sum of the level's free partial widths
                     if g < float(nw.get("gamma_kev", 5.0)):
                         half = max(float(nw.get("min_kev", 1.0)), float(nw.get("factor", 3.0)) * g) * 1e-3
                 lb[j] = x_ref[j] - half
                 ub[j] = x_ref[j] + half
-                lb[j], ub[j] = keep_off_thresholds(lb[j], ub[j], x_ref[j], _thresholds, policy.threshold_margin_mev)
+                if not cross:
+                    lb[j], ub[j] = keep_off_thresholds(lb[j], ub[j], x_ref[j], _thresholds, policy.threshold_margin_mev)
         elif k.kind == "norm":
             d = ev.segments.by_key(k.seg)
             nom = d.norm if d is not None else 1.0
@@ -689,7 +705,7 @@ def sanity(ev: Evaluator, x, policy: BoundsPolicy = BoundsPolicy(),
                 rep.runaway.append(f"{k}: E={x[j]:.3g}")
             e_seed = ev.level_energy.get(k.level, x[j])
             e_ref = float(ref[j]) if ref is not None else e_seed
-            if e_seed < policy.bg_energy and abs(x[j] - e_ref) > policy.e_window * (1 + 1e-6):
+            if e_seed < policy.bg_energy and abs(x[j] - e_ref) > policy.e_window_for(e_seed)[0] * (1 + 1e-6):
                 rep.energy_violations.append(f"{k}: {x[j]:.4f} vs reference {e_ref:.4f}")
         elif k.kind == "norm":
             if not (0 < x[j] < 100):
@@ -1007,8 +1023,15 @@ def _polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
     try:
         loss = ev.ls_loss
         from .blas import master_threads
+        from .trsolve import gram_trf, solver as _tr_solver
         # the SVD of the dense Jacobian in trf runs in this process while the shard workers wait: let it use the job's slots
-        with master_threads():
+        # $RMFIT_TR_SOLVER=gram (2026-12-08, opt-in): the trust-region step from the Gram matrix instead (rmfit.trsolve)
+        _trs = _tr_solver()
+        if _trs != "exact":
+            say(f"  trust-region solver: {_trs} (rmfit.trsolve)")
+        with master_threads(), gram_trf(_trs == "gram") as _gram_on:
+            if _trs == "gram" and not _gram_on:
+                say("  trust-region solver: gram NOT available for this scipy (see warning) -> exact")
             res = least_squares(fun, x0[cols], jac=jac, bounds=(lb, ub), method="trf",
                                 x_scale=x_scale, max_nfev=max_nfev, ftol=ftol, xtol=xtol,
                                 gtol=gtol, verbose=2 if verbose > 1 else 0,
