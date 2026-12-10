@@ -2,7 +2,8 @@
 //  (a) the tables: schema, commands, options, fitters, <config> keys;
 //  (b) the test projects T1, T2, T3 and 13N opened and written back byte for byte, also after every record, every
 //      <levels> row and every <config> entry is set to what it holds; an edit changes only its lines and is undone;
-//      a record added, renamed and removed; --validate's diagnostics, a broken field named by its code;
+//      a record added, renamed and removed; --validate's diagnostics, a broken field named by its code; a save over
+//      a file another reader holds open (SaveOverHeldFile);
 //  (c) an old project refused on opening and converted by the converter of --convert;
 //  (d) a run of `calculate` through the facade writes the same output files, byte for byte, as the program on the same
 //      project, and returns the chi^2 the program prints; T1 and 13N;
@@ -135,6 +136,32 @@ void RoundTrip(const fs::path &file) {
   const fs::path out = fs::path("front_test_work") / ("roundtrip_" + name);
   fs::create_directories(out.parent_path());
   Check(p.Save(out.string(), why) && Bytes(out) == original, name + ": saved byte for byte");
+}
+
+/// Save over a project that exists, and over one another reader holds open for 300 ms (on Windows the rename over it
+/// fails until the reader closes it, so the save waits and tries again; gui-windows CI 2026-12-10): both end with the
+/// new bytes and no .saving file left.
+void SaveOverHeldFile(const fs::path &file) {
+  front::Project p;
+  std::string why;
+  Check(front::Project::Open(file.string(), p, why), "save over a held file: opens (" + why + ")");
+  const fs::path out = fs::path("front_test_work") / "held" / file.filename();
+  fs::create_directories(out.parent_path());
+  { std::ofstream(out, std::ios::binary) << "old bytes\n"; }
+  Check(p.Save(out.string(), why) && Bytes(out) == p.Text() && !fs::exists(out.string() + ".saving"),
+        "save over an existing file: the new bytes, no .saving left (" + why + ")");
+  { std::ofstream(out, std::ios::binary) << "old bytes\n"; }
+  std::atomic<bool> opened{false};
+  std::thread reader([&] {
+    std::ifstream held(out, std::ios::binary);
+    opened = static_cast<bool>(held);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+  });
+  while (!opened) std::this_thread::yield();
+  const bool saved = p.Save(out.string(), why);
+  reader.join();
+  Check(saved && Bytes(out) == p.Text() && !fs::exists(out.string() + ".saving"),
+        "save over a file another reader holds open for 300 ms: the new bytes, no .saving left (" + why + ")");
 }
 
 
@@ -959,6 +986,7 @@ int main(int argc, char **argv) {
   const std::vector<fs::path> projects = {source / "tests/upgrade/T1/T1.azr", source / "tests/upgrade/T2/T2.azr",
                                           source / "tests/upgrade/T3/T3.azr", source / "tests/13N/13N.azr"};
   for (const fs::path &f : projects) RoundTrip(f);
+  SaveOverHeldFile(projects[0]);
   {
     front::Project p;
     std::string why;

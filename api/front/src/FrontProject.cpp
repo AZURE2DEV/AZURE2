@@ -5,10 +5,19 @@
 #include "azure2/support/ClassicNumeric.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <sstream>
+#include <thread>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
 
 #include "ProjectCommands.h"
 #include "azure2/experiment/ProjectPaths.h"
@@ -34,6 +43,30 @@ bool ReadBytes(const std::string &path, std::string &bytes) {
   s << in.rdbuf();
   bytes = s.str();
   return true;
+}
+
+/// `temporary` renamed over `to`, which is replaced in one step and never absent in between (POSIX rename;
+/// MoveFileExA with MOVEFILE_REPLACE_EXISTING on Windows, the narrow names the ofstream of Save used).  On Windows
+/// the replacement fails for a moment while another process holds `to` open without delete sharing (a virus scanner,
+/// the search indexer, a run starting on the project): gui-windows CI 2026-12-10, "cannot rename
+/// .../identical_pp_res.azr.saving to .../identical_pp_res.azr".  So a failed rename is tried again eight times,
+/// waiting 10 ms, 20 ms, ... 1.28 s (2.55 s in all), before the save is refused; `to` keeps its old bytes then.
+bool RenameOver(const std::string &temporary, const std::string &to, std::string &why) {
+  for (int attempt = 0, waitMs = 10;; ++attempt, waitMs *= 2) {
+#ifdef _WIN32
+    if (MoveFileExA(temporary.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    const std::string error = "Windows error " + std::to_string(GetLastError());
+#else
+    if (std::rename(temporary.c_str(), to.c_str()) == 0) return true;
+    const std::string error = std::strerror(errno);
+#endif
+    if (attempt == 8) {
+      why = "cannot rename " + temporary + " to " + to + " (" + error + ", " + std::to_string(attempt + 1) +
+            " attempts); " + to + " is unchanged, the new text is in " + temporary;
+      return false;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(waitMs));
+  }
 }
 
 std::string Trimmed(const std::string &s) {
@@ -195,11 +228,7 @@ bool Project::Save(const std::string &path, std::string &why) {
       return false;
     }
   }
-  std::remove(to.c_str());  // rename over an existing file (Windows)
-  if (std::rename(temporary.c_str(), to.c_str()) != 0) {
-    why = "cannot rename " + temporary + " to " + to;
-    return false;
-  }
+  if (!RenameOver(temporary, to, why)) return false;
   impl_->path = to;
   impl_->saved = text;
   return true;
