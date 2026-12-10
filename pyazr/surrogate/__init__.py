@@ -12,7 +12,7 @@ Recipe::
     s = pyazr.Session("model.azr")
     f = s.objective()
     ref = ps.Reference.from_laplace(f, x_best)          # or ps.Reference.from_chain(f.names, chain_draws)
-    design = ps.Design(f, ref, scale=2.5, seed=1)
+    design = ps.Design(f, ref, scale=2.5, seed=1)      # coordinates: the parameters; draws outside bounds redrawn
     train = ps.generate(s, design.points(6000), workers=8)
     test = design.points(500, scale=1.0, seed=2)
     sur = ps.fit(design, train)

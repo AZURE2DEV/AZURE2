@@ -612,8 +612,11 @@ Where one evaluation of the engine is slow (target integration, external capture
 be sampled on a surrogate: a smooth fit to engine evaluations of the objective's rows (``objective().residuals``,
 whose sum of squares is the objective), so that normalisations, priors and covariance files stay the engine's. The
 surrogate is principal components of the rows, a quadratic polynomial and a thin-plate spline per component, in
-whitened coordinates in which every bounded parameter is unbounded (``atanh`` between two bounds, ``log`` against
-one). A posterior drawn on it is corrected with engine evaluations before it is reported: M draws are evaluated and
+whitened parameters (training points outside a parameter's bounds are drawn again, and the surrogate's ``log_prob`` is
+-inf there). ``Design(..., coordinates="unbounded")`` maps every bounded parameter to an unbounded one instead
+(``atanh`` between two bounds, ``log`` against one); the map is steep near a bound, and where the posterior lies close
+to one (a width near its Wigner limit) it made the held-out row errors about ten times larger on the d+t models. A
+posterior drawn on it is corrected with engine evaluations before it is reported: M draws are evaluated and
 weighted by exp(-(f_engine - f_surrogate)/2); weighted quantiles are the engine's posterior up to the effective sample
 size ESS = 1/sum(w\ :sup:`2`), and a reweighting whose ESS/M is below 0.5 does not pass.
 

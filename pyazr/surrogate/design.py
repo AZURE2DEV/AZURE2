@@ -4,9 +4,14 @@ A :class:`Design` fixes three things before any engine evaluation:
 
 - the **inputs**: the free parameters the surrogate varies (all of the session's free parameters by default); the
   others stay at the reference centre;
-- the **coordinates**: each input with finite bounds is mapped to an unbounded variable u (``atanh`` between two
-  bounds, ``log`` against one), so that a design point, a sampler step or an emulator never leaves the bounds;
-- the **whitening**: z = L^-1 (u - mu), with mu and L L^T the mean and covariance of a :class:`Reference` in u.
+- the **coordinates**: by default (``coordinates="parameters"``) the parameters themselves; design points outside an
+  input's bounds are drawn again (rejection) and a sampler on the surrogate gets -inf there.  With
+  ``coordinates="unbounded"`` each input with finite bounds is mapped to an unbounded variable u (``atanh`` between two
+  bounds, ``log`` against one).  The map is steep near a bound, so where the posterior lies close to one (a width near
+  its Wigner limit) it makes the emulated rows much harder to fit: on the d+t models of 2026-12-08 the held-out row
+  error was about ten times larger with the maps than without (``ML_development/12-8-26_pyazr_surrogate_bench``);
+- the **whitening**: z = L^-1 (u - mu), with mu and L L^T the mean and covariance of a :class:`Reference` in u (u = x
+  in the default coordinates).
 
 Training points are z ~ N(0, scale^2) (``scale`` 2.5 by default: the training box reaches well past the posterior);
 test points use scale 1 (where the posterior lives).  Every number is drawn from a ``numpy.random.Generator`` with an
@@ -152,11 +157,18 @@ class Design:
         reference mean.
     scale : the spread of training points in whitened units (z ~ N(0, scale^2)); 2.5 by default.
     seed : the seed of :meth:`points` when no seed is given there.
+    coordinates : ``"parameters"`` (default: the parameters themselves, points outside the bounds drawn again) or
+        ``"unbounded"`` (``atanh`` / ``log`` maps of the bounded inputs).
     """
 
-    BUILT_BY = "pyazr.surrogate.Design(objective, reference, inputs=None, scale=2.5, seed=0)"
+    BUILT_BY = "pyazr.surrogate.Design(objective, reference, inputs=None, scale=2.5, seed=0, coordinates='parameters')"
+    COORDINATES = ("parameters", "unbounded")
+    MIN_ACCEPTANCE = 1e-3      # points(): below this fraction of draws inside the bounds, give up
 
-    def __init__(self, objective, reference, inputs=None, scale=2.5, seed=0):
+    def __init__(self, objective, reference, inputs=None, scale=2.5, seed=0, coordinates="parameters"):
+        if coordinates not in self.COORDINATES:
+            raise ParameterError(f"Design: coordinates must be one of {self.COORDINATES}, not {coordinates!r}.")
+        self.coordinates = coordinates
         names = list(objective.names)
         if list(reference.names) != names:
             raise ParameterError("Design: the reference's names differ from the objective's free parameters "
@@ -171,6 +183,8 @@ class Design:
         self.index = np.array([names.index(n) for n in self.inputs], int)
         self.bounds_all = [tuple(map(float, b)) for b in objective.bounds]
         self.lo, self.hi, self.kind = _kinds([self.bounds_all[i] for i in self.index])
+        if coordinates == "parameters":
+            self.kind = np.full(len(self.index), _FREE)        # bounds kept (inside, points), no map
         self.scale = float(scale)
         self.seed = int(seed)
         self.center = reference.mean.copy()                    # the full vector the fixed parameters keep
@@ -224,11 +238,27 @@ class Design:
 
     def points(self, n, scale=None, seed=None):
         """``n`` full free vectors drawn at z ~ N(0, scale^2) (``scale`` default: the design's), reproducible from
-        ``seed`` (default: the design's seed)."""
+        ``seed`` (default: the design's seed).  In the default coordinates a draw outside the inputs' bounds is
+        replaced by the next one inside; raises :class:`pyazr.ParameterError` when fewer than 1 in 1000 draws lie
+        inside (a reference far from the bounds' interior, or a scale too large for them)."""
         rng = np.random.default_rng(self.seed if seed is None else seed)
         s = self.scale if scale is None else float(scale)
-        z = s * rng.standard_normal((int(n), len(self.inputs)))
-        return self.full(self.x_of(z))
+        n, d = int(n), len(self.inputs)
+        if self.coordinates == "unbounded":
+            return self.full(self.x_of(s * rng.standard_normal((n, d))))
+        kept, drawn, have = [], 0, 0
+        while have < n:
+            k = max(2 * (n - have), 64)
+            x = self.x_of(s * rng.standard_normal((k, d)))
+            drawn += k
+            x = x[self.inside(x)]
+            kept.append(x)
+            have += len(x)
+            if drawn >= 1000 and have < self.MIN_ACCEPTANCE * drawn:
+                raise ParameterError(f"Design.points: only {have} of {drawn} draws at scale {s:g} lie inside the inputs' "
+                                     "bounds; use a smaller scale, a reference inside the bounds, or "
+                                     "coordinates='unbounded'.")
+        return self.full(np.concatenate(kept)[:n])
 
     def state(self):
         """The arrays that rebuild this design (for saving)."""
@@ -236,8 +266,9 @@ class Design:
                 "center": self.center}
 
     @classmethod
-    def from_state(cls, names, inputs, bounds_all, scale, seed, reference, arrays):
+    def from_state(cls, names, inputs, bounds_all, scale, seed, reference, arrays, coordinates="parameters"):
         d = cls.__new__(cls)
+        d.coordinates = coordinates
         d.names, d.inputs, d.bounds_all = list(names), list(inputs), [tuple(b) for b in bounds_all]
         d.scale, d.seed, d.reference = float(scale), int(seed), reference
         d.index = np.asarray(arrays["index"], int)
@@ -250,5 +281,6 @@ class Design:
     def describe(self):
         maps = {_FREE: "identity", _BOTH: "atanh", _LOWER: "log (lower bound)", _UPPER: "log (upper bound)"}
         return {"inputs": list(self.inputs), "fixed": [n for n in self.names if n not in self.inputs],
-                "maps": [maps[int(k)] for k in self.kind], "scale": self.scale, "seed": self.seed,
+                "coordinates": self.coordinates, "maps": [maps[int(k)] for k in self.kind], "scale": self.scale,
+                "seed": self.seed,
                 "reference": self.reference}

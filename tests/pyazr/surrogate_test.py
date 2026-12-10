@@ -7,7 +7,7 @@
     rows' scale), and stays close at held-out points (validate: largest row error <= 0.3 sigma, gates pass).
 (c) SurrogateObjective has the calls of pyazr.Objective: f(x) = sum(residuals(x)**2); value_and_grad and jacobian
     against central differences; log_prob = -0.5 f; values / log_prob_batch agree with the single-point calls.
-(d) save and load give the same rows; load refuses a session of a changed project file (SurrogateMismatch).
+(d) save and load give the same rows and keep the design's coordinates; load refuses a session of a changed project file (SurrogateMismatch).
 (e) reweight on a stand-in whose objective is the surrogate's plus 2 t.(x - c): the weighted mean of Gaussian draws
     moves by Sigma t, as it must (exp(t.(x - c)) times N(c, Sigma) is N(c + Sigma t, Sigma)); with t = 0 every weight
     is equal; refine_points returns the draws with the largest objective differences, with their engine rows; the
@@ -78,6 +78,30 @@ try:
           list(ps.Design.inside(fake, np.array([[0, 0, 1, 0], [0, 2.0, 1, 0], [0, 0, 0.4, 0], [0, 0, 1, 3.5]]))) ==
           [True, False, False, False])
 
+    # (a) coordinates: the parameters by default (draws outside the bounds redrawn), maps on request
+    class Box:
+        names = ["p0", "p1", "p2", "p3"]
+        bounds = [(-np.inf, np.inf), (-1.0, 1.0), (0.5, np.inf), (-np.inf, 3.0)]
+    bref = ps.Reference(Box.names, np.array([0.0, 0.8, 1.0, 0.0]), cov=np.diag([1.0, 0.04, 0.09, 1.0]))
+    dp = ps.Design(Box, bref, scale=2.5, seed=3)
+    pp = dp.points(500)
+    check("(a) default coordinates: the parameters, no maps", dp.coordinates == "parameters" and
+          dp.describe()["maps"] == ["identity"] * 4, dp.describe()["maps"])
+    check("(a) default coordinates: every point inside the bounds, reproducible",
+          bool(np.all(dp.inside(pp))) and len(pp) == 500 and np.array_equal(pp, dp.points(500)))
+    check("(a) default coordinates: z is linear in x", np.allclose(dp.z_of(pp[:5]), (pp[:5] - dp.mu) @ dp.Li.T))
+    du = ps.Design(Box, bref, scale=2.5, seed=3, coordinates="unbounded")
+    check("(a) coordinates='unbounded': atanh and log maps", du.describe()["maps"] ==
+          ["identity", "atanh", "log (lower bound)", "log (upper bound)"], du.describe()["maps"])
+    far = ps.Design(Box, ps.Reference(Box.names, np.array([0.0, 0.0, 1.0, 0.0]), cov=np.diag([1.0, 4.0e6, 0.09, 1.0])),
+                    scale=2.5, seed=3)
+    try:
+        far.points(1000)
+        refused = False
+    except pyazr.ParameterError as e:
+        refused = "coordinates='unbounded'" in str(e)
+    check("(a) default coordinates: a design mostly outside the bounds is refused, naming the way out", refused)
+
     # (b) training points and held-out points
     train = ps.generate(s, design.points(200))
     sur = ps.fit(design, train, variance_tol=0.0, max_components=1000)
@@ -118,6 +142,8 @@ try:
     back = ps.load(path, s)
     check("(d) load gives the same rows", np.array_equal(back.rows(X), sur.rows(X)))
     check("(d) describe is plain data", isinstance(__import__("json").dumps(back.describe()), str))
+    check("(d) the design's coordinates survive save and load", back.design.coordinates == sur.design.coordinates ==
+          "parameters" and back.describe()["design"]["coordinates"] == "parameters")
     proj2 = os.path.join(work, "13N_changed")
     shutil.copytree(proj, proj2, ignore=shutil.ignore_patterns("output", "checks"))
     for d in ("output", "checks"):
