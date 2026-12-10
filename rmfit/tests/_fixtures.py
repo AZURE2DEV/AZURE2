@@ -32,3 +32,23 @@ def _azure2_src():
 
 #: see _azure2_src
 AZURE2_SRC = _azure2_src()
+
+
+def copy_13n():
+    """A private copy of the AZURE2 13N fixture (``tests/13N`` of AZURE2_SRC) in a new temporary directory, without its
+    ``output/`` and ``checks/``; returns the path of the copy's ``13N.azr``.  A test that evaluates the fixture works on
+    such a copy: an evaluation writes ``output/intEC.dat`` beside the project (through a temporary file and a rename),
+    and a test that ran on the source tree made the tests that copy ``tests/13N`` meet a file vanishing mid-copy."""
+    import atexit
+    import shutil
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="rmfit_13n_")
+    atexit.register(shutil.rmtree, tmp, True)
+    work = os.path.join(tmp, "13N")
+    shutil.copytree(os.path.join(AZURE2_SRC, "tests", "13N"), work, ignore=shutil.ignore_patterns("output", "checks"),
+                    copy_function=shutil.copyfile)          # no modes: the source may be a read-only frozen tree
+    for d, _, _ in os.walk(work):
+        os.chmod(d, 0o755)
+    os.makedirs(os.path.join(work, "output"))
+    os.makedirs(os.path.join(work, "checks"))
+    return os.path.join(work, "13N.azr")
