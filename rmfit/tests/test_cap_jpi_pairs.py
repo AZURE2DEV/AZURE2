@@ -22,8 +22,8 @@ def main():
     check("default (no rules) unchanged", BoundsPolicy().channel_cap(k("7/2+", 2), 3.0) == 3.0)
     from rmfit.engine import SingleSession
     from rmfit import AZURE2_ROOT
-    from _fixtures import AZURE2_SRC  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
-    azr = os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr")
+    from _fixtures import copy_13n  # noqa: E402  (AZURE2 test inputs; frozen engines have no tests/)
+    azr = copy_13n()                  # a private copy: an evaluation writes output/ beside the project
     with SingleSession(azr, cwd=os.path.dirname(azr), flags=dict(use_long_wavelength=False, ignore_externals=True, use_brune=True), name="capjpi") as ev:
         x = np.array(ev.x0, float); gW = ev.wigner_amplitudes()
         W = [(j, kk) for j, kk in enumerate(ev.keys) if kk.kind == "width" and j in gW and gW[j] > 0]
