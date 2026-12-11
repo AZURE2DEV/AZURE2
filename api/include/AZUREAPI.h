@@ -353,7 +353,8 @@ class AZUREAPI {
    * reduced widths, normalizations), as for CalculateChi2RWA.  Returns
    *   [ chi2, d(chi2)/dp_0, ..., d(chi2)/dp_{n-1} ].
    * Energies / reduced widths / normalizations are analytic; energy shifts are
-   * finite-differenced.  (For a log-likelihood use lnL = -0.5*(chi2 + const),
+   * finite-differenced, on their own segments' chi^2 where they are local
+   * (LocalShiftDerivative), else on the whole chi^2.  (For a log-likelihood use lnL = -0.5*(chi2 + const),
    * grad lnL = -0.5*grad chi2.)
    */
   vector_r CalculateChi2GradRWA(const vector_r &params);

@@ -42,6 +42,37 @@ ShiftParamTarget ShiftTargets(WorkingCopy *ld, const ParamDesc &d) {
   return t;
 }
 
+bool LocalShiftDerivative(WorkingCopy *ld, const ShiftParamTarget &target, const CompoundSystem *lc, const LevelState &ls,
+                          const Config &config, azure2::Results &results, double x0, double h, bool withShiftPriors,
+                          double &derivative, double &step) {
+  bool inThmGroup = false, inCovariance = false;
+  for (int m : target.segs) {
+    inThmGroup = inThmGroup || ld->Data().ThmGroupOf(m) >= 0;
+    inCovariance = inCovariance || ld->Data().GetSegment(m)->GetCovarianceGroup() >= 0;
+  }
+  const auto move = [&](double v) {
+    target.Set(ld, v);
+    for (int m : target.segs) ld->Data().GetSegment(m)->UpdatePointEnergiesWithShift(*ld, lc, &config);
+  };
+  step = !inCovariance && target.Local(ld) && !inThmGroup ? azure2::InsideShiftStep(*ld, target.segs, x0, h, move) : 0.0;
+  if (!(step > 0.0)) return false;
+  const double d0 = target.Get(ld);
+  const std::vector<double> held = azure2::HeldNorms(*ld, target.segs, lc, ls, config, results);
+  auto groupChi = [&](double v) {
+    move(v);  // every segment the parameter moves is moved before any is calculated
+    double c = 0.0;
+    for (std::size_t k = 0; k < target.segs.size(); k++)
+      c += azure2::SegmentLocalChi2(*ld->Data().GetSegment(target.segs[k]), lc, ls, config, *ld, results, held[k],
+                                    withShiftPriors);
+    return c;
+  };
+  const double chiP = groupChi(x0 + step);
+  const double chiM = groupChi(x0 - step);
+  move(d0);  // restore the base state
+  derivative = (chiP - chiM) / (2.0 * step);
+  return true;
+}
+
 ShiftColumnCount FillShiftColumns(const CompoundSystem *lc, LevelState &state, const LevelInputs &inputs, WorkingCopy *ld, azure2::Results &results, const Config &config,
                                   const ParamIndexMap &pmap,
                                   const std::vector<bool> &fixed, const vector_r &full,

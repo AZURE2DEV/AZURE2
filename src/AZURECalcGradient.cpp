@@ -315,34 +315,9 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
         localShiftOk && pmap.Desc(idx).segment >= 1) {
       const int s = pmap.Desc(idx).segment;
       const ShiftParamTarget target = ShiftTargets(ld, pmap.Desc(idx));
-      // Not for a segment of a THM experiment (its chi^2 is not its own), nor of a covariance group (a group's
-      // chi2 is not a sum over its segments).
-      bool inThmGroup = false, inCovariance = false;
-      for (int m : target.segs) {
-        inThmGroup = inThmGroup || ld->Data().ThmGroupOf(m) >= 0;
-        inCovariance = inCovariance || ld->Data().GetSegment(m)->GetCovarianceGroup() >= 0;
-      }
-      const auto move = [&](double v) {
-        target.Set(ld, v);
-        for (int m : target.segs) ld->Data().GetSegment(m)->UpdatePointEnergiesWithShift(*ld, lc, &configure());
-      };
-      if (const double step = !inCovariance && target.Local(ld) && !inThmGroup
-                                  ? azure2::InsideShiftStep(*ld, target.segs, x0, h, move) : 0.0;
-          step > 0.0) {
-        const double d0 = target.Get(ld);
-        const std::vector<double> held = azure2::HeldNorms(*ld, target.segs, lc, ls, configure(), results);
-        auto groupChi = [&](double v) {
-          move(v);  // every segment the parameter moves is moved before any is calculated
-          double c = 0.0;
-          for (std::size_t k = 0; k < target.segs.size(); k++)
-            c += azure2::SegmentLocalChi2(*ld->Data().GetSegment(target.segs[k]), lc, ls, configure(), *ld, results, held[k]);
-          return c;
-        };
-        double chiP = groupChi(x0 + step);
-        double chiM = groupChi(x0 - step);
-        move(d0);  // restore base state on the clone
-        grad[idx] = (chiP - chiM) / (2.0 * step);
-
+      double step = 0.0;
+      if (LocalShiftDerivative(ld, target, lc, ls, configure(), results, x0, h, /*withShiftPriors=*/true, grad[idx],
+                               step)) {
         // Optional self-check: compare against the exact full-dataset finite
         // difference for this shift.  Enable with AZURE_SHIFT_GRAD_CHECK=1 to
         // validate the fast path on real data (one gradient evaluation), then

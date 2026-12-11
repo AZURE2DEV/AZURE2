@@ -31,6 +31,7 @@
 #include "TargetEffect.h"
 #include "AMatrixFunc.h"
 #include "AZUREGrad.h"
+#include "ShiftParamTarget.h"
 #include "CovarianceBand.h"
 #include "PriorCovarianceFile.h"
 #include "AZURECalc.h"
@@ -187,10 +188,27 @@ vector_r AZUREAPI::CalculateChi2GradRWA(const vector_r &params) {
     }
   }
 
-  // Finite differences for energy shifts (and the whole block if the analytic
-  // path bailed), using the scalar chi-squared.
+  // Energy shifts on self-contained segments: a central difference of those segments' chi^2 alone, without their shift
+  // priors (CalculateObjectiveGradRWA adds the priors), as the CLI's gradient does (LocalShiftDerivative).  Before the
+  // whole-chi^2 differences below, which leave the model at their last parameter's minus step.  Until 2026-12-10 every
+  // shift was a central difference of the whole chi^2: two objectives per shift, 516 s per gradient with 57 shifts on
+  // a 15N fit against 63 s for the residual Jacobian.
+  std::vector<char> local(full.size(), 0);
   for (int f = 0; f < (int)full.size() && f < pmap.NumFull(); f++) {
-    if (fixed_[f]) continue;
+    const ParamDesc &d = pmap.Desc(f);
+    if (fixed_[f] || d.segment < 1 ||
+        (d.kind != ParamKind::EnergyShift && d.kind != ParamKind::EnergyShiftSqrt && d.kind != ParamKind::EnergyShiftFn))
+      continue;
+    const ShiftParamTarget target = ShiftTargets(data(), d);
+    double step = 0.0;
+    local[f] = LocalShiftDerivative(data(), target, compound(), state(), configure(), results(), full[f],
+                                    1.0e-6 * (std::fabs(full[f]) + 1.0), /*withShiftPriors=*/false, gradFull[f], step);
+  }
+
+  // Finite differences of the whole chi-squared for the other shifts, densities, apparatus parameters (and the whole
+  // block if the analytic path bailed).
+  for (int f = 0; f < (int)full.size() && f < pmap.NumFull(); f++) {
+    if (fixed_[f] || local[f]) continue;
     ParamKind kind = pmap.Desc(f).kind;
     // THM coherent backgrounds (cbackground=) are columns of the THM rows above.
     if (eg && (IsRMatrixParameter(kind) || kind == ParamKind::Norm ||

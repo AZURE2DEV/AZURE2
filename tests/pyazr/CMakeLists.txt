@@ -734,6 +734,13 @@ add_test(NAME pyazr_objective_terms
                  ${CMAKE_CURRENT_SOURCE_DIR}/objective_terms_test.py)
 set_tests_properties(pyazr_objective_terms PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# The energy-shift part of Objective.value_and_grad on tests/13N with four free shifts with priors: segment-local
+# (LocalShiftDerivative), each component equal to the whole objective's difference, and under one objective per shift
+# (the whole difference took two; 2026-12-10).
+add_test(NAME pyazr_gradient_local_shift
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/gradient_local_shift_test.py)
+set_tests_properties(pyazr_gradient_local_shift PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
+
 # pyazr.schema(): the table of project format 3 equals tests/schema/schema_v3.json and AZURE2 --schema
 # (docs/upgrade/project_format3.md section 6.1, check 21).
 add_test(NAME pyazr_schema
