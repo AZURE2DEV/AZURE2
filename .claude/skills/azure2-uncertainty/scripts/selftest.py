@@ -17,6 +17,8 @@ parameters, constrained by one data set).
   3. profile_scan.py on T3_two: the profile interval of energy_4 at Delta = 1 equals MINOS's within 5 %.
   4. nuts.py on a 10-dimensional Gaussian with condition number 1e6, whitened: the draws' covariance is the
      target's (each variance within 25 %), no divergence; a hard wall (log p = -inf beyond it) is never crossed.
+     sample_nuts.whitening: a closed Hessian with one parameter in units 1e6 larger is accepted and whitened to
+     rounding (L^T (H/2) L = I within 1e-12); an open direction and a zero-curvature parameter are refused.
   5. sample_nuts.py on T3_two (exact Hessian at the fit): R-hat < 1.05, no divergence, each posterior sd equal to
      the Laplace sd within 3 Monte-Carlo errors + 3 %.
   6. sample_emcee.py on T3_two: posterior sds within 15 % of the Laplace sds.
@@ -184,6 +186,26 @@ def nuts_numpy_checks(np):
           f"{int(out['divergent'].sum())} divergent transitions)", out["z"][:, 0].max() <= 1.0)
 
 
+def whitening_checks(np):
+    from sample_nuts import whitening
+    rng = np.random.default_rng(3)
+    A = rng.standard_normal((6, 3))
+    H = 2 * A.T @ A                                    # closed: J^T J of three independent columns
+    S = np.diag([1.0, 1.0e6, 1.0e-5])                  # the same fit with two parameters in other units
+    for name, Hk in (("as is", H), ("units x1e6 and x1e-5", S @ H @ S)):
+        L, _ = whitening(Hk)
+        dev = np.abs(L.T @ (Hk / 2) @ L - np.eye(3)).max()
+        check(f"whitening: closed Hessian, {name}: accepted, L^T (H/2) L - I {dev:.1e}", dev < 1e-12)
+    refused = []
+    for Hk in (2 * np.c_[A, A[:, 0]].T @ np.c_[A, A[:, 0]], np.diag([2.0, 0.0])):
+        try:
+            whitening(Hk)
+            refused.append(False)
+        except ValueError:
+            refused.append(True)
+    check(f"whitening: an open direction and a zero curvature are refused ({refused})", all(refused))
+
+
 def sampler_checks(np, tmp):
     code, out = run("sample_nuts.py", "T3/two.azr", "--chains", "2", "--warmup", "200", "--draws", "400", "--out",
                     "nuts.npz", cwd=tmp)
@@ -274,7 +296,8 @@ def main():
             return 1
         two_parameter_project(pyazr, tmp)
         for part in (lambda: fisher_checks(np, pyazr, tmp), lambda: covariance_checks(np, pyazr, tmp),
-                     lambda: profile_checks(tmp), lambda: nuts_numpy_checks(np), lambda: sampler_checks(np, tmp),
+                     lambda: profile_checks(tmp), lambda: nuts_numpy_checks(np), lambda: whitening_checks(np),
+                     lambda: sampler_checks(np, tmp),
                      lambda: stats_checks(np, tmp), lambda: band_checks(np, tmp)):
             t = time.time()
             try:

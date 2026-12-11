@@ -5,12 +5,15 @@ The target is the program's: log p(x) = Objective.log_prob(x) / T = -objective(x
 limits of every parameter kind and where Park's overlap J of a level is negative (the engine sampler's rule); its
 gradient is -grad objective / (2T) (Objective.value_and_grad).  The priors are those of the project
 (<parameterSettings>, nuisance priors, a prior covariance): a direction neither data nor priors close shows as a
-non-positive eigenvalue of the Hessian and stops the run (add a prior; do not sample an open direction).
+non-positive eigenvalue of the diagonally scaled Hessian and stops the run (add a prior; do not sample an open
+direction).
 
-Whitening: x = x_map + L z with L = V diag(lambda^-1/2), H/2 = V diag(lambda) V^T the Hessian of -log p at x_map
-(T = 1): --hessian exact (central differences of the analytic gradient, 2n gradients; the metric to sample with) or
-gauss-newton (2 J^T J of the rows, one Jacobian; cheap, for a first look).  In z the posterior is close to N(0, I)
-where the Laplace approximation holds, and NUTS (nuts.py) needs few gradients per draw.
+Whitening: x = x_map + L z with L = D^-1/2 V diag(mu^-1/2), where H/2 is the Hessian of -log p at x_map (T = 1), D its
+diagonal and D^-1/2 (H/2) D^-1/2 = V diag(mu) V^T.  Scaling first keeps the parameters' units out of both the
+open-direction test and the accuracy of L.  The Hessian: --hessian exact (central differences of the analytic
+gradient, 2n gradients; the metric to sample with) or gauss-newton (2 J^T J of the rows, one Jacobian; cheap, for a
+first look).  In z the posterior is close to N(0, I) where the Laplace approximation holds, and NUTS (nuts.py) needs
+few gradients per draw.
 
 Reads:  the project; the MAP (or best fit) from --x-json ("x") or --sav, else the project's start.
 Writes: --out NPZ: x (chains, draws, parameters), z, logp, divergent, depth, ngrad, names, x_map, L, laplace_sigma;
@@ -54,12 +57,23 @@ def hessian(f, x, kind="exact", rel_step=1e-3):
 
 
 def whitening(H, temperature=1.0, floor=1e-8):
-    """(L, eigenvalues of H/2) with x = x_map + L z; refuses a non-positive eigenvalue (ValueError)."""
-    lam, V = np.linalg.eigh(H / 2)
-    if lam.min() <= floor * lam.max():
-        raise ValueError(f"the Hessian at x_map has eigenvalue {lam.min():.3g} (largest {lam.max():.3g}): a "
-                         "direction the data and priors do not close, or x_map is not a minimum")
-    return V / np.sqrt(lam) * np.sqrt(temperature), lam
+    """(L, eigenvalues of the scaled H/2) with x = x_map + L z; refuses a direction that is not closed (ValueError).
+
+    H/2 is scaled by its diagonal first, D^-1/2 (H/2) D^-1/2 = V diag(mu) V^T, and L = D^-1/2 V diag(mu^-1/2): the floor
+    then tests the correlation form, which the parameters' units do not change (a norm of 1e-5 beside level energies in
+    MeV puts the raw eigenvalues twelve decades apart in a closed fit), and L is accurate to rounding (the raw
+    eigenvectors of such an H/2 whitened it to only 1e-4)."""
+    d = np.diag(H) / 2
+    bad = np.flatnonzero(~(d > 0))
+    if bad.size:
+        raise ValueError(f"the Hessian at x_map has curvature {d[bad[0]]:.3g} along parameter {bad[0]}: a direction "
+                         "the data and priors do not close, or x_map is not a minimum")
+    s = 1 / np.sqrt(d)
+    mu, V = np.linalg.eigh((H / 2) * np.outer(s, s))
+    if mu.min() <= floor * mu.max():
+        raise ValueError(f"the Hessian at x_map, scaled by its diagonal, has eigenvalue {mu.min():.3g} (largest "
+                         f"{mu.max():.3g}): a direction the data and priors do not close, or x_map is not a minimum")
+    return s[:, None] * V / np.sqrt(mu) * np.sqrt(temperature), mu
 
 
 def target(f, x_map, L, temperature=1.0):
