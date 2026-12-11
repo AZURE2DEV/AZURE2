@@ -88,7 +88,9 @@ p.save()
   Without `observable` it guesses from the reaction code (capture → total-capture, `POL` → analyzing-power, `ANG-CM`
   → differential-cm, lab `ANG` → differential). A c.m.-angle set given as `differential` is converted a second time.
 - `energy_min/max` (lab MeV) and `angle_min/max` are derived from the points; `ERR-SYS` in per cent goes into
-  `norm_error`. `cross_section_scale`, `energy_scale`, `angle_scale` are the manual fix-ups.
+  `norm_error`. `cross_section_scale`, `energy_scale`, `angle_scale` are the manual fix-ups. No energy uncertainty is
+  set: take it from `EN-ERR` / `EN-RSL` and the entry's free text, or the paper, and add the `shift` by hand (SKILL.md,
+  procedure step 5).
 - Uncertainties come from `ERR-S`, `DATA-ERR` or `ERR-T`; a `PER-CENT` column is applied as a percentage. A point
   without an error gets 5 % of its value (`_DEFAULT_REL_ERROR`), since zero would be an infinitely precise point.
   Report every data set that triggered this. An `ERR-SYS` given in absolute units instead of per cent, and

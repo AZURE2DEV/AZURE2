@@ -50,6 +50,23 @@ of a correct model.
 5. **Data.** One `dataset` record per measured quantity (references/data-kinds.md: the quantity, the columns with
    their frame and unit, totals and sums, natural targets, provenance). From EXFOR: references/nds-exfor.md. Each data
    set's error model (statistical, common, shape) and covariance file: azure2-uncertainty.
+   **Every data set carries a scale uncertainty and an energy uncertainty from its source, set up before its first
+   use** (unless its covariance file holds them):
+   - *Look them up* in the EXFOR entry (`ERR-SYS`, `ERR-S`, `ERR-T`; `EN-ERR`, `EN-RSL`; the free text under
+     `ERR-ANALYS`, `MONITOR` and the method and energy keywords) and in the paper (experimental section, error table).
+     Record each value and its form with the source (subentry and field, or page, table, equation).
+   - *Set them up*: the scale as `norm 1 fit prior 1 <σ>%` (or a shared `normalization` record); the energy
+     calibration as a `shift` with a prior in the form the apparatus implies -- a constant offset for a calibration
+     quoted in keV at fixed points, √E for an analyzing-magnet field offset, ∝ E for its calibration constant or a
+     flight-path error, E^3/2 for a time-of-flight timing offset; for target-integrated data the stopping and
+     thickness uncertainties of the target instead. One `energy_scale` per experiment, named by all its data sets
+     (`../azure2-fit/references/normalizations-and-shifts.md`, "Fitting a data set's energy calibration"). A covariance
+     file's common terms replace the `norm` prior, never both; the energy uncertainty still needs its own `shift`
+     unless the covariance includes it.
+   - *Where either is not given*, write "not given in EXFOR / the reference" and ask the evaluator before the set is
+     used, offering estimates from similar measurements (same laboratory or technique), each with its source. No data
+     set enters a fit on a silent default. The EXFOR reader writes the norm prior from `ERR-SYS` and sets no energy
+     uncertainty (references/nds-exfor.md).
 6. **Conventions.** Non-relativistic or relativistic kinematics (§ "Kinematics"), once, before the first fit; the
    options (`use_brune`, `use_long_wavelength`, ...) as `<config>` keys so that every front end runs the same model
    (`Project.set_config(use_long_wavelength=False)`). Keep the project in its own directory with `output/` and
