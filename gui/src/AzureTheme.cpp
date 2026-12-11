@@ -100,10 +100,17 @@ const char *kStyleSheet = R"(
   QFrame[role="card"] { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }
 )";
 
-/// The watermark of the light look (the old program's), under every tab.
+/// The watermark of the light look (the old program's): behind the whole window, from its top left corner, so the
+/// figure's head sits just below the menu bar at any window size.  The menu bar, the tool bars, the tab bar, the tab
+/// pages and the status bar are transparent over it; the cards of the Overview and the start page are white at 16 %,
+/// the tables Base at 78 % (Palette below).
 const char *kWatermark = R"(
-  QTabWidget::pane { background-image: url(:/azuma-background.png); background-repeat: no-repeat;
-                     background-position: bottom left; }
+  QMainWindow { background-image: url(:/azuma-background.png); background-repeat: no-repeat;
+                background-position: top left; }
+  QMenuBar, QToolBar, QStatusBar, QTabBar, QStackedWidget, QTabWidget, QTabWidget::pane { background: transparent; }
+  QTabBar::tab:selected { background: rgba(255, 255, 255, 60); }
+  QScrollArea#overviewScroll, QScrollArea#overviewScroll > QWidget, QWidget#overviewContent { background: transparent; }
+  QFrame[role="card"] { background: rgba(255, 255, 255, 40); }
 )";
 
 bool PlatformIsDark(const QApplication &app) {

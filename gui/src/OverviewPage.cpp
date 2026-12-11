@@ -179,8 +179,13 @@ void OverviewPage::build() {
   scroll_ = new QScrollArea;
   scroll_->setWidgetResizable(true);
   scroll_->setFrameShape(QFrame::NoFrame);
+  scroll_->setObjectName("overviewScroll");
+  // the scroll area and its page are transparent, so the light look's Azuma watermark (AzureTheme.cpp) shows here as
+  // under every other tab instead of being painted over
+  scroll_->viewport()->setAutoFillBackground(false);
   QWidget *content = new QWidget;
   content->setObjectName("overviewContent");
+  content->setAutoFillBackground(false);
   grid_ = new QGridLayout(content);
   grid_->setContentsMargins(10, 8, 10, 8);
   grid_->setSpacing(10);
