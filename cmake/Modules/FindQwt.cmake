@@ -43,7 +43,7 @@ if (NOT QWT_LIBRARY)
   if (PC_QWT_FOUND)
     message(STATUS "Found Qwt via pkg-config")
     find_library (QWT_LIBRARY
-      NAMES qwt qwt-qt5 qwt-qt4 qwt-qt3
+      NAMES qwt-qt5 qwt qwt-qt4 qwt-qt3
       HINTS ${PC_QWT_LIBRARY_DIRS} ${PC_QWT_PREFIX}/lib ${PC_QWT_PREFIX}
     )
     set(QWT_VERSION_STRING ${PC_QWT_VERSION})
