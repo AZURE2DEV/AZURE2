@@ -2,7 +2,10 @@
 #include "AzureTheme.h"
 
 #include <QApplication>
+#include <QEvent>
+#include <QPainter>
 #include <QPalette>
+#include <QPixmap>
 #include <QSettings>
 #include <QStyle>
 #include <QStyleFactory>
@@ -100,13 +103,10 @@ const char *kStyleSheet = R"(
   QFrame[role="card"] { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }
 )";
 
-/// The watermark of the light look (the old program's): behind the whole window, from its top left corner, so the
-/// figure's head sits just below the menu bar at any window size.  The menu bar, the tool bars, the tab bar, the tab
-/// pages and the status bar are transparent over it; the cards of the Overview and the start page are white at 16 %,
-/// the tables Base at 78 % (Palette below).
+/// Over the watermark of the light look (installAzureWatermark): the menu bar, the tool bars, the tab bar, the tab
+/// pages and the status bar transparent; the cards of the Overview and the start page white at 16 %, the tables Base
+/// at 78 % (azurePalette).
 const char *kWatermark = R"(
-  QMainWindow { background-image: url(:/azuma-background.png); background-repeat: no-repeat;
-                background-position: top left; }
   QMenuBar, QToolBar, QStatusBar, QTabBar, QStackedWidget, QTabWidget, QTabWidget::pane { background: transparent; }
   QTabBar::tab:selected { background: rgba(255, 255, 255, 60); }
   QScrollArea#overviewScroll, QScrollArea#overviewScroll > QWidget, QWidget#overviewContent { background: transparent; }
@@ -139,7 +139,31 @@ void Apply(QApplication &app, ThemeChoice choice) {
   app.setProperty("azure2ThemeChoice", themeChoiceName(choice));
 }
 
+/// Paints the watermark on the window before the window's own paint event: from its top left corner, scaled to the
+/// window's height (the aspect kept), so the figure's head sits just below the menu bar at any window size.
+class WatermarkPainter : public QObject {
+ public:
+  explicit WatermarkPainter(QWidget *window) : QObject(window), window_(window), image_(":/azuma-background.png") {}
+
+ protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (watched != window_ || event->type() != QEvent::Paint || image_.isNull() || azureThemeIsDark() ||
+        !qApp->property("azure2ThemeChoice").isValid())
+      return false;
+    const int height = window_->height();
+    if (scaled_.height() != height) scaled_ = image_.scaledToHeight(height, Qt::SmoothTransformation);
+    QPainter(window_).drawPixmap(0, 0, scaled_);
+    return false;  // the window's own painting follows, over the picture
+  }
+
+ private:
+  QWidget *window_;
+  QPixmap image_, scaled_;
+};
+
 }  // namespace
+
+void installAzureWatermark(QWidget *window) { window->installEventFilter(new WatermarkPainter(window)); }
 
 QString themeChoiceName(ThemeChoice choice) {
   return choice == ThemeChoice::Light ? "light" : choice == ThemeChoice::Dark ? "dark" : "system";

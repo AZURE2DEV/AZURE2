@@ -83,6 +83,7 @@ AZURESetup::AZURESetup() {
   qRegisterMetaType<RunOutcome>("RunOutcome");
   holder_ = new ProjectHolder(this);
   setMinimumSize(1000, 640);
+  installAzureWatermark(this);
 
   tabWidget = new QTabWidget();
   // The logo at the right end of the tab bar; clicking it opens the About box.
