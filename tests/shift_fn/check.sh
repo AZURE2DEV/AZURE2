@@ -16,7 +16,8 @@
 #   5. --use-gradient's group-local shift columns agree with full-dataset finite differences
 #      (AZURE_SHIFT_GRAD_CHECK);
 #   6. invalid input stops with a message: a function plus a sqrt term on one data set, an undeclared or an unused
-#      parameter, a term with no effect; two indistinguishable terms give a warning.  The refusals of the old block
+#      parameter, a parameter not named a0..a(n-1) or named twice, a formula with a space (also at --validate), a term
+#      with no effect; param lines in any order give the same chi2; two indistinguishable terms give a warning.  The refusals of the old block
 #      grammar (a follower with a function of its own, sqrtshift and shiftfn on one line, a short block) are the
 #      converter's: the old lines through AZURE2 --convert, refused with the old engine's reason;
 #   7. a .sav value does not free a fixed function parameter (design note D4);
@@ -236,6 +237,29 @@ fails_with unused "declares a1 but never uses it" \
   "$(scale G 'a0*x' '' 'a0 0 fixed' 'a1 0 fixed'; ds xs_40 xs_40.dat 40 'shift          G')"
 fails_with no_effect "has no effect at this group's energies" \
   "$(scale G 'a0*0*x' '' 'a0 0 fit'; ds xs_40 xs_40.dat 40 'shift          G')"
+# the parameters by name (2026-12-11): a name that is not a0..a(n-1), a name twice, a formula the engine's reader
+# cannot read (a space); refused by --validate as well as by the run
+fails_with misnamed "parameter 'b' of function" \
+  "$(scale G 'a0*x' '' 'b 0 fixed'; ds xs_40 xs_40.dat 40 'shift          G')"
+fails_with named_twice "parameter a0 of function \"a0*x+a1\" is given twice" \
+  "$(scale G 'a0*x+a1' '' 'a0 0 fixed' 'a0 0 fixed'; ds xs_40 xs_40.dat 40 'shift          G')"
+fails_with spaced "has a space at character 5" \
+  "$(scale G 'a0*x + 0.001' '' 'a0 0 fixed'; ds xs_40 xs_40.dat 40 'shift          G')"
+for v in undeclared unused misnamed named_twice spaced; do
+  (cd "$WORK/$v" && "$AZURE2_BIN" --validate t.azr > validate.log 2>&1); rc=$?
+  if [ "$rc" -ne 0 ] && grep -q "E_FORMULA_SYNTAX" "$WORK/$v/validate.log"; then ok "$v: --validate refuses it (E_FORMULA_SYNTAX)"
+  else bad "$v: --validate exit $rc"; tail -3 "$WORK/$v/validate.log"; fi
+done
+# the same function and values with the param lines in the other order: the same chi2 (truth a = -0.004, a0 = 0.006)
+for order in in_order swapped; do
+  if [ "$order" = in_order ]; then p1='a0 0.006 fixed'; p2='a1 0.001 fixed'; else p1='a1 0.001 fixed'; p2='a0 0.006 fixed'; fi
+  mk "$order" 1 "$(scale G 'a0*(x-1)+a1' '-0.005 MeV fixed' "$p1" "$p2"
+                   ds xs_40_lin_mislabelled xs_40_lin_mislabelled.dat 40 'shift          G')"
+  run "$order" calculate ""
+done
+c_in="$(field "$WORK/in_order" Total-Chi-Squared:)"; c_sw="$(field "$WORK/swapped" Total-Chi-Squared:)"
+if [ -n "$c_in" ] && [ "$c_in" = "$c_sw" ] && absclose "$c_in" 0 1e-4; then ok "param lines in either order: the same chi2 ($c_in, the truth)"
+else bad "param lines in order: chi2 '$c_in', swapped: '$c_sw' (should be equal, ~0)"; fi
 mk degenerate 0 "$(scale G 'a0+0*x' '0 MeV fit prior 0 0.01' 'a0 0 fit prior 0 0.01'; ds xs_40 xs_40.dat 40 'shift          G')"
 (cd "$WORK/degenerate" && "$AZURE2_BIN" calculate --no-gui t.azr > run.log 2>&1)
 if grep -q "WARNING: shift function on segment #1: its free terms cannot be told apart" "$WORK/degenerate/run.log"; then ok "a constant function next to a free a: degeneracy warning"

@@ -741,7 +741,7 @@
        ]
       }
      ],
-     "doc": "a parameter of the function"
+     "doc": "a parameter aj of the function: named a0, a1, ... as the expression uses them, each once, in any order"
     }
    },
    "one_of": [

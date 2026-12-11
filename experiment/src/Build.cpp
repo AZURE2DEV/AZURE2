@@ -685,22 +685,6 @@ void SqrtInto(const Nuisance &n, DatasetSpec &d) {
   d.shiftSqrtCentre = build::PriorCentreOf(n, Context::InBase(n.priorCentre, n.unit), "shift sqrt");
 }
 
-void FunctionInto(const ValidatedRecord &scale, DatasetSpec &d) {
-  const Value *f = scale.Get("function");
-  if (!f) return;
-  const Value *expr = f->Get("expression");
-  d.shiftFunction = expr ? expr->formula.expression : "";
-  for (const Value *p : scale.GetAll("param")) {
-    const Value *value = p->Get("value");
-    if (!value) continue;
-    const Nuisance &n = value->nuisance;
-    d.shiftFunctionValues.push_back(n.value.value);
-    d.shiftFunctionErrors.push_back(n.hasPrior ? n.priorWidth.value : 0.0);
-    d.shiftFunctionVary.push_back(n.mode == NuisanceMode::Fit);
-    d.shiftFunctionCentres.push_back(build::PriorCentreOf(n, n.priorCentre.value, "shift function parameter"));
-  }
-}
-
 // ---------------------------------------------------------------- records
 
 bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &m,
@@ -768,7 +752,7 @@ bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &
         d.shiftFunctionGroup = g->name;
       }
       if (m.active && !firstActiveOfScale.count(g->name)) firstActiveOfScale[g->name] = d.key;
-      if (m.active && firstActiveOfScale[g->name] == d.key) FunctionInto(*g, d);
+      if (m.active && firstActiveOfScale[g->name] == d.key) build::ShiftFunctionInto(c, *g, d);
     }
   }
   if (offsets > 1 || sqrts > 1 || scales > 1 || (offsets > 0 && !d.shiftGroup.empty())) {
@@ -929,7 +913,8 @@ void NameParameters(Context &c) {
     }
     if (sqrt >= 0) sources[d.names.energyShiftSqrt] = {name, "shift", sqrt, "value", ""};
     for (std::size_t j = 0; j < d.names.shiftFunction.size(); j++)
-      sources[d.names.shiftFunction[j]] = {scale, "param", (int)j, "value", ""};
+      sources[d.names.shiftFunction[j]] = {scale, "param", build::ShiftFunctionParamField(*c.Record(scale, "energy_scale"), j),
+                                           "value", ""};
     if (d.thicknessFit && !d.thicknessGroup.empty()) {
       const int leader = thicknessLeader.emplace(d.thicknessGroup, d.key).first->second;
       if (leader != d.key) d.names.thickness += "[" + name + "]";
