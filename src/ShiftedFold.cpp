@@ -313,7 +313,7 @@ bool RefoldShiftedSegments(WorkingCopy &data, const std::vector<const Segment *>
 }
 
 double SegmentLocalChi2(const Segment &segment, const CompoundSystem *compound, const LevelState &state, const Config &config, WorkingCopy &data,
-                        Results &results, double norm) {
+                        Results &results, double norm, bool withShiftPriors) {
   double chi = 0.0;
   const bool refolded = RefoldShiftedSegments(data, {&segment}, config, results);
   for (int pid = 0; pid < segment.NumPoints(); pid++) {
@@ -321,6 +321,7 @@ double SegmentLocalChi2(const Segment &segment, const CompoundSystem *compound, 
                        refolded ? LeafValues::Ready : LeafValues::Calculate);
     chi += PointResidual(data, segment, pid, results, norm).Chi2();
   }
+  if (!withShiftPriors) return chi;
   // The segment's energy-shift priors, as the objective adds them (AppendShiftPriors).
   DiagonalPriors priors;
   AppendShiftPriors(data, segment.Pos() + 1, nullptr, priors);

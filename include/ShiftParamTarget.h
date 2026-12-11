@@ -1,10 +1,11 @@
 #ifndef SHIFTPARAMTARGET_H
 #define SHIFTPARAMTARGET_H
 
-// What one energy-shift parameter moves, for the two places that difference a shift on its own segments: the
+// What one energy-shift parameter moves, for the places that difference a shift on its own segments: the
 // energy-shift columns of the residual Jacobian (FillShiftColumns, src/AZURECalcJacobian.cpp) and the
-// segment-local shift derivative of the gradient (AZURECalc::GradientBy, src/AZURECalcGradient.cpp).  A private
-// header of those two files (it was in the unnamed namespace of AZURECalc.cpp while they were one file).
+// segment-local shift derivative of the gradient (LocalShiftDerivative: AZURECalc::GradientBy,
+// src/AZURECalcGradient.cpp, and AZUREAPI::CalculateChi2GradRWA, api/src/AZUREAPIGradient.cpp).  A private
+// header of those files (it was in the unnamed namespace of AZURECalc.cpp while they were one file).
 
 #include <vector>
 #include "AZUREGrad.h"
@@ -45,5 +46,17 @@ struct ShiftParamTarget {
 
 /// The target of the shift parameter `d` on the working copy `ld` (src/AZURECalcJacobian.cpp).
 ShiftParamTarget ShiftTargets(WorkingCopy *ld, const ParamDesc &d);
+
+/// d chi^2 / d(shift) of `target` at x0 by a central difference of the chi^2 of its segments alone
+/// (azure2::SegmentLocalChi2, norms held: HeldNorms), with the step h or less (azure2::InsideShiftStep), into
+/// `derivative` and `step`.  False, with nothing changed, where the shift is not local: a segment with components or a
+/// total-capture sum, of a THM experiment (its chi^2 is not its own) or of a covariance group (a group's chi^2 is not
+/// a sum over its segments), or no step keeps the points inside their planned nodes; the caller then differences the
+/// whole chi^2.  `withShiftPriors`: the segments' shift priors in the difference (the CLI's chi^2 holds them; the
+/// API's CalculateChi2RWA does not, its objective adds them).  The shift is left at x0 (its model values are not
+/// recalculated there).  The CLI's gradient and the API's (src/AZURECalcJacobian.cpp).
+bool LocalShiftDerivative(WorkingCopy *ld, const ShiftParamTarget &target, const CompoundSystem *lc, const LevelState &ls,
+                          const Config &config, azure2::Results &results, double x0, double h, bool withShiftPriors,
+                          double &derivative, double &step);
 
 #endif
