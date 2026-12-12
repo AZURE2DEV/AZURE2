@@ -111,7 +111,10 @@ requested energy grids; a report.
 A case names a reference fit and degraded starts (perturbed signs, jitter, removed levels, or the start before a key human
 decision).  The score: data chi-squared at or below the reference's, objective within 0.5 %, no review flag the reference
 lacks, zero wait decisions; node-hours and human turns are recorded.  Reference objectives are re-measured on the pinned
-engine.  The shipped tier-0 case uses AZURE2's own `tests/13N` fixture.
+engine.  The shipped cases use AZURE2's own test projects, so they need no data beyond AZURE2: `13N_tier0` (`tests/13N`,
+16 data sets, sign recovery) and `15N_p_a_tier0` (`tests/15N_p_a`, two interfering 1- levels: `flip3`, sign recovery;
+`drop1m`, the broad 1- removed from the start, structure recovery).  `python3 -m rmfit.bench prepare <case>` copies the
+case's inputs and the reference project into the case's working directory; `run` writes the job.
 
 ## Wide energy ranges: hypothesis under test
 
