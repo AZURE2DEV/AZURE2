@@ -104,12 +104,13 @@ const char *kStyleSheet = R"(
 )";
 
 /// Over the watermark of the light look (installAzureWatermark): the menu bar, the tool bars, the tab bar, the tab
-/// pages and the status bar transparent; the cards of the Overview and the start page white at 16 %, the tables Base
-/// at 78 % (azurePalette).
+/// pages, every scroll area's page and the status bar transparent; the cards of the Overview and the start page white
+/// at 16 %, the tables, text and entry fields Base at 24 % (azurePalette).
 const char *kWatermark = R"(
   QMenuBar, QToolBar, QStatusBar, QTabBar, QStackedWidget, QTabWidget, QTabWidget::pane { background: transparent; }
   QTabBar::tab:selected { background: rgba(255, 255, 255, 60); }
-  QScrollArea#overviewScroll, QScrollArea#overviewScroll > QWidget, QWidget#overviewContent { background: transparent; }
+  QScrollArea, QScrollArea > QWidget#qt_scrollarea_viewport, QScrollArea > QWidget#qt_scrollarea_viewport > QWidget,
+  QWidget#overviewContent { background: transparent; }
   QFrame[role="card"] { background: rgba(255, 255, 255, 40); }
 )";
 
@@ -180,12 +181,13 @@ QPalette azurePalette(bool dark) {
   QPalette p;
   p.setColor(QPalette::Window, QColor(c.window));
   p.setColor(QPalette::WindowText, QColor(c.text));
-  // the light look's tables are slightly translucent so the watermark shows where they are empty (a translucent
-  // background in the style sheet instead breaks the check-box indicators of item views)
+  // the light look's tables, text and entry fields are translucent (white at 24 %) so the watermark shows through
+  // them as through the Overview's cards (a translucent background in the style sheet instead breaks the check-box
+  // indicators of item views)
   QColor base(c.base), alternate(c.alternate);
   if (!dark) {
-    base.setAlpha(200);
-    alternate.setAlpha(200);
+    base.setAlpha(60);
+    alternate.setAlpha(60);
   }
   p.setColor(QPalette::Base, base);
   p.setColor(QPalette::AlternateBase, alternate);
