@@ -81,6 +81,15 @@ def main():
         bank = build(3)
         check("the budget (3) keeps the three broadest (1000, 900, 500 keV)", [c["energy"] for c in bank] == [4.2, 4.45, 2.6],
               str([(c["energy"], c["width_kev"]) for c in bank]))
+        # (a2) 2026-12-11: a model level of ANOTHER J^pi within 30 keV does not hide a known level (it did: the 15N_p_a
+        # bench case's removed 1- 13.090 sat 17 keV from the model's 3-); one of the SAME J^pi does (rmfit.levels.match_levels)
+        fake[:] = [Lv(3.52, "1/2-", gamma_kev=50.0),      # 17 keV from the model's 3/2- 3.5032, 25 keV from its 5/2+ 3.5453
+                   Lv(2.38, "1/2+", gamma_kev=40.0)]      # 12 keV from the model's 1/2+ 2.3682
+        bank = build(10)
+        by_e = {c["energy"]: c for c in bank}
+        check("(a2) a 1/2- 17 keV from a model 3/2- is queued, its hypothesis naming the J^pi question",
+              3.52 in by_e and "J^pi differs" in by_e[3.52]["hypothesis"], str(bank))
+        check("(a2) a 1/2+ 12 keV from the model's 1/2+ is not queued", 2.38 not in by_e, str(bank))
         # (b) the matcher
         S = rv.same_flag_subject
         check("same 0+ moved 220 keV, G ~2 MeV -> same flag", S("0+ 14.3323 G=2.09 MeV", "0+ 14.5548 G=1.71 MeV"))

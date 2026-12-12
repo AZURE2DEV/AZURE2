@@ -1,0 +1,84 @@
+{
+ "reaction": "15N(p,a)12C (16O; AZURE2 tests/15N_p_a)",
+ "compound_nucleus": "16O",
+ "campaign": "rmfit/bench/work/15N_p_a_tier0",
+ "owners": [
+  "Claude (bench)"
+ ],
+ "engine": {
+  "flags": {
+   "use_long_wavelength": true,
+   "ignore_externals": true,
+   "use_brune": true
+  }
+ },
+ "parametrization": "brune",
+ "model": {
+  "frozen_block": "tier-0 recovery benchmark on the AZURE2 tests/15N_p_a project (two interfering 1- levels, two 3- levels, a fixed 1- background pole; Schardt 1952 only; the two THM-derived sets off): relative signs flipped and re-polished; the drive may polish, run sign rounds and the population stage; no data treatment, no structure change"
+ },
+ "data_sets": [],
+ "bounds": {
+  "theta2_cap": 1.0,
+  "bg_theta2_cap": 3.0,
+  "bg_energy": 16.0,
+  "e_window": 0.3,
+  "norm_range": [
+   0.2,
+   5.0
+  ]
+ },
+ "search": {
+  "top_k": 4,
+  "pairs_per_group": 2,
+  "stage1_nfev": 30,
+  "stage2_nfev": 60,
+  "union_nfev": 100,
+  "local_release": 0.5
+ },
+ "nshards": 3,
+ "budget": {
+  "polish_nfev": 150,
+  "polish_rounds_max": 4,
+  "sign_rounds_max": 4,
+  "level_tests_max": 0,
+  "dataset_off_max": 0,
+  "cycles_max": 3,
+  "grid_check": false,
+  "figures": 2,
+  "node_hours_max": 2,
+  "restarts_per_cycle": 3,
+  "restart_nfev": 150,
+  "crossover_passes": 1,
+  "population_rounds_max": 2
+ },
+ "pre_authorized": {
+  "flip_adopt": true,
+  "adopt_level": false,
+  "dataset_off_adopt": false,
+  "drop_rows": false,
+  "change_norm_prior": false,
+  "extend_window": false,
+  "shifts_free": false,
+  "skip_subagent_audits": true
+ },
+ "stop_rules": {
+  "polish_gain_rel_min": 0.0005,
+  "sign_rounds_without_accept": 2,
+  "level_adds_marginal_in_a_row": 2,
+  "cycle_gain_rel_min": 0.001,
+  "sign_after_converged_polish": 1,
+  "population_gain_rel_min": 0.001
+ },
+ "structure": {
+  "recall_levels": 0,
+  "levelscan_per_cycle": 0
+ },
+ "standing_decisions": [
+  {
+   "date": "2026-12-11",
+   "who": "Claude (bench)",
+   "text": "tier-0 case on AZURE2's own test project: no data treatment beyond the case's own choice of the direct data (Schardt 1952) with the project's 15 % scale error; the THM-derived sets are off (they need a resolution fold the engine does not apply)"
+  }
+ ],
+ "open_decisions": []
+}
