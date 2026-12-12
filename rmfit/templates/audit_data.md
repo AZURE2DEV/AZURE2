@@ -35,11 +35,29 @@ an archived campaign and its `audit_*.py` scripts (reuse them).
    - **detector geometry** (size, distance, angles) -> finite-geometry attenuation, Q_k coefficients;
    - **target thickness and beam energy spread** -> target integration or beam-energy convolution (`<targetInt>`);
      whether the quoted energies are beam or effective (mid-target) energies (the `azure2-target-energies` skill);
-   - **beam-energy calibration uncertainty** (and separate accelerators or runs) -> an energy shift with a penalty;
+   - **beam-energy calibration uncertainty** (and separate accelerators or runs) -> an energy shift with a penalty,
+     in the FORM the apparatus implies: a constant offset for a calibration quoted in keV at fixed points; dE ~ sqrt(E)
+     for an analyzing-magnet field offset, dE ~ E for its calibration constant (E = kB^2) or a flight-path error;
+     dE ~ E^3/2 for a time-of-flight timing offset; for target-integrated data the stopping-power and thickness
+     uncertainties of the target instead.  One calibration per experiment (format 3: one `energy_scale` record named
+     by all its sets);
    - **source of the absolute scale and its uncertainty** (an adopted reference cross section, a normalization to
-     another measurement) -> `dataNormError` in percent, and which sets share one scale;
-   - **whether the published values are already corrected** for each of these.
-   Write "not given in the reference" where it is not, never a silent default.  Report it as one table, a row per
+     another measurement) -> `dataNormError` in percent (format 3: `norm 1 fit prior 1 <sigma>%`), and which sets
+     share one scale; where a covariance matrix is given, its common terms replace the norm penalty (never both),
+     and the energy uncertainty still needs its own shift unless the covariance includes it;
+   - **whether the published values are already corrected** for each of these;
+   - **for a yield file made from detector spectra**: which extraction method (forward fold / unfold / threshold
+     count), which reactions the model contained, and the extraction's adequacy line (pooled and high-counts D/ndf,
+     PASS/FAIL from the `spectrum-fitting` skill's `fit_adequacy.py`; the evaluator 2026-12-11: "when the fits are not good it
+     is indicative of a real issue").  A missing line or a FAIL without a stated cause is a finding.
+   EVERY set carries a scale uncertainty and an energy uncertainty (the evaluator 2026-12-11: "If a covariance matrix isn't
+   provided, each data set has both a systematic uncertainty on both its overall cross section normalization and an
+   energy uncertainty, whose form is different depending on the type of experiment ... If these are not present, then
+   ask the user how they want to handle them, offering estimates from similar types of measurements").  Look in the
+   EXFOR entry (ERR-SYS / ERR-S / ERR-T, EN-ERR / EN-RSL, the free text under ERR-ANALYS and MONITOR) as well as the
+   paper.  Write "not given in EXFOR / the reference" where it is not, and list for each such set an estimate from a
+   similar measurement (same laboratory or technique, with its source) as the offer to put to the evaluator; never a
+   silent default, and the 10 % norm penalty is one such offer, not a default.  Report it as one table, a row per
    set: effect | value from the reference (citation) | how the `.azr` treats it now | what modelling it would take.
    Whether to add the effect to the fit stays the evaluator's decision.  In one archived capture fit all three
    (Q-coefficients, a 9 keV energy error in the database copy, the absolute-scale anchor) were found only after
