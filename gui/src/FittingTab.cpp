@@ -1,4 +1,5 @@
 #include "FittingTab.h"
+#include "Notation.h"
 #include "ExpertMode.h"
 
 #include <QApplication>
@@ -99,10 +100,15 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
                                      tr("Fitted"), tr("Fit Error"), tr("MINOS - / +"), tr("Parameter")});
   // the parameter in words first, then its name as param.sav and the parameter settings write it
   table_->horizontalHeader()->moveSection(12, 0);
-  table_->horizontalHeaderItem(0)->setToolTip(tr("The parameter's name in param.sav and the parameter settings."));
+  table_->horizontalHeaderItem(12)->setToolTip(tr("The parameter in words; its tip gives its name in param.sav and the "
+                                                  "parameter settings."));
   table_->horizontalHeaderItem(11)->setToolTip(tr("The MINOS interval of the last run of the command minos "
                                                   "(param.errors): the lower and the upper error."));
   table_->setColumnHidden(11, true);  // shown when a MINOS run wrote its errors
+  // the Parameter label says what the Name and Kind say; the name stays in its tip (and in the hidden column the
+  // table's code reads)
+  table_->setColumnHidden(0, true);
+  table_->setColumnHidden(1, true);
   table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
   table_->horizontalHeader()->setStretchLastSection(true);
   table_->verticalHeader()->setVisible(false);
@@ -287,11 +293,13 @@ QString Readable(const azure2::front::Parameter &p, const std::map<int, QString>
     d.replace(0, j.capturedLength(), j.captured(1) + (j.captured(2) == "+" ? QString::fromUtf8("\u207A") : QString::fromUtf8("\u207B")));
   static const QRegularExpression pair("pair (\\d+)");
   const QRegularExpressionMatch m = pair.match(d);
-  if (m.hasMatch() && pairs.count(m.captured(1).toInt())) d.replace(m.capturedStart(), m.capturedLength(), pairs.at(m.captured(1).toInt()));
+  if (m.hasMatch() && pairs.count(m.captured(1).toInt()))  // p+12C as p+¹²C, g+13N as γ+¹³N
+    d.replace(m.capturedStart(), m.capturedLength(), notation::Nuclides(pairs.at(m.captured(1).toInt())));
+  d.replace(", l = ", QString::fromUtf8(", \u2113 = "));  // the orbital angular momentum as ℓ
   if (p.kind == "energy" && !d.isEmpty()) return QString::fromUtf8("E: ") + d;
   if ((p.kind == "width" || p.kind == "gamma") && !d.isEmpty()) return QString::fromUtf8("\u0393: ") + d;
   static const std::map<std::string, QString> words = {{"norm", "Normalization"},      {"shift", "Energy shift"},
-                                                       {"shift_sqrt", "Energy shift (sqrt E)"},
+                                                       {"shift_sqrt", QString::fromUtf8("Energy shift (\u221AE)")},
                                                        {"shift_fn", "Energy-scale parameter"},
                                                        {"abundance", "Abundance"},       {"screening", "Screening potential"},
                                                        {"density", "Areal density"},     {"thickness", "Thickness"},
@@ -300,6 +308,8 @@ QString Readable(const azure2::front::Parameter &p, const std::map<int, QString>
   const auto w = words.find(p.kind);
   const QString word = w != words.end() ? w->second : QString::fromStdString(p.kind);
   const int dot = name.lastIndexOf('.');
+  // an energy scale's function parameter by its symbol (G.a0: "Energy-scale parameter a₀ of G")
+  if (dot > 0 && p.kind == "shift_fn") return word + " " + notation::Plain("a_" + name.mid(dot + 2)) + " of " + name.left(dot);
   if (dot > 0) return word + " of " + name.left(dot);
   return d.isEmpty() ? word + " (" + name + ")" : word + ": " + d;
 }
@@ -363,7 +373,8 @@ bool FittingTab::readParameters(const QString &projectFile, QString &why, const 
     table_->setItem(row, 10, Fixed(QString()));
     table_->setItem(row, 11, Fixed(QString()));
     QTableWidgetItem *words = Fixed(Readable(p, pairs));
-    words->setToolTip(tr("%1 in param.sav and the parameter settings").arg(QString::fromStdString(p.name)));
+    words->setToolTip(tr("%1 (%2): its name in param.sav and the parameter settings")
+                          .arg(QString::fromStdString(p.name), QString::fromStdString(p.kind)));
     table_->setItem(row, 12, words);
     if (!p.description.empty()) table_->item(row, 0)->setToolTip(QString::fromStdString(p.description));
   }

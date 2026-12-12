@@ -720,6 +720,15 @@ int main(int argc, char **argv) {
     for (int r = 0; r < table->rowCount(); r++)
       if (table->item(r, 0)->text() == "energy_1") energyRow = r;
     Check(energyRow >= 0, "T1_start: energy_1 in the table");
+    {  // Name and Kind hidden (the Parameter label says both); labels with nuclides, γ and ℓ, not p+12C, g, l
+      std::string raw;
+      for (int r = 0; r < table->rowCount(); r++) {
+        const QString t = table->item(r, 12)->text();
+        if (QRegularExpression("[a-z]\\+[0-9]|, l = |(^|[ ,])g\\+").match(t).hasMatch()) raw = t.toStdString();
+      }
+      Check(table->isColumnHidden(0) && table->isColumnHidden(1) && raw.empty(),
+            "T1_start: Name and Kind hidden, every Parameter label in notation (" + raw + ")");
+    }
     if (energyRow >= 0) {
       table->item(energyRow, 4)->setText("0.3");
       table->item(energyRow, 5)->setText("0.7");
