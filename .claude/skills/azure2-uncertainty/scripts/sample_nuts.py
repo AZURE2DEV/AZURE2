@@ -12,7 +12,13 @@ Whitening: x = x_map + L z with L = D^-1/2 V diag(mu^-1/2), where H/2 is the Hes
 diagonal and D^-1/2 (H/2) D^-1/2 = V diag(mu) V^T.  Scaling first keeps the parameters' units out of both the
 open-direction test and the accuracy of L.  The Hessian: --hessian exact (central differences of the analytic
 gradient, 2n gradients; the metric to sample with) or gauss-newton (2 J^T J of the rows, one Jacobian; cheap, for a
-first look).  In z the posterior is close to N(0, I) where the Laplace approximation holds, and NUTS (nuts.py) needs
+first look), or one computed elsewhere (--hessian-file, an .npy of H or an .npz with H, of the objective, not of
+-log p).  The exact Hessian steps each parameter by --hessian-step (1e-3) times its Gauss-Newton error, and at least
+0.03 of it for the kinds whose gradient the engine itself takes by central differences (shift, shift_sqrt, shift_fn,
+density: Objective.grad): their inner step, 1e-6 (|x| + 1) halved until the shifted points stay inside their planned
+nodes (InsideShiftStep), is of the order of 1e-3 sigma for an energy scale known to a keV, and the difference of two
+such differences was off by 20 % (15N fit, 2026-12-12: a spurious negative eigenvalue; 0.03 to 1 sigma agreed with the
+second differences of the objective and with 2 J^T r to 0.3 %).  In z the posterior is close to N(0, I) where the Laplace approximation holds, and NUTS (nuts.py) needs
 few gradients per draw.
 
 Reads:  the project; the MAP (or best fit) from --x-json ("x") or --sav, else the project's start.
@@ -39,9 +45,14 @@ from nuts import run_chain          # noqa: E402
 from mcmc_stats import split_rhat, ess   # noqa: E402
 
 
-def hessian(f, x, kind="exact", rel_step=1e-3):
+NUMERIC_GRADIENT_KINDS = ("shift", "shift_sqrt", "shift_fn", "density")
+NUMERIC_KIND_STEP = 0.03
+
+
+def hessian(f, x, kind="exact", rel_step=1e-3, kinds=None):
     """Hessian of the objective at x: central differences of the analytic gradient, steps rel_step times the
-    Gauss-Newton error of each parameter; or 2 J^T J."""
+    Gauss-Newton error of each parameter (at least NUMERIC_KIND_STEP of it for a parameter whose kind, in `kinds`, is
+    one of NUMERIC_GRADIENT_KINDS); or 2 J^T J."""
     _, J = f.residuals_and_jacobian(x)
     H_gn = 2 * J.T @ J
     if kind == "gauss-newton":
@@ -49,10 +60,20 @@ def hessian(f, x, kind="exact", rel_step=1e-3):
     sig = 1 / np.sqrt(np.clip(np.diag(H_gn) / 2, 1e-300, None))
     H = np.zeros((len(x), len(x)))
     for j in range(len(x)):
-        h = rel_step * sig[j]
+        numeric = kinds is not None and kinds[j] in NUMERIC_GRADIENT_KINDS
+        h = (max(rel_step, NUMERIC_KIND_STEP) if numeric else rel_step) * sig[j]
         e = np.zeros(len(x))
         e[j] = h
         H[:, j] = (f.grad(x + e) - f.grad(x - e)) / (2 * h)
+    return 0.5 * (H + H.T)
+
+
+def load_hessian(path, n):
+    """The n x n Hessian H of the objective stored in `path` (.npy, or .npz with an array H), symmetrized."""
+    a = np.load(path)
+    H = np.asarray(a["H"] if hasattr(a, "files") else a, float)
+    if H.shape != (n, n) or not np.all(np.isfinite(H)):
+        raise ValueError(f"{path}: H must be a finite {n} x {n} array (the free parameters), not {H.shape}")
     return 0.5 * (H + H.T)
 
 
@@ -103,6 +124,9 @@ def main(argv=None):
     ap.add_argument("--x-json")
     ap.add_argument("--sav")
     ap.add_argument("--hessian", choices=("exact", "gauss-newton"), default="exact")
+    ap.add_argument("--hessian-step", type=float, default=1e-3,
+                    help="exact Hessian: step / Gauss-Newton error (at least 0.03 for shift-like kinds)")
+    ap.add_argument("--hessian-file", help="a precomputed Hessian of the objective (.npy, or .npz with H) instead")
     ap.add_argument("--temperature", type=float, default=1.0, help="T: 1, or chi2/nu to inflate as a Birge ratio")
     ap.add_argument("--chains", type=int, default=4)
     ap.add_argument("--warmup", type=int, default=300)
@@ -120,7 +144,10 @@ def main(argv=None):
         if a.x_json:
             with open(a.x_json) as fh:
                 x_map = np.asarray(json.load(fh)["x"], float)
-        H = hessian(f, x_map, a.hessian)
+        if a.hessian_file:
+            H = load_hessian(a.hessian_file, len(x_map))
+        else:
+            H = hessian(f, x_map, a.hessian, a.hessian_step, list(s.parameters.free.kinds))
         L, lam = whitening(H, a.temperature)
     except (pyazr.Error, ValueError) as e:
         print(f"sample_nuts: {e}", file=sys.stderr)
