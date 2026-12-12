@@ -26,6 +26,20 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+/// A narrow column (a check box, s, ℓ) at least as wide as its header's longest line, in the header's bold font:
+/// pixel widths cut "Include?" to "nclude" under the window's font.
+void FitHeaderColumn(QTableView *view, int column, int pixels) {
+  QFont bold = view->horizontalHeader()->font();
+  bold.setBold(true);
+  const QFontMetrics fm(bold);
+  int text = 0;
+  for (const QString &line : view->model()->headerData(column, Qt::Horizontal).toString().split('\n'))
+    text = std::max(text, fm.horizontalAdvance(line));
+  view->setColumnWidth(column, std::max(pixels, text + fm.height()));
+}
+}  // namespace
+
 LevelsTab::LevelsTab(QWidget *parent) :
   QWidget(parent) {
   pairsModel = nullptr;
@@ -39,8 +53,9 @@ LevelsTab::LevelsTab(QWidget *parent) :
   levelsView->setSortingEnabled(true);
   levelsView->verticalHeader()->hide();
   levelsView->horizontalHeader()->setHighlightSections(false);
-  levelsView->setColumnWidth(0, 60);
-  levelsView->setColumnWidth(1, 40);
+  // Include? and Fix?: as wide as their header text at the window's font (60 and 40 px cut "Include?" to "nclude")
+  FitHeaderColumn(levelsView, 0, 60);
+  FitHeaderColumn(levelsView, 1, 40);
   levelsView->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
   levelsView->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
   levelsView->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -146,15 +161,15 @@ LevelsTab::LevelsTab(QWidget *parent) :
   channelsView->setModel(proxyModel);
   channelsView->verticalHeader()->hide();
   channelsView->horizontalHeader()->setHighlightSections(false);
-  channelsView->setColumnWidth(0, 40);
+  FitHeaderColumn(channelsView, 0, 40);
   channelsView->setColumnWidth(2, 150);
   channelsView->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
   channelsView->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
   // s and l: wide enough for "3/2" and "E2" in one line
   channelsView->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Fixed);
   channelsView->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Fixed);
-  channelsView->setColumnWidth(3, 38);
-  channelsView->setColumnWidth(4, 34);
+  FitHeaderColumn(channelsView, 3, channelsView->fontMetrics().horizontalAdvance("3/2") + 16);
+  FitHeaderColumn(channelsView, 4, channelsView->fontMetrics().horizontalAdvance("E2") + 16);
   channelsView->setColumnHidden(1, true);
   channelsView->setColumnHidden(5, true);
   // the value in place, what it is and its unit, theta^2 (docs/upgrade/qt_gui.md section 11.4)
