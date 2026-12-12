@@ -91,7 +91,7 @@ RecordDialog::RecordDialog(ProjectHolder *holder, const QString &section, const 
   preview_->setMaximumHeight(preview_->fontMetrics().height() * 7);
   fileNote_ = new QLabel;
   fileNote_->setWordWrap(true);
-  fileNote_->setStyleSheet("color: palette(mid);");
+  fileNote_->setProperty("role", "hint");
   status_ = new QLabel;
   status_->setObjectName("recordDialogStatus");
   status_->setWordWrap(true);

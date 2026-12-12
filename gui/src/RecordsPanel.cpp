@@ -82,7 +82,7 @@ class FoldBox : public QWidget {
     if (!doc.isEmpty()) {
       QLabel *d = new QLabel(doc);
       d->setWordWrap(true);
-      d->setStyleSheet("color: palette(mid);");
+      d->setProperty("role", "hint");
       c->addWidget(d);
     }
     form_ = new QFormLayout;
@@ -182,7 +182,7 @@ class KernelView : public QWidget {
     energy_->setMaximumWidth(energy_->fontMetrics().horizontalAdvance("0.000000000"));
     energy_->setToolTip(tr("The beam's lab energy E_0 at which the kernels are drawn (default: the middle of the data)"));
     pair_ = new QLabel;
-    pair_->setStyleSheet("color: palette(mid);");
+    pair_->setProperty("role", "hint");
     top->addWidget(title);
     top->addSpacing(8);
     top->addWidget(new QLabel(tr("for")));
@@ -197,7 +197,7 @@ class KernelView : public QWidget {
     v->addLayout(curves_);
     notes_ = new QLabel;
     notes_->setWordWrap(true);
-    notes_->setStyleSheet("color: palette(mid);");
+    notes_->setProperty("role", "hint");
     v->addWidget(notes_);
     connect(users_, QOverload<int>::of(&QComboBox::activated), this, [this]() { chosen(); });
     connect(energy_, &QLineEdit::editingFinished, this, [this]() { chosen(); });

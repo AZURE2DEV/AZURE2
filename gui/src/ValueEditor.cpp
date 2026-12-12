@@ -640,7 +640,7 @@ class FormEditor : public PieceEditor {
     for (int i = 0; i < alternative_->count(); i++) alternative_->setItemData(i, Q(info.alternatives[i].doc), Qt::ToolTipRole);
     doc_ = new QLabel;
     doc_->setWordWrap(true);
-    doc_->setStyleSheet("color: palette(mid);");
+    doc_->setProperty("role", "hint");
     QWidget *top = new QWidget;
     QHBoxLayout *h = Row(top);
     h->addWidget(alternative_);
@@ -1561,6 +1561,7 @@ FieldEditor::FieldEditor(const front::FieldInfo &field, const EditorContext &con
   h->addWidget(textToggle_, 0, Qt::AlignTop);
   message_ = new QLabel;
   message_->setWordWrap(true);
+  message_->setProperty("role", "hint");
   message_->setVisible(false);
   message_->setObjectName("message_" + Q(field.key));
   v->addWidget(row);
@@ -1682,7 +1683,7 @@ void FieldEditor::setApplies(bool on) {
 
 void FieldEditor::showMessage(const QString &message, bool error) {
   message_->setText(message);
-  message_->setStyleSheet(error ? "color: #c0392b;" : "color: palette(mid);");
+  message_->setStyleSheet(error ? "color: #c0392b;" : QString());  // else the hint colour of its role
   message_->setVisible(!message.isEmpty());
 }
 

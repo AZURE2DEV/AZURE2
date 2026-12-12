@@ -15,7 +15,8 @@
 
 namespace {
 
-/// One look's colours, by role.  The light one keeps the azure of the AZURE2 icon (#2457a8) as its accent, a
+/// One look's colours, by role.  The light look's placeholder (hints, notes, a field's documentation) is dark enough
+/// to read over the watermark.  The light one keeps the azure of the AZURE2 icon (#2457a8) as its accent, a
 /// touch lighter so highlighted text stays readable; the dark one the same hue, lighter still.
 struct Colours {
   const char *window, *base, *alternate, *text, *button, *highlight, *highlightedText, *light, *midlight, *mid, *dark,
@@ -24,7 +25,7 @@ struct Colours {
 
 constexpr Colours kLight = {"#eef3f8", "#ffffff", "#f3f7fb", "#1b2a3a", "#e2ebf5", "#2a6fc9", "#ffffff",
                             "#ffffff", "#e3edf8", "#b7cbe0", "#9fb9d6", "#6f8aa8", "#fffbe6", "#1b2a3a",
-                            "#1f4f8f", "#7a8796", "#8a98a8", "#eef2f6", "#e3eaf1", "#6f86a0"};
+                            "#1f4f8f", "#4e5b69", "#8a98a8", "#eef2f6", "#e3eaf1", "#6f86a0"};
 constexpr Colours kDark = {"#1f242b", "#161a1f", "#1c2127", "#e3e8ee", "#2c333c", "#3d8be0", "#ffffff",
                            "#3a434d", "#323a43", "#46515d", "#121519", "#0a0c0e", "#2c333c", "#e3e8ee",
                            "#7fb6ff", "#8592a0", "#6b7682", "#1b1f24", "#252b32", "#8a97a6"};

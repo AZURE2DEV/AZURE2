@@ -118,7 +118,7 @@ void AddPairDialog::buildParticle(Particle &p, const QString &title, QGroupBox *
   form->addRow(tr("J and parity:"), spin);
   p.note = new QLabel;
   p.note->setWordWrap(false);
-  p.note->setStyleSheet("color: palette(mid);");
+  p.note->setProperty("role", "hint");
   form->addRow(p.note);
   Particle *which = &p;
   connect(p.element, QOverload<int>::of(&QComboBox::activated), this, [this, which]() { nucleusChosen(*which); });
