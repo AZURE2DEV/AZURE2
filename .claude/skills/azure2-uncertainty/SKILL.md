@@ -101,7 +101,11 @@ obsolete and is not used or proposed for new work.
 1. Start at the best fit (MAP): `lsq_fit.py` / `engine_fit.py` of `azure2-fit`.
 2. `scripts/sample_nuts.py PROJECT --x-json fit.json --chains 4 --warmup 300 --draws 500 --out nuts.npz`: exact
    Hessian at the MAP, whitening, NUTS on the analytic gradient (`scripts/nuts.py`); stops on a non-positive
-   eigenvalue (an open direction: a prior is needed).
+   eigenvalue (an open direction: a prior is needed).  The exact Hessian steps energy shifts, shift functions and
+   densities by at least 0.03 of their Gauss-Newton error: the engine differentiates those numerically itself, and
+   at the default 1e-3 the two steps meet (a 20 % wrong diagonal and a spurious negative eigenvalue on a 15N fit).
+   Before calling a negative eigenvalue an open direction, check the objective along its eigenvector;
+   `--hessian-file H.npy` takes a Hessian computed elsewhere.
 3. `scripts/sample_emcee.py ... --out emcee.npz`: the ensemble sampler as a second opinion, with its 50 τ rule.
 4. `scripts/mcmc_stats.py --npz nuts.npz`: split R-hat < 1.01, ESS ≥ 400 per quoted quantity, after folding the
    level-sign symmetry; no unexplained divergences.
