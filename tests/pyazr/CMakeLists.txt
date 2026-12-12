@@ -988,6 +988,13 @@ add_test(NAME pyazr_parameter_level_keys
                  ${CMAKE_CURRENT_SOURCE_DIR}/parameter_level_keys_test.py)
 set_tests_properties(pyazr_parameter_level_keys PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
 
+# Session(parameter_file=) keeps the project's free / fixed split and warns where the program's differs (a 0 the file
+# makes non-zero, a free value the file sets to 0); a width whose <levels> fix flag is set is not freed by either.
+add_test(NAME pyazr_parameter_file_split
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/parameter_file_split_test.py)
+set_tests_properties(pyazr_parameter_file_split PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
+
 # A level's radiative decay as Gamma_gamma, branchings and mixing ratios (the gamma_decay record,
 # docs/upgrade/gamma_parametrisation.md; tests/gamma_decay/models): the record built in Python, Gauss-Newton fits in
 # both parametrisations (the same minimum, the branchings' errors equal the propagated ones) and an agent's
