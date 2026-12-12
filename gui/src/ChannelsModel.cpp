@@ -110,7 +110,7 @@ QVariant ChannelsModel::headerData(int section, Qt::Orientation orientation, int
     switch (section) {
       case 0: return tr("Fixed in a fit");
       case 3: return tr("Channel spin s");
-      case 4: return tr("Orbital angular momentum l (a photon channel: its multipolarity)");
+      case 4: return tr("Orbital angular momentum ℓ (a photon channel: its multipolarity)");
       case 6: return tr("The channel's number: a partial width Γ (eV) above the pair's threshold, an ANC C "
                         "(fm^-1/2) below it, a photon width Γ (eV); the sign is the amplitude's");
       case MeaningColumn: return tr("What the value is, and its unit");
@@ -130,7 +130,7 @@ QVariant ChannelsModel::headerData(int section, Qt::Orientation orientation, int
       case 3:
         return tr("s");
       case 4:
-        return tr("l");
+        return QString::fromUtf8("\u2113");  // ℓ
       case 5:
         return tr("radiation type");
       case 6:
