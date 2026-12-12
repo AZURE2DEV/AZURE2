@@ -9,6 +9,7 @@
 #include <QHeaderView>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QTableWidget>
 #include <algorithm>
 #include <cmath>
@@ -95,7 +96,10 @@ FittingTab::FittingTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent)
   table_->setObjectName("parameterTable");
   table_->setHorizontalHeaderLabels({tr("Name"), tr("Kind"), tr("Start"), tr("Fixed"), tr("Lower Limit"),
                                      tr("Upper Limit"), tr("Prior"), tr("Prior Centre"), tr("Prior Sigma"),
-                                     tr("Fitted"), tr("Fit Error"), tr("MINOS - / +"), tr("Level, channel")});
+                                     tr("Fitted"), tr("Fit Error"), tr("MINOS - / +"), tr("Parameter")});
+  // the parameter in words first, then its name as param.sav and the parameter settings write it
+  table_->horizontalHeader()->moveSection(12, 0);
+  table_->horizontalHeaderItem(0)->setToolTip(tr("The parameter's name in param.sav and the parameter settings."));
   table_->horizontalHeaderItem(11)->setToolTip(tr("The MINOS interval of the last run of the command minos "
                                                   "(param.errors): the lower and the upper error."));
   table_->setColumnHidden(11, true);  // shown when a MINOS run wrote its errors
@@ -273,6 +277,33 @@ QTableWidgetItem *Fixed(const QString &text) {
 
 QString Num(double v) { return std::isfinite(v) ? QString::number(v, 'g', 8) : QString(); }
 
+/// A parameter in words for the table's first column: "E: 1/2⁻ at 2.3682 MeV", "Γ: 1/2⁻ at 2.3682 MeV, p+12C, l = 1",
+/// "Normalization of artemov"; the engine's name (as param.sav writes it) stays in the Name column.
+QString Readable(const azure2::front::Parameter &p, const std::map<int, QString> &pairs) {
+  QString d = QString::fromStdString(p.description);
+  // the J^pi as the Levels tab writes it (1/2⁻), and the pair by its label instead of its key
+  static const QRegularExpression jpi("^(\\d+(?:/2)?)([+-])");
+  if (const QRegularExpressionMatch j = jpi.match(d); j.hasMatch())
+    d.replace(0, j.capturedLength(), j.captured(1) + (j.captured(2) == "+" ? QString::fromUtf8("\u207A") : QString::fromUtf8("\u207B")));
+  static const QRegularExpression pair("pair (\\d+)");
+  const QRegularExpressionMatch m = pair.match(d);
+  if (m.hasMatch() && pairs.count(m.captured(1).toInt())) d.replace(m.capturedStart(), m.capturedLength(), pairs.at(m.captured(1).toInt()));
+  if (p.kind == "energy" && !d.isEmpty()) return QString::fromUtf8("E: ") + d;
+  if ((p.kind == "width" || p.kind == "gamma") && !d.isEmpty()) return QString::fromUtf8("\u0393: ") + d;
+  static const std::map<std::string, QString> words = {{"norm", "Normalization"},      {"shift", "Energy shift"},
+                                                       {"shift_sqrt", "Energy shift (sqrt E)"},
+                                                       {"shift_fn", "Energy-scale parameter"},
+                                                       {"abundance", "Abundance"},       {"screening", "Screening potential"},
+                                                       {"density", "Areal density"},     {"thickness", "Thickness"},
+                                                       {"doppler", "Doppler temperature"}};
+  const QString name = QString::fromStdString(p.name);
+  const auto w = words.find(p.kind);
+  const QString word = w != words.end() ? w->second : QString::fromStdString(p.kind);
+  const int dot = name.lastIndexOf('.');
+  if (dot > 0) return word + " of " + name.left(dot);
+  return d.isEmpty() ? word + " (" + name + ")" : word + ": " + d;
+}
+
 }  // namespace
 
 QString FittingTab::fittedFile() const {
@@ -292,6 +323,9 @@ bool FittingTab::readParameters(const QString &projectFile, QString &why, const 
     tableNote_->setText(why);
     return false;
   }
+  std::map<int, QString> pairs;
+  for (const azure2::front::PairChoice &c : azure2::front::Pairs(holder_->project()))
+    pairs[c.key] = QString::fromStdString(c.label);
   std::map<std::string, azure2::front::ParameterSetting> settings;
   for (const azure2::front::ParameterSetting &r : azure2::front::ParameterSettings(holder_->project())) settings[r.name] = r;
   filling_ = true;
@@ -328,7 +362,9 @@ bool FittingTab::readParameters(const QString &projectFile, QString &why, const 
     table_->setItem(row, 9, Fixed(QString()));
     table_->setItem(row, 10, Fixed(QString()));
     table_->setItem(row, 11, Fixed(QString()));
-    table_->setItem(row, 12, Fixed(QString::fromStdString(p.description)));
+    QTableWidgetItem *words = Fixed(Readable(p, pairs));
+    words->setToolTip(tr("%1 in param.sav and the parameter settings").arg(QString::fromStdString(p.name)));
+    table_->setItem(row, 12, words);
     if (!p.description.empty()) table_->item(row, 0)->setToolTip(QString::fromStdString(p.description));
   }
   table_->setColumnHidden(11, true);
