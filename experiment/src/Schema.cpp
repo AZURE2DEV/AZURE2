@@ -439,7 +439,7 @@ RecordKind EnergyScaleKind() {
               Opt("sqrt", "sqrt(E) term", Nuis("sqrt_energy"), "E' = E + b sqrt(E)"),
               Opt("function", "Function", Structured(f.function), "E' = E + f(x), x = E_lab/MeV"),
               Repeatable(OptionalWhen("param", "Parameter", Structured(f.param), Condition::Present("function"),
-                                      "a parameter of the function"))};
+                                      "a parameter aj of the function: named a0, a1, ... as the expression uses them, each once, in any order"))};
   k.oneOf = {{"offset", "sqrt", "function"}};
   return k;
 }

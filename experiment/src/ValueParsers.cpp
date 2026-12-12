@@ -476,6 +476,17 @@ bool ParseValue(const ValueSpec &spec, TokenCursor &cur, ParseContext &ctx, Valu
                   ctx.Where() + ": the formula is written in quotes: \"" + t.text + "\"");
         return false;
       }
+      // the engine's formula reader (src/Equation.cpp) takes numbers, x, a0, a1, ..., + - * / ^ ( ) and function
+      // names, and nothing else: a space stopped the set-up ("Unknown token type") after --validate had passed it
+      for (std::size_t k = 0; k < t.text.size(); k++) {
+        const char ch = t.text[k];
+        if (std::isalnum(static_cast<unsigned char>(ch)) || std::string(".+-*/^()").find(ch) != std::string::npos) continue;
+        ctx.Error(codes::kFormulaSyntax, t.col, t.text, {"\"<expression in x>\" without spaces"},
+                  ctx.Where() + ": the formula \"" + t.text + "\" has " + (ch == ' ' ? std::string("a space") : "'" + std::string(1, ch) + "'") +
+                      " at character " + std::to_string(k + 1) +
+                      "; the engine reads numbers, x, a0, a1, ..., + - * / ^ ( ) and function names, written without spaces");
+        return false;
+      }
       out.formula.expression = t.text;
       cur.Next();
       while (!cur.AtEnd() && cur.Peek().text.find('=') != std::string::npos) {

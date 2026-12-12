@@ -86,6 +86,14 @@ bool XErrorInto(Context &c, const ValidatedRecord &r, const Columns *cols, Datas
 /// The data set's energy window in lab MeV (the frame and unit of its energy column), after DataColumns.
 void EnergyWindow(const ValidatedRecord &r, DatasetSpec &d);
 
+/// The function of an energy_scale record and its parameters into the data set that owns it (BuildShiftFunction.cpp):
+/// each `param` value at the index j of its name aj; refuses (E_FORMULA_SYNTAX) a name that is not a0..a(n-1), a name
+/// given twice, and an expression that uses an undeclared parameter or leaves a declared one unused.
+void ShiftFunctionInto(Context &c, const ValidatedRecord &scale, DatasetSpec &d);
+/// Which `param` field of `scale` (0-based occurrence) gives the parameter aj; -1 if none (where a fitted aj is
+/// written back).
+int ShiftFunctionParamField(const ValidatedRecord &scale, std::size_t j);
+
 /// The `potential` records of <potentials> (BuildPotentials.cpp): one setting per pair into out_.potentials, and the
 /// refusals that need the pairs, the THM data sets and the relativistic flag.  After the data sets are built.
 void BuildPotentials(Context &c);

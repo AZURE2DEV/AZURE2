@@ -323,7 +323,7 @@ Shared energy scale, in ``<data>``.  Energy-shift terms shared by the data sets 
    * - ``param``
      - ``<name> <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - only when function is given; optional; repeatable
-     - a parameter of the function
+     - a parameter aj of the function: named a0, a1, ... as the expression uses them, each once, in any order
 
 At least one of: ``offset``, ``sqrt``, ``function``.
 

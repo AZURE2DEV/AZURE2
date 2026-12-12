@@ -146,6 +146,40 @@ if have_engine:
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
+print("\n4. param lines in any order: each value goes to the parameter its name says, and is written back there")
+if have_engine:
+    work = tempfile.mkdtemp(prefix="pyazr_shiftfn_order_")
+    try:
+        shutil.copytree(os.path.join(PROJECT, "data"), os.path.join(work, "data"))
+        os.makedirs(os.path.join(work, "output"))
+        os.makedirs(os.path.join(work, "checks"))
+        # Until 2026-12-11 the values were taken in line order: "param a1" above "param a0" swapped them silently.
+        values = {}
+        for label, params in (("in_order", ["a0 0.006 fixed", "a1 0.001 fit prior 0 0.01"]),
+                              ("swapped", ["a1 0.001 fit prior 0 0.01", "a0 0.006 fixed"])):
+            p = Project.open(AZR)
+            p.set("G", function='"a0*(x-1)+a1" MeV', param=params)
+            path = os.path.join(work, label + ".azr")
+            p.save(path)
+            with Session(path, cwd=work) as mdl:
+                fn = {q.name: q for q in mdl.parameters.of_kind("shift_fn") if q.name.startswith("G.")}
+                values[label] = ({n: (q.value, q.fixed) for n, q in fn.items()},
+                                 mdl.objective()(np.asarray(mdl.parameters.x0, float)))
+                if label == "swapped":
+                    x = np.asarray(mdl.parameters.x0, float).copy()
+                    x[fn["G.a1"].free_index] = 0.002
+                    saved, _ = mdl.save_fit(os.path.join(work, "saved.azr"), x, param_sav=False, verify=False)
+        check("swapped lines: G.a0 = 0.006 fixed, G.a1 = 0.001 free (as in order)",
+              values["swapped"][0] == values["in_order"][0] == {"G.a0": (0.006, True), "G.a1": (0.001, False)},
+              values)
+        check("swapped lines: the same objective as in order", abs(values["swapped"][1] - values["in_order"][1])
+              < 1e-9 * max(1.0, abs(values["in_order"][1])), (values["swapped"][1], values["in_order"][1]))
+        written = Project.open(saved)["G"]["param"]
+        check("save_fit writes the fitted a1 on the a1 line and leaves a0's",
+              [w.split()[:2] for w in written] == [["a1", "0.002"], ["a0", "0.006"]], written)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
 print()
 if failures:
     print(f"FAILED: {len(failures)} check(s): " + ", ".join(failures))
