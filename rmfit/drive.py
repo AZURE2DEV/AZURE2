@@ -83,17 +83,25 @@ DEFAULT_STRUCTURE = dict(seed_omitted=True, broad_first_kev=10.0, narrow_phase=T
                          # seed never produced the deleted broad 5-/4+/0+; 1 MeV seeds with a 1 MeV window found all three
                          # (H3, 1.07M -> 160k).  broad_retest_pair None = the lowest pair among the level's channels.
                          # 0 = off.
-                         broad_retest_gamma_kev=1000.0, broad_retest_window_mev=1.0, broad_retest_pair=None)
+                         broad_retest_gamma_kev=1000.0, broad_retest_window_mev=1.0, broad_retest_pair=None,
+                         # 2026-12-12 (the evaluator "yes"; defaults_rev 5): PRUNE may remove a level this run added even when it is
+                         # the only level of its J^pi.  The bench case 15N_p_a_tier0 drop1m: a 2+ accepted while the removed
+                         # 1- was missing stayed after the 1- came back, kept as "the only level of 2+", and the run failed the
+                         # yardstick by 0.1 %.  The exemption protects a group's hard-sphere term in the BASE model; a group
+                         # the run itself opened had none before.
+                         prune_sole_own=True)
 # defaults of a later revision apply to drives whose state file was created after them; an older drive keeps the previous
 # behaviour unless its spec sets the keys (no method change in the middle of someone else's run).  Rev 2 = 2026-11-24
 # (add-first, norm box, re-tests at the cap / large splits), rev 3 = 2026-11-26 (broad re-test), rev 4 = 2026-12-02
-# (background restarts in the population stage).
-DEFAULTS_REV = 4
+# (background restarts in the population stage), rev 5 = 2026-12-12 (PRUNE may remove the only level of a J^pi the run
+# itself added).
+DEFAULTS_REV = 5
 OFF_BEFORE_REV2 = dict(structure=dict(add_first=False, norm_range_first=None, retest_at_cap=False, split_retest_tau=0.0),
                        stop=dict(marginal_rule_from_cycle=1))
 OFF_BEFORE_REV3 = dict(structure=dict(broad_retest_gamma_kev=0.0), stop=dict())
 OFF_BEFORE_REV4 = dict(structure=dict(), stop=dict(), budget=dict(bg_restarts_per_cycle=0))
-OFF_BEFORE = {2: OFF_BEFORE_REV2, 3: OFF_BEFORE_REV3, 4: OFF_BEFORE_REV4}
+OFF_BEFORE_REV5 = dict(structure=dict(prune_sole_own=False), stop=dict())
+OFF_BEFORE = {2: OFF_BEFORE_REV2, 3: OFF_BEFORE_REV3, 4: OFF_BEFORE_REV4, 5: OFF_BEFORE_REV5}
 DEFAULT_STOP = dict(polish_gain_rel_min=5e-4, sign_rounds_without_accept=2, level_adds_marginal_in_a_row=2,
                     cycle_gain_rel_min=1e-3, population_gain_rel_min=1e-3, dataset_off_extra_pct=5.0, reproduce_rtol=1e-3,
                     # sign rounds only after the polish converged (skill section 3, step 1 "when done" before step 2): a flip
@@ -1586,7 +1594,8 @@ class Driver:
             return "next", f"{len(own)} own level(s) already checked on this structure"
         nfev = int(self.structure.get("prune_nfev") or self.budget["level_nfev"])
         st = c.run_remove(top=len(own), nfev=nfev, only=[dict(jpi=a["jpi"], energy=a["energy"], energy_fit=a.get("energy_fit")) for a in own],
-                          adopt=True, note="rmfit drive PRUNE")
+                          adopt=True, note="rmfit drive PRUNE",
+                          keep_last_of_jpi=not bool(self.structure.get("prune_sole_own", True)))
         res = st.get("results", []) or []
         desc = "; ".join(f"{r['level']} @ {float(r['energy']):.3f} cost {float(r['cost']):+.1f} vs {float(r['threshold']):.1f} -> {r['verdict']}" for r in res)
         a = st.get("adopted")

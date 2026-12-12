@@ -54,6 +54,35 @@ def main():
         check("the single 3/2+ level is still kept as the only level of its group", any("of 3/2+" in l for l in only)
               or "3/2+" not in text, "; ".join(only))
         c.close()
+        # keep_last_of_jpi (2026-12-12): the drive's PRUNE passes False for the levels it added itself
+        # (structure.prune_sole_own).  A second model with the 20 MeV 5/2+ switched off: the 5/2+ 3.5453 is the only
+        # active level of its group and has free widths, so the screen ranks it.  True keeps it unrefitted, False refits
+        # and judges it.  (The 13N 3/2+ is no case for this: its widths are fixed, so the screen never ranks it.)
+        tmp2 = os.path.join(tmp, "sole")
+        os.makedirs(os.path.join(tmp2, "output"))
+        shutil.copytree(os.path.join(tmp, "data"), os.path.join(tmp2, "data"))
+        m2 = AzrModel.from_file(os.path.join(AZURE2_SRC, "tests", "13N", "13N.azr"))
+        for lv in m2.levels:
+            if lv.jpi == "5/2+" and float(lv.energy) > 10:
+                lv.set_active(False)
+        m2.set_output_dir(os.path.join(tmp2, "output"))
+        base2 = m2.write(os.path.join(tmp2, "13N.azr"))
+        c2 = Campaign.init(tmp2, base2, flags={}, nshards=2, policy=dict(bg_energy=15.0, e_window=0.5), note="sole J^pi test")
+        lines2 = []
+        c2.log = lambda s, *a, **k: lines2.append(str(s))
+        only5 = [dict(jpi="5/2+", energy=3.5453)]
+        st = c2.run_remove(top=12, nfev=10, only=only5)
+        res = st.get("results", []) or []
+        check("keep_last_of_jpi=True (default): the sole 5/2+ is kept as the only level of its group, not refitted",
+              any("the only level of 5/2+" in l for l in lines2) and not res, f"results {res}; " + " | ".join(lines2[-8:]))
+        lines2.clear()
+        st = c2.run_remove(top=12, nfev=10, only=only5, keep_last_of_jpi=False)
+        res = st.get("results", []) or []
+        check("keep_last_of_jpi=False: the sole 5/2+ is refitted and given a verdict",
+              not any("the only level of" in l for l in lines2)
+              and any(str(r.get("level", "")).startswith("5/2+") and r.get("verdict") for r in res),
+              f"results {res}; " + " | ".join(l for l in lines2 if "5/2+" in l or "restricted" in l or "skipped" in l))
+        c2.close()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print()
