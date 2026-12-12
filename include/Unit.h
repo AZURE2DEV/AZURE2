@@ -53,6 +53,11 @@ class Unit : public Site {
     double centreEnergy = 0.0, floorEnergy = 0.0;
     bool lowHard = false;
     double shiftReach = 0.0, startShift = 0.0;
+    /// Relativistic kinematics: the masses (MeV/c^2) of the point's lab -> c.m. map (its entrance pair's; for a
+    /// beta-delayed spectrum its exit pair's, relDecay), with which PointShift converts a lab energy shift as the shift
+    /// step converts the point (Segment::ConvertRowEnergyToCM); 0 for the non-relativistic map, stoppingConversion.
+    double relMass1 = 0.0, relMass2 = 0.0;
+    bool relDecay = false;
     double probeReach = 0.0;  ///< c.m. MeV: the x errors' outer nodes the support must reach (EffectiveVariance.h)
     /// The c.m. energy loss below the point the support spans at the set-up (TargetEffect::SupportThickness at the
     /// nominal energy; 0 without a target integration), from which an energy shift moves its low edge (ShiftedFold.h).
