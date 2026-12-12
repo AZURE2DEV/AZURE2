@@ -86,7 +86,12 @@ def new_driver(tmp, structure=None, stop=None, old_state=False, state_rev=None):
 
 def part_a(tmp):
     dv, d = new_driver(os.path.join(tmp, "new"))
-    check("(a) a new drive records defaults_rev 4", d.state.get("defaults_rev") == 4, str(d.state.get("defaults_rev")))
+    check("(a) a new drive records defaults_rev 5", d.state.get("defaults_rev") == 5, str(d.state.get("defaults_rev")))
+    check("(a) new drive: PRUNE may remove the only level of a J^pi it added (rev 5)", d.structure.get("prune_sole_own") is True,
+          str(d.structure))
+    dv4, d4 = new_driver(os.path.join(tmp, "rev4"), state_rev=4)
+    check("(a) a rev-4 drive keeps the sole-J^pi exemption in PRUNE, background restarts still on",
+          d4.structure.get("prune_sole_own") is False and d4.budget.get("bg_restarts_per_cycle") == 2, f"{d4.structure} {d4.budget}")
     check("(a) new drive: 2 background restarts per cycle (rev 4)", d.budget.get("bg_restarts_per_cycle") == 2, str(d.budget))
     dv3, d3 = new_driver(os.path.join(tmp, "rev3"), state_rev=3)
     check("(a) a rev-3 drive keeps the population stage without background restarts, broad re-test still on",

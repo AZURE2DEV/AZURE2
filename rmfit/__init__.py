@@ -74,9 +74,15 @@ if os.path.isdir(os.path.join(_root, "rmfit")) and _root != _parent:
         sys.path[:] = [p for p in sys.path if not p or os.path.abspath(p) != _parent]
         sys.path.insert(0, _parent)
 
-#: Runtime options the CLI fits of the development archive used
-#: (``--no-long-wavelength --ignore-externals --use-brune``).  pyazr's own
-#: defaults differ (``use_long_wavelength=True``), so pass these explicitly.
+#: AZURE2's own defaults for the R-matrix options (pyazr 2 ``azure2()``, pyazr 3 ``Session`` and the format-3 CLI all
+#: have them on).  ``rmfit init`` without ``--flags`` resolves the flags from these and, on pyazr 3, the project's own
+#: ``<config>`` keys, and writes them into campaign.json (2026-12-12; until then it used ARCHIVE_FLAGS, so a campaign
+#: evaluated with the long-wavelength approximation off unless told otherwise, unlike AZURE2 on the same project).
+ENGINE_DEFAULT_FLAGS = dict(use_long_wavelength=True, ignore_externals=True, use_brune=True)
+
+#: Runtime options every CLI fit of one archive uses (``--no-long-wavelength --ignore-externals --use-brune``).  No
+#: longer the default of a new campaign (ENGINE_DEFAULT_FLAGS is); kept as the reading of a campaign.json written
+#: before init recorded its flags, so such a campaign evaluates as it always did.
 ARCHIVE_FLAGS = dict(use_long_wavelength=False, ignore_externals=True, use_brune=True)
 
 __version__ = "0.1.0"

@@ -14,11 +14,11 @@ import json
 import math
 import os
 import time
-from typing import Dict, Optional, Sequence
+from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
-from . import ARCHIVE_FLAGS
+from . import ARCHIVE_FLAGS, ENGINE_DEFAULT_FLAGS
 from .engine import SingleSession, Sharded, Score, ObjectiveSpec, bake, verify
 from .keys import ParamKey, take, level_group
 from .ledger import Ledger
@@ -36,6 +36,27 @@ from .decisions import DecisionQueue
 def _dc_from(cls, d):
     names = {f.name for f in dataclasses.fields(cls)}
     return cls(**{k: v for k, v in (d or {}).items() if k in names})
+
+
+_FLAG_CONFIG_KEYS = ("use_brune", "use_park", "ignore_externals", "use_long_wavelength")
+
+
+def default_flags(base_azr: str) -> Tuple[dict, str]:
+    """The flags of a campaign initialised without ``--flags``: what AZURE2 itself evaluates the project with --
+    ENGINE_DEFAULT_FLAGS, over which a format-3 project's ``<config>`` keys (``use_brune=0``, ...) win, as they do in
+    ``pyazr.Session`` and ``AZURE2 calculate``.  Returns (flags, where they came from)."""
+    flags, src = dict(ENGINE_DEFAULT_FLAGS), "AZURE2's defaults"
+    if PYAZR3:
+        try:
+            cfg = dict(_open_project(base_azr).config())
+        except Exception:  # noqa: BLE001 -- an unreadable config: the defaults, as the engine would refuse anyway
+            cfg = {}
+        keys = [k for k in _FLAG_CONFIG_KEYS if k in cfg]
+        for k in keys:
+            flags[k] = str(cfg[k]).strip().lower() in ("1", "true", "yes", "on")
+        if keys:
+            src += " and the project's <config> keys " + ", ".join(f"{k}={cfg[k]}" for k in keys)
+    return flags, src
 
 
 class Campaign:
@@ -505,8 +526,14 @@ class Campaign:
             with open(cj) as f:
                 prev = json.load(f)
         cfg = dict(prev)
+        flag_note = "given"
+        if flags is None:
+            if "flags" in prev:
+                flags, flag_note = prev["flags"], "kept from campaign.json"
+            else:
+                flags, flag_note = default_flags(base_azr)
         cfg.update(base_azr=os.path.relpath(base_azr, directory),
-                   flags=(prev.get("flags", ARCHIVE_FLAGS) if flags is None else flags),
+                   flags=flags,
                    nshards=nshards, policy=(policy if policy else prev.get("policy", {})),
                    search=(search if search else prev.get("search", {})),
                    objective=(objective if objective else prev.get("objective", {})),
@@ -526,6 +553,7 @@ class Campaign:
         with open(cj, "w") as f:
             json.dump(cfg, f, indent=2)
         c = cls(directory)
+        c.log(f"init: flags {json.dumps(c.flags, sort_keys=True)} ({flag_note})")
         c.log(f"init: engine pinned {enginepin.short(c.cfg['engine'])}" +
               (" (new pin)" if "engine" not in prev else
                f" (re-pinned from {enginepin.short(old_pin)})" if repinned else " (kept)"))
@@ -2111,8 +2139,9 @@ class Campaign:
         The frozen ranking is only an upper bound on a level's importance --
         the whole point of the honest refit is that the rest of the model
         compensates, and that can turn a level's apparent cost of
-        millions into a few thousand.  Never removes the last level of a J^pi
-        group: that one carries the group's hard-sphere term.
+        millions into a few thousand.  With ``keep_last_of_jpi`` (the default) never removes the last level of a J^pi
+        group: that one carries the group's hard-sphere term.  The drive's PRUNE passes False for the levels it added
+        itself (structure.prune_sole_own, 2026-12-12): a group the run opened had no such term before.
 
         ``only``: a list of ``{"jpi", "energy"[, "energy_fit"]}`` -- refit only those levels, each matched to the active
         level of its J^pi with the nearest file energy within ``e_tol`` MeV.  The drive's PRUNE step passes the levels the

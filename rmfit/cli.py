@@ -108,7 +108,7 @@ def main(argv=None):
     p.add_argument("--note", default="")
     p.add_argument("--policy", default="{}", help="JSON for BoundsPolicy fields")
     p.add_argument("--search", default="{}", help="JSON for SearchConfig fields")
-    p.add_argument("--flags", default=None, help="JSON engine flags (default: the archive flags; CLI-only flags vary per reaction)")
+    p.add_argument("--flags", default=None, help="JSON engine flags (use_brune, ignore_externals, use_long_wavelength, use_park; default: AZURE2's own, all on but use_park, with a format-3 project's <config> keys over them; an existing campaign keeps its own)")
     p.add_argument("--objective", default="{}", help='JSON ObjectiveSpec, e.g. {"dataset_weight": "reduced", "loss": "sivia"}; @file reads it from a file (also --policy/--search/--flags)')
     p.add_argument("--cov-reference", default=None,
                    help="relvector covariance: fix its model at this .npz (another campaign's cov_reference.npz) "

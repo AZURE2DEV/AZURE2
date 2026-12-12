@@ -70,8 +70,11 @@ Prerequisites (do these in the reaction's fit directory, not in the campaign):
 
 1. A `.azr` that opens in the GUI, with `data/`, an `output/` directory, and a `readme`.
    Know the CLI-mode flags this reaction uses (`--use-brune`, `--ignore-externals`,
-   `--no-long-wavelength`, ...): they are not stored in the `.azr`, they vary per reaction
-   (record them in the readme), and rmfit needs them as `--flags` JSON.
+   `--no-long-wavelength`, ...): they are not stored in the `.azr` of format 2, they vary per reaction
+   (record them in the readme), and rmfit takes them as `--flags` JSON.  Without `--flags`, `init` uses what AZURE2
+   itself would: its defaults (Brune, externals ignored, long-wavelength approximation on), with a format-3 project's
+   `<config>` keys (`use_long_wavelength=0`, ...) over them.  The flags are written into `campaign.json`, and a
+   re-init without `--flags` keeps them.
 2. Reproduce the last finished fit before building on it: load its `param.sav` by name
    (`pyazr`), confirm the objective matches `chiSquared.out` (chi2 + norm penalty), then
    bake it into a clean file (`rmfit.engine.bake`) and check it with the CLI in mode 1
@@ -116,7 +119,8 @@ python3 -m rmfit.cli <dir> init --base <dir>/<base>.azr [--sav <base>.sav] --nsh
     --search '{"top_k": 6, "pairs_per_group": 4, "stage1_nfev": 30, "stage2_nfev": 60, "union_nfev": 100}'
 ```
 
-`--flags` is passed straight to `pyazr.azure2()`, so the parametrization is chosen there:
+The `--flags` of this example turn the long-wavelength approximation off, which matters for capture; leave it out to
+take AZURE2's defaults.  `--flags` is passed straight to the pyazr session, so the parametrization is chosen there:
 `"use_brune": true` (Brune, the archive default), `"use_park": true` (Park: the fit vector
 holds the observed reduced width amplitudes, `Gamma = 2 P gamma^2`; see the AZURE2 skill's
 "Park's parametrization"), `"use_brune": false` (standard Lane-Thomas). One basis per
@@ -397,7 +401,9 @@ compute node; where a site forbids that, resubmit from a login node.
 - **PRUNE** (`structure.prune_own`) runs backward elimination (`run_remove(only=..., adopt=True)`) over the levels this
   run adopted, and only those.  A narrow level adopted early can become redundant once the broad level it stood in for is
   found; elimination over the whole model would also remove known levels that the data cannot constrain.  The cheapest
-  removal within the threshold is adopted and the step repeats on the new structure.
+  removal within the threshold is adopted and the step repeats on the new structure.  A level the run added is tested
+  even when it is the only level of its J^pi (`structure.prune_sole_own`, on by default): a J^pi group the run opened
+  had no hard-sphere term to protect.  `rmfit.Campaign.run_remove` on its own still keeps the last level of a group.
 - **DATASET_OFF** runs the data-set-off test (the "Botek test" in the logs) on the worst chi2/N sets.  The result is
   recorded; a data set is never excluded by the drive.
 - **REVIEW**: HIGH flags wait for the evaluator.
@@ -793,9 +799,8 @@ The recovery yardstick (section 6): data chi2 at or below the reference's, objec
 reference lacks, zero wait decisions.  The tier-0 case shipped with rmfit (`bench/cases/13N_tier0.json`, AZURE2's
 `tests/13N` fixture: four high-exposure sign flips) passes exactly in about 10 minutes on 3 slots.  The case on AZURE2's
 `tests/15N_p_a` (`bench/cases/15N_p_a_tier0.json`, the direct data) recovers the interference sign of the two 1- levels
-(`flip3`, PASS) and, in `drop1m`, finds the removed broad 1- again from the ENSDF queue; that run still fails the
-yardstick by 0.1 %, because a 2+ accepted while the 1- was missing stays in the model (the prune step keeps the only
-level of a J^pi group).  On larger references
+(`flip3`, PASS) and, in `drop1m`, finds the removed broad 1- again from the ENSDF queue and prunes a 2+ it had
+accepted while the 1- was missing (PASS).  On larger references
 (hours to a day on 8 slots) the development benchmarks showed:
 
 - **Sign rounds alone do not cross basins; the population stage does.**  Single, pair, channel and group flips can leave a

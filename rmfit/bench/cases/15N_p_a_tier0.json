@@ -50,7 +50,7 @@
     ],
     "zero_open_ok": "AZURE2 test project tests/15N_p_a as published: its l=2 proton channels are at width 0 in the model; not under test"
    },
-   "note": "2026-12-11 on fe9d3cb5: FAIL by 0.1 % (16.036 for 16.020): the removed 1- came back from the ENSDF queue (13.067 MeV for the reference's 13.105), but a 2+ at 12.88 accepted while the 1- was missing stayed (PRUNE keeps the only level of a J^pi group). The first run (THM sets on, theta^2 cap 1000) never tried the 1-: the queue skipped it for a 3- 17 keV away (fixed in the drive's CANDIDATES the same day)"
+   "note": "2026-12-12 on 67296109 (PRUNE may remove a run-added sole J^pi level, defaults_rev 5): PASS, 15.923 for 16.020: the 1- 13.09 and a 2+ 13.02 added from the ENSDF queue, the 3- 13.129 rejected, then PRUNE removed the 2+ (refit cost -0.1, threshold 2.1). 2026-12-11 on fe9d3cb5: FAIL by 0.1 % (16.036 for 16.020): the removed 1- came back from the ENSDF queue (13.067 MeV for the reference's 13.105), but a 2+ at 12.88 accepted while the 1- was missing stayed (PRUNE keeps the only level of a J^pi group). The first run (THM sets on, theta^2 cap 1000) never tried the 1-: the queue skipped it for a 3- 17 keV away (fixed in the drive's CANDIDATES the same day)"
   }
  }
 }

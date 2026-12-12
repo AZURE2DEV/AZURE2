@@ -12,7 +12,7 @@
   "so_md5": "",
   "rmfit": "",
   "flags": {
-   "use_long_wavelength": false,
+   "use_long_wavelength": true,
    "ignore_externals": true,
    "use_brune": true
   }
