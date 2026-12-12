@@ -12,7 +12,8 @@
   "note": "the AZURE2 tests/13N fixture (16 segments, 593 points; a plain-calculation regression file whose chiSquared.out 336,522 is NOT a fit) with meyer_84's norm free at 5 %, POLISHED to convergence by the bench job (6 x 200 tightening rounds) as the reference",
   "polish_rounds": 6,
   "polish_nfev": 200,
-  "zero_open_ok": "13N test fixture of AZURE2: two closed-in-practice channels left at width 0 on purpose"
+  "zero_open_ok": "13N test fixture of AZURE2: two closed-in-practice channels left at width 0 on purpose",
+  "source": "tests/13N"
  },
  "runs": {
   "pert4f": {
@@ -30,5 +31,6 @@
    },
    "note": "first run (a queue job, before the reference polish) reached 26,678 from 29,709: REFERENCE-SUSPECT, row removed"
   }
- }
+ },
+ "inputs": "13N_tier0"
 }

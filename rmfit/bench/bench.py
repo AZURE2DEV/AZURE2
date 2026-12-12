@@ -15,7 +15,8 @@ RUNS (campaigns the drive produced from a degraded start of that reference).  ``
 and applies the recovery yardstick adopted 2026-11-09:  PASS = data chi2 <= reference's, objective within 0.5 %, zero wait
 decisions, no new HIGH/MEDIUM review flag; EXACT (secondary) = objective within 1e-4.  Rows go to ``results.tsv``.
 
-``run`` writes the SGE job for one run from the case's ``reference`` and the run's ``start`` and ``spec`` entries (reference
+``prepare`` makes a case runnable from what ships (its ``inputs``, the reference project copied from the AZURE2 source
+tree, starts with levels removed); ``run`` does it first, then writes the SGE job for one run from the case's ``reference`` and the run's ``start`` and ``spec`` entries (reference
 init if missing, ``rmfit perturb``, spec copied, ``rmfit drive`` to DONE / WAITING / STOP), modelled on the development
 benchmarks' job scripts; ``--submit`` queues it (needs a Kerberos ticket: see the crc-cluster-jobs skill)."""
 import argparse, json, os, re, subprocess, sys, time
@@ -40,6 +41,147 @@ def load_case(path: str) -> dict:
         base = os.path.normpath(os.path.join(os.path.dirname(case["_path"]), base))
     case["_base"] = base
     return case
+
+
+def engine_root(ref: dict) -> str:
+    """The engine a case runs and scores on: the case's ``reference.azure2_root`` when it pins one, else $AZURE2_ROOT,
+    else the engine rmfit itself loaded (``rmfit.AZURE2_ROOT``).  A public case pins nothing: it runs on the user's
+    AZURE2, and its score rows carry that engine."""
+    if ref.get("azure2_root"):
+        return ref["azure2_root"]
+    if os.environ.get("AZURE2_ROOT"):
+        return os.environ["AZURE2_ROOT"]
+    sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
+    import rmfit
+    return rmfit.AZURE2_ROOT
+
+
+def azure2_source(ref: Optional[dict] = None) -> str:
+    """The AZURE2 source tree a case's ``reference.source`` (e.g. ``tests/13N``) is copied from: $RMFIT_AZURE2_SRC;
+    else the engine root when it is a checkout (has ``tests/``); else, for an install-only engine (a ``MANIFEST`` and
+    no ``tests/``), a source export named ``current_source`` beside it."""
+    env = os.environ.get("RMFIT_AZURE2_SRC")
+    if env:
+        return env
+    root = engine_root(ref or {})
+    if os.path.isdir(os.path.join(root, "tests")):
+        return root
+    if os.path.isfile(os.path.join(root, "MANIFEST")):
+        src = os.path.join(os.path.dirname(os.path.realpath(root)), "current_source")
+        if os.path.isdir(os.path.join(src, "tests")):
+            return src
+    raise SystemExit(f"rmfit.bench: no AZURE2 source tree with tests/ found (engine {root}); set RMFIT_AZURE2_SRC to an "
+                     "AZURE2 checkout")
+
+
+def _copy_project(src_dir: str, dst_dir: str) -> None:
+    """A copy of an AZURE2 project directory (the .azr, data/, expected/ ...) without its output/ and checks/, with
+    empty output/ and checks/ made; an absolute output or checks path in <config> is rewritten to output/, checks/."""
+    import shutil, stat
+    shutil.copytree(src_dir, dst_dir, ignore=shutil.ignore_patterns("output", "checks", "*.pyc", "__pycache__"),
+                    copy_function=shutil.copyfile)
+    # an installed source tree is read-only, and copytree copies the directories' modes: make the copy the user's
+    for root, dirs, files in os.walk(dst_dir):
+        for n in dirs + files + [""]:
+            p = os.path.join(root, n)
+            os.chmod(p, os.stat(p).st_mode | stat.S_IWUSR | (stat.S_IXUSR if os.path.isdir(p) else 0))
+    for d in ("output", "checks"):
+        os.makedirs(os.path.join(dst_dir, d), exist_ok=True)
+    for name in os.listdir(dst_dir):
+        if not name.endswith(".azr"):
+            continue
+        path = os.path.join(dst_dir, name)
+        lines = open(path).read().split("\n")
+        try:
+            i = lines.index("<config>")
+        except ValueError:
+            continue
+        for k, want in ((i + 2, "output/"), (i + 3, "checks/")):
+            if k < len(lines) and os.path.isabs(lines[k].split()[0] if lines[k].split() else ""):
+                tail = lines[k][len(lines[k].split()[0]):]
+                lines[k] = want + tail
+        open(path, "w").write("\n".join(lines))
+
+
+def _datasets_off(azr_path: str, names) -> None:
+    """Switch the named data sets of a format-3 project off (``active no``); SystemExit when one is not there."""
+    from rmfit import azr3
+    project = azr3.open_project(azr_path)
+    recs = project.records()
+    for name in names:
+        if name not in recs or recs[name].record_kind != "dataset":
+            raise SystemExit(f"rmfit.bench prepare: no data set {name!r} in {azr_path}")
+        project.set(name, active="no")
+    project.save(azr_path)
+
+
+def start_azr(case: dict, run_name: str) -> Optional[str]:
+    """The start file of a run: ``start.azr`` as given, or, for a run with ``start.remove_levels``, the file
+    ``prepare`` writes (``start_<run>/<reference .azr name>``); None for a perturbed start."""
+    start = case["runs"][run_name].get("start") or {}
+    if start.get("azr"):
+        return start["azr"]
+    if start.get("remove_levels"):
+        return os.path.join(f"start_{run_name}", os.path.basename(case["reference"]["azr"]))
+    return None
+
+
+def prepare(case: dict, quiet: bool = False) -> List[str]:
+    """Make a case runnable from what ships with rmfit and AZURE2 alone: the base directory; the case's ``inputs``
+    (``cases/<inputs>/``: spec, flags, policy files) copied into it; the reference project copied from the AZURE2
+    source tree (``reference.source``, e.g. ``tests/13N``) to the directory of ``reference.azr``; for every run with
+    ``start.remove_levels`` ([[J^pi, E_x MeV], ...]), a start project with those levels switched off, from the same
+    source (the reference's structure less those levels, at the source's values).  ``reference.datasets_off`` names
+    data sets of the source switched off in the reference and in every such start (pyazr 3).  Nothing that exists is
+    overwritten, so it is safe to call before every ``run``.  Returns what it made."""
+    import shutil
+    base, ref, made = case["_base"], case["reference"], []
+    os.makedirs(base, exist_ok=True)
+    if case.get("inputs"):
+        src = os.path.join(os.path.dirname(case["_path"]), case["inputs"])
+        for name in sorted(os.listdir(src)):
+            dst = os.path.join(base, name)
+            if os.path.isfile(os.path.join(src, name)) and not os.path.exists(dst):
+                shutil.copy2(os.path.join(src, name), dst)
+                made.append(dst)
+    if ref.get("source"):
+        src_dir = os.path.join(azure2_source(ref), ref["source"])
+        ref_dir = os.path.join(base, os.path.dirname(ref["azr"]))
+        if not os.path.exists(os.path.join(base, ref["azr"])):
+            if os.path.exists(ref_dir):
+                raise SystemExit(f"rmfit.bench prepare: {ref_dir} exists without {os.path.basename(ref['azr'])}; move it away")
+            _copy_project(src_dir, ref_dir)
+            if ref.get("datasets_off"):
+                _datasets_off(os.path.join(base, ref["azr"]), ref["datasets_off"])
+            made.append(ref_dir)
+        for run_name, run in case["runs"].items():
+            rm = (run.get("start") or {}).get("remove_levels")
+            if not rm or (run.get("start") or {}).get("azr"):
+                continue
+            path = os.path.join(base, start_azr(case, run_name))
+            if os.path.exists(path):
+                continue
+            _copy_project(src_dir, os.path.dirname(path))
+            sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
+            from rmfit.backend import PYAZR3
+            if not PYAZR3:
+                raise SystemExit("rmfit.bench prepare: start.remove_levels needs pyazr 3 (a format-3 project)")
+            from rmfit import azr3
+            m = azr3.Model.from_file(path)
+            for jpi, ex in rm:
+                hit = m.find(jpi=jpi, energy=float(ex), tol=0.01)
+                if len(hit) != 1:
+                    raise SystemExit(f"rmfit.bench prepare: run {run_name}: {len(hit)} active level(s) {jpi} at {ex} MeV "
+                                     f"in {ref['source']} (need exactly one)")
+                hit[0].set_active(False)
+            m.write(path)
+            if ref.get("datasets_off"):
+                _datasets_off(path, ref["datasets_off"])
+            made.append(path)
+    if not quiet:
+        for p in made:
+            print("prepared", p)
+    return made
 
 
 def review_flags(campaign_dir: str) -> Optional[set]:
@@ -349,6 +491,8 @@ def write_job(case: dict, run_name: str) -> str:
     ref, run = case["reference"], case["runs"][run_name]
     base = case["_base"]
     start = dict(dict(flips=8, seed=0, jitter=0.0, ekick=0.0, polish_nfev=300), **(run.get("start") or {}))
+    if start_azr(case, run_name):
+        start["azr"] = start_azr(case, run_name)     # a start with levels removed: the file prepare() writes
 
     def jarg(flag, key):
         v = ref.get(key)
@@ -429,7 +573,7 @@ def write_job(case: dict, run_name: str) -> str:
                      pe_line=site.pe_line(slots))
     # a frozen engine of AZURE2_engines/ (freeze_engine.sh, MANIFEST): verify it before any calculation (2026-11-26,
     # skill azure2-frozen-engines "build guard"); other engines (pyazr 2 trees) have no manifest and no guard
-    _root = ref.get("azure2_root") or os.path.expanduser("~/AZURE2")
+    _root = engine_root(ref)
     _fz = os.path.join(os.path.dirname(os.path.abspath(_root)), "freeze_engine.sh")
     engine_guard = ""
     if os.path.isfile(os.path.join(_root, "MANIFEST")) and os.path.isfile(_fz) and os.path.basename(_root).startswith("AZURE2_frozen_"):
@@ -442,7 +586,7 @@ def write_job(case: dict, run_name: str) -> str:
     text = (JOB_SLURM if slurm else JOB).format(**extra, slots=slots, jobname=jobname, engine_guard=engine_guard,
                       log=f"bench_{run_name}.log", case=case["name"], run=run_name, label=run.get("label", ""), refdir=ref["campaign"],
                       refazr=ref["azr"], flips=start["flips"], seed=start["seed"], jitter=start["jitter"], ekick=start["ekick"],
-                      pnfev=start["polish_nfev"], spec=spec, casefile=case["_path"], azure2_root=ref.get("azure2_root") or os.path.expanduser("~/AZURE2"),
+                      pnfev=start["polish_nfev"], spec=spec, casefile=case["_path"], azure2_root=_root,
                       rmatrix=rmatrix, base=base, savarg=(f"--sav {ref['sav']}" if ref.get("sav") else ""), nshards=int(ref.get("nshards") or 8),
                       reffixed=(f" --sav-fixed {ref['sav_fixed']}" if ref.get("sav_fixed") else ""), refzook=zook(ref),
                       flagsarg=jarg("--flags", "flags"), policyarg=jarg("--policy", "policy"), searcharg=jarg("--search", "search"),
@@ -466,6 +610,9 @@ def main(argv=None):
     p.add_argument("case")
     p.add_argument("run")
     p.add_argument("--submit", action="store_true")
+    p = sub.add_parser("prepare", help="make a case runnable: its shipped inputs, the reference project copied from the AZURE2 "
+                                       "source tree, the starts with levels removed (run does this first)")
+    p.add_argument("case")
     p = sub.add_parser("list", help="cases and their runs")
     p.add_argument("case", nargs="?")
     a = ap.parse_args(argv)
@@ -477,7 +624,14 @@ def main(argv=None):
                   + ", ".join(f"{k} [{v.get('label', '')}]" for k, v in c["runs"].items()))
         return
     case = load_case(a.case)
+    if a.cmd == "prepare":
+        made = prepare(case)
+        print(f"{case['name']}: {len(made)} item(s) prepared in {case['_base']}")
+        return
     if a.cmd == "run":
+        if a.run not in case["runs"]:
+            raise SystemExit(f"case {case['name']} has no run {a.run!r}; runs: {', '.join(case['runs'])}")
+        prepare(case)
         path = write_job(case, a.run)
         print("job script:", path)
         if a.submit:
@@ -494,7 +648,7 @@ def main(argv=None):
     # $AZURE2_ROOT, so a shell without it scores on ~/AZURE2 -- a pyazr 3 case then fails, and a case pinned to another
     # pyazr 2 build would score on the wrong engine without a word (2026-11-28, 13N_tier0_p3).
     import rmfit
-    want = case["reference"].get("azure2_root") or os.path.expanduser("~/AZURE2")
+    want = engine_root(case["reference"])
     if os.path.realpath(rmfit.AZURE2_ROOT) != os.path.realpath(want):
         sys.exit(f"rmfit.bench score: case {case['name']} is pinned to {want}, but rmfit loaded pyazr from "
                  f"{rmfit.AZURE2_ROOT}; set AZURE2_ROOT={want} and PYTHONPATH=<R-matrix>:{want} (as the run's job script does)")

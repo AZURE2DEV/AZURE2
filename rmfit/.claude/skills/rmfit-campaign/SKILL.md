@@ -634,6 +634,109 @@ opens the extrapolation session with the campaign's flags itself.  Validation: s
   sitting on the `norm_range` bounds while χ²/N ≫ 1: the priors are negligible there and the norms absorb shape misfit
   (see "First fits" in section 2).
 
+## 4a. Working rules from evaluated fits
+
+Each rule below was learned the expensive way on a real evaluation: a fit ran for days on a wrong input, a reported
+level turned out to be a re-polish, or two "conclusions" came from fits that could not be compared.  They apply with or
+without rmfit; where rmfit enforces one, the command is named.  Record in the readme where a rule paid or failed.
+
+**Inputs, before any fit**
+
+- **Question the frame and the units before the mechanism.**  AZURE2 takes levels as excitation energies Ex and data in
+  the lab frame of the light particle.  A fit that misbehaves is first checked for levels entered as E_cm, data in the
+  wrong frame, a scale in the wrong unit, swapped columns.  A long search for a physical cause has more than once ended
+  at a frame that was never questioned.
+- **Audit the inputs before fitting, not after.**  `rmfit <dir> audit` and the three idle-time audits (section 3b).
+  Errors that recur, and that the fit itself never revealed: an EXFOR flag column read as uncertainties; a digitized
+  angular distribution with the sin θ Jacobian still in it; `dataNormError` written as a fraction where AZURE2 reads
+  per cent (every penalty 100 times too tight); an unsourced fixed width; wrong energies in a compilation entry.
+- **Model each data set's experimental effects from its publication.**  For every set, read the paper and record, with
+  the page or equation: detector geometry (finite-geometry Q coefficients), target thickness and beam energy spread
+  (target integration, beam convolution), the beam-energy calibration uncertainty (an energy shift with a penalty), the
+  source and size of the absolute-scale uncertainty (`dataNormError`, in per cent), and whether the published values are
+  already corrected.  Write "not given in the reference" where it is not; never leave a silent default
+  (`templates/audit_data.md`, item 8).
+- **Normalizations.**  Nominal 1 with a penalty equal to the paper's scale uncertainty is the default; in a first fit, fix
+  one representative set's norm and let the others vary; check every fitted norm against the set's fit/data ratio
+  (section 4).  A different treatment is the evaluator's decision (section 5).
+
+**Structure**
+
+- **No open channel fixed at zero.**  List every open channel (Γ_W ≥ 10 keV at the level energy) and every background
+  pole with a zero width; free them with a small seed (1 eV, or 1 % of Γ_W if smaller) or record why not.  Zero widths
+  of open channels are the most common silent cause of a stalled fit.  `rmfit init` refuses such a model unless the
+  reason is recorded (`--zero-open-ok "<why, who, date>"`).
+- **The level list comes first.**  Before the first polish, `rmfit <dir> levels` writes `LEVELS.md`: the compound
+  nucleus's known levels (ENSDF) in the fitted Ex range against the model, each missing one with a disposition ("added",
+  "outside the data", "evaluator: leave out"; `levels --set EX DISPOSITION`).  The table also compares the **mirror
+  nucleus's** levels (Z and N exchanged): a mirror level with no partner and no model level of its J^π nearby is a
+  candidate, tested with its energy free; a mirror level next to a known level of tentative J^π is a J^π hint.  Mirror
+  energies are not level energies: Coulomb and Thomas-Ehrman shifts of s-wave levels near threshold reach several hundred
+  keV.  A widthless ENSDF entry at a separation energy is usually a capture state, not a level.  A self-conjugate
+  nucleus has no mirror.  The drive's CANDIDATES stage queues the mirror-only levels.
+- **Broad levels first, narrow alignment later.**  A candidate at a misfit or at an ENSDF energy is seeded at a physical
+  fraction of the Wigner limit with a wide energy window (about 1 MeV).  A tiny-width seed that collapses is not a
+  rejection.
+- **A level test reports where its gain is.**  Split the Δχ² into the part inside E_R ± 3Γ of the candidate and the part
+  outside, next to a control fit with the same evaluation budget and no level.  A gain that is mostly outside is a
+  re-polish, not a level: on one evaluation four of five candidates that passed on total Δχ² were of this kind.  rmfit's
+  local gate does this for every add (`policy.min_local_gain_frac`, `LOCAL GATE:` lines).
+- **ENSDF level energies above a particle threshold** can be converted from lab resonance energies with mass numbers
+  instead of real masses (shifts of a few keV at a few MeV).  Recompute such Ex from the lab energies with real masses
+  before using them as level energies or energy calibrations.
+
+**Comparing fits**
+
+- **No verdict from an unconverged or unequal pair.**  A structure, J^π or data-treatment comparison counts only if both
+  fits converged or ran the same evaluation budget, and the difference exceeds the polish-path noise of that fit.
+  Measure the noise (remove a known level, add a useless one): on large models it is typically several hundred in χ².
+  Otherwise write "not decided".  `rmfit.diagnose.pair_verdict` applies this.
+- **A reopened fit reproduces its saved χ² at its start.**  A jump there is a bug in the bounds or the parameter round
+  trip and is explained before anything else is read from that fit.  A test of a constraint prints, at its end, how many
+  parameters violate the constraint.
+- **Self-consistent scores only.**  A gain measured against a frozen covariance reference (relative-vector terms scaled
+  by one model, `cov_reference.npz`) is not reported until the candidate is re-scored on its own reference; use diagonal
+  errors while a fit is being staged.
+- **Judge per point, not per data set** (section 4, `rmfit review`): "most points within 1σ; 15 of 75 points carry 89 % of
+  the χ², near the 7/2⁻ resonance" rather than a χ²/N.
+
+**Where to spend the compute**
+
+- **Polish budget.**  After two polish rounds that each gain less than the polish-path noise, stop polishing.
+- **Put the effort where the χ² is.**  Map the excess χ² (χ² − N) of the current fit by Ex window and data set from the
+  per-point residuals, and put structure tests and population restarts inside the worst windows, rather than running long
+  all-parameter polishes.
+- **Window fits and their checks.**  A windowed fit frees only the levels of one Ex window, with the objective over all
+  the data; several disjoint windows run in parallel and merge into one seed that is re-scored.  (a) A window fit that
+  restricts the DATA to the window is a seed search, not a model: label its χ² that way wherever it is reported.
+  (b) Shared parameters (background poles, normalizations, energy shifts) are fixed in every window, or fitted only with
+  all data in the objective.  (c) Join and score on all data after the second window, not at the end.  (d) A ladder that
+  extends in energy keeps all data below its new upper edge in the objective.  (e) Report the merged re-score next to the
+  sum of the window gains: when the merged gain is a small fraction of the sum, the deficiency is shared (background, a
+  norm, a missing channel, a missing broad level) and the next step is a test of that, not another window round.
+- **Data conflict before model freedom.**  When χ²/N stays far above 1 after the structure tests, fit each dominant data
+  set alone (its floor) and leave each out in turn; report conflicts between sets to the evaluator instead of raising
+  θ² caps, adding background poles or restarting from scratch.
+- **Run several fits in parallel and merge** rather than one long chain; thin the data for structure searches (the level
+  structure does not depend on the statistics) and re-score on the full set.  On one node, `rmfit <dir> lanes K` runs the
+  sign and population stages' independent polishes K at a time (about nshards × K slots).
+- **Interference-sign rounds are a targeted test**, after a structure change, not a default stage: on several
+  evaluations they accepted no flips.  The population stage (restarts plus crossover) is what crosses basins (section 7).
+
+**Running fits**
+
+- **Tell three states apart in a fit's log: improving, in the final Hessian, flat.**  A MIGRAD fit at its minimum goes on
+  to a numerical Hessian, about n(n+7)/2 calls for n free parameters (hours on a large fit), with χ² constant by
+  design; the engine announces it in the log.  `python3 -m rmfit.flatline <log>` tells the states apart.  A fit whose
+  errors are wanted finishes its Hessian; a structure test or seed fit needs only the minimum: run it with `--use-lm`, with
+  `--max-calls=N`, or under the guard `python3 -m rmfit.flatline <log> --guard --stop-at-hesse`.  A plateau proves
+  nothing (MIGRAD can gain again after its first Hessian), so the fits of one comparison are stopped by the same rule:
+  the same `--max-calls` budget, or all at the first Hessian note, or all to convergence.  Before stopping a fit, copy its
+  parameter file, then re-score the copy into a separate output directory and record where it was stopped.
+- **A suspected engine bug is reported only after it reproduces on a minimal input** (one data set, a few levels, a copy
+  of one of AZURE2's `tests/` projects) and disagrees with a hand calculation or an independent code.  Most "bugs" turn
+  out to be input errors; real ones are found the same way.
+
 ## 5. What the human decides
 
 rmfit hands these to the evaluator rather than deciding them:
@@ -649,8 +752,13 @@ rmfit hands these to the evaluator rather than deciding them:
 - error inflation (the Birge factor sqrt(chi2/nu) that `UQ.md` prints beside the plain band), priors on R-matrix
   parameters, and what to do with chains that fail their gates after the automatic rerun (`uq-gates`).
 
-The GUI review: `printf '1\n<reaction>.sav\n\n7\n' | AZURE2 <flags> --no-gui --no-readline
-<reaction>.azr` fills `output/` with the fit (the `.sav` carries the fitted norms), then
+- which newly found data sets enter the fit at all (not every measurement found goes in), and which points are outliers;
+- how far the model may be extrapolated (not above the data it was fitted to).
+
+The review by eye: with pyazr 3, `AZURE2 calculate <flags> --parameter-file=<reaction>.sav <reaction>.azr` fills
+`output/` with the fit (the `.sav` carries the fitted norms); `rmfit <dir> review` (or `python3 -m rmfit.review
+<reaction>.azr`) writes the per-point checks and figures.  The Qt GUI exists only in the pyazr 2 builds: there,
+`printf '1\n<reaction>.sav\n\n7\n' | AZURE2 <flags> --no-gui --no-readline <reaction>.azr` fills `output/`, then
 `AZURE2 <reaction>.azr &` on an X display.
 
 ## 6. Diagnostics and benchmarks
@@ -669,7 +777,11 @@ The GUI review: `printf '1\n<reaction>.sav\n\n7\n' | AZURE2 <flags> --no-gui --n
 - An oracle test applies a known target's sign pattern per channel / per group / all at
   once and polishes: it separates "finding the pattern" from "reaching the basin from the pattern".
 - `diagnose.dataset_table`, `theta2_table`, `residual_runs`, `compare` feed `report`.
-- **Bench suite**: `python3 -m rmfit.bench list|score|run` on `rmfit/bench/cases/<name>.json`.
+- **Bench suite**: `python3 -m rmfit.bench list|prepare|run|score` on `rmfit/bench/cases/<name>.json`.  `prepare` makes a
+  shipped case runnable from rmfit and AZURE2 alone: the case's inputs (`cases/<name>/`: spec, flags, policy), the
+  reference project copied from the AZURE2 source tree (`reference.source`, e.g. `tests/13N`; `$RMFIT_AZURE2_SRC` names
+  the tree when the engine is an install without `tests/`), and, for a run with `start.remove_levels`, a start with
+  those levels switched off; `run` calls it first.  A case that pins no engine runs and scores on `$AZURE2_ROOT`.
   `score` applies the evaluator's recovery yardstick from the ledgers alone (data chi2 <= reference, objective within 0.5 %, zero wait
   decisions, no HIGH/MEDIUM review flag the reference lacks; 'exact' 1e-4 as a secondary column) and appends to `bench/results.tsv`;
   `run` writes the SGE job (reference init, `perturb`, spec, `drive`).  Supersedes "success = within 1e-4" above for drive runs: a
@@ -679,7 +791,11 @@ The GUI review: `printf '1\n<reaction>.sav\n\n7\n' | AZURE2 <flags> --no-gui --n
 
 The recovery yardstick (section 6): data chi2 at or below the reference's, objective within 0.5 %, no review flag the
 reference lacks, zero wait decisions.  The tier-0 case shipped with rmfit (`bench/cases/13N_tier0.json`, AZURE2's
-`tests/13N` fixture: four high-exposure sign flips) passes exactly in about 25 minutes on 3 slots.  On larger references
+`tests/13N` fixture: four high-exposure sign flips) passes exactly in about 10 minutes on 3 slots.  The case on AZURE2's
+`tests/15N_p_a` (`bench/cases/15N_p_a_tier0.json`, the direct data) recovers the interference sign of the two 1- levels
+(`flip3`, PASS) and, in `drop1m`, finds the removed broad 1- again from the ENSDF queue; that run still fails the
+yardstick by 0.1 %, because a 2+ accepted while the 1- was missing stays in the model (the prune step keeps the only
+level of a J^pi group).  On larger references
 (hours to a day on 8 slots) the development benchmarks showed:
 
 - **Sign rounds alone do not cross basins; the population stage does.**  Single, pair, channel and group flips can leave a

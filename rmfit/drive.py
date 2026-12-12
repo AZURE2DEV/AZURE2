@@ -907,7 +907,8 @@ class Driver:
 
     def _s_candidates(self):
         """candidates.json: kept if present (every entry needs a hypothesis); else built from the ENSDF adopted levels of
-        spec.compound_nucleus inside the fit window that have no active level within 30 keV, and the mirror nucleus's levels
+        spec.compound_nucleus inside the fit window that have no active level of their J^pi within max(30 keV, Gamma/2)
+        (rmfit.levels.match_levels, as LEVELS.md), and the mirror nucleus's levels
         with no partner (rmfit.levels.match_mirror, energy free), broad first."""
         path = os.path.join(self.dir, "candidates.json")
         if os.path.exists(path):
@@ -932,21 +933,30 @@ class Driver:
             json.dump(dict(candidates=[], note=f"ENSDF fetch failed: {err}"), open(path, "w"), indent=1)
             return "next", f"ENSDF fetch failed ({err}): empty candidates.json"
         cands = []
+        # The level list's matching (rmfit.levels.match_levels, as LEVELS.md): a known level is in the model only if a
+        # model level of ITS J^pi (any J^pi when ENSDF's is not firm) lies within max(30 keV, Gamma/2).  Until
+        # 2026-12-11 any model level within 30 keV hid it, whatever its J^pi: on AZURE2's tests/15N_p_a with the 1-
+        # near 13.1 MeV removed, the model's 3- 17 keV away kept ENSDF's 1- 13.090 out of the queue.
+        from .levels import match_levels, MATCH_KEV
+        known = []
         for lv in levels:
             ex = float(lv.energy_mev)
             if ex < lo or (top is not None and ex > top):
                 continue
-            if any(abs(ex - e) < 0.030 for _, e in have):
+            known.append(dict(energy=ex, jp=(lv.jp or "").strip(), width_kev=_ensdf_width_kev(lv)))
+        rows, _ = match_levels(known, have)
+        for r in rows:
+            if r["status"] != "MISSING":
                 continue
-            jp = (lv.jp or "").strip()
-            # tentative assignments as firm ones: "(0+)", "4(-)", "(3)-" (the hypothesis keeps ENSDF's text)
-            # (spaces are kept: pyazr's NNDC source spells a J list "(1 2)+", which must not read as 12+)
-            clean = re.fullmatch(r"(\d+(/2)?)([+-])", jp.replace("(", "").replace(")", "").strip())
-            jpi = f"{clean.group(1)}{clean.group(3)}" if clean else None
-            w = _ensdf_width_kev(lv)
-            cands.append(dict(energy=round(ex, 4), jpi=jpi, energy_fixed=True, channels=[], source="ensdf",
+            ex, jp, w = r["energy"], r["jp"], r["width_kev"]
+            # tentative assignments as firm ones: "(0+)", "4(-)", "(3)-" (rmfit.levels.clean_jpi; the hypothesis keeps
+            # ENSDF's text)
+            tol = max(MATCH_KEV, 0.5 * float(w or 0.0))
+            cands.append(dict(energy=round(ex, 4), jpi=r["jpi"], energy_fixed=True, channels=[], source="ensdf",
                               width_kev=w, hypothesis=f"ENSDF adopted level {ex:.4f} MeV {jp or '(J unknown)'}"
-                              + (f", Gamma {w:g} keV" if w else "") + " has no level in the model within 30 keV"))
+                              + (f", Gamma {w:g} keV" if w else "")
+                              + f" has no level of its J^pi in the model within {tol:g} keV"
+                              + (f" ({r['near']})" if r.get("near") else "")))
         # mirror levels (2026-12-09, trial method 9): a level the mirror nucleus has with no partner among the known
         # levels and no model level of its J^pi within rmfit.levels.MIRROR_KEV of its expected energy; energy free
         # (Thomas-Ehrman shifts), J^pi from the mirror
@@ -975,7 +985,8 @@ class Driver:
         cands.sort(key=lambda c: (-(c["width_kev"] or 0.0), c["energy"]))     # broad first (skill: Gamma > 10 keV first)
         nmax = int(self.budget["level_tests_max"])
         json.dump(dict(candidates=cands[:nmax], dropped_by_budget=len(cands) - min(len(cands), nmax),
-                       note=f"ENSDF {cn} levels in Ex {lo:g}-{top if top is not None else 'top'} MeV without a model level within 30 keV; "
+                       note=f"ENSDF {cn} levels in Ex {lo:g}-{top if top is not None else 'top'} MeV without a model level of their J^pi within "
+                            f"max(30 keV, Gamma/2) (rmfit.levels.match_levels); "
                             f"broad first; written by rmfit drive {_now()}"), open(path, "w"), indent=1)
         self._finding_rows("CANDIDATES", [f"{c['energy']:.4f} {c['jpi'] or 'scan'} {c['hypothesis']}" for c in cands[:nmax]])
         self.note(f"CANDIDATES: candidates.json written from ENSDF {cn} ({nmir} of them mirror levels): {min(len(cands), nmax)} levels "
