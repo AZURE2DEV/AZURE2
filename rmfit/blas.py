@@ -4,7 +4,9 @@ A campaign's job sets OMP_NUM_THREADS 1 for everything so that the shard workers
 node.  The master's OpenBLAS is then single-threaded too, and scipy's least_squares (trf, dense Jacobian) does an SVD of
 the whole Jacobian every iteration: on a fit of 51,456 rows and 2,817 free parameters, 74 s per iteration of which the
 engine took 8.3 s; the SVD alone took 60.7 s on one thread and 18.8 s on eight (measured by the AZURE2 development
-session).  The workers are idle while the master solves, so the master may use the job's slots then.
+session).  The workers are idle while the master solves, so the master may use the job's slots then -- for the
+decomposition only (rmfit.trsolve.threaded_svd, 2026-12-12): held over the whole least_squares, the idle threads slowed
+the sharded evaluations (a model of 554 free parameters on 4 shards and 20 slots: 137 s for 41 evaluations at 20 threads, 80 s at 1).
 
 ``master_threads()`` raises the thread count of every OpenBLAS the process has loaded (numpy's and scipy's), for the
 duration of a ``with`` block, and puts it back after.  How many: $RMFIT_MASTER_BLAS_THREADS, else the SGE slot count

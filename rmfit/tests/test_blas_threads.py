@@ -39,5 +39,37 @@ try:
 except RuntimeError:
     pass
 check("restored after an exception", blas.current() == before, str(blas.current()))
+# threaded_svd (2026-12-12): the threads are raised inside trf's svd only, and the patch is undone after the block
+from scipy.optimize._lsq import trf as _trf
+from rmfit.trsolve import threaded_svd, gram_trf
+orig = _trf.svd
+seen = []
+_trf.svd = lambda *a, **k: (seen.append(blas.current()), orig(*a, **k))[1]
+spy = _trf.svd
+os.environ["RMFIT_MASTER_BLAS_THREADS"] = "3"
+with threaded_svd() as n:
+    check("threaded_svd: 3 threads requested", n == 3, str(n))
+    check("threaded_svd: unchanged outside the decomposition", blas.current() == before, str(blas.current()))
+    _trf.svd(np.eye(4), full_matrices=False)
+    check("threaded_svd: 3 threads inside the decomposition", seen and all(k == 3 for k in seen[-1]), str(seen))
+    check("threaded_svd: back after the decomposition", blas.current() == before, str(blas.current()))
+check("threaded_svd: trf.svd restored after the block", _trf.svd is spy)
+with gram_trf(True), threaded_svd() as n:
+    check("threaded_svd nested in gram_trf wraps the Gram decomposition", _trf.svd is not spy and n == 3)
+check("both patches undone", _trf.svd is spy)
+os.environ.pop("RMFIT_MASTER_BLAS_THREADS")
+os.environ.pop("NSLOTS")
+with threaded_svd() as n:
+    check("no env: threaded_svd leaves trf.svd alone", n == 0 and _trf.svd is spy)
+_trf.svd = orig
+# a real least_squares through the patched decomposition gives the same answer
+from scipy.optimize import least_squares
+A = np.random.default_rng(0).normal(size=(40, 5)); y = A @ np.arange(5.0)
+r0 = least_squares(lambda x: A @ x - y, np.zeros(5), method="trf", bounds=(-10, 10)).x
+os.environ["RMFIT_MASTER_BLAS_THREADS"] = "2"
+with threaded_svd():
+    r1 = least_squares(lambda x: A @ x - y, np.zeros(5), method="trf", bounds=(-10, 10)).x
+check("least_squares through threaded_svd: same solution", np.allclose(r0, r1) and np.allclose(r1, np.arange(5.0), atol=1e-6), str(r1))
+check("restored at the end", blas.current() == before and _trf.svd is orig, str(blas.current()))
 print(f"FAILED {len(fails)}: " + ", ".join(fails) if fails else "all ok")
 sys.exit(1 if fails else 0)

@@ -1022,14 +1022,15 @@ def _polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
     lb, ub = bounds.lb[cols], bounds.ub[cols]
     try:
         loss = ev.ls_loss
-        from .blas import master_threads
-        from .trsolve import gram_trf, solver as _tr_solver
-        # the SVD of the dense Jacobian in trf runs in this process while the shard workers wait: let it use the job's slots
+        from .trsolve import gram_trf, threaded_svd, solver as _tr_solver
+        # the SVD of the dense Jacobian in trf runs in this process while the shard workers wait: let it, and only it, use the
+        # job's slots (rmfit.trsolve.threaded_svd, 2026-12-12; before, the whole least_squares ran at the slot count and the
+        # idle BLAS threads slowed the sharded evaluations)
         # $RMFIT_TR_SOLVER=gram (2026-12-08, opt-in): the trust-region step from the Gram matrix instead (rmfit.trsolve)
         _trs = _tr_solver()
         if _trs != "exact":
             say(f"  trust-region solver: {_trs} (rmfit.trsolve)")
-        with master_threads(), gram_trf(_trs == "gram") as _gram_on:
+        with gram_trf(_trs == "gram") as _gram_on, threaded_svd():
             if _trs == "gram" and not _gram_on:
                 say("  trust-region solver: gram NOT available for this scipy (see warning) -> exact")
             res = least_squares(fun, x0[cols], jac=jac, bounds=(lb, ub), method="trf",
