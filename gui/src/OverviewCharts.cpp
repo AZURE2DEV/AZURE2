@@ -1,5 +1,6 @@
 // The Overview page's bar charts (OverviewCharts.h).
 #include "OverviewCharts.h"
+#include "Notation.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -36,7 +37,8 @@ double BarChart::ScaleTop(const QVector<double> &values, bool *capped) {
 }
 
 void BarChart::setBars(const QStringList &labels, const QVector<double> &values, const QVector<bool> &highlight) {
-  labels_ = labels;
+  labels_ = labels;  // Jπ labels (1/2-) with their sign raised: 1/2⁻
+  for (QString &l : labels_) l = notation::Plain(l, true);
   values_ = values;
   highlight_ = highlight;
   bool cut = false;
@@ -45,7 +47,7 @@ void BarChart::setBars(const QStringList &labels, const QVector<double> &values,
   // each bar's name and value in the tip (the bars are numbered when their names do not fit under them)
   QStringList tip;
   for (int i = 0; i < values.size() && i < 40; i++)
-    tip << QString("%1: %2  %3").arg(i + 1).arg(labels.value(i)).arg(QString::number(values[i], 'g', 4));
+    tip << QString("%1: %2  %3").arg(i + 1).arg(labels_.value(i)).arg(QString::number(values[i], 'g', 4));
   if (capped_)
     tip.prepend(tr("The scale is cut at ten times the median: a cut bar (marked) is longer than the axis."));
   setToolTip(tip.join("\n"));

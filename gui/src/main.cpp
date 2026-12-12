@@ -7,6 +7,7 @@
 #include <cstring>
 #include "AZURESetup.h"
 #include "AzureTheme.h"
+#include "Notation.h"
 #include "FileDialogPolicy.h"
 #include <QTimer>
 #include <QIcon>
@@ -44,6 +45,7 @@ int main(int argc, char *argv[]) {
 
   initResource();
   applyAzureTheme(app);
+  notation::Install(app);  // E_x, J^pi, MeV^1/2 in the texts shown as Eₓ, Jπ, MeV¹ᐟ² (Notation.h)
   app.setWindowIcon(QIcon(":/azure-icon.png"));   // title bar, task bar, dock
   QCoreApplication::setOrganizationName("jina");
   QCoreApplication::setApplicationName("azure2");

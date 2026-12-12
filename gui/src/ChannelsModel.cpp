@@ -1,4 +1,5 @@
 #include "ChannelsModel.h"
+#include "Notation.h"
 #include "PairsModel.h"
 
 ChannelsModel::ChannelsModel(QObject *parent) :
@@ -66,8 +67,9 @@ QVariant ChannelsModel::data(const QModelIndex &index, int role) const {
       return channel.radType;
     else if (index.column() == 6)
       return QString::number(channel.reducedWidth, 'g', 8);
-    else if (index.column() == MeaningColumn)
-      return info_.value(index.row()).meaning;
+    else if (index.column() == MeaningColumn)  // drawn as rich text (μ [μ<sub>N</sub>]; LevelsTab's delegate)
+      return notation::HasNotation(info_.value(index.row()).meaning) ? notation::Rich(info_.value(index.row()).meaning)
+                                                                     : info_.value(index.row()).meaning;
     else if (index.column() == RatioColumn) {
       const double r = info_.contains(index.row()) ? info_.value(index.row()).ratio : -1;
       return r < 0 ? QString() : QString::number(r, 'g', 3);

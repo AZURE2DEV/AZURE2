@@ -1,4 +1,5 @@
 #include "RecordsPanel.h"
+#include "Notation.h"
 #include "ExpertMode.h"
 
 #include <QAction>
@@ -187,7 +188,7 @@ class KernelView : public QWidget {
     top->addSpacing(8);
     top->addWidget(new QLabel(tr("for")));
     top->addWidget(users_);
-    top->addWidget(new QLabel(tr("at E_lab")));
+    top->addWidget(new QLabel(notation::Rich(tr("at E_lab"))));
     top->addWidget(energy_);
     top->addWidget(new QLabel(tr("MeV")));
     top->addWidget(pair_, 1);
@@ -212,11 +213,11 @@ class KernelView : public QWidget {
     users_->setEnabled(k.users.size() > 1);
     users_->blockSignals(false);
     if (!energy_->hasFocus()) energy_->setText(QString::number(k.labEnergy, 'g', 6));
-    pair_->setText(tr("%1, E_c.m. = %2 MeV%3")
+    pair_->setText(notation::Rich(tr("%1, E_c.m. = %2 MeV%3")
                        .arg(QString::fromStdString(k.pair))
                        .arg(k.cmEnergy, 0, 'g', 6)
                        .arg(k.highEnergy > 0 ? tr("; data %1 - %2 MeV").arg(k.lowEnergy, 0, 'g', 4).arg(k.highEnergy, 0, 'g', 4)
-                                             : QString()));
+                                             : QString())));
     while (QLayoutItem *item = curves_->takeAt(0)) {
       delete item->widget();
       delete item;
@@ -255,7 +256,8 @@ class KernelView : public QWidget {
 };
 
 /// A title of the schema as the form shows it: J^pi with a superscript pi, as the Levels tab writes it.
-QString DisplayTitle(const std::string &title) { return QString::fromStdString(title).replace("J^pi", QString::fromUtf8("Jπ")); }
+// a field's title for its form label: its notation as sub- and superscripts (Attenuation Q_k, E_x)
+QString DisplayTitle(const std::string &title) { return notation::Rich(QString::fromStdString(title)); }
 
 bool IsSimple(const front::FieldInfo &f) {
   const std::string &t = f.value.type;
@@ -278,6 +280,7 @@ RecordsPanel::RecordsPanel(ProjectHolder *holder, const QString &section, const 
   proxy_->setFilterKeyColumn(-1);
   proxy_->setSortCaseSensitivity(Qt::CaseInsensitive);
   table_ = new QTableView;
+  notation::RichHeader(table_);
   table_->setObjectName("recordList_" + id);
   table_->setModel(proxy_);
   table_->setItemDelegate(new RecordCellDelegate(table_));

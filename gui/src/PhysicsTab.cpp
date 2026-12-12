@@ -1,6 +1,7 @@
 // The Physics tab: the tab, the project's session as the pages share it, and the session-free pages (Functions,
 // Stopping).  docs/upgrade/qt_gui.md section 15; the engine's side docs/upgrade/physics_tab.md.
 #include "PhysicsTab.h"
+#include "Notation.h"
 
 #include <cmath>
 #include <map>
@@ -185,7 +186,7 @@ FunctionsPage::FunctionsPage(bool stopping, PhysicsWorker *worker, QWidget *pare
   function_ = new QComboBox;
   function_->setObjectName(name + "Function");
   for (const front::PhysicsFunction &f : rows_)
-    function_->addItem(QString("%1  --  %2").arg(QString::fromStdString(f.name), QString::fromStdString(f.summary)));
+    function_->addItem(QString("%1  --  %2").arg(QString::fromStdString(f.name), notation::Plain(QString::fromStdString(f.summary))));
   for (int i = 0; i < (int)rows_.size(); i++)
     function_->setItemData(i, QString::fromStdString(rows_[i].group + ": " + rows_[i].summary), Qt::ToolTipRole);
   return_ = new QComboBox;
@@ -264,7 +265,7 @@ void FunctionsPage::functionChanged() {
     const QSignalBlocker block(return_);
     return_->clear();
     for (const front::PhysicsReturn &r : f.returns)
-      return_->addItem(QString::fromStdString(r.name) + (r.unit.empty() ? QString() : " (" + QString::fromStdString(r.unit) + ")"),
+      return_->addItem(QString::fromStdString(r.name) + (r.unit.empty() ? QString() : " (" + notation::Plain(QString::fromStdString(r.unit)) + ")"),
                        QString::fromStdString(r.doc));
     for (int k = 0; k < return_->count(); k++) return_->setItemData(k, QString::fromStdString(f.returns[k].doc), Qt::ToolTipRole);
   }

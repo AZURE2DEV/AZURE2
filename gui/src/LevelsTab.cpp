@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "LevelsTab.h"
+#include "Notation.h"
 #include "ButtonSizes.h"
 #include "ExpertMode.h"
 #include "RecordExtras.h"
@@ -140,6 +141,7 @@ LevelsTab::LevelsTab(QWidget *parent) :
   proxyModel->setFilterRegularExpression("-1");
   proxyModel->sort(1, Qt::AscendingOrder);
   channelsView = new QTableView;
+  notation::RichHeader(channelsView);
   channelsView->setModel(proxyModel);
   channelsView->verticalHeader()->hide();
   channelsView->horizontalHeader()->setHighlightSections(false);
@@ -181,6 +183,7 @@ LevelsTab::LevelsTab(QWidget *parent) :
   channelsView->setItemDelegateForColumn(2, new RichTextDelegate());
   channelsView->setItemDelegateForColumn(3, new RichTextDelegate());
   channelsView->setItemDelegateForColumn(4, new RichTextDelegate());
+  channelsView->setItemDelegateForColumn(ChannelsModel::MeaningColumn, new RichTextDelegate());
   channelsView->setSelectionBehavior(QAbstractItemView::SelectRows);
   channelsView->setSelectionMode(QAbstractItemView::SingleSelection);
   channelsView->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed |

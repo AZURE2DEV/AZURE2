@@ -1,4 +1,5 @@
 #include "ValueEditor.h"
+#include "Notation.h"
 #include "XErrorEditor.h"
 #include "ExpertMode.h"
 
@@ -218,6 +219,7 @@ class ChoiceEditor : public PieceEditor {
       : info_(info), context_(c), optional_(optional), quantity_(quantity) {
     combo_ = new QComboBox;
     combo_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    notation::RichCombo(combo_);  // a choice's notation drawn (keV^1/2 as keV¹ᐟ²); the stored text stays
     QHBoxLayout *h = Row(this);
     h->addWidget(combo_);
     if (info.epoch) {
@@ -317,6 +319,7 @@ class ChoiceEditor : public PieceEditor {
 QComboBox *UnitCombo(const QStringList &units) {
   QComboBox *c = new QComboBox;
   c->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+  notation::RichCombo(c);
   FillCombo(c, units, {}, false);
   return c;
 }
@@ -981,6 +984,7 @@ class ColumnsEditor : public PieceEditor {
     c.role = new QComboBox;
     for (const auto &r : roles_) c.role->addItem(Q(r.first), Q(r.first));
     c.unit = new QComboBox;
+    notation::RichCombo(c.unit);
     v->addWidget(new QLabel(tr("column %1").arg(columns.size() + 1)));
     v->addWidget(c.role);
     v->addWidget(c.unit);

@@ -1,4 +1,5 @@
 #include "ThmTab.h"
+#include "Notation.h"
 
 #include <QComboBox>
 #include <QFormLayout>
@@ -56,7 +57,7 @@ ThmTab::ThmTab(ProjectHolder *holder, QWidget *parent) : QWidget(parent), holder
   for (int k = 0; k < 2 && k < (int)kinds_.size(); k++)
     for (const azure2::front::FieldInfo &f : kinds_[k].fields) {
       QWidget *editor = editorFor(f, k == 1);
-      QLabel *label = new QLabel(QString::fromStdString(f.title) + ":");
+      QLabel *label = new QLabel(notation::Rich(QString::fromStdString(f.title) + ":"));
       label->setToolTip(editor->toolTip());
       (k == 0 ? optionsForm : experimentForm)->addRow(label, editor);
       (k == 0 ? optionEditors_ : experimentEditors_).insert(QString::fromStdString(f.key), editor);

@@ -304,7 +304,7 @@ int main(int argc, char **argv) {
     const QList<ChannelsData> all = cm->getChannels();
     for (int i = 0; i < all.size(); i++)
       if (all[i].levelIndex == bound && all[i].pairIndex == 0) meaning = cm->data(cm->index(i, ChannelsModel::MeaningColumn), Qt::DisplayRole).toString();
-    Check(meaning == "C [fm^-1/2]", "the value of a closed channel is an ANC, C [fm^-1/2] (" + meaning.toStdString() + ")");
+    Check(meaning == "C [fm<sup>-1/2</sup>]", "the value of a closed channel is an ANC, C [fm^-1/2] (" + meaning.toStdString() + ")");
   }
   {
     // the rows the tab writes (LevelsTab::levelRows, what a save hands to the engine's row writer); the project is

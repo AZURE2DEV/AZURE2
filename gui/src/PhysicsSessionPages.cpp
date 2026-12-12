@@ -24,6 +24,7 @@
 #include <QVBoxLayout>
 
 #include "HeatmapWidget.h"
+#include "Notation.h"
 #include "PhysicsTab.h"
 
 namespace front = azure2::front;
@@ -47,7 +48,7 @@ void FillPlots(QComboBox *box, const std::vector<front::PhysicsPlot> &plots) {
   const QString was = box->currentData().toString();
   box->clear();
   for (const front::PhysicsPlot &p : plots) {
-    box->addItem(QString::fromStdString(p.title), QString::fromStdString(p.name));
+    box->addItem(notation::Plain(QString::fromStdString(p.title)), QString::fromStdString(p.name));
     box->setItemData(box->count() - 1, QString::fromStdString(p.doc), Qt::ToolTipRole);
   }
   const int i = box->findData(was);
@@ -198,6 +199,7 @@ ChannelsPage::ChannelsPage(PhysicsContext *context, QWidget *parent) : ProjectPa
   energies_->set(0.05, 5, 300, false);
   quantity_ = new QComboBox;
   quantity_->setObjectName("channelsQuantity");
+  notation::RichCombo(quantity_);
   FillPlots(quantity_, PlotsOf("ChannelFunctions", false));
   panel_ = new PlotPanel("channelsPanel");
   connect(energies_->log, &QCheckBox::toggled, panel_->logX(), &QCheckBox::setChecked);
@@ -227,7 +229,7 @@ ChannelsPage::ChannelsPage(PhysicsContext *context, QWidget *parent) : ProjectPa
   f->addRow(tr("l"), l_);
   f->addRow(tr("Radius (fm)"), radius_);
   f->addRow(tr("2J"), twoJ_);
-  f->addRow(tr("E_c"), energies_);
+  f->addRow(notation::Rich(tr("E_c")), energies_);
   f->addRow(tr("Draw"), quantity_);
   QHBoxLayout *buttons = new QHBoxLayout;
   buttons->addWidget(drawButton);
@@ -340,11 +342,12 @@ RMatrixPage::RMatrixPage(PhysicsContext *context, QWidget *parent) : ProjectPage
   setObjectName("rmatrixPage");
   group_ = new QComboBox;
   group_->setObjectName("rmatrixGroup");
-  energies_ = new SweepFields("MeV (E_x)");
+  energies_ = new SweepFields(notation::Plain("MeV (E_x)"));
   energies_->setObjectName("rmatrixEnergies");
   energies_->set(1, 5, 400, false);
   quantity_ = new QComboBox;
   quantity_->setObjectName("rmatrixQuantity");
+  notation::RichCombo(quantity_);
   FillPlots(quantity_, PlotsOf("Block", false));
   series_ = new QListWidget;
   series_->setObjectName("rmatrixSeries");
@@ -585,13 +588,14 @@ PoleMapPage::PoleMapPage(PhysicsContext *context, QWidget *parent) : ProjectPage
   explanation_->setProperty("role", "hint");
   kind_ = new QComboBox;
   kind_->setObjectName("poleMapKind");
+  notation::RichCombo(kind_);
   FillPlots(kind_, PlotsOf("Block", true));
   group_ = new QComboBox;
   group_->setObjectName("poleMapGroup");
   log_ = new QCheckBox(tr("log colour"));
   log_->setObjectName("poleMapLog");
   log_->setToolTip(tr("Colour by log10 of the value"));
-  energies_ = new SweepFields("MeV (E_x)");
+  energies_ = new SweepFields(notation::Plain("MeV (E_x)"));
   energies_->setObjectName("poleMapEnergies");
   energies_->set(1, 5, 400, false);
   QPushButton *drawButton = new QPushButton(tr("Calculate"));
@@ -777,11 +781,12 @@ ThmPage::ThmPage(PhysicsContext *context, QWidget *parent) : ProjectPage(context
   part_->setObjectName("thmPart");
   for (const front::PhysicsCall &c : front::PhysicsCalls())
     if (!front::PhysicsPlots(c.name).empty() && c.name != "Block" && c.name != "ChannelFunctions") {
-      part_->addItem(QString::fromStdString(c.title), QString::fromStdString(c.name));
+      part_->addItem(notation::Plain(QString::fromStdString(c.title)), QString::fromStdString(c.name));
       part_->setItemData(part_->count() - 1, QString::fromStdString(c.doc), Qt::ToolTipRole);
     }
   quantity_ = new QComboBox;
   quantity_->setObjectName("thmQuantity");
+  notation::RichCombo(quantity_);
   energies_ = new SweepFields("MeV (c.m. x + A)");
   energies_->setObjectName("thmEnergies");
   energies_->set(0.05, 1.5, 100, false);

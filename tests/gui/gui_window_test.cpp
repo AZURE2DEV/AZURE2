@@ -43,6 +43,7 @@
 #include <QTableWidget>
 #include <QTimer>
 
+#include "Notation.h"
 #include "AZURESetup.h"
 #include "ChannelsModel.h"
 #include "ConfigDialogs.h"
@@ -214,6 +215,25 @@ int main(int argc, char **argv) {
   const std::string binary = argv[2];
   const QString shots = QString::fromLocal8Bit(argv[3]);
   const fs::path work = fs::absolute("gui_test_work");
+  {
+    // the window's notation (Notation.h): symbols converted, keyword names and formula powers kept
+    const std::vector<std::pair<std::string, std::string>> plain = {
+        {"E_x (MeV)", "Eₓ (MeV)"}, {"J^pi", "Jπ"}, {"chi^2/N", "χ²/N"}, {"MeV^1/2", "MeV¹ᐟ²"}, {"C [fm^-1/2]", "C [fm⁻¹ᐟ²]"},
+        {"Gamma_gamma", "Γᵧ"}, {"gamma_W^2", "γ_W²"}, {"E_c (MeV)", "E_c (MeV)"}, {"|det A^-1|", "|det A⁻¹|"},
+        {"areal_density", "areal_density"}, {"use_brune", "use_brune"}, {"B_TABLE", "B_TABLE"}, {"x^a1", "x^a1"},
+        {"a0*x^a1", "a0*x^a1"}, {"Derivative F'_l", "Derivative F'ₗ"}, {"7.5e-3", "7.5e-3"}};
+    for (const auto &[in, out] : plain)
+      Check(notation::Plain(QString::fromStdString(in)) == QString::fromStdString(out),
+            "notation: " + in + " shows as " + out + " (" + notation::Plain(QString::fromStdString(in)).toStdString() + ")");
+    Check(notation::Plain("1/2- 3/2+ 2+ 0-", true) == QString::fromUtf8("1/2⁻ 3/2⁺ 2⁺ 0⁻") &&
+              notation::Plain("E = 1.5-2.0 MeV, 12-3, x+1", true) == "E = 1.5-2.0 MeV, 12-3, x+1",
+          "notation: spin-parity signs raised, ranges and sums kept (" + notation::Plain("1/2- 3/2+ 2+ 0-", true).toStdString() + ")");
+    Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
+              notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
+              notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),
+          "notation: Rich gives <sub>/<sup> outside tags and escapes plain text with notation only (" +
+              notation::Rich("a < b_c").toStdString() + ")");
+  }
   fs::create_directories(work);
 
   AZURESetup w;
