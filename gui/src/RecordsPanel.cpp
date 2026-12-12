@@ -1,4 +1,5 @@
 #include "RecordsPanel.h"
+#include "Notation.h"
 #include "ExpertMode.h"
 
 #include <QAction>
@@ -82,7 +83,7 @@ class FoldBox : public QWidget {
     if (!doc.isEmpty()) {
       QLabel *d = new QLabel(doc);
       d->setWordWrap(true);
-      d->setStyleSheet("color: palette(mid);");
+      d->setProperty("role", "hint");
       c->addWidget(d);
     }
     form_ = new QFormLayout;
@@ -182,12 +183,12 @@ class KernelView : public QWidget {
     energy_->setMaximumWidth(energy_->fontMetrics().horizontalAdvance("0.000000000"));
     energy_->setToolTip(tr("The beam's lab energy E_0 at which the kernels are drawn (default: the middle of the data)"));
     pair_ = new QLabel;
-    pair_->setStyleSheet("color: palette(mid);");
+    pair_->setProperty("role", "hint");
     top->addWidget(title);
     top->addSpacing(8);
     top->addWidget(new QLabel(tr("for")));
     top->addWidget(users_);
-    top->addWidget(new QLabel(tr("at E_lab")));
+    top->addWidget(new QLabel(notation::Rich(tr("at E_lab"))));
     top->addWidget(energy_);
     top->addWidget(new QLabel(tr("MeV")));
     top->addWidget(pair_, 1);
@@ -197,7 +198,7 @@ class KernelView : public QWidget {
     v->addLayout(curves_);
     notes_ = new QLabel;
     notes_->setWordWrap(true);
-    notes_->setStyleSheet("color: palette(mid);");
+    notes_->setProperty("role", "hint");
     v->addWidget(notes_);
     connect(users_, QOverload<int>::of(&QComboBox::activated), this, [this]() { chosen(); });
     connect(energy_, &QLineEdit::editingFinished, this, [this]() { chosen(); });
@@ -212,11 +213,11 @@ class KernelView : public QWidget {
     users_->setEnabled(k.users.size() > 1);
     users_->blockSignals(false);
     if (!energy_->hasFocus()) energy_->setText(QString::number(k.labEnergy, 'g', 6));
-    pair_->setText(tr("%1, E_c.m. = %2 MeV%3")
+    pair_->setText(notation::Rich(tr("%1, E_c.m. = %2 MeV%3")
                        .arg(QString::fromStdString(k.pair))
                        .arg(k.cmEnergy, 0, 'g', 6)
                        .arg(k.highEnergy > 0 ? tr("; data %1 - %2 MeV").arg(k.lowEnergy, 0, 'g', 4).arg(k.highEnergy, 0, 'g', 4)
-                                             : QString()));
+                                             : QString())));
     while (QLayoutItem *item = curves_->takeAt(0)) {
       delete item->widget();
       delete item;
@@ -255,7 +256,8 @@ class KernelView : public QWidget {
 };
 
 /// A title of the schema as the form shows it: J^pi with a superscript pi, as the Levels tab writes it.
-QString DisplayTitle(const std::string &title) { return QString::fromStdString(title).replace("J^pi", QString::fromUtf8("Jπ")); }
+// a field's title for its form label: its notation as sub- and superscripts (Attenuation Q_k, E_x)
+QString DisplayTitle(const std::string &title) { return notation::Rich(QString::fromStdString(title)); }
 
 bool IsSimple(const front::FieldInfo &f) {
   const std::string &t = f.value.type;
@@ -278,6 +280,7 @@ RecordsPanel::RecordsPanel(ProjectHolder *holder, const QString &section, const 
   proxy_->setFilterKeyColumn(-1);
   proxy_->setSortCaseSensitivity(Qt::CaseInsensitive);
   table_ = new QTableView;
+  notation::RichHeader(table_);
   table_->setObjectName("recordList_" + id);
   table_->setModel(proxy_);
   table_->setItemDelegate(new RecordCellDelegate(table_));
@@ -931,7 +934,7 @@ void RecordsPanel::buildForm(const front::Record &record) {
       bool used = has(f.key);
       for (const front::FieldInfo *m : members) used = used || has(m->key);
       QString title = Q(f.title);
-      if (!f.value.units.empty() && f.value.type != "structured") title += "  [" + Q(f.value.units.front()) + "]";
+      if (!f.value.units.empty() && f.value.type != "structured") title += "  [" + notation::Units(Q(f.value.units.front())) + "]";
       FoldBox *box = new FoldBox(title, PlainDoc(f.doc), used || f.required);
       box->setObjectName("box_" + Q(f.key));
       box->setToolTip(ToolTip(f));

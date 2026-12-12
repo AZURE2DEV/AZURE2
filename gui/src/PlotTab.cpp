@@ -1,4 +1,5 @@
 #include "PlotTab.h"
+#include "Notation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -238,7 +239,7 @@ void PlotTab::refresh() {
     QListWidgetItem *item = new QListWidgetItem(QString("#%1: %2  %3 (%4)")
                                                     .arg(c.key)
                                                     .arg(QString::fromStdString(c.record),
-                                                         QString::fromStdString(c.reaction),
+                                                         notation::Nuclides(QString::fromStdString(c.reaction)),
                                                          QString::fromStdString(c.quantity)));
     item->setData(Qt::UserRole, id);
     item->setData(Qt::UserRole + 1, i);

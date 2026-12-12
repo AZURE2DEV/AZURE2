@@ -93,6 +93,8 @@ namespace physicsqt {
 
 /// "1/2+" for J = 0.5, parity +1.
 QString JPi(double J, int parity);
+/// A physics-table name with its unit for a title: Symbol(name) (unit), rich text (Notation.h).
+QString NameAndUnit(const std::string &name, const std::string &unit);
 
 /// A page that needs the project: the message what it needs, or its content.
 class ProjectPage : public QWidget {

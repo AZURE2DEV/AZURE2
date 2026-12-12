@@ -1,4 +1,5 @@
 #include "DiagnosticsPanel.h"
+#include "Notation.h"
 
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -75,7 +76,8 @@ bool DiagnosticsPanel::validate() {
   for (const azure2::front::Diagnostic &d : v.diagnostics) {
     QTreeWidgetItem *item = new QTreeWidgetItem(
         {QString::fromStdString(d.severity), QString::fromStdString(d.code), d.line ? QString::number(d.line) : QString(),
-         QString::fromStdString(d.record + (d.field.empty() ? "" : "." + d.field)), QString::fromStdString(d.message)});
+         QString::fromStdString(d.record + (d.field.empty() ? "" : "." + d.field)),
+         notation::Plain(QString::fromStdString(d.message))});
     item->setToolTip(4, QString::fromStdString(d.text));
     item->setData(0, Qt::UserRole, QString::fromStdString(d.section));
     item->setData(1, Qt::UserRole, QString::fromStdString(d.record));

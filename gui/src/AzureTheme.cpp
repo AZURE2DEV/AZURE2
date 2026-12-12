@@ -2,7 +2,10 @@
 #include "AzureTheme.h"
 
 #include <QApplication>
+#include <QEvent>
+#include <QPainter>
 #include <QPalette>
+#include <QPixmap>
 #include <QSettings>
 #include <QStyle>
 #include <QStyleFactory>
@@ -12,7 +15,8 @@
 
 namespace {
 
-/// One look's colours, by role.  The light one keeps the azure of the AZURE2 icon (#2457a8) as its accent, a
+/// One look's colours, by role.  The light look's placeholder (hints, notes, a field's documentation) is dark enough
+/// to read over the watermark.  The light one keeps the azure of the AZURE2 icon (#2457a8) as its accent, a
 /// touch lighter so highlighted text stays readable; the dark one the same hue, lighter still.
 struct Colours {
   const char *window, *base, *alternate, *text, *button, *highlight, *highlightedText, *light, *midlight, *mid, *dark,
@@ -21,7 +25,7 @@ struct Colours {
 
 constexpr Colours kLight = {"#eef3f8", "#ffffff", "#f3f7fb", "#1b2a3a", "#e2ebf5", "#2a6fc9", "#ffffff",
                             "#ffffff", "#e3edf8", "#b7cbe0", "#9fb9d6", "#6f8aa8", "#fffbe6", "#1b2a3a",
-                            "#1f4f8f", "#7a8796", "#8a98a8", "#eef2f6", "#e3eaf1", "#6f86a0"};
+                            "#1f4f8f", "#4e5b69", "#8a98a8", "#eef2f6", "#e3eaf1", "#6f86a0"};
 constexpr Colours kDark = {"#1f242b", "#161a1f", "#1c2127", "#e3e8ee", "#2c333c", "#3d8be0", "#ffffff",
                            "#3a434d", "#323a43", "#46515d", "#121519", "#0a0c0e", "#2c333c", "#e3e8ee",
                            "#7fb6ff", "#8592a0", "#6b7682", "#1b1f24", "#252b32", "#8a97a6"};
@@ -100,10 +104,15 @@ const char *kStyleSheet = R"(
   QFrame[role="card"] { background: palette(base); border: 1px solid palette(mid); border-radius: 6px; }
 )";
 
-/// The watermark of the light look (the old program's), under every tab.
+/// Over the watermark of the light look (installAzureWatermark): the menu bar, the tool bars, the tab bar, the tab
+/// pages, every scroll area's page and the status bar transparent; the cards of the Overview and the start page white
+/// at 16 %, the tables, text and entry fields Base at 24 % (azurePalette).
 const char *kWatermark = R"(
-  QTabWidget::pane { background-image: url(:/azuma-background.png); background-repeat: no-repeat;
-                     background-position: bottom left; }
+  QMenuBar, QToolBar, QStatusBar, QTabBar, QStackedWidget, QTabWidget, QTabWidget::pane { background: transparent; }
+  QTabBar::tab:selected { background: rgba(255, 255, 255, 60); }
+  QScrollArea, QScrollArea > QWidget#qt_scrollarea_viewport, QScrollArea > QWidget#qt_scrollarea_viewport > QWidget,
+  QWidget#overviewContent { background: transparent; }
+  QFrame[role="card"] { background: rgba(255, 255, 255, 40); }
 )";
 
 bool PlatformIsDark(const QApplication &app) {
@@ -132,7 +141,31 @@ void Apply(QApplication &app, ThemeChoice choice) {
   app.setProperty("azure2ThemeChoice", themeChoiceName(choice));
 }
 
+/// Paints the watermark on the window before the window's own paint event: from its top left corner, scaled to the
+/// window's height (the aspect kept), so the figure's head sits just below the menu bar at any window size.
+class WatermarkPainter : public QObject {
+ public:
+  explicit WatermarkPainter(QWidget *window) : QObject(window), window_(window), image_(":/azuma-background.png") {}
+
+ protected:
+  bool eventFilter(QObject *watched, QEvent *event) override {
+    if (watched != window_ || event->type() != QEvent::Paint || image_.isNull() || azureThemeIsDark() ||
+        !qApp->property("azure2ThemeChoice").isValid())
+      return false;
+    const int height = window_->height();
+    if (scaled_.height() != height) scaled_ = image_.scaledToHeight(height, Qt::SmoothTransformation);
+    QPainter(window_).drawPixmap(0, 0, scaled_);
+    return false;  // the window's own painting follows, over the picture
+  }
+
+ private:
+  QWidget *window_;
+  QPixmap image_, scaled_;
+};
+
 }  // namespace
+
+void installAzureWatermark(QWidget *window) { window->installEventFilter(new WatermarkPainter(window)); }
 
 QString themeChoiceName(ThemeChoice choice) {
   return choice == ThemeChoice::Light ? "light" : choice == ThemeChoice::Dark ? "dark" : "system";
@@ -149,12 +182,13 @@ QPalette azurePalette(bool dark) {
   QPalette p;
   p.setColor(QPalette::Window, QColor(c.window));
   p.setColor(QPalette::WindowText, QColor(c.text));
-  // the light look's tables are slightly translucent so the watermark shows where they are empty (a translucent
-  // background in the style sheet instead breaks the check-box indicators of item views)
+  // the light look's tables, text and entry fields are translucent (white at 24 %) so the watermark shows through
+  // them as through the Overview's cards (a translucent background in the style sheet instead breaks the check-box
+  // indicators of item views)
   QColor base(c.base), alternate(c.alternate);
   if (!dark) {
-    base.setAlpha(200);
-    alternate.setAlpha(200);
+    base.setAlpha(60);
+    alternate.setAlpha(60);
   }
   p.setColor(QPalette::Base, base);
   p.setColor(QPalette::AlternateBase, alternate);

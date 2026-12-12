@@ -1,6 +1,7 @@
 // The Physics tab: the tab, the project's session as the pages share it, and the session-free pages (Functions,
 // Stopping).  docs/upgrade/qt_gui.md section 15; the engine's side docs/upgrade/physics_tab.md.
 #include "PhysicsTab.h"
+#include "Notation.h"
 
 #include <cmath>
 #include <map>
@@ -110,15 +111,20 @@ void PhysicsContext::ensure() {
 
 QString PhysicsContext::pairLabel(int pairKey) const {
   for (const front::PairChoice &p : front::Pairs(holder_->project()))
-    if (p.key == pairKey) return QString::fromStdString(p.label);
+    if (p.key == pairKey) return notation::Nuclides(QString::fromStdString(p.label));
   return tr("pair %1").arg(pairKey);
 }
 
 namespace physicsqt {
 
+QString NameAndUnit(const std::string &name, const std::string &unit) {
+  const QString u = QString::fromStdString(unit);
+  return notation::Symbol(QString::fromStdString(name), u) + (u.isEmpty() ? QString() : " (" + notation::PhysicsRich(u) + ")");
+}
+
 QString JPi(double J, int parity) {
   const long twice = std::lround(2 * J);
-  return (twice % 2 ? QString("%1/2").arg(twice) : QString::number(twice / 2)) + (parity < 0 ? "-" : "+");
+  return (twice % 2 ? QString("%1/2").arg(twice) : QString::number(twice / 2)) + (parity < 0 ? u'⁻' : u'⁺');
 }
 
 // ---------------------------------------------------------------- ProjectPage
@@ -184,12 +190,17 @@ FunctionsPage::FunctionsPage(bool stopping, PhysicsWorker *worker, QWidget *pare
   rows_ = stopping ? front::StoppingFunctions() : front::PhysicsFunctions();
   function_ = new QComboBox;
   function_->setObjectName(name + "Function");
+  notation::RichComboWith(function_, notation::PhysicsRich);
   for (const front::PhysicsFunction &f : rows_)
-    function_->addItem(QString("%1  --  %2").arg(QString::fromStdString(f.name), QString::fromStdString(f.summary)));
+    function_->addItem(QString("%1  --  %2").arg(QString::fromStdString(f.name), notation::PhysicsPlain(QString::fromStdString(f.summary))));
   for (int i = 0; i < (int)rows_.size(); i++)
     function_->setItemData(i, QString::fromStdString(rows_[i].group + ": " + rows_[i].summary), Qt::ToolTipRole);
   return_ = new QComboBox;
   return_->setObjectName(name + "Return");
+  notation::RichComboWith(return_, [](const QString &t) {  // "name (unit)": the name as its symbol
+    const int at = t.indexOf(" (");
+    return at < 0 ? notation::Symbol(t) : notation::Symbol(t.left(at), t.mid(at + 2).chopped(1)) + notation::PhysicsRich(t.mid(at));
+  });
   for (QComboBox *box : {function_, return_}) {
     box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     box->setMinimumContentsLength(24);
@@ -365,9 +376,10 @@ void FunctionsPage::redraw() {
   QString xTitle;
   if (s >= 0) {
     const front::PhysicsArgument &a = f.arguments[s];
-    xTitle = QString::fromStdString(a.name) + (a.unit.empty() ? QString() : " (" + QString::fromStdString(a.unit) + ")");
+    xTitle = NameAndUnit(a.name, a.unit);
   }
-  panel_->show(series, xTitle, return_->currentText());
+  const int r = return_->currentIndex();
+  panel_->show(series, xTitle, r >= 0 && r < (int)f.returns.size() ? NameAndUnit(f.returns[r].name, f.returns[r].unit) : QString());
   if (!common.isEmpty()) notes.prepend(tr("At %1").arg(common.join(", ")));
   panel_->setStatus(notes.join("\n"));
 }

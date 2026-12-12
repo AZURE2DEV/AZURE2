@@ -117,6 +117,7 @@ class PlotPanel : public QWidget {
   PlotWidget *plot_;
   QCheckBox *logX_, *logY_, *legend_;
   QLabel *cursor_, *status_, *citation_;
+  QString statusText_;  ///< as set (the label shows it with its notation)
 };
 
 }  // namespace physicsqt

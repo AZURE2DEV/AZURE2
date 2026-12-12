@@ -1,4 +1,5 @@
 #include "RecordTableModel.h"
+#include "Notation.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -143,7 +144,10 @@ QVariant RecordTableModel::data(const QModelIndex &index, int role) const {
   switch (role) {
     case Qt::DisplayRole:
       if (c.type == Column::Include || c.type == Column::Fit) return QVariant();
-      return c.type == Column::Field ? RoundedNumbers(cells_[row][index.column()]) : cells_[row][index.column()];
+      if (c.type == Column::Field && c.key == "reaction")  // 12C(p,g)13N shown as ¹²C(p,γ)¹³N
+        return notation::Nuclides(cells_[row][index.column()]);
+      // a field's value with its units and nuclides in notation (atoms/cm², 5×10¹⁷, ¹⁵N); the file's text in EditRole
+      return c.type == Column::Field ? notation::Display(RoundedNumbers(cells_[row][index.column()])) : cells_[row][index.column()];
     case Qt::EditRole:
       return editText(index);
     case Qt::CheckStateRole:

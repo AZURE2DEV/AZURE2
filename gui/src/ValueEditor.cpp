@@ -1,4 +1,5 @@
 #include "ValueEditor.h"
+#include "Notation.h"
 #include "XErrorEditor.h"
 #include "ExpertMode.h"
 
@@ -178,6 +179,17 @@ class WordEditor : public PieceEditor {
     Row(this)->addWidget(edit_, number ? 0 : 1);
     if (number) static_cast<QHBoxLayout *>(layout())->addStretch(1);
     connect(edit_, &QLineEdit::textEdited, this, &PieceEditor::changed);
+    if (Is(info, "nucleus") || Is(info, "composition")) {  // the nuclide as it reads (15N: ¹⁵N) beside the typed text
+      QLabel *shown = new QLabel;
+      shown->setObjectName("nuclidePreview");
+      shown->setMinimumWidth(fontMetrics().horizontalAdvance("¹²³Xx  "));
+      layout()->addWidget(shown);
+      auto update = [this, shown]() {
+        const QString d = notation::Display(edit_->text());
+        shown->setText(d == edit_->text() ? QString() : d);
+      };
+      connect(edit_, &QLineEdit::textChanged, shown, update);
+    }
   }
   bool set(const front::ValueParts &p) override {
     QString text = Q(p.text);
@@ -218,6 +230,8 @@ class ChoiceEditor : public PieceEditor {
       : info_(info), context_(c), optional_(optional), quantity_(quantity) {
     combo_ = new QComboBox;
     combo_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    // a choice's notation drawn (keV^1/2 as keV¹ᐟ², atoms/cm2 as atoms/cm²); the stored text stays
+    notation::RichComboWith(combo_, [](const QString &t) { return notation::Rich(notation::Units(t)); });
     QHBoxLayout *h = Row(this);
     h->addWidget(combo_);
     if (info.epoch) {
@@ -317,6 +331,7 @@ class ChoiceEditor : public PieceEditor {
 QComboBox *UnitCombo(const QStringList &units) {
   QComboBox *c = new QComboBox;
   c->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+  notation::RichComboWith(c, [](const QString &t) { return notation::Rich(notation::Units(t)); });
   FillCombo(c, units, {}, false);
   return c;
 }
@@ -640,7 +655,7 @@ class FormEditor : public PieceEditor {
     for (int i = 0; i < alternative_->count(); i++) alternative_->setItemData(i, Q(info.alternatives[i].doc), Qt::ToolTipRole);
     doc_ = new QLabel;
     doc_->setWordWrap(true);
-    doc_->setStyleSheet("color: palette(mid);");
+    doc_->setProperty("role", "hint");
     QWidget *top = new QWidget;
     QHBoxLayout *h = Row(top);
     h->addWidget(alternative_);
@@ -980,7 +995,9 @@ class ColumnsEditor : public PieceEditor {
     v->setSpacing(1);
     c.role = new QComboBox;
     for (const auto &r : roles_) c.role->addItem(Q(r.first), Q(r.first));
+    notation::RichComboWith(c.role, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(t); });
     c.unit = new QComboBox;
+    notation::RichComboWith(c.unit, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(notation::Units(t)); });
     v->addWidget(new QLabel(tr("column %1").arg(columns.size() + 1)));
     v->addWidget(c.role);
     v->addWidget(c.unit);
@@ -1039,7 +1056,7 @@ class PairPicker : public QWidget {
     entrance_->blockSignals(true);
     entrance_->clear();
     for (const front::PairChoice &p : pairs_)
-      if (p.kind != 10) entrance_->addItem(QString("%1: %2").arg(p.key).arg(Q(p.label)), p.key);
+      if (p.kind != 10) entrance_->addItem(QString("%1: %2").arg(p.key).arg(notation::Nuclides(Q(p.label))), p.key);
     const int at = entrance_->findData(keep);
     entrance_->setCurrentIndex(at >= 0 ? at : (entrance_->count() ? 0 : -1));
     entrance_->blockSignals(false);
@@ -1079,9 +1096,9 @@ class PairPicker : public QWidget {
     for (const front::PairChoice &p : pairs_) {
       if (p.nucleus != nucleus) continue;
       photon = photon || p.kind == 10;
-      exit_->addItem(QString("%1: %2").arg(p.key).arg(Q(front::ReactionLabel(context_.holder->project(), in, p.key))), p.key);
+      exit_->addItem(QString("%1: %2").arg(p.key).arg(notation::Nuclides(Q(front::ReactionLabel(context_.holder->project(), in, p.key)))), p.key);
     }
-    if (photon) exit_->addItem(tr("total capture: %1").arg(Q(front::ReactionLabel(context_.holder->project(), in, 0))), -1);
+    if (photon) exit_->addItem(tr("total capture: %1").arg(notation::Nuclides(Q(front::ReactionLabel(context_.holder->project(), in, 0)))), -1);
     const int at = exit_->findData(keep);
     exit_->setCurrentIndex(at >= 0 ? at : -1);
     exit_->blockSignals(false);
@@ -1561,6 +1578,7 @@ FieldEditor::FieldEditor(const front::FieldInfo &field, const EditorContext &con
   h->addWidget(textToggle_, 0, Qt::AlignTop);
   message_ = new QLabel;
   message_->setWordWrap(true);
+  message_->setProperty("role", "hint");
   message_->setVisible(false);
   message_->setObjectName("message_" + Q(field.key));
   v->addWidget(row);
@@ -1682,7 +1700,7 @@ void FieldEditor::setApplies(bool on) {
 
 void FieldEditor::showMessage(const QString &message, bool error) {
   message_->setText(message);
-  message_->setStyleSheet(error ? "color: #c0392b;" : "color: palette(mid);");
+  message_->setStyleSheet(error ? "color: #c0392b;" : QString());  // else the hint colour of its role
   message_->setVisible(!message.isEmpty());
 }
 

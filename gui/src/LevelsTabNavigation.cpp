@@ -11,6 +11,7 @@
 #include <cmath>
 
 #include "LevelsTab.h"
+#include "Notation.h"
 #include "ButtonSizes.h"
 #include "PairsTab.h"
 
@@ -27,7 +28,8 @@ QLayout *LevelsTab::buildFilterBar() {
   jpiFilter_ = new QComboBox;
   jpiFilter_->setObjectName("jpiFilter");
   jpiFilter_->setToolTip(tr("Show the levels of one J^pi; the number of levels of each"));
-  jpiFilter_->setSizeAdjustPolicy(QComboBox::AdjustToContents);  // "All Jπ (34)" whole, not "All Jπ (34"
+  jpiFilter_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+  notation::RichCombo(jpiFilter_, true);  // "All Jπ (12)" with a raised π, the items' signs raised  // "All Jπ (34)" whole, not "All Jπ (34"
   connect(jpiFilter_, qOverload<int>(&QComboBox::currentIndexChanged), this, &LevelsTab::jpiFilterChosen);
   onlyIncluded_ = new QCheckBox(tr("Only included"));
   onlyIncluded_->setObjectName("onlyIncluded");

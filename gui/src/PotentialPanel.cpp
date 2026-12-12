@@ -1,5 +1,6 @@
 // The Potential panel of the Particle Pairs tab (PotentialPanel.h, docs/upgrade/qt_gui.md section 20).
 #include "PotentialPanel.h"
+#include "Notation.h"
 
 #include <cmath>
 #include <map>
@@ -193,6 +194,7 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
 
   // the waves
   waves_ = new QTableWidget(0, kColumns);
+  notation::RichHeader(waves_);
   waves_->setObjectName("potentialWaves");
   waves_->setHorizontalHeaderLabels({tr("l"), tr("J"), tr("Mode"), tr("Depth (MeV)"), tr("Width (fm)"), tr("Radius (fm)"),
                                      tr("Diffuseness (fm)"), tr("B_bg"), tr("Subtract"), tr("Capture"), tr("q E1"),
@@ -270,6 +272,7 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
   eMax_->setToolTip(tr("The highest pole listed (E_c, c.m. of the pair)"));
   connect(eMax_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, &PotentialPanel::schedule);
   poles_ = new QTableWidget(0, 6);
+  notation::RichHeader(poles_);
   poles_->setObjectName("potentialPoles");
   poles_->setHorizontalHeaderLabels({tr("Nodes"), tr("E_c (MeV)"), tr("E_x (MeV)"), tr("γ² (MeV)"), tr("θ²"), tr("")});
   poles_->horizontalHeaderItem(4)->setToolTip(tr("γ_p² / γ_W², γ_W² = 3ħ²/(2μa²) (the engine's Wigner limit)"));
@@ -278,6 +281,7 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
   poles_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
   poles_->horizontalHeader()->setStretchLastSection(true);
   levels_ = new QTableWidget(0, 5);
+  notation::RichHeader(levels_);
   levels_->setObjectName("potentialLevels");
   levels_->setHorizontalHeaderLabels({tr("Level"), tr("E_x (MeV)"), tr("E_c (MeV)"), tr("Channel value"), tr("Active")});
   levels_->verticalHeader()->setVisible(false);
@@ -411,7 +415,7 @@ PotentialPanel::PotentialPanel(ProjectHolder *holder, Hooks hooks, QWidget *pare
   QWidget *limit = new QWidget;
   QHBoxLayout *limitRow = new QHBoxLayout(limit);
   limitRow->setContentsMargins(0, 0, 0, 0);
-  limitRow->addWidget(new QLabel(tr("Poles up to E_c")));
+  limitRow->addWidget(new QLabel(notation::Rich(tr("Poles up to E_c"))));
   limitRow->addWidget(eMax_);
   lowerTabs_->setCornerWidget(waveTitle_, Qt::TopLeftCorner);
   lowerTabs_->setCornerWidget(limit, Qt::TopRightCorner);

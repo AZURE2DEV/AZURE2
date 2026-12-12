@@ -12,6 +12,7 @@
 #include <QVBoxLayout>
 
 #include "AddLevelDialog.h"
+#include "Notation.h"
 #include "LevelsTab.h"
 #include "PartialWavesDialog.h"
 
@@ -88,7 +89,8 @@ PartialWavesDialog::PartialWavesDialog(LevelsTab *tab, QWidget *parent) : QDialo
   state_->setTextFormat(Qt::RichText);
   list_ = new QListWidget;
   list_->setObjectName("partialWavesList");
-  switchOn_ = new QPushButton(tr("Switch hard-sphere scattering in every Jπ on"));
+  switchOn_ = new QPushButton;
+  notation::RichButtonText(switchOn_, tr("Switch hard-sphere scattering in every Jπ on"));
   switchOn_->setObjectName("partialWavesSwitchOn");
   connect(switchOn_, &QPushButton::clicked, this, [this]() {
     tab_->setIncludeAllJPi(true);

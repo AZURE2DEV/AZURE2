@@ -1,5 +1,6 @@
 // The pole map's drawing with QPainter (HeatmapWidget.h, docs/upgrade/qt_gui.md section 15.5).
 #include "HeatmapWidget.h"
+#include "Notation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -208,7 +209,8 @@ void HeatmapWidget::render(QPainter &p, const QRect &area, bool onScreen) const 
     const QString s = plotaxis::TickText(t);
     p.drawText(QPointF(x - fm.horizontalAdvance(s) / 2.0, r.bottom() + 4 + fm.ascent()), s);
   }
-  p.drawText(QRect(r.left(), r.bottom() + fm.height() + 6, r.width(), fm.height() + 4), Qt::AlignHCenter, xTitle_);
+  notation::DrawText(&p, QRect(r.left(), r.bottom() + fm.height() + 6, r.width(), fm.height() + 4),
+                     Qt::AlignHCenter | Qt::AlignVCenter, notation::PhysicsRich(xTitle_));
   const double rowHeight = r.height() / (view_.bottom() - view_.top());
   const int every = std::max(1, (int)std::ceil(fm.height() / std::max(1.0, rowHeight)));
   for (int row = 0; row < rows_.size(); row += every) {
@@ -234,7 +236,8 @@ void HeatmapWidget::render(QPainter &p, const QRect &area, bool onScreen) const 
   p.translate(bar.right() + kBarLabels + fm.height(), bar.center().y());
   p.rotate(-90);
   const QString title = log_ ? tr("log10 %1").arg(valueTitle_) : valueTitle_;
-  p.drawText(QRect(-bar.height() / 2, -fm.height(), bar.height(), fm.height() + 4), Qt::AlignHCenter, title);
+  notation::DrawText(&p, QRect(-bar.height() / 2, -fm.height(), bar.height(), fm.height() + 4),
+                     Qt::AlignHCenter | Qt::AlignVCenter, notation::PhysicsRich(title));
   p.restore();
 
   if (onScreen && !cursorText_.isEmpty()) {

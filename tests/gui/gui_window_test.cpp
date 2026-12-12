@@ -43,6 +43,7 @@
 #include <QTableWidget>
 #include <QTimer>
 
+#include "Notation.h"
 #include "AZURESetup.h"
 #include "ChannelsModel.h"
 #include "ConfigDialogs.h"
@@ -214,6 +215,56 @@ int main(int argc, char **argv) {
   const std::string binary = argv[2];
   const QString shots = QString::fromLocal8Bit(argv[3]);
   const fs::path work = fs::absolute("gui_test_work");
+  {
+    // the window's notation (Notation.h): symbols converted, keyword names and formula powers kept
+    const std::vector<std::pair<std::string, std::string>> plain = {
+        {"E_x (MeV)", "Eₓ (MeV)"}, {"J^pi", "Jπ"}, {"chi^2/N", "χ²/N"}, {"MeV^1/2", "MeV¹ᐟ²"}, {"C [fm^-1/2]", "C [fm⁻¹ᐟ²]"},
+        {"Gamma_gamma", "Γᵧ"}, {"E_decay", "E_decay"}, {"theta_lab", "θ_lab"}, {"energy_error", "energy_error"}, {"gamma_W^2", "γ_W²"}, {"E_c (MeV)", "E_c (MeV)"}, {"|det A^-1|", "|det A⁻¹|"},
+        {"areal_density", "areal_density"}, {"use_brune", "use_brune"}, {"B_TABLE", "B_TABLE"}, {"x^a1", "x^a1"},
+        {"a0*x^a1", "a0*x^a1"}, {"Derivative F'_l", "Derivative F'ₗ"}, {"7.5e-3", "7.5e-3"}};
+    for (const auto &[in, out] : plain)
+      Check(notation::Plain(QString::fromStdString(in)) == QString::fromStdString(out),
+            "notation: " + in + " shows as " + out + " (" + notation::Plain(QString::fromStdString(in)).toStdString() + ")");
+    Check(notation::Plain("1/2- 3/2+ 2+ 0-", true) == QString::fromUtf8("1/2⁻ 3/2⁺ 2⁺ 0⁻") &&
+              notation::Plain("E = 1.5-2.0 MeV, 12-3, x+1", true) == "E = 1.5-2.0 MeV, 12-3, x+1",
+          "notation: spin-parity signs raised, ranges and sums kept (" + notation::Plain("1/2- 3/2+ 2+ 0-", true).toStdString() + ")");
+    // the Physics tab: names as symbols, the physics table's prose
+    Check(notation::Symbol("e_cm", "MeV") == "E<sub>cm</sub>" && notation::Symbol("m1_u", "u") == "m<sub>1</sub>" &&
+              notation::Symbol("z1") == "Z<sub>1</sub>" && notation::Symbol("mass_u", "u") == "mass" &&
+              notation::Symbol("gamma_a", "width unit") == "Γ<sub>a</sub>" && notation::Symbol("eta") == "η" &&
+              notation::Symbol("mass_number") == "mass number" &&
+              notation::PhysicsPlain("eta = Z1 Z2 e^2 / (hbar v)") == QString::fromUtf8("η = Z₁ Z₂ e² / (ħ v)") &&
+              notation::PhysicsPlain("(mu c^2 / 2E)^(1/2), J 1-") == QString::fromUtf8("(μ c² / 2E)¹ᐟ², J 1⁻"),
+          "notation: Physics names as symbols and prose (" + notation::Symbol("mass_u", "u").toStdString() + "; " +
+              notation::PhysicsPlain("(mu c^2 / 2E)^(1/2), J 1-").toStdString() + ")");
+    Check(notation::Nuclides("p+12C") == QString::fromUtf8("p+¹²C") && notation::Nuclides("g+13N") == QString::fromUtf8("γ+¹³N") &&
+              notation::Nuclides("12C(p,g)13N") == QString::fromUtf8("¹²C(p,γ)¹³N") &&
+              notation::Nuclides("a+12C  (pair 1, a = 3.6 fm)") == QString::fromUtf8("α+¹²C  (pair 1, a = 3.6 fm)"),
+          "notation: pair and reaction labels as nuclides (" + notation::Nuclides("12C(p,g)13N").toStdString() + ")");
+    Check(notation::Rich(QString::fromUtf8("every Jπ\n(levels)")) == QString::fromUtf8("every J<sup>π</sup><br>(levels)") &&
+              notation::Rich(QString::fromUtf8("All Jπ (12)")) == QString::fromUtf8("All J<sup>π</sup> (12)"),
+          "notation: a written Jπ gets its π raised in rich text (" + notation::Rich(QString::fromUtf8("every Jπ\n(levels)")).toStdString() + ")");
+    Check(notation::Number(8450, 3) == QString::fromUtf8("8.45×10³") && notation::Number(1.2e-5, 3) == QString::fromUtf8("1.2×10⁻⁵") &&
+              notation::Number(1e21, 3) == QString::fromUtf8("10²¹") && notation::Number(581.1, 4) == "581.1" &&
+              notation::Plain(QString::fromUtf8("chi²/N above 3")) == QString::fromUtf8("χ²/N above 3"),
+          "notation: numbers with a power of ten as ×10ⁿ (" + notation::Number(8450, 3).toStdString() + ")");
+    Check(notation::Rich("E_decay") == "E<sub>decay</sub>" && notation::Rich("E_lab") == "E<sub>lab</sub>" &&
+              notation::Rich("theta_cm") == QString::fromUtf8("θ<sub>cm</sub>") && notation::Rich("window_hi") == "window_hi",
+          "notation: the data columns' roles (" + notation::Rich("E_decay").toStdString() + ")");
+    Check(notation::Units("atoms/cm2") == QString::fromUtf8("atoms/cm²") &&
+              notation::Units("MeV*cm2/atom") == QString::fromUtf8("MeV·cm²/atom") &&
+              notation::Units("eV/(1e15 atoms/cm2)") == QString::fromUtf8("eV/(10¹⁵ atoms/cm²)") &&
+              notation::Display(QString::fromUtf8("formula \"a0*x^a1\" MeV*cm2/atom")) == QString::fromUtf8("formula \"a0*x^a1\" MeV·cm²/atom") &&
+              notation::Display("2e+17 atoms/cm2 (fit)") == QString::fromUtf8("2×10¹⁷ atoms/cm² (fit)") &&
+              notation::Display("15N 0.0037 (fit)") == QString::fromUtf8("¹⁵N 0.0037 (fit)") &&
+              notation::Display("data/s02_diff090.dat") == "data/s02_diff090.dat" && notation::Display("tgt_s01_int_thin") == "tgt_s01_int_thin",
+          "notation: units, numbers and nuclides in the record tables (" + notation::Display("2e+17 atoms/cm2 (fit)").toStdString() + ")");
+    Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
+              notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
+              notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),
+          "notation: Rich gives <sub>/<sup> outside tags and escapes plain text with notation only (" +
+              notation::Rich("a < b_c").toStdString() + ")");
+  }
   fs::create_directories(work);
 
   AZURESetup w;
@@ -467,6 +518,56 @@ int main(int argc, char **argv) {
       if (asRead == QString(QChar(1))) w.holder()->setConfig(name, QString(), why, true);
       else w.holder()->setConfig(name, asRead, why);
     }
+    // the level parametrization: one drop-down for use_brune and use_park; each choice writes the pair, in an order
+    // the engine accepts (formal from Park: use_park off before use_brune)
+    {
+      const QString brune0 = w.holder()->configValue("use_brune", QString(QChar(1)));
+      const QString park0 = w.holder()->configValue("use_park", QString(QChar(1)));
+      const QString rmc0 = w.holder()->configValue("use_rmc", QString(QChar(1)));
+      bool ok = true;
+      std::string seen;
+      for (const char *basis : {"park", "formal", "park", "brune", "formal", "brune"}) {
+        ConfigDialog dialog(w.holder(), "Runtime Options", {}, {"Checks", "Directories", "File"}, &w);
+        QComboBox *combo = dialog.findChild<QComboBox *>("config_basis");
+        if (!combo || dialog.editor("use_brune")->isVisibleTo(&dialog) || dialog.editor("use_park")->isVisibleTo(&dialog)) {
+          ok = false;
+          seen += " (no drop-down, or a check box shown)";
+          break;
+        }
+        combo->setCurrentIndex(combo->findData(QString(basis)));
+        const bool written = dialog.write(why);
+        const QString b = w.holder()->configValue("use_brune", "1"), p = w.holder()->configValue("use_park", "0");  // absent: the defaults
+        const QString want = QString(basis) == "formal" ? "0 0" : QString(basis) == "park" ? "1 1" : "1 0";
+        seen += std::string(" ") + basis + ":" + (b + " " + p).toStdString() + (written ? "" : " [not written: " + why.toStdString() + "]");
+        QCheckBox *rmc = qobject_cast<QCheckBox *>(dialog.editor("use_rmc"));
+        ok = ok && written && b + " " + p == want && w.holder()->project().Validate().format3 && rmc &&
+             rmc->isEnabled() == (QString(basis) == "formal");
+        // the Reich-Moore capture on with the formal choice, then Brune (each its own dialog, as OK writes once):
+        // use_rmc goes off before use_brune goes on
+        if (QString(basis) == "formal") {
+          auto step = [&](const char *to, bool rmcOn) {
+            ConfigDialog d(w.holder(), "Runtime Options", {}, {"Checks", "Directories", "File"}, &w);
+            QComboBox *c = d.findChild<QComboBox *>("config_basis");
+            QCheckBox *r = qobject_cast<QCheckBox *>(d.editor("use_rmc"));
+            if (!c || !r) return false;
+            c->setCurrentIndex(c->findData(QString(to)));
+            if (rmcOn) r->setChecked(true);
+            return r->isEnabled() == (QString(to) == "formal") && d.write(why);
+          };
+          const bool on = step("formal", true) && w.holder()->configValue("use_rmc") == "1";
+          const bool off = step("brune", false) && w.holder()->configValue("use_rmc") == "0" &&
+                           w.holder()->configValue("use_brune", "1") == "1";
+          seen += std::string(" rmc:") + (on ? "on" : "NOT on") + "," + (off ? "off with brune" : "NOT off");
+          ok = ok && on && off && step("formal", false);
+        }
+      }
+      Check(ok, "Runtime Options: the level parametrization drop-down writes use_brune and use_park" + seen + " (" +
+                    why.toStdString() + ")");
+      for (const auto &[key, was] : {std::pair<QString, QString>{"use_park", park0}, {"use_rmc", rmc0}, {"use_brune", brune0}}) {
+        if (was == QString(QChar(1))) w.holder()->setConfig(key, QString(), why, true);
+        else w.holder()->setConfig(key, was, why);
+      }
+    }
     QAction *rMatrix = nullptr, *aMatrix = nullptr;
     for (QAction *a : w.findChildren<QAction *>()) {
       if (a->text() == "&R-Matrix") rMatrix = a;
@@ -619,6 +720,15 @@ int main(int argc, char **argv) {
     for (int r = 0; r < table->rowCount(); r++)
       if (table->item(r, 0)->text() == "energy_1") energyRow = r;
     Check(energyRow >= 0, "T1_start: energy_1 in the table");
+    {  // Name and Kind hidden (the Parameter label says both); labels with nuclides, γ and ℓ, not p+12C, g, l
+      std::string raw;
+      for (int r = 0; r < table->rowCount(); r++) {
+        const QString t = table->item(r, 12)->text();
+        if (QRegularExpression("[a-z]\\+[0-9]|, l = |(^|[ ,])g\\+").match(t).hasMatch()) raw = t.toStdString();
+      }
+      Check(table->isColumnHidden(0) && table->isColumnHidden(1) && raw.empty(),
+            "T1_start: Name and Kind hidden, every Parameter label in notation (" + raw + ")");
+    }
     if (energyRow >= 0) {
       table->item(energyRow, 4)->setText("0.3");
       table->item(energyRow, 5)->setText("0.7");
