@@ -934,7 +934,7 @@ void RecordsPanel::buildForm(const front::Record &record) {
       bool used = has(f.key);
       for (const front::FieldInfo *m : members) used = used || has(m->key);
       QString title = Q(f.title);
-      if (!f.value.units.empty() && f.value.type != "structured") title += "  [" + Q(f.value.units.front()) + "]";
+      if (!f.value.units.empty() && f.value.type != "structured") title += "  [" + notation::Units(Q(f.value.units.front())) + "]";
       FoldBox *box = new FoldBox(title, PlainDoc(f.doc), used || f.required);
       box->setObjectName("box_" + Q(f.key));
       box->setToolTip(ToolTip(f));

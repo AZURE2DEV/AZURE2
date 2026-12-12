@@ -251,6 +251,14 @@ int main(int argc, char **argv) {
     Check(notation::Rich("E_decay") == "E<sub>decay</sub>" && notation::Rich("E_lab") == "E<sub>lab</sub>" &&
               notation::Rich("theta_cm") == QString::fromUtf8("θ<sub>cm</sub>") && notation::Rich("window_hi") == "window_hi",
           "notation: the data columns' roles (" + notation::Rich("E_decay").toStdString() + ")");
+    Check(notation::Units("atoms/cm2") == QString::fromUtf8("atoms/cm²") &&
+              notation::Units("MeV*cm2/atom") == QString::fromUtf8("MeV·cm²/atom") &&
+              notation::Units("eV/(1e15 atoms/cm2)") == QString::fromUtf8("eV/(10¹⁵ atoms/cm²)") &&
+              notation::Display(QString::fromUtf8("formula \"a0*x^a1\" MeV*cm2/atom")) == QString::fromUtf8("formula \"a0*x^a1\" MeV·cm²/atom") &&
+              notation::Display("2e+17 atoms/cm2 (fit)") == QString::fromUtf8("2×10¹⁷ atoms/cm² (fit)") &&
+              notation::Display("15N 0.0037 (fit)") == QString::fromUtf8("¹⁵N 0.0037 (fit)") &&
+              notation::Display("data/s02_diff090.dat") == "data/s02_diff090.dat" && notation::Display("tgt_s01_int_thin") == "tgt_s01_int_thin",
+          "notation: units, numbers and nuclides in the record tables (" + notation::Display("2e+17 atoms/cm2 (fit)").toStdString() + ")");
     Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
               notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
               notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),

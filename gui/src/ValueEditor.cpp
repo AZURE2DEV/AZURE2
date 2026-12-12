@@ -179,6 +179,17 @@ class WordEditor : public PieceEditor {
     Row(this)->addWidget(edit_, number ? 0 : 1);
     if (number) static_cast<QHBoxLayout *>(layout())->addStretch(1);
     connect(edit_, &QLineEdit::textEdited, this, &PieceEditor::changed);
+    if (Is(info, "nucleus") || Is(info, "composition")) {  // the nuclide as it reads (15N: ¹⁵N) beside the typed text
+      QLabel *shown = new QLabel;
+      shown->setObjectName("nuclidePreview");
+      shown->setMinimumWidth(fontMetrics().horizontalAdvance("¹²³Xx  "));
+      layout()->addWidget(shown);
+      auto update = [this, shown]() {
+        const QString d = notation::Display(edit_->text());
+        shown->setText(d == edit_->text() ? QString() : d);
+      };
+      connect(edit_, &QLineEdit::textChanged, shown, update);
+    }
   }
   bool set(const front::ValueParts &p) override {
     QString text = Q(p.text);
@@ -219,7 +230,8 @@ class ChoiceEditor : public PieceEditor {
       : info_(info), context_(c), optional_(optional), quantity_(quantity) {
     combo_ = new QComboBox;
     combo_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    notation::RichCombo(combo_);  // a choice's notation drawn (keV^1/2 as keV¹ᐟ²); the stored text stays
+    // a choice's notation drawn (keV^1/2 as keV¹ᐟ², atoms/cm2 as atoms/cm²); the stored text stays
+    notation::RichComboWith(combo_, [](const QString &t) { return notation::Rich(notation::Units(t)); });
     QHBoxLayout *h = Row(this);
     h->addWidget(combo_);
     if (info.epoch) {
@@ -319,7 +331,7 @@ class ChoiceEditor : public PieceEditor {
 QComboBox *UnitCombo(const QStringList &units) {
   QComboBox *c = new QComboBox;
   c->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-  notation::RichCombo(c);
+  notation::RichComboWith(c, [](const QString &t) { return notation::Rich(notation::Units(t)); });
   FillCombo(c, units, {}, false);
   return c;
 }
@@ -985,7 +997,7 @@ class ColumnsEditor : public PieceEditor {
     for (const auto &r : roles_) c.role->addItem(Q(r.first), Q(r.first));
     notation::RichComboWith(c.role, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(t); });
     c.unit = new QComboBox;
-    notation::RichComboWith(c.unit, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(t); });
+    notation::RichComboWith(c.unit, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(notation::Units(t)); });
     v->addWidget(new QLabel(tr("column %1").arg(columns.size() + 1)));
     v->addWidget(c.role);
     v->addWidget(c.unit);

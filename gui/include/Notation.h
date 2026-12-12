@@ -51,6 +51,11 @@ void RichButtonText(QAbstractButton *button, const QString &text);
 QString Nuclides(const QString &text);
 /// `x` to `digits` significant digits, a power of ten written as one: 8.45×10³, 1.2×10⁻⁵ (not 8.45e+03).
 QString Number(double x, int digits = 6);
+/// Units and numbers as written in the files, for display: cm2 -> cm², MeV*cm2/atom -> MeV·cm²/atom, 1e15 -> 10¹⁵,
+/// 2e+17 -> 2×10¹⁷, keV^1/2 -> keV¹ᐟ²; text in double quotes (a formula) is left as it is.
+QString Units(const QString &text);
+/// A field's value for a table cell: Units, and nuclides' mass numbers raised (15N -> ¹⁵N).
+QString Display(const QString &text);
 /// True when Plain or Rich would change `text`.
 bool HasNotation(const QString &text, bool spinParity = false);
 /// The translator and the tooltip filter on `app`.

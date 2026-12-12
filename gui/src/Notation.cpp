@@ -295,6 +295,55 @@ QString Number(double x, int digits) {
   return (mantissa == "1" ? QString() : mantissa == "-1" ? QString("-") : mantissa + "×") + "10" + exponent;
 }
 
+namespace {
+// each piece of `text` outside double quotes through `f`
+QString OutsideQuotes(const QString &text, const std::function<QString(const QString &)> &f) {
+  QString out;
+  qsizetype at = 0;
+  while (at < text.size()) {
+    const qsizetype open = text.indexOf('"', at);
+    if (open < 0) break;
+    const qsizetype close = text.indexOf('"', open + 1);
+    if (close < 0) break;
+    out += f(text.mid(at, open - at)) + text.mid(open, close - open + 1);
+    at = close + 1;
+  }
+  return out + f(text.mid(at));
+}
+QString Replace(const QString &t, const QRegularExpression &re, const std::function<QString(const QRegularExpressionMatch &)> &make) {
+  QString out;
+  qsizetype at = 0;
+  for (QRegularExpressionMatchIterator it = re.globalMatch(t); it.hasNext();) {
+    const QRegularExpressionMatch m = it.next();
+    out += t.mid(at, m.capturedStart() - at) + make(m);
+    at = m.capturedEnd();
+  }
+  return out + t.mid(at);
+}
+QString UnitsPiece(QString t) {
+  static const QRegularExpression power("(?<![\\w.])(cm|mm|fm|nm|um|m|s|sr|b|mb|g|keV|MeV|eV)(-?[0-9])(?![\\w.])");
+  static const QRegularExpression times("(?<=[A-Za-z0-9²³])\\*(?=[A-Za-z])");
+  static const QRegularExpression exponent("(?<![\\w.])([0-9]+(?:\\.[0-9]+)?)[eE]([-+]?[0-9]+)(?![\\w.])");
+  t = Plain(t);
+  t = Replace(t, power, [](const QRegularExpressionMatch &m) { return m.captured(1) + Glyphs(m.captured(2), SupGlyphs()); });
+  t = Replace(t, times, [](const QRegularExpressionMatch &) { return QString("·"); });
+  t = Replace(t, exponent, [](const QRegularExpressionMatch &m) {
+    const QString mantissa = m.captured(1), power = QString::number(m.captured(2).toInt());
+    return (mantissa == "1" ? QString() : mantissa + "×") + "10" + Glyphs(power, SupGlyphs());
+  });
+  return t;
+}
+QString MassNumbers(const QString &t) {
+  static const QRegularExpression nuclide("(?<![\\w^.])([0-9]{1,3})([A-Z][a-z]?)(?![a-z0-9])");
+  return Replace(t, nuclide, [](const QRegularExpressionMatch &m) { return Glyphs(m.captured(1), SupGlyphs()) + m.captured(2); });
+}
+}  // namespace
+
+QString Units(const QString &text) { return OutsideQuotes(text, UnitsPiece); }
+QString Display(const QString &text) {
+  return OutsideQuotes(text, [](const QString &t) { return MassNumbers(UnitsPiece(t)); });
+}
+
 bool HasNotation(const QString &text, bool spinParity) {
   return Sub().match(text).hasMatch() || Sup().match(text).hasMatch() || JpiWritten().match(text).hasMatch() ||
          GreekPowered().match(text).hasMatch() ||
