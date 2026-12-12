@@ -153,14 +153,15 @@ ShiftColumnCount FillShiftColumns(const CompoundSystem *lc, LevelState &state, c
     if (fixed[f]) continue;
     const ParamKind kind = pmap.Desc(f).kind;
     if (kind != ParamKind::EnergyShift && kind != ParamKind::EnergyShiftSqrt && kind != ParamKind::EnergyShiftFn &&
-        kind != ParamKind::Density && kind != ParamKind::Apparatus) continue;
+        kind != ParamKind::Density && kind != ParamKind::Apparatus && kind != ParamKind::AngleShift) continue;
     const int packed = pmap.FullToPacked(f);
     if (packed < 0 || packed >= nCols) continue;
     // Columns the caller holds fixed: not differenced.
     if (skipPacked && packed < (int)skipPacked->size() && (*skipPacked)[packed]) continue;
     // A fitted target density, or an apparatus parameter (a stopping scale moves the depth window of every point of
-    // its lines, a kernel's width every fold of its effects): full re-evaluation.
-    if (kind == ParamKind::Density || kind == ParamKind::Apparatus) {
+    // its lines, a kernel's width every fold of its effects), or an angle offset (every data set naming its record):
+    // full re-evaluation.
+    if (kind == ParamKind::Density || kind == ParamKind::Apparatus || kind == ParamKind::AngleShift) {
       fullShifts.push_back(f);
       continue;
     }

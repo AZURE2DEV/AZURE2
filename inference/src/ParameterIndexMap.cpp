@@ -88,6 +88,12 @@ int ParamIndexMap::AppendApparatus(int k) {
   return apparatusIndex_[k] = Append(d);
 }
 
+int ParamIndexMap::AppendAngleScale(int k) {
+  ParamDesc d{ParamKind::AngleShift, -1, -1, -1, -1, false};
+  d.angleScale = k;
+  return angleScaleIndex_[k] = Append(d);
+}
+
 void ParamIndexMap::Pack(const std::vector<bool> &fixed) {
   const int nFull = (int)desc_.size();
   fullToPacked_.assign(nFull, -1);

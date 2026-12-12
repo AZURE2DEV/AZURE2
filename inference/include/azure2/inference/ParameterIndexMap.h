@@ -26,6 +26,7 @@ struct ParamDesc {
   int doppler = -1;    ///< 1-based Doppler parameter, Doppler only, else -1
   int thickness = -1;  ///< 1-based thickness parameter, Thickness only, else -1
   int apparatus = -1;  ///< 1-based apparatus parameter, Apparatus only, else -1
+  int angleScale = -1;  ///< 1-based angle_scale parameter, AngleShift only, else -1
 };
 
 /// A derived entry of the full vector as a linear function of free entries: d(slot)/d(source) = coefficient (the
@@ -48,6 +49,7 @@ struct ParameterTie {
  *   - the screening potentials, the fitted densities, the Doppler temperatures, the sample thicknesses
  *   - the THM coherent-background parameters (cbackground=; none without it)
  *   - the apparatus parameters
+ *   - the angle offsets (one per angle_scale record named by a data set)
  *
  * "Full" indices run over every entry above.  The "packed" index is the position within the non-fixed subset
  * (the vector a sampler or an optimizer passes).
@@ -80,6 +82,8 @@ class ParamIndexMap {
   int DopplerIndex(int k) const { return Find(dopplerIndex_, k); }
   /// Full index of the 1-based apparatus parameter k, or -1.
   int ApparatusIndex(int k) const { return Find(apparatusIndex_, k); }
+  /// Full index of the 1-based angle-offset parameter k, or -1.
+  int AngleScaleIndex(int k) const { return Find(angleScaleIndex_, k); }
   /// Full index of the 1-based sample-thickness parameter k, or -1.
   int ThicknessIndex(int k) const { return Find(thicknessIndex_, k); }
 
@@ -128,6 +132,7 @@ class ParamIndexMap {
   /// The k-th (1-based) parameter of the THM coherent-background block (no lookup: the block is read in order).
   int AppendThmCoherent(int k);
   int AppendApparatus(int k);
+  int AppendAngleScale(int k);
   /// Last: the fixed flag of every entry (by full index; a vector shorter than the map leaves the rest free) and
   /// the packed <-> full lookups.
   void Pack(const std::vector<bool> &fixed);
@@ -156,6 +161,7 @@ class ParamIndexMap {
   std::map<int, int> dopplerIndex_;                      ///< Doppler parameter k -> full idx
   std::map<int, int> thicknessIndex_;                    ///< thickness parameter k -> full idx
   std::map<int, int> apparatusIndex_;                    ///< apparatus parameter k -> full idx
+  std::map<int, int> angleScaleIndex_;                   ///< angle-offset parameter k -> full idx
   std::vector<int> fullToPacked_;
   std::vector<int> packedToFull_;
   int numPacked_ = 0;

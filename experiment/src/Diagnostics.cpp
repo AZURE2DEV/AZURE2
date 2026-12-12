@@ -115,6 +115,7 @@ const std::vector<DiagnosticCode> &DiagnosticCodes() {
       {kStoppingRange, E, "a target's stopping asked for at an energy outside its range: SRIM's above 1e7 keV/u, or a table's ends (set-up)"},
       {kLabJacobianAtLimit, E, "a laboratory-frame differential datum at the kinematic maximum lab angle, where dOmega_lab/dOmega_cm is 0 and the lab-frame model diverges (set-up)"},
       {kEnergyError, E, "the energy_error (x error) of a data set: 'column' without an energy_error[<unit>] column, a THM, beta-delayed or covariance data set, or a row whose energy uncertainty is negative or not a number"},
+      {kAngleShift, E, "an angle_shift on a data set the offset cannot reach: a target, beam or detector record (its fold's angle rows are built once from the angles as given), a sum or ratio, or a lab offset on c.m. angles with a photon exit or relativistic=1 (no inverse map)"},
       {kEnergyErrorCoarse, Severity::Warning, "a data set's energy error comparable to the structure of the model, max |f(E +- sqrt3 sigma) - f(E)| > 0.3 f(E): the three-point effective variance is approximate there (run)"},
       {kPotentialTwice, E, "two potential records for one pair"},
       {kPotentialPairKind, E, "a potential record on a photon or beta pair (a potential belongs to a particle pair)"},

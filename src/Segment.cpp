@@ -136,6 +136,7 @@ Segment::Segment(const azure2::experiment::DatasetSpec &spec) : parameterNames_(
   thicknessSigma_ = spec.thicknessSigma;
   thicknessCentre_ = spec.thicknessCentre.Or(GetNominalThickness());
   thicknessGroup_ = spec.thicknessGroup;
+  angleScaleName_ = spec.angleScale;
   isUPOS_ = spec.upos;
   secondaryParticle_ = spec.secondaryParticle;
   secondaryDecayL_ = spec.secondaryDecayL;
@@ -542,7 +543,7 @@ azure2::experiment::FrameRule RuleOf(const Segment &segment, int t, const PPair 
 }  // namespace
 
 bool Segment::ConvertRowToCM(WorkingCopy &data, int t, int i, const PPair *entrancePair, const PPair *exitPair, bool convertValue,
-                              BeyondRange beyond, azure2::experiment::AngleLimit &lim) const {
+                              BeyondRange beyond, azure2::experiment::AngleLimit &lim, double labAngleOffset) const {
   TermState &u = data.State(*this).terms[t];
   Unit *point = &data.UnitAt(u.first + i);
   azure2::experiment::FrameRow &row = u.frame.rows[i];
@@ -553,7 +554,7 @@ bool Segment::ConvertRowToCM(WorkingCopy &data, int t, int i, const PPair *entra
   const azure2::experiment::MeasurementRows &rows = *measurement_->rows;
   lim = azure2::experiment::AngleLimit();
   const bool ok = azure2::experiment::ConvertRow(RuleOf(*this, t, entrancePair, exitPair, convertValue),
-                                                 point->GetLabEnergy(), point->GetLabAngle(), rows.binLow[i],
+                                                 point->GetLabEnergy(), point->GetLabAngle() + labAngleOffset, rows.binLow[i],
                                                  rows.binHigh[i], beyond == BeyondRange::Stop, row, lim);
   point->SetFrame(row);
   return ok;

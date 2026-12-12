@@ -34,17 +34,18 @@ kinds in the order of their codes, except that the abundances (6) follow the lev
 | 13 | `RadiativeDecay` (`radiative`) | eV (`total_width`), 1 (`branching`, `mixing`) | jGroup, level, channel (the photon channel whose slot it holds), levelNumber, `decayRecord`, `decayPart`, `finalState` | `GammaDecaySet::AddParameter` (`src/GammaDecayMap.cpp`), called by `CNuc::FillMnParams` at the slots of the level's photon amplitudes; `CNuc::FillCompoundFromParams` maps them to amplitudes (`gamma_parametrisation.md`) | `<record>.total_width`, `<record>.branching.<final state>`, `<record>.mixing.<final state>` |
 | 14 | `IsospinShift` (`isospin_shift`) | MeV | `isospinRecord`, nucleus, nucleusZ, nucleusA | `IsospinSet::AddParameters` (`src/IsospinTies.cpp`), right after the level block | `<record>.shift` |
 | 15 | `IsospinMix` (`isospin_mix`) | MeV^1/2 | `isospinRecord`, jGroup, level, channel (the channel whose slot follows it) | `IsospinSet::AddParameters`, after the shifts | `<record>.amplitude` |
+| 16 | `AngleShift` (`angle_shift`) | deg | `angleScale`, `angleFrame` (`lab` or `cm`) | `WorkingCopy::SetUpAngleScales` (`src/AngleScales.cpp`): one per `angle_scale` record that a loaded data set names; added last by `AddAngleScaleParams`, after the apparatus parameters | `<record>.offset` |
 
 Every record also has `ordinal`, its place among the parameters of its kind (the `k` of `GetScreeningEffect(k)`,
 `GetThicknessSegment(k)`, …), set by `AZUREParams::Add`. The table's three flags answer the questions the name
 tests used to answer:
 
 - `ownPrior` — the parameter has a prior of its own (segment error, `<abundances>`, a target-effect or transmission
-  block); a `<parameterSettings>` nuisance flag adds nothing (kinds 2–10).
+  block, an `angle_scale` record); a `<parameterSettings>` nuisance flag adds nothing (kinds 2–10, 16).
 - `segmentField` — it belongs to a data segment; a run without data does not take it from a parameter file, and the
-  GUI's `<parameterSettings>` numbering counts it also when fixed (2, 3, 4, 5, 10).
+  GUI's `<parameterSettings>` numbering counts it also when fixed (2, 3, 4, 5, 10, 16).
 - `varyFromProject` — its project line's vary flag decides whether it varies; a parameter file's zero or nonzero
-  value does not fix or free it (3, 4, 5, 7, 8, 9, 10).
+  value does not fix or free it (3, 4, 5, 7, 8, 9, 10, 16).
 
 **Limits.** The table has no column for them: a kind's limits are set where its parameter is created, and
 `<parameterSettings>` may set or replace them for any parameter (`ParameterLimitsManager::ApplyAllParameterSettings`).
@@ -53,7 +54,7 @@ MINUIT keeps the fit inside them, and the ensemble sampler's posterior is zero o
 
 | kind | limits | set in |
 |---|---|---|
-| `energy`, `shift`, `shift_sqrt`, `shift_fn`, `cbkg` | none | — |
+| `energy`, `shift`, `shift_sqrt`, `shift_fn`, `cbkg`, `angle_shift` | none | — |
 | `width` | none; ±√γ²_W under `Config::USE_WIGNER_LIMITS` (no input sets it) | `CNuc::FillMnParams` |
 | `norm`, `abundance`, `screening`, `thickness` | ≥ 0 | `WorkingCopy::FillMnParams`, `CNuc::FillMnParams` |
 | `density`, `doppler`, `apparatus` | [f·b, H(b)], the layout range (section 4) | `WorkingCopy::FillMnParams`, `AddApparatusParams` |

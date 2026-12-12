@@ -301,7 +301,8 @@ ParamIndexMap BuildParamIndexMap(const CompoundSystem *compound, const WorkingCo
     // --- THM coherent backgrounds (cbackground=): the last block but one, if any. ---
     for (int k = 0; k < set.NumThmCoherentParams(); k++) map.AppendThmCoherent(k + 1);
   }
-  AppendApparatusParams(map, data);  // the apparatus parameters, last (ApparatusParameters.cpp)
+  AppendApparatusParams(map, data);  // the apparatus parameters (ApparatusParameters.cpp)
+  AppendAngleScaleParams(map, data);  // the angle offsets, last (AngleScales.cpp)
   // --- Apply the fixed mask and build packed<->full lookups. ---
   map.Pack(fixed);
   return map;

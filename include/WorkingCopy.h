@@ -557,6 +557,9 @@ class WorkingCopy {
   int SetUpDensityParams(const Config &);
   /// Groups the effects' declarations into apparatus parameters by their key (ApparatusParameters.cpp).
   void SetUpApparatusParams(const Config &);
+  /// One angle-offset parameter per angle_scale record that a loaded segment names, and each segment's (AngleScales.cpp);
+  /// -1 after an error.
+  int SetUpAngleScales(const Config &, const azure2::experiment::DataSpecs &specs);
   /// The set-up's call (src/TargetSetup.cpp, the node-layout branch's file) under its former name.
   void SetUpStoppingScaleParams(const Config &configure) { SetUpApparatusParams(configure); }
   /// The set-up refusals of a library stopping (evaluation, table): its data, and its range at every sub-point

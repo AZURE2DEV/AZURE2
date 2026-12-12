@@ -270,6 +270,9 @@ The file separates the two contributions::
   (``transmission n vary sigma`` or ``yield n vary sigma``,
   :doc:`segments`), is the sum of :math:`((n - n_0)/\sigma)^2` (a
   ``thicknessgroup`` counts once, with its first segment's prior).
+- **Total-Angle-Scale-Chi-Squared**, when a fitted angle offset has a prior
+  (an ``angle_scale`` record, :doc:`../reference/data_formats`), is the sum of
+  :math:`((d - c)/w)^2`, one term per record.
 - **Total-Gamma-Decay-Chi-Squared**, when the project has a ``gamma_decay``
   record (:doc:`gamma_decay`), is the sum of :math:`((q - c)/w)^2` over the
   record's numbers with a prior (the remainder included) and the wall on a

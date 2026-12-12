@@ -12,7 +12,7 @@ using namespace azure2::inference;
 
 int main() {
   const std::vector<ParamKindRow> &table = ParamKindTable();
-  check("sixteen kinds", table.size() == 16);
+  check("seventeen kinds", table.size() == 17);
   bool ordered = true, filled = true;
   std::set<std::string> keys;
   for (std::size_t i = 0; i < table.size(); i++) {
@@ -34,14 +34,17 @@ int main() {
                          (int)ParamKind::EnergyShiftFn == 5 && (int)ParamKind::Abundance == 6 &&
                          (int)ParamKind::Screening == 7 && (int)ParamKind::Density == 8 && (int)ParamKind::Doppler == 9 &&
                          (int)ParamKind::Thickness == 10 && (int)ParamKind::ThmCoherent == 11 &&
-                         (int)ParamKind::Apparatus == 12 && (int)ParamKind::RadiativeDecay == 13);
+                         (int)ParamKind::Apparatus == 12 && (int)ParamKind::RadiativeDecay == 13 &&
+                         (int)ParamKind::IsospinShift == 14 && (int)ParamKind::IsospinMix == 15 &&
+                         (int)ParamKind::AngleShift == 16);
   // A level parameter and a normalization are freed by a parameter file's nonzero value; the others by the project.
   check("own priors: every kind but energy, width and cbkg",
         !KindRow(ParamKind::LevelEnergy).ownPrior && !KindRow(ParamKind::Gamma).ownPrior &&
             !KindRow(ParamKind::ThmCoherent).ownPrior && KindRow(ParamKind::Norm).ownPrior &&
             KindRow(ParamKind::Density).ownPrior && KindRow(ParamKind::RadiativeDecay).ownPrior);
-  check("segment fields: norm, the three shifts, thickness",
-        KindRow(ParamKind::Norm).segmentField && KindRow(ParamKind::EnergyShift).segmentField &&
+  check("segment fields: norm, the three shifts, thickness, angle_shift",
+        KindRow(ParamKind::AngleShift).segmentField && KindRow(ParamKind::AngleShift).ownPrior &&
+            KindRow(ParamKind::AngleShift).varyFromProject && KindRow(ParamKind::Norm).segmentField && KindRow(ParamKind::EnergyShift).segmentField &&
             KindRow(ParamKind::EnergyShiftSqrt).segmentField && KindRow(ParamKind::EnergyShiftFn).segmentField &&
             KindRow(ParamKind::Thickness).segmentField && !KindRow(ParamKind::Abundance).segmentField &&
             !KindRow(ParamKind::Screening).segmentField && !KindRow(ParamKind::Gamma).segmentField);
@@ -73,5 +76,9 @@ int main() {
   const ParameterRecord c = ParameterRecord::ThmCoherent("exp1", 1, 2, 3, 1);
   check("ThmCoherent", c.kind == ParamKind::ThmCoherent && c.thmExperiment == "exp1" && c.jGroup == 1 && c.channel == 2 &&
                            c.exitChannel == 3 && c.thmTerm == 1);
+  const ParameterRecord g = ParameterRecord::AngleScale("sydow", "lab");
+  check("AngleScale", g.kind == ParamKind::AngleShift && g.angleScale == "sydow" && g.angleFrame == "lab" &&
+                          g.segment == -1 && g.effect == -1 && std::string(g.Row().key) == "angle_shift" &&
+                          std::string(g.Row().unit) == "deg");
   return result();
 }

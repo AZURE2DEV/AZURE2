@@ -183,8 +183,9 @@ class Segment {
   /// energy shift (Convert) and of the leaves, written into the term's frame and point.  With convertValue (false for
   /// a ratio: dimensionless) the value and its uncertainty carry dOmega_lab/dOmega_cm.  False where the lab angle is
   /// beyond the kinematic maximum, with the maximum and the reason in `limit`; the caller reports it.
+  /// `labAngleOffset` (deg) is added to the lab angle of a lab-angle row (LabAngleOffsetOf).
   bool ConvertRowToCM(WorkingCopy &data, int t, int i, const PPair *entrancePair, const PPair *exitPair, bool convertValue,
-                      BeyondRange beyond, azure2::experiment::AngleLimit &limit) const;
+                      BeyondRange beyond, azure2::experiment::AngleLimit &limit, double labAngleOffset = 0.0) const;
   /// How the rows of term t with these pairs are converted (experiment::FrameRule, the rule of ConvertRowToCM; the
   /// value converted).  experiment::AngleIsLab of it: the term's angle is given in the lab.
   azure2::experiment::FrameRule TermFrameRule(int t, const PPair *entrancePair, const PPair *exitPair) const;
@@ -285,6 +286,21 @@ class Segment {
   double GetEnergyShiftSqrtCentre() const { return energyShiftSqrtCentre_; }
   /// Is the sqrt(E) coefficient a free fit parameter?
   bool IsVaryEnergyShiftSqrt() const;
+  /// The angle_scale record whose offset the rows' detection angles take ("" if none; AngleScales.h).
+  const std::string &GetAngleScaleName() const { return angleScaleName_; }
+  /// Its parameter (1-based, DataSet::GetAngleScaleParam), 0 if none; set by WorkingCopy::SetUpAngleScales.
+  int GetAngleScale() const { return angleScale_; }
+  bool HasAngleScale() const { return angleScale_ > 0; }
+  void SetAngleScale(int k) { angleScale_ = k; }
+  /// The angle offset (deg) ConvertRowToCM adds to the lab angle of term t's rows: the segment's offset where the
+  /// offset is in the lab and the rows are given at a lab angle (experiment::AngleIsLab), else 0 (AngleScales.cpp).
+  double LabAngleOffsetOf(const WorkingCopy &data, int t, const PPair *entrancePair, const PPair *exitPair) const;
+  /// After ConvertRowToCM at the point's present (shifted) lab energy: the c.m. angle of row i (0-based) of term t
+  /// moved by the segment's angle offset where ConvertRowToCM did not take it (a lab offset on c.m. angles:
+  /// experiment::OffsetCMAngleInLab; a c.m. offset: theta_cm + d), written into the term's frame and point.  False,
+  /// with the reason, where no c.m. angle reaches the offset lab angle (the angle is kept).  AngleScales.cpp.
+  bool OffsetRowAngle(WorkingCopy &data, int t, int i, const PPair *entrancePair, const PPair *exitPair,
+                      std::string &why) const;
   /// Shift-group label ("" if none): segments with one label share one constant shift.
   std::string GetShiftGroup() const;
   /// Position (0-based, in WorkingCopy's segment vector) of the group member whose shift
@@ -649,6 +665,8 @@ class Segment {
   double thicknessSigma_ = 0.0;
   double thicknessCentre_ = 0.0;  // the prior's centre (atoms/b): as written, else the start (GetNominalThickness)
   std::string thicknessGroup_;
+  std::string angleScaleName_;  // GetAngleScaleName
+  int angleScale_ = 0;          // GetAngleScale
   azure2::experiment::ParameterNames parameterNames_;
   int thicknessLeaderPos_ = -1;  // IsThicknessGroupFollower
   bool isCoefficients_ = false;

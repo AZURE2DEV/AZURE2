@@ -1,7 +1,7 @@
 {
  "schema_version": "3.0",
  "sections": {
-  "data": ["dataset", "normalization", "energy_scale"],
+  "data": ["dataset", "normalization", "energy_scale", "angle_scale"],
   "targets": ["target", "beam", "detector"],
   "extrapolations": ["extrapolation"],
   "modelData": ["datum"],
@@ -254,6 +254,19 @@
       }
      ],
      "doc": "a term of the energy shift; terms add"
+    },
+    "angle_shift": {
+     "title": "Angle shift",
+     "type": "reference",
+     "grammar": "<name of a angle_scale>",
+     "applies_when": {
+      "if": "angle_axis",
+      "text": "the record has an angle axis (a theta column or an angle grid)"
+     },
+     "required": false,
+     "rare": true,
+     "refers_to": ["angle_scale"],
+     "doc": "the angle_scale record whose offset the detection angles of the rows take (angle_window selects on the angles as given)"
     },
     "energy_error": {
      "title": "x error",
@@ -748,6 +761,31 @@
     ["offset", "sqrt", "function"]
    ]
   },
+  "angle_scale": {
+   "title": "Shared angle offset",
+   "doc": "One offset of the detection angle shared by the data sets that name it (angle_shift): theta' = theta + offset in the frame of `frame`.",
+   "sections": ["data"],
+   "fields": {
+    "offset": {
+     "title": "Offset",
+     "type": "nuisance",
+     "grammar": "<value> <angle unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+     "required": true,
+     "dimension": "angle",
+     "units": ["deg", "rad"],
+     "doc": "the angle offset (deg): theta' = theta + offset"
+    },
+    "frame": {
+     "title": "Frame",
+     "type": "enum",
+     "grammar": "lab|cm",
+     "required": false,
+     "default": "lab",
+     "values": ["lab", "cm"],
+     "doc": "the frame of the offset: lab (the detector's angle; rows given at c.m. angles are taken to the lab at their shifted lab energy and back) or cm (added to the c.m. angle)"
+    }
+   }
+  },
   "extrapolation": {
    "title": "Extrapolation",
    "doc": "Model values on a grid, without data (section 3.8, F20).",
@@ -1160,7 +1198,8 @@
     "covariance": "an extrapolation has no data (F20)",
     "energy_error": "an extrapolation has no data, hence no x errors (F20)",
     "energy_window": "the grid is the extrapolation's energy range (F20)",
-    "angle_window": "the grid is the extrapolation's angle range (F20)"
+    "angle_window": "the grid is the extrapolation's angle range (F20)",
+    "angle_shift": "an extrapolation has no measured angles to offset (F20)"
    },
    "deleted": {
     "fold_windows": "remove it; the shared mesh folds every point of the data set, and energy windows, the blend at their edges and the automatic tolerance no longer exist"
@@ -4842,6 +4881,10 @@
   "E_ENERGY_ERROR": {
    "severity": "error",
    "meaning": "the energy_error (x error) of a data set: 'column' without an energy_error[<unit>] column, a THM, beta-delayed or covariance data set, or a row whose energy uncertainty is negative or not a number"
+  },
+  "E_ANGLE_SHIFT": {
+   "severity": "error",
+   "meaning": "an angle_shift on a data set the offset cannot reach: a target, beam or detector record (its fold's angle rows are built once from the angles as given), a sum or ratio, or a lab offset on c.m. angles with a photon exit or relativistic=1 (no inverse map)"
   },
   "W_ENERGY_ERROR_COARSE": {
    "severity": "warning",

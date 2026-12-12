@@ -3,6 +3,7 @@
 // value reuses.
 #include <functional>
 #include <iostream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -122,17 +123,23 @@ void Segment::UpdatePointEnergyWithShift(WorkingCopy &data, int t, int i, const 
         const PPair *exitPair = compound->GetPairFromKey(this->TermExitKey(t));  // nullptr for total capture (-1)
 
         // The same conversion as Segment::Fill (ratios are dimensionless: no cross-section conversion; a leaf's
-        // value is always converted)
+        // value is always converted), at the lab angle moved by a lab angle offset (AngleScales.h).
         azure2::experiment::AngleLimit lim;
+        const double labOffset = this->LabAngleOffsetOf(data, t, entrancePair, exitPair);
         if (!this->ConvertRowToCM(data, t, i, entrancePair, exitPair, t > 0 || !this->IsDimensionlessRatio(),
-                                  BeyondRange::Convert, lim)) {
-          // An energy shift moved the point past the kinematic maximum lab angle mid-fit: the c.m. angle keeps
-          // its value as loaded and the run says so (it cannot stop here; audit 2026-10-25, item 31).
-          configure->outStream << "WARNING: segment #" << this->TermKey(t) << ": the energy shift moved the point at lab angle "
-                               << point->GetLabAngle() << " deg to E_lab = " << point->GetLabEnergy()
+                                  BeyondRange::Convert, lim, labOffset)) {
+          // An energy shift or angle offset moved the point past the kinematic maximum lab angle mid-fit: the c.m.
+          // angle keeps its value as loaded and the run says so (it cannot stop here; audit 2026-10-25, item 31).
+          configure->outStream << "WARNING: segment #" << this->TermKey(t) << ": the energy shift or angle offset moved the point at lab angle "
+                               << point->GetLabAngle() + labOffset << " deg to E_lab = " << point->GetLabEnergy()
                                << " MeV, beyond its kinematic maximum " << (lim.maxSet ? lim.max : 180.0)
                                << " deg; its c.m. angle is kept at its value as loaded." << std::endl;
         }
+        // A row given at a c.m. angle: the offset at the shifted lab energy set above (AngleScales.cpp).
+        std::string why;
+        if (!this->OffsetRowAngle(data, t, i, entrancePair, exitPair, why))
+          configure->outStream << "WARNING: segment #" << this->TermKey(t) << ": " << why
+                               << "; its c.m. angle is kept at its value as loaded." << std::endl;
 
         if (this->IsDifferential() || this->IsCMDifferential()) {
           point->ClearLegendrePolynomials();
@@ -149,6 +156,8 @@ void Segment::UpdatePointEnergyWithShift(WorkingCopy &data, int t, int i, const 
         }
         const ChannelRowSource rows = ShiftRowSource(state.terms[t], i);
         point->OwnSite().RecalcEDependentValues(&data, compound, *configure, &rows);
+        // An angle offset can move the angle at an unchanged energy, where the recalculation above does nothing.
+        if (this->HasAngleScale()) point->OwnSite().CalcCoulombAmplitude(&data, compound);
         // The nodes stay and the kernel moves with the point (ShiftedFold.h): its row set does not depend on the shift
         // (the c.m. angle of a point given at a lab angle is the row set's at each node, a function of the node's
         // energy and the lab angle: RowSet.h).  Its target is taken at the shifted, true energy (the rule of

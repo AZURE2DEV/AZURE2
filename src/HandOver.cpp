@@ -15,6 +15,7 @@
 
 #include "CompoundSystem.h"
 #include "Config.h"
+#include "AngleScales.h"
 #include "WorkingCopy.h"
 #include "MeshPlanner.h"
 
@@ -209,7 +210,7 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
   // below refuses the new shifts (MeshPlanBudgetError), so the states keep naming the shifts the points carry.
   struct ShiftStateBefore {
     SegmentState *state;
-    double energyShift, lastEnergyShift, energyShiftSqrt, lastEnergyShiftSqrt;
+    double energyShift, lastEnergyShift, energyShiftSqrt, lastEnergyShiftSqrt, angleOffset, lastAngleOffset;
     Equation shiftFn;
     std::vector<double> shiftFnValues, lastShiftFnValues;
   };
@@ -236,19 +237,28 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
     }
     // A segment whose points carry a shift of an earlier evaluation (last shift not NaN) stays active, so a fixed
     // shift set back to 0 moves them back (upgrade_history: such a copy gives a fresh copy's bits).
+    // An angle offset (AngleScales.h) re-converts the rows on the same path, at the shifted energies.
+    const double angleOffset = AngleOffsetFromParams(*this, *segment, p);
+    const bool angleActive = segment->HasAngleScale() &&
+                             (Data().GetAngleScaleParam(segment->GetAngleScale()).vary || angleOffset != 0.0 ||
+                              !std::isnan(state.lastAngleOffset));
     const bool shiftActive = segment->IsVaryEnergyShift() || shiftConst != 0.0 || lead >= 0 || segment->HasShiftFn() ||
-                             segment->IsVaryEnergyShiftSqrt() || shiftSqrt != 0.0 || !std::isnan(state.lastEnergyShift);
+                             segment->IsVaryEnergyShiftSqrt() || shiftSqrt != 0.0 || !std::isnan(state.lastEnergyShift) ||
+                             angleActive;
     if (shiftActive) {
       for (int t = 0; t < segment->NumTerms(); t++) shiftActiveSegments.push_back({&*segment, t});
       if (state.lastEnergyShift == shiftConst && state.lastEnergyShiftSqrt == shiftSqrt &&
-          (!segment->HasShiftFn() || state.lastShiftFnValues == fnValues)) {
+          (!segment->HasShiftFn() || state.lastShiftFnValues == fnValues) &&
+          (!angleActive || state.lastAngleOffset == angleOffset)) {
         i++;
         j++;
         continue;
       }
 
       before.push_back({&state, state.energyShift, state.lastEnergyShift, state.energyShiftSqrt, state.lastEnergyShiftSqrt,
-                        state.shiftFn, state.shiftFnValues, state.lastShiftFnValues});
+                        state.angleOffset, state.lastAngleOffset, state.shiftFn, state.shiftFnValues,
+                        state.lastShiftFnValues});
+      if (angleActive) state.angleOffset = state.lastAngleOffset = angleOffset;
       state.energyShift = shiftConst;
       state.lastEnergyShift = shiftConst;
       state.energyShiftSqrt = shiftSqrt;
@@ -277,6 +287,8 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
         b.state->lastEnergyShift = b.lastEnergyShift;
         b.state->energyShiftSqrt = b.energyShiftSqrt;
         b.state->lastEnergyShiftSqrt = b.lastEnergyShiftSqrt;
+        b.state->angleOffset = b.angleOffset;
+        b.state->lastAngleOffset = b.lastAngleOffset;
         b.state->shiftFn = b.shiftFn;
         b.state->shiftFnValues = b.shiftFnValues;
         b.state->lastShiftFnValues = b.lastShiftFnValues;

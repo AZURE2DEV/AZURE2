@@ -500,6 +500,39 @@ int main() {
     std::ofstream("build_test_xerr.dat") << "0.3 0 1.0 0.1 2.0\n0.5 0 1.0 0.1 -3.0\n";  // a negative sigma
     ExpectOne("E_ENERGY_ERROR", BuildText(Data(col + "    energy_error   column\n"), false, true));
   }
+  // an angle offset (angle_scale, angle_shift; AngleOffset.h): the spec, the parameter's source, and E_ANGLE_SHIFT
+  {
+    const std::string cm = Set(Set(Set(kDataset, "quantity", "    quantity dsigma_domega"), "columns",
+                                   "    columns E_lab[MeV] theta_cm[deg] value error"),
+                               "unit", "    unit b/sr");
+    const std::string lab = "angle_scale A\n    offset 0.1 deg fit prior 0 0.5\n";
+    const BuiltProject b = BuildText(Data(lab + cm + "    angle_shift A\n"));
+    for (const Diagnostic &d : b.diagnostics) std::printf("        %s: %s\n", d.code.c_str(), d.message.c_str());
+    const bool built = b.Ok() && b.data.angleScales.size() == 1 && b.data.datasets.items.size() == 1;
+    check("angle_scale A: offset 0.1 deg free, prior 0 +- 0.5 deg, frame lab by default; d1 names it",
+          built && b.data.angleScales[0].name == "A" && !b.data.angleScales[0].cm && b.data.angleScales[0].vary &&
+              std::fabs(b.data.angleScales[0].offset - 0.1) < 1e-15 && b.data.angleScales[0].priorWidth == 0.5 &&
+              b.data.angleScales[0].centre.Or(1.0) == 0.0 && b.data.datasets.items[0].spec.angleScale == "A");
+    check("angle_scale A: its parameter A.offset is written in its field offset",
+          b.parameterSources.count("A.offset") && b.parameterSources.at("A.offset").record == "A" &&
+              b.parameterSources.at("A.offset").field == "offset");
+    const BuiltProject r = BuildText(Data("angle_scale A\n    offset 0.01 rad fixed\n    frame cm\n" + cm + "    angle_shift A\n"));
+    check("angle_scale in rad, frame cm: 0.01 rad in deg, fixed",
+          r.Ok() && r.data.angleScales.size() == 1 && r.data.angleScales[0].cm && !r.data.angleScales[0].vary &&
+              std::fabs(r.data.angleScales[0].offset - 0.01 * 180.0 / 3.14159265358979323846) < 1e-12);
+    // the refusals
+    ExpectOne("E_ANGLE_SHIFT", BuildText(Data(lab + cm + "    angle_shift A\n    target t1\n    quadrature points 20\n") + targets));
+    ExpectOne("E_ANGLE_SHIFT", BuildText(Data(lab + Set(cm, "reaction", "    reaction 15N(p,a)12C + 15N(p,a)12C[4.439]") +
+                                              "    angle_shift A\n")));
+    const std::string photon = Set(cm, "reaction", "    reaction 15N(p,g)16O");
+    ExpectOne("E_ANGLE_SHIFT", BuildText(Data(lab + photon + "    angle_shift A\n")));
+    check("a c.m. offset (frame cm) on c.m. angles with a photon exit builds",
+          BuildText(Data("angle_scale A\n    offset 0.1 deg fixed\n    frame cm\n" + photon + "    angle_shift A\n")).Ok());
+    ExpectOne("E_ANGLE_SHIFT", BuildText(Data(lab + cm + "    angle_shift A\n"), true));
+    ExpectOne("E_ANGLE_SHIFT", BuildText(Data("angle_scale A\n    offset 0.1 deg fit prior 0 5%\n" + cm + "    angle_shift A\n")));
+    const BuiltProject none = BuildText(Data(lab + kDataset + "    angle_shift A\n"));  // a cross section: no angle
+    check("angle_shift on a data set with no angle: refused by validation", !none.Ok());
+  }
   // the final state of external capture (FinalStates.h, the set-up's rule): g+16O (pair 4) with external capture
   {
     LevelTables t = Pairs();

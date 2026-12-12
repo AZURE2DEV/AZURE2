@@ -161,6 +161,8 @@ constexpr const char *kReferenceTable = "E_REFERENCE_TABLE";
 // A laboratory-frame differential datum at the kinematic maximum lab angle, refused by the engine's set-up (Frames.h)
 constexpr const char *kLabJacobianAtLimit = "E_LAB_JACOBIAN_AT_LIMIT";
 constexpr const char *kEnergyError = "E_ENERGY_ERROR";
+// A data set naming an angle_scale record (angle_shift) that the offset cannot be applied to (BuildAngleScales.cpp)
+constexpr const char *kAngleShift = "E_ANGLE_SHIFT";
 constexpr const char *kEnergyErrorCoarse = "W_ENERGY_ERROR_COARSE";
 // Hybrid potentials (`potential` records: BuildPotentials; the old block in a format-3 file: ReadFormat3Project)
 constexpr const char *kPotentialTwice = "E_POTENTIAL_TWICE";

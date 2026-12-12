@@ -65,6 +65,7 @@ struct ParameterView {
   const TargetEffect *effect = nullptr;      // screening, density, doppler
   const ApparatusParam *apparatus = nullptr;  // apparatus
   const SampleAbundance *abundance = nullptr;  // abundance
+  const AngleScaleParam *angleScale = nullptr;  // angle_shift
   int freeIndex = -1;                          // position in the fit vector, -1 when fixed
   const vector_r *start;                       // every parameter's start value, fit basis (params_all_rwa)
   const vector_r *value;                       // and as the project states it (params_all)
@@ -97,6 +98,7 @@ std::pair<double, double> PriorOf(const ParameterView &v) {
       const ApparatusDeclaration &d = v.apparatus->declaration;
       return {d.centre, d.vary ? d.sigma : 0.0};
     }
+    case ParamKind::AngleShift: return {v.angleScale->centre, v.angleScale->vary ? v.angleScale->sigma : 0.0};
     case ParamKind::IsospinShift:
     case ParamKind::IsospinMix: {
       std::pair<double, double> prior{0.0, 0.0};
@@ -136,7 +138,7 @@ const KindSet kSegment = Kinds({ParamKind::Norm, ParamKind::EnergyShift, ParamKi
 const KindSet kPrior = Kinds({ParamKind::Norm, ParamKind::EnergyShift, ParamKind::EnergyShiftSqrt,
                               ParamKind::EnergyShiftFn, ParamKind::Abundance, ParamKind::Screening, ParamKind::Density,
                               ParamKind::Doppler, ParamKind::Thickness, ParamKind::Apparatus, ParamKind::IsospinShift,
-                              ParamKind::IsospinMix});
+                              ParamKind::IsospinMix, ParamKind::AngleShift});
 const KindSet kIsospin = Kinds({ParamKind::IsospinShift, ParamKind::IsospinMix});
 const KindSet kMix = Kinds({ParamKind::IsospinMix});
 
@@ -271,6 +273,19 @@ const std::vector<ParameterField> &ParameterFields() {
       {"owner", "", Kinds({ParamKind::Apparatus}), false,
        "what the apparatus number belongs to, (what, value) pairs in the order of its name",
        [](const ParameterView &v) -> py::object { return py::cast(v.record->owner); }},
+      // -- an angle offset
+      {"angle_scale", "", Kinds({ParamKind::AngleShift}), true, "the angle_scale record the offset belongs to",
+       [](const ParameterView &v) -> py::object { return py::str(v.record->angleScale); }},
+      {"angle_frame", "", Kinds({ParamKind::AngleShift}), true,
+       "the frame of the offset: 'lab' (the detected particle's lab angle) or 'cm'",
+       [](const ParameterView &v) -> py::object { return py::str(v.record->angleFrame); }},
+      {"angle_segments", "", Kinds({ParamKind::AngleShift}), false,
+       "the segment keys of the data sets that take the offset",
+       [](const ParameterView &v) -> py::object {
+         py::list keys;
+         for (int s : v.angleScale->segments) keys.append(py::int_(v.data->GetSegment(s)->GetSegmentKey()));
+         return std::move(keys);
+       }},
       // -- an isotopic abundance
       {"sample_index", "", Kinds({ParamKind::Abundance}), false, "the sample of the <abundances> block, from 1",
        [](const ParameterView &v) -> py::object { return py::int_(v.record->sample); }},
@@ -337,6 +352,10 @@ void Resolve(ParameterView &v) {
     case ParamKind::Density: v.effect = v.data->GetDensityTargetEffect(r.ordinal); break;
     case ParamKind::Doppler: v.effect = v.data->GetDopplerTargetEffect(r.ordinal); break;
     case ParamKind::Apparatus: v.apparatus = &v.data->GetApparatusParam(r.ordinal); break;
+    case ParamKind::AngleShift:
+      if (r.ordinal < 1 || r.ordinal > v.data->NumAngleScaleParams()) refuse("names an angle_scale the session does not have");
+      v.angleScale = &v.data->GetAngleScaleParam(r.ordinal);
+      break;
     case ParamKind::Abundance: v.abundance = &v.data->Abundances().Sample(r.sample).entries[r.nucleus - 1]; break;
     case ParamKind::Thickness:
       if (v.data->GetThicknessSegment(r.ordinal) != r.segment) refuse("is not the thickness of its segment");

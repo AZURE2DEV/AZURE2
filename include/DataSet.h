@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "AbundanceSamples.h"
+#include "AngleScales.h"
 #include "ApparatusParameters.h"
 #include "CalculationPlan.h"
 #include "DataCovariance.h"
@@ -174,6 +175,15 @@ class DataSet {
   const ApparatusParam &GetApparatusParam(int k) const { return apparatusParams_[k - 1]; }
   ApparatusParam &GetApparatusParam(int k) { return apparatusParams_[k - 1]; }
   int ApparatusParamOffset() const { return apparatusParamOffset_; }
+  /*!
+   * Offsets of the detection angle (AngleScales.h, kind `angle_shift`): one per angle_scale record that a loaded data
+   * set names, in record order, after the apparatus parameters (the last block).
+   */
+  int NumAngleScaleParams() const { return (int)angleScaleParams_.size(); }
+  /// Angle-offset parameter k (1-based).
+  const AngleScaleParam &GetAngleScaleParam(int k) const { return angleScaleParams_[k - 1]; }
+  AngleScaleParam &GetAngleScaleParam(int k) { return angleScaleParams_[k - 1]; }
+  int AngleScaleParamOffset() const { return angleScaleParamOffset_; }
   int ScreeningParamOffset() const { return screeningParamOffset_; }
   int DensityParamOffset() const { return densityParamOffset_; }
   int DopplerParamOffset() const { return dopplerParamOffset_; }
@@ -231,6 +241,8 @@ class DataSet {
   std::vector<int> densityParamOfEffect_;  // per target effect (copy, 0-based): its density parameter, 0 = none
   int apparatusParamOffset_ = -1;
   std::vector<ApparatusParam> apparatusParams_;  // NumApparatusParams
+  int angleScaleParamOffset_ = -1;
+  std::vector<AngleScaleParam> angleScaleParams_;  // NumAngleScaleParams
   int dopplerParamOffset_ = -1;
   std::vector<int> dopplerEffects_;               // line number holding each Doppler parameter, in order
   std::vector<std::vector<int>> dopplerCopies_;   // per Doppler parameter: the target effects (copies) of its line

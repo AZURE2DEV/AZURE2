@@ -176,6 +176,14 @@ vector:
      - MeV\ :sup:`1/2`
      - the amplitude of an isospin-forbidden channel of an isospin level (an ``isospin_mix`` record), which the
        channel's slot of the level follows; after the shifts.
+   * - ``angle_shift``
+     - ``<record>.offset``
+     - deg
+     - the offset :math:`d` of the detection angle of the data sets that name an ``angle_scale`` record
+       (``angle_shift``, :doc:`data_formats`), one per record, last in the vector: the lab
+       angle of the detected particle is :math:`\theta_\mathrm{lab} + d` (``frame lab``) or the c.m. angle
+       :math:`\theta_\mathrm{cm} + d` (``frame cm``).  Its prior adds ``Total-Angle-Scale-Chi-Squared`` to
+       ``chiSquared.out``.
 
 param.fit
 ^^^^^^^^^
