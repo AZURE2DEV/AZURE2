@@ -13,7 +13,8 @@
  * row each, drawn from the engine's table (azure2::front::ConfigTableJson: the old program's titles, the docs, the
  * defaults).  OK writes each changed entry with the engine's edit (ProjectHolder::setConfig): the line keeps its
  * comment, an option set to its default stays written.  An option that is absent shows its default; it is written
- * only when changed.
+ * only when changed.  The options use_brune and use_park are one drop-down, "Level parametrization": Brune, Park or
+ * formal; "Use RMC capture formalism" is enabled with the formal choice only.
  */
 class ConfigDialog : public QDialog {
   Q_OBJECT
@@ -34,11 +35,16 @@ class ConfigDialog : public QDialog {
   void accept() override;
 
  private:
+  /// The drop-down of the level parametrization (Brune, Park, formal) in place of the use_brune and use_park boxes.
+  void addBasisRow(class QFormLayout *form);
   ProjectHolder *holder_;
   QMap<QString, QWidget *> editors_;
   QMap<QString, QString> initial_;
   QMap<QString, QJsonObject> rows_;
   class QFormLayout *machine_ = nullptr;
+  class QFormLayout *basisForm_ = nullptr;
+  int basisRow_ = 0;
+  class QComboBox *basisCombo_ = nullptr;
 };
 
 #endif

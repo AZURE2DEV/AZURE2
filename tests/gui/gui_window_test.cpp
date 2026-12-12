@@ -467,6 +467,56 @@ int main(int argc, char **argv) {
       if (asRead == QString(QChar(1))) w.holder()->setConfig(name, QString(), why, true);
       else w.holder()->setConfig(name, asRead, why);
     }
+    // the level parametrization: one drop-down for use_brune and use_park; each choice writes the pair, in an order
+    // the engine accepts (formal from Park: use_park off before use_brune)
+    {
+      const QString brune0 = w.holder()->configValue("use_brune", QString(QChar(1)));
+      const QString park0 = w.holder()->configValue("use_park", QString(QChar(1)));
+      const QString rmc0 = w.holder()->configValue("use_rmc", QString(QChar(1)));
+      bool ok = true;
+      std::string seen;
+      for (const char *basis : {"park", "formal", "park", "brune", "formal", "brune"}) {
+        ConfigDialog dialog(w.holder(), "Runtime Options", {}, {"Checks", "Directories", "File"}, &w);
+        QComboBox *combo = dialog.findChild<QComboBox *>("config_basis");
+        if (!combo || dialog.editor("use_brune")->isVisibleTo(&dialog) || dialog.editor("use_park")->isVisibleTo(&dialog)) {
+          ok = false;
+          seen += " (no drop-down, or a check box shown)";
+          break;
+        }
+        combo->setCurrentIndex(combo->findData(QString(basis)));
+        const bool written = dialog.write(why);
+        const QString b = w.holder()->configValue("use_brune", "1"), p = w.holder()->configValue("use_park", "0");  // absent: the defaults
+        const QString want = QString(basis) == "formal" ? "0 0" : QString(basis) == "park" ? "1 1" : "1 0";
+        seen += std::string(" ") + basis + ":" + (b + " " + p).toStdString() + (written ? "" : " [not written: " + why.toStdString() + "]");
+        QCheckBox *rmc = qobject_cast<QCheckBox *>(dialog.editor("use_rmc"));
+        ok = ok && written && b + " " + p == want && w.holder()->project().Validate().format3 && rmc &&
+             rmc->isEnabled() == (QString(basis) == "formal");
+        // the Reich-Moore capture on with the formal choice, then Brune (each its own dialog, as OK writes once):
+        // use_rmc goes off before use_brune goes on
+        if (QString(basis) == "formal") {
+          auto step = [&](const char *to, bool rmcOn) {
+            ConfigDialog d(w.holder(), "Runtime Options", {}, {"Checks", "Directories", "File"}, &w);
+            QComboBox *c = d.findChild<QComboBox *>("config_basis");
+            QCheckBox *r = qobject_cast<QCheckBox *>(d.editor("use_rmc"));
+            if (!c || !r) return false;
+            c->setCurrentIndex(c->findData(QString(to)));
+            if (rmcOn) r->setChecked(true);
+            return r->isEnabled() == (QString(to) == "formal") && d.write(why);
+          };
+          const bool on = step("formal", true) && w.holder()->configValue("use_rmc") == "1";
+          const bool off = step("brune", false) && w.holder()->configValue("use_rmc") == "0" &&
+                           w.holder()->configValue("use_brune", "1") == "1";
+          seen += std::string(" rmc:") + (on ? "on" : "NOT on") + "," + (off ? "off with brune" : "NOT off");
+          ok = ok && on && off && step("formal", false);
+        }
+      }
+      Check(ok, "Runtime Options: the level parametrization drop-down writes use_brune and use_park" + seen + " (" +
+                    why.toStdString() + ")");
+      for (const auto &[key, was] : {std::pair<QString, QString>{"use_park", park0}, {"use_rmc", rmc0}, {"use_brune", brune0}}) {
+        if (was == QString(QChar(1))) w.holder()->setConfig(key, QString(), why, true);
+        else w.holder()->setConfig(key, was, why);
+      }
+    }
     QAction *rMatrix = nullptr, *aMatrix = nullptr;
     for (QAction *a : w.findChildren<QAction *>()) {
       if (a->text() == "&R-Matrix") rMatrix = a;
