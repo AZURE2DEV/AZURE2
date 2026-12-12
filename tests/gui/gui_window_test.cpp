@@ -219,7 +219,7 @@ int main(int argc, char **argv) {
     // the window's notation (Notation.h): symbols converted, keyword names and formula powers kept
     const std::vector<std::pair<std::string, std::string>> plain = {
         {"E_x (MeV)", "Eₓ (MeV)"}, {"J^pi", "Jπ"}, {"chi^2/N", "χ²/N"}, {"MeV^1/2", "MeV¹ᐟ²"}, {"C [fm^-1/2]", "C [fm⁻¹ᐟ²]"},
-        {"Gamma_gamma", "Γᵧ"}, {"gamma_W^2", "γ_W²"}, {"E_c (MeV)", "E_c (MeV)"}, {"|det A^-1|", "|det A⁻¹|"},
+        {"Gamma_gamma", "Γᵧ"}, {"E_decay", "E_decay"}, {"theta_lab", "θ_lab"}, {"energy_error", "energy_error"}, {"gamma_W^2", "γ_W²"}, {"E_c (MeV)", "E_c (MeV)"}, {"|det A^-1|", "|det A⁻¹|"},
         {"areal_density", "areal_density"}, {"use_brune", "use_brune"}, {"B_TABLE", "B_TABLE"}, {"x^a1", "x^a1"},
         {"a0*x^a1", "a0*x^a1"}, {"Derivative F'_l", "Derivative F'ₗ"}, {"7.5e-3", "7.5e-3"}};
     for (const auto &[in, out] : plain)
@@ -248,6 +248,9 @@ int main(int argc, char **argv) {
               notation::Number(1e21, 3) == QString::fromUtf8("10²¹") && notation::Number(581.1, 4) == "581.1" &&
               notation::Plain(QString::fromUtf8("chi²/N above 3")) == QString::fromUtf8("χ²/N above 3"),
           "notation: numbers with a power of ten as ×10ⁿ (" + notation::Number(8450, 3).toStdString() + ")");
+    Check(notation::Rich("E_decay") == "E<sub>decay</sub>" && notation::Rich("E_lab") == "E<sub>lab</sub>" &&
+              notation::Rich("theta_cm") == QString::fromUtf8("θ<sub>cm</sub>") && notation::Rich("window_hi") == "window_hi",
+          "notation: the data columns' roles (" + notation::Rich("E_decay").toStdString() + ")");
     Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
               notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
               notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),

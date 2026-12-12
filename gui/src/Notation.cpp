@@ -42,7 +42,7 @@ const QString kGreek =
     "Theta|Lambda|Sigma|Phi|Psi|Omega|hbar";
 // a symbol with a subscript: one letter (or μ) or a Greek name, then _ and 1-3 letters or digits or a Greek name
 const QRegularExpression &Sub() {
-  static const QRegularExpression r("(?<![\\w.'])((?:" + kGreek + ")|[A-Za-zα-ωΓΔΘΛΣΦΨΩħ]'?)_(c\\.m\\.|lambda ?mu|(?:" +
+  static const QRegularExpression r("(?<![\\w.'])((?:" + kGreek + ")|[A-Za-zα-ωΓΔΘΛΣΦΨΩħ]'?)_(c\\.m\\.|lambda ?mu|(?<=E_)[a-z]{4,5}|(?:" +
                                     kGreek + ")|[A-Za-z0-9]{1,3}'?)(?![\\w])");
   return r;
 }

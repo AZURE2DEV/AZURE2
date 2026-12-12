@@ -983,8 +983,9 @@ class ColumnsEditor : public PieceEditor {
     v->setSpacing(1);
     c.role = new QComboBox;
     for (const auto &r : roles_) c.role->addItem(Q(r.first), Q(r.first));
+    notation::RichComboWith(c.role, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(t); });
     c.unit = new QComboBox;
-    notation::RichCombo(c.unit);
+    notation::RichComboWith(c.unit, [](const QString &t) { return t == "ueV" ? QString("μeV") : notation::Rich(t); });
     v->addWidget(new QLabel(tr("column %1").arg(columns.size() + 1)));
     v->addWidget(c.role);
     v->addWidget(c.unit);
