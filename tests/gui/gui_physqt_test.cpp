@@ -34,6 +34,7 @@
 #include <QTableWidget>
 
 #include "AZURESetup.h"
+#include "Notation.h"
 #include "AzureTheme.h"
 #include "HeatmapWidget.h"
 #include "PhysicsTab.h"
@@ -109,6 +110,7 @@ int main(int argc, char **argv) {
     return 2;
   }
   QApplication app(argc, argv);
+  notation::Install(app);  // the window's notation, as main() installs it (the shots show what one sees)
   // as the program does after making its application: this test builds the Physics pages without the main window
   std::setlocale(LC_NUMERIC, "C");
   QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, true);

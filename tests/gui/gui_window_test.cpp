@@ -228,6 +228,19 @@ int main(int argc, char **argv) {
     Check(notation::Plain("1/2- 3/2+ 2+ 0-", true) == QString::fromUtf8("1/2⁻ 3/2⁺ 2⁺ 0⁻") &&
               notation::Plain("E = 1.5-2.0 MeV, 12-3, x+1", true) == "E = 1.5-2.0 MeV, 12-3, x+1",
           "notation: spin-parity signs raised, ranges and sums kept (" + notation::Plain("1/2- 3/2+ 2+ 0-", true).toStdString() + ")");
+    // the Physics tab: names as symbols, the physics table's prose
+    Check(notation::Symbol("e_cm", "MeV") == "E<sub>cm</sub>" && notation::Symbol("m1_u", "u") == "m<sub>1</sub>" &&
+              notation::Symbol("z1") == "Z<sub>1</sub>" && notation::Symbol("mass_u", "u") == "mass" &&
+              notation::Symbol("gamma_a", "width unit") == "Γ<sub>a</sub>" && notation::Symbol("eta") == "η" &&
+              notation::Symbol("mass_number") == "mass number" &&
+              notation::PhysicsPlain("eta = Z1 Z2 e^2 / (hbar v)") == QString::fromUtf8("η = Z₁ Z₂ e² / (ħ v)") &&
+              notation::PhysicsPlain("(mu c^2 / 2E)^(1/2), J 1-") == QString::fromUtf8("(μ c² / 2E)¹ᐟ², J 1⁻"),
+          "notation: Physics names as symbols and prose (" + notation::Symbol("mass_u", "u").toStdString() + "; " +
+              notation::PhysicsPlain("(mu c^2 / 2E)^(1/2), J 1-").toStdString() + ")");
+    Check(notation::Nuclides("p+12C") == QString::fromUtf8("p+¹²C") && notation::Nuclides("g+13N") == QString::fromUtf8("γ+¹³N") &&
+              notation::Nuclides("12C(p,g)13N") == QString::fromUtf8("¹²C(p,γ)¹³N") &&
+              notation::Nuclides("a+12C  (pair 1, a = 3.6 fm)") == QString::fromUtf8("α+¹²C  (pair 1, a = 3.6 fm)"),
+          "notation: pair and reaction labels as nuclides (" + notation::Nuclides("12C(p,g)13N").toStdString() + ")");
     Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
               notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
               notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),

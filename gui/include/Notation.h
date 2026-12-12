@@ -3,7 +3,12 @@
 
 #include <QString>
 
+#include <functional>
+
 class QApplication;
+class QFont;
+class QPainter;
+class QRectF;
 class QComboBox;
 class QTableView;
 
@@ -24,6 +29,22 @@ namespace notation {
 QString Plain(const QString &text, bool spinParity = false);
 /// HTML; a plain `text` is escaped first, a rich one is converted outside its tags.
 QString Rich(const QString &text, bool spinParity = false);
+/// The Physics tab's texts (the physics table and the sessions write ASCII): also Greek names written as words (eta,
+/// hbar), Z1 and m1, dOmega, sqrt( and powers in brackets ^(1/2).
+QString PhysicsPlain(const QString &text);
+QString PhysicsRich(const QString &text);
+/// A physics-table name as a symbol: e_cm -> E_cm, m1_u (unit u) -> m₁, gamma_a (a width) -> Γₐ, gamma2_W -> γ²_W,
+/// Fp -> F′, d_gamma -> d/dγ; a word stays a word (mass_number -> mass number).
+QString Symbol(const QString &name, const QString &unit = QString(), bool rich = true);
+/// `text` drawn in `rect` with `flags` (Qt::Align...), as rich text when it is (the plots' titles and legends).
+void DrawText(QPainter *painter, const QRectF &rect, int flags, const QString &text);
+/// The width of `text` (rich or plain) in `font`.
+double TextWidth(const QFont &font, const QString &text);
+/// A rich text's words without its tags (an export's header).
+QString PlainText(const QString &text);
+/// The engine's pair and reaction labels (p+12C, g+13N, 12C(p,g)13N) as nuclides: p+¹²C, γ+¹³N, ¹²C(p,γ)¹³N (Unicode:
+/// for any widget).
+QString Nuclides(const QString &text);
 /// True when Plain or Rich would change `text`.
 bool HasNotation(const QString &text, bool spinParity = false);
 /// The translator and the tooltip filter on `app`.
@@ -34,6 +55,8 @@ void RichHeader(QTableView *view);
 /// `combo` (not editable) draws its current text and its list's items Rich; the items' texts stay as they are (a unit
 /// or a keyword the file stores, MeV^1/2).
 void RichCombo(QComboBox *combo, bool spinParity = false);
+/// The same with the item's rich text from `toRich` (an item it returns unchanged is drawn as usual).
+void RichComboWith(QComboBox *combo, std::function<QString(const QString &)> toRich);
 
 }  // namespace notation
 

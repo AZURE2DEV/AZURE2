@@ -1,5 +1,6 @@
 // The Overview page (OverviewPage.h; docs/upgrade/qt_gui.md section 15).
 #include "OverviewPage.h"
+#include "Notation.h"
 
 #include <QApplication>
 #include <QDateTime>
@@ -512,13 +513,14 @@ void OverviewPage::fillProject() {
   projectHead_->setToolTip(QDir::toNativeSeparators(file.absoluteFilePath()));
   if (holder_->project().Modified()) head += "<br>" + Warn(tr("modified, not saved"));
   QStringList nuclei;
-  for (const std::string &n : project_.nuclei) nuclei << QString::fromStdString(n);
+  for (const std::string &n : project_.nuclei) nuclei << notation::Nuclides(QString::fromStdString(n));
   head += "<br>" + tr("Compound nucleus: <b>%1</b>").arg(nuclei.isEmpty() ? tr("none yet") : nuclei.join(", "));
   // the pairs by name; each threshold (E_x of the compound nucleus) in the tip
   QStringList pairs, thresholds;
   for (const front::PairChoice &p : project_.pairs) {
-    pairs << QString::fromStdString(p.label).toHtmlEscaped();
-    thresholds << tr("%1: threshold at E_x = %2 MeV").arg(QString::fromStdString(p.label)).arg(p.threshold, 0, 'f', 3);
+    const QString label = notation::Nuclides(QString::fromStdString(p.label));  // p+¹²C, γ+¹³N
+    pairs << label.toHtmlEscaped();
+    thresholds << tr("%1: threshold at E_x = %2 MeV").arg(label).arg(p.threshold, 0, 'f', 3);
   }
   head += "<br>" + tr("Pairs: %1").arg(pairs.isEmpty() ? tr("none yet") : pairs.join(" &middot; "));
   if (!thresholds.isEmpty()) projectHead_->setToolTip(projectHead_->toolTip() + "\n" + thresholds.join("\n"));
@@ -530,7 +532,7 @@ void OverviewPage::fillProject() {
   QVector<double> counts;
   const bool several = project_.nuclei.size() > 1;
   for (const front::LevelGroupCount &g : project_.levelGroups) {
-    labels << (several ? QString::fromStdString(g.nucleus) + " " : QString()) + QString::fromStdString(g.label);
+    labels << (several ? notation::Nuclides(QString::fromStdString(g.nucleus)) + " " : QString()) + QString::fromStdString(g.label);
     counts << g.levels;
   }
   levelBars_->setBars(labels, counts);
@@ -677,7 +679,7 @@ void OverviewPage::fillRun() {
     nameItem->setData(Qt::UserRole + 1, QString::fromStdString(d.record));
     nameItem->setToolTip(tr("%1 (%2), key %3: click to plot").arg(name, QString::fromStdString(d.quantity)).arg(d.key));
     table_->setItem(i, 0, nameItem);
-    table_->setItem(i, 1, new QTableWidgetItem(QString::fromStdString(d.reaction)));
+    table_->setItem(i, 1, new QTableWidgetItem(notation::Nuclides(QString::fromStdString(d.reaction))));
     table_->setItem(i, 2, new NumberItem(QString::number(d.points), d.points));
     table_->setItem(i, 3, new NumberItem(Number(d.chiSquared), d.chiSquared));
     table_->setItem(i, 4, new NumberItem(Number(d.chiSquaredPerPoint, 4), d.chiSquaredPerPoint));

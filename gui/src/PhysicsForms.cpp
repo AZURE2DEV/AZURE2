@@ -1,5 +1,6 @@
 // The Physics tab's shared pieces (PhysicsForms.h, docs/upgrade/qt_gui.md section 15).
 #include "PhysicsForms.h"
+#include "Notation.h"
 
 #include <cmath>
 #include <limits>
@@ -125,6 +126,11 @@ ArgumentForm::ArgumentForm(QWidget *parent) : QWidget(parent) {
   sweepChoice_ = new QComboBox;
   sweepChoice_->setObjectName("sweepArgument");
   sweepChoice_->setToolTip(tr("The argument on the horizontal axis"));
+  notation::RichComboWith(sweepChoice_, [this](const QString &t) {  // the argument's name as its symbol
+    for (const front::PhysicsArgument &a : function_.arguments)
+      if (QString::fromStdString(a.name) == t) return notation::Symbol(t, QString::fromStdString(a.unit));
+    return t;
+  });
   sweep_ = new SweepFields(QString());
   QHBoxLayout *h = new QHBoxLayout;
   h->addWidget(new QLabel(tr("Sweep")));
@@ -180,10 +186,11 @@ void ArgumentForm::setFunction(const front::PhysicsFunction &function) {
     QHBoxLayout *h = new QHBoxLayout(row);
     h->setContentsMargins(0, 0, 0, 0);
     h->addWidget(editor);
-    if (!a.unit.empty()) h->addWidget(new QLabel(QString::fromStdString(a.unit)));
+    if (!a.unit.empty()) h->addWidget(new QLabel(notation::PhysicsRich(QString::fromStdString(a.unit))));
     h->addStretch(1);
-    QLabel *label = new QLabel(QString::fromStdString(a.name));
-    label->setToolTip(editor->toolTip());
+    // the argument as its symbol (m1_u: m₁); its pyazr name in the tip
+    QLabel *label = new QLabel(notation::Symbol(QString::fromStdString(a.name), QString::fromStdString(a.unit)));
+    label->setToolTip(QString::fromStdString(a.name) + ": " + editor->toolTip());
     fields_->addRow(label, row);
     editors_ << editor;
     if (a.hasSweep) sweepChoice_->addItem(QString::fromStdString(a.name), k);
@@ -200,7 +207,7 @@ void ArgumentForm::sweptChanged() {
   sweep_->setVisible(s >= 0);
   if (s < 0) return;
   const front::PhysicsArgument &a = function_.arguments[s];
-  sweep_->setUnit(QString::fromStdString(a.unit));
+  sweep_->setUnit(notation::PhysicsRich(QString::fromStdString(a.unit)));
   sweep_->set(a.sweepLower, a.sweepUpper, a.kind == "integer" ? std::max(2, (int)std::min(a.sweepUpper - a.sweepLower + 1, 300.0)) : 300,
               a.sweepLog);
 }
@@ -282,7 +289,7 @@ QStringList ArgumentForm::fixedParts() const {
     else if (a.kind == "choice") v = QString::fromStdString(a.choices.at(std::max(0, (int)value(k))));
     else if (a.kind == "flag") v = value(k) != 0 ? tr("on") : tr("off");
     else v = Number(value(k)) + (a.unit.empty() ? QString() : " " + QString::fromStdString(a.unit));
-    parts << QString("%1 = %2").arg(QString::fromStdString(a.name), v);
+    parts << QString("%1 = %2").arg(notation::Symbol(QString::fromStdString(a.name), QString::fromStdString(a.unit)), v);
   }
   return parts;
 }
@@ -294,6 +301,7 @@ PlotPanel::PlotPanel(const QString &name, QWidget *parent) : QWidget(parent) {
   plot_ = new PlotWidget;
   plot_->setObjectName(name + "Plot");
   plot_->setShowResiduals(false);
+  plot_->setPhysicsNotation(true);
   logX_ = new QCheckBox(tr("Log x"));
   logY_ = new QCheckBox(tr("Log y"));
   legend_ = new QCheckBox(tr("Legend"));
@@ -349,11 +357,12 @@ void PlotPanel::show(const QList<PlotSeries> &curves, const QString &xTitle, con
 }
 
 void PlotPanel::setStatus(const QString &text) {
-  status_->setText(text);
+  statusText_ = text;
+  status_->setText(notation::PhysicsRich(text));
   status_->setVisible(!text.isEmpty());
 }
 
-QString PlotPanel::status() const { return status_->text(); }
+QString PlotPanel::status() const { return statusText_; }
 
 void PlotPanel::setCitation(const QString &text) {
   citation_->setText(text);

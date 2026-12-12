@@ -50,6 +50,9 @@ class PlotWidget : public QWidget {
   void setSeries(const QList<PlotSeries> &series);
   const QList<PlotSeries> &series() const { return series_; }
   void setAxisTitles(const QString &x, const QString &y);
+  /// Titles and legend labels shown with the Physics tab's notation (notation::PhysicsRich): eta as η, E_cm with a
+  /// subscript; the texts themselves (series labels, the CSV export) stay as set.
+  void setPhysicsNotation(bool on) { physicsNotation_ = on; }
   void setLogX(bool on);
   void setLogY(bool on);
   void setShowBand(bool on);
@@ -117,6 +120,8 @@ class PlotWidget : public QWidget {
   bool usable(double x, double y) const;
 
   QList<PlotSeries> series_;
+  bool physicsNotation_ = false;
+  QString shown(const QString &text) const;
   QString xTitle_, yTitle_;
   bool logX_ = false, logY_ = false, band_ = true, residuals_ = true, legend_ = true;
   QRectF view_;

@@ -1,5 +1,6 @@
 // The Plot tab's drawing with QPainter (PlotWidget.h).
 #include "PlotWidget.h"
+#include "Notation.h"
 
 #include "PlotAxis.h"
 
@@ -228,6 +229,8 @@ double PlotWidget::unmapY(double py, const QRect &r) const {
   return logY_ ? std::pow(10.0, v) : v;
 }
 
+QString PlotWidget::shown(const QString &text) const { return physicsNotation_ ? notation::PhysicsRich(text) : text; }
+
 PlotWidget::Frame PlotWidget::framesOf(const QRect &area) const {
   Frame f = framesOfInner(area);
   // The legend (qt_gui.md section 19.8): in the first corner of the main panel (top right, top left, bottom right,
@@ -236,7 +239,7 @@ PlotWidget::Frame PlotWidget::framesOf(const QRect &area) const {
   if (legend_ && !series_.isEmpty()) {
     const QFontMetrics fm = fontMetrics();
     int width = 0;
-    for (const PlotSeries &s : series_) width = std::max(width, fm.horizontalAdvance(s.label));
+    for (const PlotSeries &s : series_) width = std::max(width, (int)std::ceil(notation::TextWidth(font(), shown(s.label))));
     const int row = fm.height() + 2, boxW = width + 40, n = (int)series_.size();
     const QRect m = f.main;
     const QList<QRect> corners = {QRect(m.right() - boxW - 6, m.top() + 6, boxW, row * n + 8),
@@ -356,12 +359,13 @@ void PlotWidget::render(QPainter &p, const QRect &area, bool onScreen) const {
     const QString s = TickText(t);
     p.drawText(QPointF(r.left() - 6 - fm.horizontalAdvance(s), y + fm.ascent() / 2.0 - 1), s);
   }
-  p.drawText(QRect(area.left(), xLabels.bottom() + fm.height() + 2, area.width(), fm.height() + 4), Qt::AlignHCenter,
-             xTitle_);
+  notation::DrawText(&p, QRect(area.left(), xLabels.bottom() + fm.height() + 2, area.width(), fm.height() + 4),
+                     Qt::AlignHCenter | Qt::AlignVCenter, shown(xTitle_));
   p.save();
   p.translate(area.left() + fm.height() - 2, r.center().y());
   p.rotate(-90);
-  p.drawText(QRect(-r.height() / 2, -fm.height(), r.height(), fm.height() + 4), Qt::AlignHCenter, yTitle_);
+  notation::DrawText(&p, QRect(-r.height() / 2, -fm.height(), r.height(), fm.height() + 4), Qt::AlignHCenter | Qt::AlignVCenter,
+                     shown(yTitle_));
   p.restore();
 
   // the series, clipped to the panel
@@ -528,7 +532,8 @@ void PlotWidget::render(QPainter &p, const QRect &area, bool onScreen) const {
       if (!s.dataX.isEmpty()) Marker(p, s.marker, QPointF(left + 16, y), 3);
       p.setBrush(Qt::NoBrush);
       p.setPen(ink);
-      p.drawText(QPointF(left + 32, y + fm.ascent() / 2.0 - 1), s.label);
+      notation::DrawText(&p, QRectF(left + 32, y - row / 2.0, columnWidth - 34, row), Qt::AlignLeft | Qt::AlignVCenter,
+                         shown(s.label));
     }
   }
   // the cursor's coordinates, on screen only
@@ -600,19 +605,19 @@ bool PlotWidget::exportTo(const QString &file, QString &why) const {
 QString PlotWidget::csv() const {
   QString out;
   auto num = [](double v) { return std::isfinite(v) ? QString::number(v, 'g', 10) : QString(); };
-  out += QString("# %1; %2\n").arg(xTitle_, yTitle_);
+  out += QString("# %1; %2\n").arg(notation::PlainText(xTitle_), notation::PlainText(yTitle_));
   for (const PlotSeries &s : series_) {
     if (!s.dataX.isEmpty()) {
       bool xErrors = false;
       for (double e : s.dataXError) xErrors = xErrors || std::isfinite(e);
-      out += QString("# %1: data\nx,y,error%2\n").arg(s.label, xErrors ? ",x_error" : "");
+      out += QString("# %1: data\nx,y,error%2\n").arg(notation::PlainText(s.label), xErrors ? ",x_error" : "");
       for (int i = 0; i < s.dataX.size(); i++)
         out += QString("%1,%2,%3").arg(num(s.dataX[i]), num(s.dataY[i]), num(s.dataError.value(i, NAN))) +
                (xErrors ? "," + num(s.dataXError.value(i, NAN)) : QString()) + "\n";
     }
     if (!s.modelX.isEmpty()) {
       const bool band = s.bandLow.size() == s.modelX.size();
-      out += QString("# %1: calculated\n%2\n").arg(s.label, band ? "x,y,band_low,band_high" : "x,y");
+      out += QString("# %1: calculated\n%2\n").arg(notation::PlainText(s.label), band ? "x,y,band_low,band_high" : "x,y");
       for (int i = 0; i < s.modelX.size(); i++)
         out += band ? QString("%1,%2,%3,%4\n").arg(num(s.modelX[i]), num(s.modelY[i]), num(s.bandLow[i]), num(s.bandHigh[i]))
                     : QString("%1,%2\n").arg(num(s.modelX[i]), num(s.modelY[i]));

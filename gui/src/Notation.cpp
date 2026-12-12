@@ -77,7 +77,26 @@ QString Glyphs(const QString &s, const QHash<QChar, QChar> &map) {
 }
 
 // one piece of text without tags: the symbols converted, `rich` with <sub>/<sup>
-QString Convert(QString t, bool rich, bool spinParity) {
+// the Physics tab's prose (the physics table's and the sessions' texts): Greek names written as words, Z1 and m1,
+// dOmega, sqrt( and powers in brackets, ^(1/2)
+const QRegularExpression &GreekWord() {
+  static const QRegularExpression r("(?<![\\w&#])(" + kGreek + ")(?![\\w;])");
+  return r;
+}
+const QRegularExpression &Indexed() {
+  static const QRegularExpression r("(?<![\\w.])([ZzmrVaRk])([0-9])(?![\\w.(])");
+  return r;
+}
+const QRegularExpression &Differential() {
+  static const QRegularExpression r("(?<![\\w])d(Omega|sigma|Gamma|E)(?![a-z])");
+  return r;
+}
+const QRegularExpression &BracketPower() {
+  static const QRegularExpression r("(?<=[\\w)|\\]])\\^\\(([-+0-9A-Za-z/ ]{1,10})\\)");
+  return r;
+}
+
+QString Convert(QString t, bool rich, bool spinParity, bool physics = false) {
   auto each = [&](const QRegularExpression &re, auto make) {
     QString out;
     qsizetype at = 0;
@@ -89,6 +108,16 @@ QString Convert(QString t, bool rich, bool spinParity) {
     }
     t = out + t.mid(at);
   };
+  if (physics) {
+    t.replace("sqrt(", "√(").replace(" -> ", " → ").replace(" -&gt; ", " → ");
+    each(Differential(), [&](const QRegularExpressionMatch &m) { return "d" + G(m.captured(1)); });
+    each(BracketPower(), [&](const QRegularExpressionMatch &m) {
+      const QString power = QString(m.captured(1)).remove(' ');
+      if (rich) return "<sup>" + power + "</sup>";
+      const QString g = Glyphs(power, SupGlyphs());
+      return g.isEmpty() ? m.captured(0) : g;
+    });
+  }
   each(Sup(), [&](const QRegularExpressionMatch &m) {
     const QString base = G(m.captured(1)), power = m.captured(2);
     if (power == "pi" || power == "π") return rich ? base + "<sup>π</sup>" : base + "π";
@@ -103,6 +132,13 @@ QString Convert(QString t, bool rich, bool spinParity) {
     const QString g = Glyphs(shown, SubGlyphs());
     return !g.isEmpty() ? base + g : base == m.captured(1) && shown == sub ? m.captured(0) : base + "_" + shown;
   });
+  if (physics) {
+    each(Indexed(), [&](const QRegularExpressionMatch &m) {
+      if (rich) return m.captured(1) + "<sub>" + m.captured(2) + "</sub>";
+      return m.captured(1) + Glyphs(m.captured(2), SubGlyphs());
+    });
+    each(GreekWord(), [&](const QRegularExpressionMatch &m) { return G(m.captured(1)); });
+  }
   if (spinParity)
     each(Spin(), [&](const QRegularExpressionMatch &m) {
       const QString sign = m.captured(2) == "+" ? QString(u'⁺') : QString(u'⁻');
@@ -115,19 +151,122 @@ QString Convert(QString t, bool rich, bool spinParity) {
 
 QString Plain(const QString &text, bool spinParity) { return Convert(text, false, spinParity); }
 
-QString Rich(const QString &text, bool spinParity) {
-  if (!HasNotation(text, spinParity)) return text;  // as it was: a plain text stays plain (no escaped & or <)
-  if (!Qt::mightBeRichText(text)) return Convert(text.toHtmlEscaped().replace('\n', "<br>"), true, spinParity);
+namespace {
+QString RichOf(const QString &text, bool spinParity, bool physics) {
+  if (!physics && !HasNotation(text, spinParity)) return text;  // a plain text stays plain (no escaped & or <)
+  if (!Qt::mightBeRichText(text)) {
+    const QString bare = Convert(text, true, spinParity, physics);  // no tag made: the text as it is (no &lt;)
+    if (!bare.contains("<sub>") && !bare.contains("<sup>")) return bare;
+    return Convert(text.toHtmlEscaped().replace('\n', "<br>"), true, spinParity, physics);
+  }
   // convert outside the tags only
   static const QRegularExpression tag("<[^>]*>");
   QString out;
   qsizetype at = 0;
   for (QRegularExpressionMatchIterator it = tag.globalMatch(text); it.hasNext();) {
     const QRegularExpressionMatch m = it.next();
-    out += Convert(text.mid(at, m.capturedStart() - at), true, spinParity) + m.captured(0);
+    out += Convert(text.mid(at, m.capturedStart() - at), true, spinParity, physics) + m.captured(0);
     at = m.capturedEnd();
   }
-  return out + Convert(text.mid(at), true, spinParity);
+  return out + Convert(text.mid(at), true, spinParity, physics);
+}
+}  // namespace
+
+QString Rich(const QString &text, bool spinParity) { return RichOf(text, spinParity, false); }
+// a physics text's spin-parities raised too (J 1-, J = 1/2+)
+QString PhysicsPlain(const QString &text) { return Convert(text, false, true, true); }
+QString PhysicsRich(const QString &text) { return RichOf(text, true, true); }
+
+QString Symbol(const QString &name, const QString &unit, bool rich) {
+  QStringList t = name.split('_', Qt::SkipEmptyParts);
+  if (t.isEmpty()) return name;
+  // the unit as a suffix of the name (m1_u in u): the unit is shown beside it
+  if (t.size() > 1 && !unit.isEmpty() && t.last().compare(unit, Qt::CaseInsensitive) == 0) t.removeLast();
+  QString head = t.takeFirst();
+  // a derivative: d_gamma_a -> d/dΓₐ
+  if (head == "d" && !t.isEmpty()) return "d/d" + Symbol(t.join('_'), unit.contains("width") ? "width" : QString(), rich);
+  static const QRegularExpression symbol("^(" + kGreek + "|[A-Za-z])(p?)([0-9]?)$");
+  const QRegularExpressionMatch m = symbol.match(head);
+  if (!m.hasMatch()) return (QStringList{head} + t).join(' ');  // words (mass_number, branching_ratio; mass_u in u: mass)
+  QString base = m.captured(1);
+  if (base == "gamma" && unit.contains("width")) base = "Gamma";  // a width
+  base = base == "e" && !t.isEmpty() ? "E" : base == "z" ? "Z" : G(base);
+  if (!m.captured(2).isEmpty()) base += u'′';  // Fp: F'
+  QString sub;
+  if (!m.captured(3).isEmpty()) {
+    if (Greek().contains(m.captured(1)))  // gamma2: γ²
+      base += rich ? "<sup>" + m.captured(3) + "</sup>" : Glyphs(m.captured(3), SupGlyphs());
+    else
+      sub = m.captured(3);  // m1: m₁
+  }
+  QStringList rest;
+  for (const QString &w : t) rest << G(w);
+  if (!rest.isEmpty()) sub += (sub.isEmpty() ? "" : ",") + rest.join(',');
+  if (sub.isEmpty()) return base;
+  if (rich) return base + "<sub>" + sub + "</sub>";
+  const QString g = Glyphs(sub, SubGlyphs());
+  return g.isEmpty() ? base + "_" + sub : base + g;
+}
+
+void DrawText(QPainter *painter, const QRectF &rect, int flags, const QString &text) {
+  if (!Qt::mightBeRichText(text)) {
+    painter->drawText(rect, flags, text);
+    return;
+  }
+  QTextDocument doc;
+  doc.setDocumentMargin(0);
+  doc.setDefaultFont(painter->font());
+  doc.setHtml(text);
+  const QSizeF size(doc.idealWidth(), doc.size().height());
+  doc.setTextWidth(size.width() + 1);
+  double x = rect.left(), y = rect.top();
+  if (flags & Qt::AlignHCenter) x = rect.center().x() - size.width() / 2;
+  else if (flags & Qt::AlignRight) x = rect.right() - size.width();
+  if (flags & Qt::AlignVCenter) y = rect.center().y() - size.height() / 2;
+  else if (flags & Qt::AlignBottom) y = rect.bottom() - size.height();
+  QAbstractTextDocumentLayout::PaintContext ctx;
+  ctx.palette.setColor(QPalette::Text, painter->pen().color());
+  painter->save();
+  painter->translate(x, y);
+  doc.documentLayout()->draw(painter, ctx);
+  painter->restore();
+}
+
+double TextWidth(const QFont &font, const QString &text) {
+  if (!Qt::mightBeRichText(text)) return QFontMetricsF(font).horizontalAdvance(text);
+  QTextDocument doc;
+  doc.setDocumentMargin(0);
+  doc.setDefaultFont(font);
+  doc.setHtml(text);
+  return doc.idealWidth();
+}
+
+QString PlainText(const QString &text) {
+  if (!Qt::mightBeRichText(text)) return text;
+  QTextDocument doc;
+  doc.setHtml(text);
+  return doc.toPlainText();
+}
+
+QString Nuclides(const QString &text) {
+  static const QRegularExpression nuclide("(?<![\\w^.])([0-9]{1,3})([A-Z][a-z]?)(?![a-z])");
+  static const QRegularExpression light("(?<=^|[+(,])([ga])(?=$|[+),])");  // g gamma, a alpha
+  QString out;
+  qsizetype at = 0;
+  for (QRegularExpressionMatchIterator it = nuclide.globalMatch(text); it.hasNext();) {
+    const QRegularExpressionMatch m = it.next();
+    out += text.mid(at, m.capturedStart() - at) + Glyphs(m.captured(1), SupGlyphs()) + m.captured(2);
+    at = m.capturedEnd();
+  }
+  out += text.mid(at);
+  QString result;
+  at = 0;
+  for (QRegularExpressionMatchIterator it = light.globalMatch(out); it.hasNext();) {
+    const QRegularExpressionMatch m = it.next();
+    result += out.mid(at, m.capturedStart() - at) + (m.captured(1) == "g" ? "γ" : "α");
+    at = m.capturedEnd();
+  }
+  return result + out.mid(at);
 }
 
 bool HasNotation(const QString &text, bool spinParity) {
@@ -166,8 +305,12 @@ class TooltipNotation : public QObject {
     } else {
       text = w->toolTip();
     }
-    if (text.isEmpty() || !HasNotation(text)) return false;
-    QToolTip::showText(help->globalPos(), Rich(text), w);
+    if (text.isEmpty()) return false;
+    bool physics = false;  // the Physics tab's tips are the physics table's ASCII prose
+    for (QWidget *p = w; p && !physics; p = p->parentWidget()) physics = p->objectName() == "physicsTab";
+    const QString rich = physics ? PhysicsRich(text) : HasNotation(text) ? Rich(text) : text;
+    if (rich == text) return false;
+    QToolTip::showText(help->globalPos(), rich, w);
     return true;
   }
 };
@@ -237,18 +380,18 @@ void DrawRich(QPainter *painter, const QRect &rect, const QString &html, const Q
 /// The combo's list: an item with notation drawn Rich, the others by the combo's own delegate.
 class RichItemDelegate : public QStyledItemDelegate {
  public:
-  RichItemDelegate(QAbstractItemDelegate *base, bool spinParity, QObject *parent)
-      : QStyledItemDelegate(parent), base_(base), spinParity_(spinParity) {}
+  RichItemDelegate(QAbstractItemDelegate *base, std::function<QString(const QString &)> toRich, QObject *parent)
+      : QStyledItemDelegate(parent), base_(base), toRich_(std::move(toRich)) {}
   void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
-    const QString text = index.data(Qt::DisplayRole).toString();
-    if (!HasNotation(text, spinParity_)) return base_->paint(painter, option, index);
+    const QString text = index.data(Qt::DisplayRole).toString(), rich = toRich_(text);
+    if (rich == text) return base_->paint(painter, option, index);
     QStyleOptionViewItem opt(option);
     initStyleOption(&opt, index);
     opt.text.clear();
     QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
     style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, opt.widget);
     const bool selected = opt.state & QStyle::State_Selected;
-    DrawRich(painter, opt.rect.adjusted(6, 0, -2, 0), Rich(text, spinParity_), opt.font,
+    DrawRich(painter, opt.rect.adjusted(6, 0, -2, 0), rich, opt.font,
              opt.palette.color(selected ? QPalette::HighlightedText : QPalette::Text));
   }
   QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
@@ -257,17 +400,18 @@ class RichItemDelegate : public QStyledItemDelegate {
 
  private:
   QAbstractItemDelegate *base_;
-  bool spinParity_;
+  std::function<QString(const QString &)> toRich_;
 };
 
 /// The combo's closed face: the frame and arrow by the style, the current text Rich.
 class RichComboFace : public QObject {
  public:
-  RichComboFace(bool spinParity, QObject *parent) : QObject(parent), spinParity_(spinParity) {}
+  RichComboFace(std::function<QString(const QString &)> toRich, QObject *parent) : QObject(parent), toRich_(std::move(toRich)) {}
   bool eventFilter(QObject *watched, QEvent *event) override {
     auto *c = qobject_cast<QComboBox *>(watched);
-    if (!c || event->type() != QEvent::Paint || c->isEditable() || !HasNotation(c->currentText(), spinParity_))
-      return false;
+    if (!c || event->type() != QEvent::Paint || c->isEditable()) return false;
+    const QString rich = toRich_(c->currentText());
+    if (rich == c->currentText()) return false;
     QStylePainter p(c);
     QStyleOptionComboBox opt;
     opt.initFrom(c);
@@ -279,20 +423,24 @@ class RichComboFace : public QObject {
     opt.currentText.clear();
     p.drawControl(QStyle::CE_ComboBoxLabel, opt);
     const QRect field = c->style()->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxEditField, c);
-    DrawRich(&p, field.adjusted(2, 0, 0, 0), Rich(c->currentText(), spinParity_), c->font(),
+    DrawRich(&p, field.adjusted(2, 0, 0, 0), rich, c->font(),
              c->palette().color(c->isEnabled() ? QPalette::Active : QPalette::Disabled, QPalette::ButtonText));
     return true;
   }
 
  private:
-  bool spinParity_;
+  std::function<QString(const QString &)> toRich_;
 };
 
 }  // namespace
 
 void RichCombo(QComboBox *combo, bool spinParity) {
-  combo->setItemDelegate(new RichItemDelegate(combo->itemDelegate(), spinParity, combo));
-  combo->installEventFilter(new RichComboFace(spinParity, combo));
+  RichComboWith(combo, [spinParity](const QString &t) { return Rich(t, spinParity); });
+}
+
+void RichComboWith(QComboBox *combo, std::function<QString(const QString &)> toRich) {
+  combo->setItemDelegate(new RichItemDelegate(combo->itemDelegate(), toRich, combo));
+  combo->installEventFilter(new RichComboFace(toRich, combo));
 }
 
 void RichHeader(QTableView *view) {

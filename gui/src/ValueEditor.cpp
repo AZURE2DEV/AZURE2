@@ -1043,7 +1043,7 @@ class PairPicker : public QWidget {
     entrance_->blockSignals(true);
     entrance_->clear();
     for (const front::PairChoice &p : pairs_)
-      if (p.kind != 10) entrance_->addItem(QString("%1: %2").arg(p.key).arg(Q(p.label)), p.key);
+      if (p.kind != 10) entrance_->addItem(QString("%1: %2").arg(p.key).arg(notation::Nuclides(Q(p.label))), p.key);
     const int at = entrance_->findData(keep);
     entrance_->setCurrentIndex(at >= 0 ? at : (entrance_->count() ? 0 : -1));
     entrance_->blockSignals(false);
@@ -1083,9 +1083,9 @@ class PairPicker : public QWidget {
     for (const front::PairChoice &p : pairs_) {
       if (p.nucleus != nucleus) continue;
       photon = photon || p.kind == 10;
-      exit_->addItem(QString("%1: %2").arg(p.key).arg(Q(front::ReactionLabel(context_.holder->project(), in, p.key))), p.key);
+      exit_->addItem(QString("%1: %2").arg(p.key).arg(notation::Nuclides(Q(front::ReactionLabel(context_.holder->project(), in, p.key)))), p.key);
     }
-    if (photon) exit_->addItem(tr("total capture: %1").arg(Q(front::ReactionLabel(context_.holder->project(), in, 0))), -1);
+    if (photon) exit_->addItem(tr("total capture: %1").arg(notation::Nuclides(Q(front::ReactionLabel(context_.holder->project(), in, 0)))), -1);
     const int at = exit_->findData(keep);
     exit_->setCurrentIndex(at >= 0 ? at : -1);
     exit_->blockSignals(false);
