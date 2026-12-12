@@ -109,7 +109,8 @@ LevelsTab::LevelsTab(QWidget *parent) :
   QLabel *maxNumMultLabel = new QLabel(tr("Maximum Gamma Multipolarities\nPer Decay"));
   maxNumMultLabelW_ = maxNumMultLabel;
   // two lines: the configuration column narrow, the channel table wide (qt_gui.md section 19.8)
-  includeAllJPiCheck = new QCheckBox(tr("Hard-sphere scattering in every J%1\n(levels or not)").arg(QChar(0x03C0)));
+  includeAllJPiCheck = new QCheckBox;
+  notation::RichButtonText(includeAllJPiCheck, tr("Hard-sphere scattering in every J%1\n(levels or not)").arg(QChar(0x03C0)));
   includeAllJPiCheck->setToolTip(tr("AZURE2 only includes a J\u03c0 in the calculation when a level carries it. Without this, every J\u03c0 "
                                     "that has no level is missing from elastic scattering (its hard-sphere phase shift), unless a fixed "
                                     "zero-width level is added by hand. With it, every J\u03c0 the particle pairs allow up to the maximum "

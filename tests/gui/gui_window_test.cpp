@@ -241,6 +241,9 @@ int main(int argc, char **argv) {
               notation::Nuclides("12C(p,g)13N") == QString::fromUtf8("¹²C(p,γ)¹³N") &&
               notation::Nuclides("a+12C  (pair 1, a = 3.6 fm)") == QString::fromUtf8("α+¹²C  (pair 1, a = 3.6 fm)"),
           "notation: pair and reaction labels as nuclides (" + notation::Nuclides("12C(p,g)13N").toStdString() + ")");
+    Check(notation::Rich(QString::fromUtf8("every Jπ\n(levels)")) == QString::fromUtf8("every J<sup>π</sup><br>(levels)") &&
+              notation::Rich(QString::fromUtf8("All Jπ (12)")) == QString::fromUtf8("All J<sup>π</sup> (12)"),
+          "notation: a written Jπ gets its π raised in rich text (" + notation::Rich(QString::fromUtf8("every Jπ\n(levels)")).toStdString() + ")");
     Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
               notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
               notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),

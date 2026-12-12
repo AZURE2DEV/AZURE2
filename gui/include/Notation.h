@@ -5,6 +5,7 @@
 
 #include <functional>
 
+class QAbstractButton;
 class QApplication;
 class QFont;
 class QPainter;
@@ -42,6 +43,9 @@ void DrawText(QPainter *painter, const QRectF &rect, int flags, const QString &t
 double TextWidth(const QFont &font, const QString &text);
 /// A rich text's words without its tags (an export's header).
 QString PlainText(const QString &text);
+/// `button` (a check box, a push button) shows `text` Rich (Jπ with a raised π): a label over the button, which has
+/// no text of its own then (its accessible name has the words).
+void RichButtonText(QAbstractButton *button, const QString &text);
 /// The engine's pair and reaction labels (p+12C, g+13N, 12C(p,g)13N) as nuclides: p+¹²C, γ+¹³N, ¹²C(p,γ)¹³N (Unicode:
 /// for any widget).
 QString Nuclides(const QString &text);

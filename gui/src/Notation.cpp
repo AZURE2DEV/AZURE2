@@ -4,7 +4,12 @@
 #include <QAbstractItemView>
 #include <QAbstractTextDocumentLayout>
 #include <QApplication>
+#include <QAbstractButton>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QRadioButton>
 #include <QStyledItemDelegate>
 #include <QStylePainter>
 #include <QHash>
@@ -45,6 +50,10 @@ const QRegularExpression &Sub() {
 // bracket (MeV^1/2, gamma_W^2, |U|^2); a power that is not a number (the formula's x^a1) stays
 const QRegularExpression &Sup() {
   static const QRegularExpression r("(?:(?<![\\w.])(" + kGreek + "|J)|(?<=[\\w)|'\\]]))\\^(pi|π|-?[0-9]+(?:/[0-9]+)?)(?![\\w.]|/[0-9])");
+  return r;
+}
+const QRegularExpression &JpiWritten() {
+  static const QRegularExpression r("(?<!\\w)Jπ(?!\\w)");
   return r;
 }
 const QRegularExpression &Spin() {
@@ -139,6 +148,8 @@ QString Convert(QString t, bool rich, bool spinParity, bool physics = false) {
     });
     each(GreekWord(), [&](const QRegularExpressionMatch &m) { return G(m.captured(1)); });
   }
+  if (rich)  // Jπ as written (or as Plain made it): no Unicode superscript π, so only rich text raises it
+    each(JpiWritten(), [&](const QRegularExpressionMatch &) { return QString("J<sup>π</sup>"); });
   if (spinParity)
     each(Spin(), [&](const QRegularExpressionMatch &m) {
       const QString sign = m.captured(2) == "+" ? QString(u'⁺') : QString(u'⁻');
@@ -270,7 +281,8 @@ QString Nuclides(const QString &text) {
 }
 
 bool HasNotation(const QString &text, bool spinParity) {
-  return Sub().match(text).hasMatch() || Sup().match(text).hasMatch() || (spinParity && Spin().match(text).hasMatch());
+  return Sub().match(text).hasMatch() || Sup().match(text).hasMatch() || JpiWritten().match(text).hasMatch() ||
+         (spinParity && Spin().match(text).hasMatch());
 }
 
 namespace {
@@ -436,6 +448,24 @@ class RichComboFace : public QObject {
 
 void RichCombo(QComboBox *combo, bool spinParity) {
   RichComboWith(combo, [spinParity](const QString &t) { return Rich(t, spinParity); });
+}
+
+void RichButtonText(QAbstractButton *button, const QString &text) {
+  const QString plain = PlainText(Rich(text));
+  button->setText(QString());
+  button->setAccessibleName(plain);
+  QLabel *label = new QLabel(Rich(text), button);
+  label->setAttribute(Qt::WA_TransparentForMouseEvents);
+  label->setTextFormat(Qt::RichText);
+  auto *h = new QHBoxLayout(button);
+  // a check box's text starts after its indicator; a push button's is centred
+  const bool check = qobject_cast<QCheckBox *>(button) || qobject_cast<QRadioButton *>(button);
+  const int indent = check ? button->style()->pixelMetric(QStyle::PM_IndicatorWidth, nullptr, button) +
+                                 button->style()->pixelMetric(QStyle::PM_CheckBoxLabelSpacing, nullptr, button)
+                           : 8;
+  h->setContentsMargins(indent, 2, check ? 0 : 8, 2);
+  h->addWidget(label, 0, check ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignCenter);
+  button->setMinimumSize(h->sizeHint());
 }
 
 void RichComboWith(QComboBox *combo, std::function<QString(const QString &)> toRich) {

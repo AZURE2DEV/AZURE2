@@ -40,6 +40,7 @@
 #include <QTableWidget>
 
 #include "AZURESetup.h"
+#include "Notation.h"
 #include "AzureTheme.h"
 #include "FittingTab.h"
 #include "OverviewCharts.h"
@@ -134,7 +135,8 @@ void CardsAgainstFacade(AZURESetup &w, OverviewPage *page, const std::string &na
   BarChart *levels = page->findChild<BarChart *>("overviewLevelBars");
   const QString head = LabelText(page, "overviewProjectHead");
   bool pairsShown = true;
-  for (const front::PairChoice &p : s.pairs) pairsShown = pairsShown && head.contains(QString::fromStdString(p.label).toHtmlEscaped());
+  for (const front::PairChoice &p : s.pairs)  // each as its nuclides (p+12C shown as p+¹²C)
+    pairsShown = pairsShown && head.contains(notation::Nuclides(QString::fromStdString(p.label)).toHtmlEscaped());
   Check(levels && levels->bars() == (int)s.levelGroups.size() && pairsShown &&
             LabelText(page, "overviewLevelsTitle").contains(QString::number(s.levels)),
         name + ": the pairs, " + std::to_string(s.levelGroups.size()) + " J^pi bars and the level count shown");
