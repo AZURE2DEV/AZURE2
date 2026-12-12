@@ -157,15 +157,20 @@ bool HasEnergyShift(const Segment &segment);
 /// or its support has moved since (a shift set later).  Its fold then reads ShiftedFoldNodes.
 bool IsShiftedOnMesh(const Unit &point, const WorkingCopy &data);
 
-/// The c.m. shift Delta_i (MeV) of a point of `segment` at nominal lab energy `labEnergy` in the shift state `state`:
-/// cmFactor x TotalEnergyShift (the conversion of Segment::CMEnergyFactor).
-double PointShift(const Segment &segment, const SegmentState &state, double labEnergy, double cmFactor);
+/// The c.m. shift Delta_i (MeV) of a point of grid record `spec` of `segment` at nominal lab energy `labEnergy` in
+/// the shift state `state`: the change of the point's c.m. energy when its lab energy moves by TotalEnergyShift, under
+/// the map the shift step uses -- spec.stoppingConversion x TotalEnergyShift (Segment::CMEnergyFactor) for
+/// non-relativistic kinematics, E_cm(E + s) - E_cm(E) for relativistic (spec.relMass1 > 0).  The moved support
+/// (ShiftedFoldNodes) is measured from the point's c.m. energy after the shift step, so the planned centre must be the
+/// same difference: with the linear factor under relativistic kinematics a fixed shift (no reach) left its support
+/// (NaN chi^2, 2026-12-12).
+double PointShift(const Segment &segment, const SegmentState &state, double labEnergy, const Unit::SubGridSpec &spec);
 
 /// The reach R_i (c.m. MeV) of a point of `segment` (question 1): 3 x the sum over the varied shift parameters of
 /// the move of its c.m. shift by one prior width, the support's width for a varied parameter without a prior; 0 when
 /// no shift parameter of the point varies.  `segments` are the data set's (a follower reads its leader's prior).
 double ShiftReach(const std::vector<Segment> &segments, const Segment &segment, const SegmentState &start, double labEnergy,
-                  double cmFactor, double supportWidth);
+                  const Unit::SubGridSpec &spec, double supportWidth);
 
 /// The centre c_i (c.m. MeV) of the planned support at c.m. shift `delta` (question 2): a function of delta alone.
 double ShiftCentre(double delta, double startDelta, double reach);

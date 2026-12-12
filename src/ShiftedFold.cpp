@@ -15,6 +15,7 @@
 #include "ModelPass.h"
 #include "SegmentState.h"
 #include "TargetEffect.h"
+#include "azure2/experiment/Frames.h"
 #include "WorkingCopy.h"
 #include "azure2/support/FloatingPointPrecision.h"
 #ifdef _OPENMP
@@ -48,17 +49,23 @@ bool HasEnergyShift(const Segment &segment) {
          segment.HasShiftFn() || segment.IsVaryEnergyShiftSqrt() || segment.StartEnergyShiftSqrt() != 0.0;
 }
 
-double PointShift(const Segment &segment, const SegmentState &state, double labEnergy, double cmFactor) {
-  return cmFactor * segment.TotalEnergyShift(state, labEnergy);
+double PointShift(const Segment &segment, const SegmentState &state, double labEnergy, const Unit::SubGridSpec &spec) {
+  const double shift = segment.TotalEnergyShift(state, labEnergy);
+  if (!(spec.relMass1 > 0.0)) return spec.stoppingConversion * shift;
+  auto cm = [&](double e) {
+    return spec.relDecay ? azure2::experiment::CMFromDecay(spec.relMass1, spec.relMass2, e)
+                         : azure2::experiment::CMFromLab(spec.relMass1, spec.relMass2, e);
+  };
+  return cm(labEnergy + shift) - cm(labEnergy);
 }
 
 double ShiftReach(const std::vector<Segment> &segments, const Segment &segment, const SegmentState &start, double labEnergy,
-                  double cmFactor, double supportWidth) {
+                  const Unit::SubGridSpec &spec, double supportWidth) {
   const Segment &constant = segment.GetShiftLeaderPos() >= 0 ? segments[(size_t)segment.GetShiftLeaderPos()] : segment;
   const Segment &function = (segment.HasShiftFn() && segment.GetShiftFnSourcePos() >= 0)
                                 ? segments[(size_t)segment.GetShiftFnSourcePos()]
                                 : segment;
-  const double at = PointShift(segment, start, labEnergy, cmFactor);
+  const double at = PointShift(segment, start, labEnergy, spec);
   double sum = 0.0;
   // The move of the point's c.m. shift when one parameter moves by its prior width; the support's width without one.
   auto add = [&](double width, void (*apply)(const Segment &, SegmentState &, int, double), int j) {
@@ -68,7 +75,7 @@ double ShiftReach(const std::vector<Segment> &segments, const Segment &segment, 
     }
     SegmentState s = ShiftPart(start);
     apply(segment, s, j, width);
-    sum += std::fabs(PointShift(segment, s, labEnergy, cmFactor) - at);
+    sum += std::fabs(PointShift(segment, s, labEnergy, spec) - at);
   };
   if (constant.IsVaryEnergyShift())
     add(constant.GetEnergyShiftError(), [](const Segment &, SegmentState &s, int, double w) { s.energyShift += w; }, 0);

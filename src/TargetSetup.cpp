@@ -65,8 +65,15 @@ Unit::SubGridSpec MakeSubGridSpec(const AdaptiveIntegrationGrid::GridConfig &gc,
 /// energy the support was laid out at, the integration floor, and for a data set whose shift is active its c.m. shift
 /// at the start values and its reach.
 void SetShiftLayout(Unit::SubGridSpec &spec, const std::vector<Segment> &segments, const Segment &segment,
-                    const SegmentState &state, const Unit &point, double floor, int row) {
+                    const SegmentState &state, const Unit &point, double floor, int row,
+                    const azure2::experiment::FrameRule &frame) {
   spec.centreEnergy = point.GetCMEnergy();
+  if (frame.relativistic) {  // the shift step's own map (PointShift)
+    const azure2::experiment::Partition &p = frame.betaDelayed ? frame.exit : frame.entrance;
+    spec.relMass1 = p.m1 * uconv;
+    spec.relMass2 = p.m2 * uconv;
+    spec.relDecay = frame.betaDelayed;
+  }
   spec.floorEnergy = floor;
   // x errors: a refresh moves the point to its outer nodes (EffectiveVariance.h); its support is planned to reach them
   if (segment.HasXError())
@@ -74,8 +81,8 @@ void SetShiftLayout(Unit::SubGridSpec &spec, const std::vector<Segment> &segment
                       spec.stoppingConversion;
   spec.shifted = azure2::HasEnergyShift(segment) || spec.probeReach > 0.0;
   if (!spec.shifted) return;
-  spec.startShift = azure2::PointShift(segment, state, point.GetOriginalEnergy(), spec.stoppingConversion);
-  spec.shiftReach = azure2::ShiftReach(segments, segment, state, point.GetOriginalEnergy(), spec.stoppingConversion,
+  spec.startShift = azure2::PointShift(segment, state, point.GetOriginalEnergy(), spec);
+  spec.shiftReach = azure2::ShiftReach(segments, segment, state, point.GetOriginalEnergy(), spec,
                                        spec.startEnergy - spec.endEnergy);
 }
 }  // namespace
@@ -153,8 +160,7 @@ int WorkingCopy::ReplaceSubPointGrids(const CompoundSystem *compound, const Leve
       const Unit *point = seg.GetPoint(*this, i);
       const Unit::SubGridSpec &spec = Data().GridSpecOf(*point);
       if (spec.mesh < 0 || (!shifted && MeshCentre(spec) == 0.0)) continue;
-      const double delta = shifted ? azure2::PointShift(*seg.segment, State(*seg.segment), point->GetOriginalEnergy(),
-                                                        spec.stoppingConversion)
+      const double delta = shifted ? azure2::PointShift(*seg.segment, State(*seg.segment), point->GetOriginalEnergy(), spec)
                                    : 0.0;
       const double centre = azure2::ShiftCentre(delta, spec.startShift, spec.shiftReach);
       if (centre == MeshCentre(spec)) continue;
@@ -619,7 +625,7 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
       spec.thm = support.thm;
       spec.timeOfFlight = support.udr != nullptr;
       SetShiftLayout(spec, Draft().GetSegments(), segment, State(segment), *point, minSubEnergy,
-                     (int)(point - term.GetPoints(*this).begin()));
+                     (int)(point - term.GetPoints(*this).begin()), segment.TermFrameRule(term.term, entrance, exit));
       // Every folded point is a support of the shared mesh; a pair without an E_x frame has no place on it.
       if (!OnSharedMesh(segment, entrance, exit)) {
         configure.outStream << "ERROR: " << what << ": its points are folded (a target, beam or detector effect), but its"
