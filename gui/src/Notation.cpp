@@ -52,6 +52,11 @@ const QRegularExpression &Sup() {
   static const QRegularExpression r("(?:(?<![\\w.])(" + kGreek + "|J)|(?<=[\\w)|'\\]]))\\^(pi|π|-?[0-9]+(?:/[0-9]+)?)(?![\\w.]|/[0-9])");
   return r;
 }
+// a Greek name before a superscript already written (chi²)
+const QRegularExpression &GreekPowered() {
+  static const QRegularExpression r("(?<!\\w)(" + kGreek + ")(?=[²³¹⁰⁴-⁹⁻])");
+  return r;
+}
 const QRegularExpression &JpiWritten() {
   static const QRegularExpression r("(?<!\\w)Jπ(?!\\w)");
   return r;
@@ -134,6 +139,7 @@ QString Convert(QString t, bool rich, bool spinParity, bool physics = false) {
     const QString g = Glyphs(power, SupGlyphs());
     return g.isEmpty() ? m.captured(0) : base + g;
   });
+  each(GreekPowered(), [&](const QRegularExpressionMatch &m) { return G(m.captured(1)); });
   each(Sub(), [&](const QRegularExpressionMatch &m) {
     const QString base = G(m.captured(1)), sub = m.captured(2);
     const QString shown = sub.startsWith("lambda") && sub.endsWith("mu") ? QString("λμ") : G(sub);
@@ -280,8 +286,18 @@ QString Nuclides(const QString &text) {
   return result + out.mid(at);
 }
 
+QString Number(double x, int digits) {
+  const QString g = QString::number(x, 'g', digits);
+  const int e = g.indexOf('e');
+  if (e < 0) return g;
+  const int power = g.mid(e + 1).toInt();
+  const QString mantissa = g.left(e), exponent = Glyphs(QString::number(power), SupGlyphs());
+  return (mantissa == "1" ? QString() : mantissa == "-1" ? QString("-") : mantissa + "×") + "10" + exponent;
+}
+
 bool HasNotation(const QString &text, bool spinParity) {
   return Sub().match(text).hasMatch() || Sup().match(text).hasMatch() || JpiWritten().match(text).hasMatch() ||
+         GreekPowered().match(text).hasMatch() ||
          (spinParity && Spin().match(text).hasMatch());
 }
 

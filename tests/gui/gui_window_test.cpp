@@ -244,6 +244,10 @@ int main(int argc, char **argv) {
     Check(notation::Rich(QString::fromUtf8("every Jπ\n(levels)")) == QString::fromUtf8("every J<sup>π</sup><br>(levels)") &&
               notation::Rich(QString::fromUtf8("All Jπ (12)")) == QString::fromUtf8("All J<sup>π</sup> (12)"),
           "notation: a written Jπ gets its π raised in rich text (" + notation::Rich(QString::fromUtf8("every Jπ\n(levels)")).toStdString() + ")");
+    Check(notation::Number(8450, 3) == QString::fromUtf8("8.45×10³") && notation::Number(1.2e-5, 3) == QString::fromUtf8("1.2×10⁻⁵") &&
+              notation::Number(1e21, 3) == QString::fromUtf8("10²¹") && notation::Number(581.1, 4) == "581.1" &&
+              notation::Plain(QString::fromUtf8("chi²/N above 3")) == QString::fromUtf8("χ²/N above 3"),
+          "notation: numbers with a power of ten as ×10ⁿ (" + notation::Number(8450, 3).toStdString() + ")");
     Check(notation::Rich("E_c (MeV)") == "E<sub>c</sub> (MeV)" && notation::Rich("a < b_c") == "a &lt; b<sub>c</sub>" &&
               notation::Rich("plain & text") == "plain & text" && notation::Rich("<b>E_x</b>") == "<b>E<sub>x</sub></b>" &&
               notation::Rich("|A_lambda mu|") == QString::fromUtf8("|A<sub>λμ</sub>|"),

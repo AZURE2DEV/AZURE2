@@ -76,7 +76,8 @@ QLabel *Text(const QString &name = QString()) {
   return l;
 }
 
-QString Number(double x, int digits = 6) { return std::isfinite(x) ? QString::number(x, 'g', digits) : QString("--"); }
+// a power of ten as ×10ⁿ (8.45×10³), not 8.45e+03
+QString Number(double x, int digits = 6) { return std::isfinite(x) ? notation::Number(x, digits) : QString("--"); }
 
 QString Muted(const QString &text) {
   return QString("<span style='color:%1'>%2</span>")

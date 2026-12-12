@@ -49,6 +49,8 @@ void RichButtonText(QAbstractButton *button, const QString &text);
 /// The engine's pair and reaction labels (p+12C, g+13N, 12C(p,g)13N) as nuclides: p+¹²C, γ+¹³N, ¹²C(p,γ)¹³N (Unicode:
 /// for any widget).
 QString Nuclides(const QString &text);
+/// `x` to `digits` significant digits, a power of ten written as one: 8.45×10³, 1.2×10⁻⁵ (not 8.45e+03).
+QString Number(double x, int digits = 6);
 /// True when Plain or Rich would change `text`.
 bool HasNotation(const QString &text, bool spinParity = false);
 /// The translator and the tooltip filter on `app`.
