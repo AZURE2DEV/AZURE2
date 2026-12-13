@@ -6,7 +6,8 @@ one row per kind, in their
 order in the vector, with its key, unit and flags.  Each parameter's record (``Session.parameter_records()``) carries its kind and what
 it belongs to (level and channel, segment key, target effect, sample, THM combination).  Checked on projects that
 together hold every kind (tests/upgrade/T2: levels, abundance, norms, the three shift kinds, density;
-tests/screening_6li/fit.azr: screening; tests/isospin_levels/models/iso_free.azr: the isospin shifts and mix; the grad_fit models of tests/doppler_fgm and tests/transmission_yield:
+tests/screening_6li/fit.azr: screening; tests/isospin_levels/models/iso_free.azr: the isospin shifts and mix;
+tests/angle_shift/models/angle.azr with its offset free: the angle offset; the grad_fit models of tests/doppler_fgm and tests/transmission_yield:
 Doppler temperature and sample thickness; tests/18O_p_a_thm with a cbackground=: THM coherent background; all in
 project format 3, whose parameter names are made from the records' names, docs/upgrade/project_format3.md):
 
@@ -74,6 +75,8 @@ def name_from_record(r, project):
         return f"{r['isospin_record']}.shift"
     if k == "isospin_mix":
         return f"{r['isospin_record']}.amplitude"
+    if k == "angle_shift":  # <record>.offset (AngleScaleParam::Name)
+        return f"{r['angle_scale']}.offset"
     if k == "apparatus":  # the owner's values joined by '.' (ApparatusDeclaration::Name)
         return ".".join(v for _, v in r["owner"])
     if k == "cbkg":
@@ -174,16 +177,18 @@ check("no numeric type codes", all("code" not in k for k in kinds), kinds[0])
 keys = [k["key"] for k in kinds]
 check("keys", keys == ["energy", "width", "norm", "shift", "shift_sqrt", "shift_fn", "abundance", "screening",
                        "density", "doppler", "thickness", "cbkg", "apparatus", "radiative", "isospin_shift",
-                       "isospin_mix"], keys)
+                       "isospin_mix", "angle_shift"], keys)
 check("every row has a unit, owner and doc", all(k["unit"] and k["owner"] and k["doc"] for k in kinds))
-check("own_prior: the nuisance kinds 2..10 and 12..15",
-      [k["key"] for k in kinds if k["own_prior"]] == keys[2:11] + ["apparatus", "radiative", "isospin_shift", "isospin_mix"])
-check("segment_field: norm, the shifts, thickness",
-      [k["key"] for k in kinds if k["segment_field"]] == ["norm", "shift", "shift_sqrt", "shift_fn", "thickness"])
+check("own_prior: the nuisance kinds 2..10 and 12..16",
+      [k["key"] for k in kinds if k["own_prior"]] == keys[2:11] + ["apparatus", "radiative", "isospin_shift", "isospin_mix",
+                                                                   "angle_shift"])
+check("segment_field: norm, the shifts, thickness, the angle offset",
+      [k["key"] for k in kinds if k["segment_field"]] == ["norm", "shift", "shift_sqrt", "shift_fn", "thickness",
+                                                          "angle_shift"])
 check("vary_from_project: the shifts, screening, density, Doppler, thickness, apparatus parameters",
       [k["key"] for k in kinds if k["vary_from_project"]] ==
       ["shift", "shift_sqrt", "shift_fn", "screening", "density", "doppler", "thickness", "apparatus", "radiative",
-       "isospin_shift", "isospin_mix"])
+       "isospin_shift", "isospin_mix", "angle_shift"])
 
 seen = set()
 with tempfile.TemporaryDirectory() as tmp:
@@ -257,6 +262,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("isospin_levels: two shifts (4H, 4He) and one mix", kinds_iso.get("isospin_shift") == 2 and kinds_iso.get("isospin_mix") == 1,
           kinds_iso)
     seen |= set(kinds_iso)
+
+    print("tests/angle_shift/models/angle.azr: one angle offset, free with a prior, named by three data sets")
+    d = copy_project(os.path.join(ROOT, "tests", "angle_shift", "models"), os.path.join(tmp, "angle"))
+    text = open(os.path.join(d, "angle.azr")).read()
+    check("angle_shift: the model holds a fixed zero offset", "    offset         0 deg fixed\n" in text)
+    open(os.path.join(d, "free.azr"), "w").write(text.replace("    offset         0 deg fixed\n",
+                                                               "    offset         0 deg fit prior 0 0.5\n", 1))
+    kinds_as = check_project("angle_shift", os.path.join(d, "free.azr"), d, {"angle_shift", "shift"})
+    check("angle_shift: one offset for the three data sets", kinds_as.get("angle_shift") == 1, kinds_as)
+    seen |= set(kinds_as)
+    with Session(os.path.join(d, "free.azr"), cwd=d) as s:
+        p = [q for q in s.parameters if q.kind == "angle_shift"]
+        check("angle_shift: the record's owner fields (angle_scale ang, frame lab, segment keys 1 2 3; prior 0 +- 0.5)",
+              len(p) == 1 and p[0].angle_scale == "ang" and p[0].angle_frame == "lab" and
+              list(p[0].angle_segments) == [1, 2, 3] and p[0].prior_centre == 0.0 and p[0].prior_sigma == 0.5,
+              p and (p[0].angle_scale, p[0].angle_frame, p[0].angle_segments))
+        f = s.objective()
+        x0 = np.array(f.x0, dtype=float)
+        free = [q for q in s.parameters if not q.fixed]
+        i = [q.kind for q in free].index("angle_shift")
+        x1 = x0.copy()
+        x1[i] = 0.3
+        f0, f1, f2 = f(x0), f(x1), f(x0)
+        # the prior alone is (0.3/0.5)^2 = 0.36; the data move too
+        check("angle_shift: the objective moves with the offset, beyond its prior, and comes back",
+              np.isfinite(f1) and abs(f1 - f0 - 0.36) > 1e-3 and f2 == f0, (f0, f1, f2))
 
 check("the projects hold every kind", seen == set(keys), sorted(set(keys) - seen))
 

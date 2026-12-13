@@ -102,7 +102,7 @@ DiagonalPriors DiagonalPriorsOf(const WorkingCopy &data, const ParamIndexMap &pm
   for (int s = 1; s <= numSegments; s++) AppendNormPrior(data, s, &pmap, all);
   for (int s = 1; s <= numSegments; s++) AppendShiftPriors(data, s, &pmap, all);
   for (PriorSource source : {PriorSource::kScreening, PriorSource::kDensity, PriorSource::kDoppler,
-                             PriorSource::kThickness, PriorSource::kApparatus})
+                             PriorSource::kThickness, PriorSource::kApparatus, PriorSource::kAngleScale})
     AppendTargetPriors(data, source, &pmap, all);
   AppendAbundancePriors(data, &pmap, all);
   DiagonalPriors indexed;
@@ -159,6 +159,14 @@ void AppendTargetPriors(const WorkingCopy &data, PriorSource source, const Param
         add(pmap ? pmap->ApparatusIndex(k) : -1,
             a.Row().read(*set.GetTargetEffect(a.lead), a.declaration.slot, data.EffectValues(a.lead)), a.declaration.centre,
             a.declaration.sigma, a.row);
+      }
+      break;
+    case PriorSource::kAngleScale:  // deg
+      for (int k = 1; k <= set.NumAngleScaleParams(); k++) {
+        const AngleScaleParam &a = set.GetAngleScaleParam(k);
+        if (!a.vary || a.priorReplaced || !(a.sigma > 0.0) || a.segments.empty()) continue;
+        add(pmap ? pmap->AngleScaleIndex(k) : -1, data.State(*set.GetSegment(a.segments.front())).angleOffset, a.centre,
+            a.sigma, 0);
       }
       break;
     default:

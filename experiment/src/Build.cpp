@@ -761,6 +761,7 @@ bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &
             "that holds one); the shift has one term of each kind");
     ok = false;
   }
+  ok = build::AngleShiftInto(c, r, angleFrame, d) && ok;
   if (const Value *cov = r.Get("covariance")) d.covarianceFile = cov->word;
   const Value *sg = r.Get("secondary_gamma"), *sp = r.Get("secondary_particle");
   if (sg && sp) {
@@ -956,6 +957,7 @@ BuiltProject Schema::Build(const ValidationResult &validated, const LevelTables 
     }
   }
   for (auto &x : out.thm.experiments) std::sort(x.datasetKeys.begin(), x.datasetKeys.end());
+  build::BuildAngleScales(c);
   build::BuildEffects(c);
   build::BuildPotentials(c);
   build::BuildChannelRadii(c);

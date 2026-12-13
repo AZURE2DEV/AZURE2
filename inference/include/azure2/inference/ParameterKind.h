@@ -42,7 +42,8 @@ enum class ParamKind {
   Apparatus = 12,       ///< a number of an apparatus record (ApparatusParameters.h: a stopping scale, a kernel's width)
   RadiativeDecay = 13,  ///< Gamma_gamma, a branching or a mixing ratio of a gamma_decay record, in a photon channel's slot
   IsospinShift = 14,    ///< internal Coulomb shift of the isospin levels of a compound nucleus (an isospin_shift record)
-  IsospinMix = 15       ///< amplitude of an isospin-forbidden channel of an isospin level (an isospin_mix record)
+  IsospinMix = 15,      ///< amplitude of an isospin-forbidden channel of an isospin level (an isospin_mix record)
+  AngleShift = 16       ///< offset of the detection angle of the data sets naming an angle_scale record
 };
 
 /// A parameter in a level's slot of the vector: its energy, a channel's amplitude, or a number of a gamma_decay record
@@ -119,6 +120,10 @@ inline const std::vector<ParamKindRow> &ParamKindTable() {
        "amplitude of an isospin-forbidden channel of an isospin level (an isospin_mix record of <isospin>, named "
        "<record>.amplitude), which the "
        "channel's slot of the level follows"},
+      {ParamKind::AngleShift, "angle_shift", "deg", "angleScale, angleFrame", true, true, true,
+       "offset d of the detection angle of the data sets that name an angle_scale record (named <record>.offset): the "
+       "lab angle theta_lab + d (frame lab) or the c.m. angle theta_cm + d (frame cm); one per record, last in the "
+       "vector"},
   };
   return table;
 }
@@ -168,6 +173,9 @@ struct ParameterRecord {
   std::string finalState;   ///< the final state's photon pair as the record writes it (branching, mixing)
 
   std::string isospinRecord;  ///< the isospin_shift or isospin_mix record (IsospinShift, IsospinMix)
+
+  std::string angleScale;  ///< the angle_scale record (AngleShift)
+  std::string angleFrame;  ///< its frame, "lab" or "cm" (AngleShift)
 
   /// Fixed by the project's own flag: a level energy or a width whose <levels> line sets its fix flag (LevelEnergy,
   /// Gamma).  A parameter file sets its value but never frees it, whatever the value (AZUREParams).
@@ -246,6 +254,14 @@ struct ParameterRecord {
     r.apparatus = row;
     r.apparatusUnit = unit;
     r.owner = owner;
+    return r;
+  }
+  /// The offset of an angle_scale record, in frame "lab" or "cm".
+  static ParameterRecord AngleScale(const std::string &record, const std::string &frame) {
+    ParameterRecord r;
+    r.kind = ParamKind::AngleShift;
+    r.angleScale = record;
+    r.angleFrame = frame;
     return r;
   }
   static ParameterRecord Abundance(int sample, const std::string &sampleName, int nucleus, int z, int a) {

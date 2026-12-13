@@ -69,7 +69,8 @@ KNOWN_TOTAL_TERMS = {"Total-Park-Chi-Squared:": "Park J > 0", "Total-Abundance-C
                      "Total-Doppler-Chi-Squared:": "Doppler priors", "Total-Thickness-Chi-Squared:": "thickness priors",
                      "Total-Nuisance-Chi-Squared:": "nuisance priors", "Total-Model-Data-Chi-Squared:": "model data",
                      "Total-Gamma-Decay-Chi-Squared:": "gamma decay priors",
-                     "Total-Prior-Covariance-Chi-Squared:": "prior covariance"}
+                     "Total-Prior-Covariance-Chi-Squared:": "prior covariance",
+                     "Total-Angle-Scale-Chi-Squared:": "angle-offset priors"}
 
 
 def total_terms(session, x):

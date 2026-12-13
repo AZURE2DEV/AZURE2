@@ -107,6 +107,14 @@ void BuildChannelRadii(Context &c);
 /// an isospin_level record, a threshold pair that is not a particle pair of its nucleus).
 void BuildIsospin(Context &c, const LevelTables &levels);
 
+/// The angle_scale records into DataSpecs::angleScales, in file order, with their parameters' sources
+/// (BuildAngleScales.cpp); E_ANGLE_SHIFT for a prior width in per cent.
+void BuildAngleScales(Context &c);
+/// The data set's angle_shift field (DatasetSpec::angleScale) and its refusals (E_ANGLE_SHIFT): a target, beam or
+/// detector record, a sum or ratio, a lab offset on c.m. angles (angleFrame "cm") with a photon exit or relativistic=1.
+/// After the reaction is read.  False after an error.
+bool AngleShiftInto(Context &c, const ValidatedRecord &r, const std::string &angleFrame, DatasetSpec &d);
+
 /// The effects of targets, beams and detectors on the data sets and extrapolations, the abundances of the targets'
 /// isotopes and the sample thicknesses (BuildEffects.cpp).
 void BuildEffects(Context &c);

@@ -136,6 +136,7 @@ int NumParameters(const CompoundSystem *compound, WorkingCopy *data) {
     n += data->Data().NumDopplerParams();    // fitted Doppler temperatures
     n += data->Data().NumThicknessParams();  // fitted sample thicknesses
     n += data->Data().NumApparatusParams();   // apparatus parameters (stopping scales, kernel widths)
+    n += data->Data().NumAngleScaleParams();  // angle offsets, last (AngleScales.h)
   }
   return n;
 }
@@ -260,6 +261,10 @@ std::string Parameter(const CompoundSystem *compound, const LevelInputs &inputs,
   }
   for (int k = 1; k <= data->Data().NumApparatusParams(); k++) {
     if (index == minuitIndex) return ApparatusLabel(data->Data(), k);
+    index++;
+  }
+  for (int k = 1; k <= data->Data().NumAngleScaleParams(); k++) {
+    if (index == minuitIndex) return AngleScaleLabel(data->Data(), k);
     index++;
   }
 

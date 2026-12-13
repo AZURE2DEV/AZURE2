@@ -196,6 +196,9 @@ struct DatasetSpec {
   double thicknessSigma = 0.0;     ///< prior width (atoms/b), 0 = none
   PriorCentre thicknessCentre;     ///< atoms/b; not written: the start
   std::string thicknessGroup;      ///< data sets with one label share the first's thickness
+  /// The angle_scale record whose offset the rows' detection angles take (angle_shift; "" = none): its entry of
+  /// DataSpecs::angleScales.  The rows are selected by angle_window on the angles as given, once at set-up.
+  std::string angleScale;
   // Unobserved primary, observed secondary transition (UPOS).
   bool upos = false;
   int secondaryDecayL = 0;
@@ -405,6 +408,19 @@ struct SpecList {
   std::string error;  ///< the whole message, "ERROR: ..." ("" = none)
 };
 
+/// A shared offset of the detection angle (an angle_scale record; docs/upgrade/parameter_kinds.md, kind angle_shift):
+/// one fit parameter, <name>.offset, for every data set that names it.  The row angle theta becomes theta + offset in
+/// the frame `cm` names: the lab angle of the detected particle (frame lab; a row given at a c.m. angle is taken to the
+/// lab at the row's shifted lab energy, offset, and taken back), or the c.m. angle (frame cm).
+struct AngleScaleSpec {
+  std::string name;          ///< the record's name; the parameter is <name>.offset
+  bool cm = false;           ///< frame cm (true) or lab (false)
+  double offset = 0.0;       ///< start value (deg)
+  bool vary = false;
+  double priorWidth = 0.0;   ///< deg; 0 = no prior
+  PriorCentre centre;        ///< deg; not written: 0
+};
+
 /// The data sets of a project and what they link to, as WorkingCopy::Fill consumes them.
 struct DataSpecs {
   SpecList<DatasetSpec> datasets;
@@ -412,6 +428,7 @@ struct DataSpecs {
   /// the data sets are resolved).  "" = none.
   std::string priorCentreError;
   SpecList<TargetEffectSpec> targetEffects;
+  std::vector<AngleScaleSpec> angleScales;  ///< the angle_scale records, in file order
 };
 
 /// The extrapolations of a project and what they link to, as WorkingCopy::MakePoints consumes them.

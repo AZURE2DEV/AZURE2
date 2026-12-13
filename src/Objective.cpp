@@ -190,13 +190,13 @@ class ParkTerm : public ObjectiveTerm {
 // (AppendTargetPriors, DiagonalPriors.h), added to the running sum.
 class TargetPriorTerm : public ObjectiveTerm {
  public:
-  enum Kind { Screening, Density, Doppler, Thickness, Apparatus };
+  enum Kind { Screening, Density, Doppler, Thickness, Apparatus, AngleScale };
   explicit TargetPriorTerm(Kind k) : kind_(k) {}
   // The sampler: normalised Gaussian log-priors from ForEachDiagonalPrior (DiagonalPriors.h).
   void AddForSampler(const ObjectiveContext &, double &) const override {}
   std::string Name() const override {
     static const char *names[] = {"screening priors", "density priors", "Doppler priors", "thickness priors",
-                                  "apparatus-parameter priors"};
+                                  "apparatus-parameter priors", "angle-offset priors"};
     return names[kind_];
   }
   void Add(const ObjectiveContext &c, double &chi2) const override {
@@ -211,6 +211,7 @@ class TargetPriorTerm : public ObjectiveTerm {
       case Density: return "Total-Density-Chi-Squared";
       case Doppler: return "Total-Doppler-Chi-Squared";
       case Thickness: return "Total-Thickness-Chi-Squared";
+      case AngleScale: return "Total-Angle-Scale-Chi-Squared";
       case Apparatus: break;
     }
     return "";
@@ -242,6 +243,9 @@ class TargetPriorTerm : public ObjectiveTerm {
       case Apparatus:  // one line per row with a fitted prior
         WriteApparatusChiSquared(data, out);
         return;
+      case AngleScale:
+        anyPrior = AnyAngleScalePrior(set);
+        break;
     }
     if (!anyPrior) return;
     DiagonalPriors priors;
@@ -256,6 +260,7 @@ class TargetPriorTerm : public ObjectiveTerm {
       case Density: return PriorSource::kDensity;
       case Doppler: return PriorSource::kDoppler;
       case Thickness: return PriorSource::kThickness;
+      case AngleScale: return PriorSource::kAngleScale;
       case Apparatus: break;
     }
     return PriorSource::kApparatus;
@@ -473,6 +478,7 @@ Objective::Objective() {
   priorCovariance_ = Append<PriorCovarianceTerm>();
   const ObjectiveTerm *gammaDecay = Append<GammaDecayTerm>();
   const ObjectiveTerm *isospin = Append<IsospinTerm>();
+  Append<TargetPriorTerm>(TargetPriorTerm::AngleScale);  // the offsets of the angle_scale records (AngleScales.h)
   // The other walks have orders of their own, older than the list (each is part of a result: the gradient's and the
   // rows' sums, the bytes of chiSquared.out).  Each names the terms that take part, in that order; every other term
   // follows in the value's order (its function does nothing), so a new term is visited last by every walk.
@@ -610,6 +616,12 @@ std::vector<std::string> ReplaceDiagonalPriors(const CompoundSystem *compound, W
         case ParamKind::Apparatus: {
           ApparatusParam &a = ds.GetApparatusParam(d.apparatus);
           had = a.declaration.sigma > 0.0;
+          a.priorReplaced = true;
+          break;
+        }
+        case ParamKind::AngleShift: {
+          AngleScaleParam &a = ds.GetAngleScaleParam(d.angleScale);
+          had = a.sigma > 0.0;
           a.priorReplaced = true;
           break;
         }

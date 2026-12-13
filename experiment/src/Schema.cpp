@@ -404,6 +404,9 @@ RecordKind DatasetKind() {
                                    Condition::Of(Condition::AngleAxis), "rows outside are not used"),
                       Req("norm", "Normalization", norm, "the normalization nuisance, or the name of a shared normalization record"),
                       Repeatable(Opt("shift", "Energy shift", Structured(f.shift), "a term of the energy shift; terms add")),
+                      Rare(OptionalWhen("angle_shift", "Angle shift", Ref({"angle_scale"}), Condition::Of(Condition::AngleAxis),
+                                        "the angle_scale record whose offset the detection angles of the rows take "
+                                        "(angle_window selects on the angles as given)")),
                       Rare(Opt("energy_error", "x error", Structured(f.xError),
                                "point-to-point energy uncertainty sigma_E, added to the y error as the variance of the "
                                "model over it (effective variance; a common offset is a shift, beam spread and target "
@@ -444,6 +447,21 @@ RecordKind EnergyScaleKind() {
   return k;
 }
 
+RecordKind AngleScaleKind() {
+  RecordKind k;
+  k.kind = "angle_scale";
+  k.sections = {"data"};
+  k.title = "Shared angle offset";
+  k.doc = "One offset of the detection angle shared by the data sets that name it (angle_shift): theta' = theta + offset "
+          "in the frame of `frame`.";
+  k.fields = {Req("offset", "Offset", Nuis("angle"), "the angle offset (deg): theta' = theta + offset"),
+              Defaulted(Opt("frame", "Frame", Words({"lab", "cm"}),
+                            "the frame of the offset: lab (the detector's angle; rows given at c.m. angles are taken to the "
+                            "lab at their shifted lab energy and back) or cm (added to the c.m. angle)"),
+                        "lab")};
+  return k;
+}
+
 RecordKind ExtrapolationKind() {
   const Forms &f = StructuredValues();
   RecordKind k;
@@ -468,7 +486,8 @@ RecordKind ExtrapolationKind() {
                {"covariance", "an extrapolation has no data (F20)"},
                {"energy_error", "an extrapolation has no data, hence no x errors (F20)"},
                {"energy_window", "the grid is the extrapolation's energy range (F20)"},
-               {"angle_window", "the grid is the extrapolation's angle range (F20)"}};
+               {"angle_window", "the grid is the extrapolation's angle range (F20)"},
+               {"angle_shift", "an extrapolation has no measured angles to offset (F20)"}};
   return k;
 }
 
@@ -844,7 +863,7 @@ const FieldDef *RecordKind::Find(const std::string &key) const {
 
 const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sections() {
   static const std::vector<std::pair<std::string, std::vector<std::string>>> sections = {
-      {"data", {"dataset", "normalization", "energy_scale"}},
+      {"data", {"dataset", "normalization", "energy_scale", "angle_scale"}},
       {"targets", {"target", "beam", "detector"}},
       {"extrapolations", {"extrapolation"}},
       {"modelData", {"datum"}},
@@ -886,6 +905,7 @@ const RecordKind *Schema::FindKind(const std::string &kind) {
 
 const std::vector<RecordKind> &Schema::Kinds() {
   static const std::vector<RecordKind> kinds = {DatasetKind(),       NormalizationKind(), EnergyScaleKind(),
+                                                AngleScaleKind(),
                                                 ExtrapolationKind(), TargetKind(),        BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
                                                 GammaDecayKind(),    ChannelRadiusKind(), IsospinReferenceKind(),

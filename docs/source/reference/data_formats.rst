@@ -648,8 +648,8 @@ A project in format 3 (``format=3`` in ``<config>``; the design is
 quantity, unit and diagnostic is :doc:`format3`) keeps ``<config>``,
 ``<levels>``, ``<parameterSettings>``, ``<mcmc>`` and ``<thm>`` and replaces
 ``<segmentsData>``, ``<segmentsTest>``, ``<targetInt>``, ``<abundances>`` and
-``<scatteringLengths>`` by named records: ``dataset``, ``normalization`` and
-``energy_scale`` in ``<data>``, ``extrapolation`` in ``<extrapolations>``,
+``<scatteringLengths>`` by named records: ``dataset``, ``normalization``,
+``energy_scale`` and ``angle_scale`` in ``<data>``, ``extrapolation`` in ``<extrapolations>``,
 ``target``, ``beam`` and ``detector`` in ``<targets>``, ``datum`` in
 ``<modelData>``.  A record is a header line ``<kind> <name>`` and one
 ``<key> <value>`` line per field; ``#`` starts a comment.  Records refer to one
@@ -755,6 +755,44 @@ measured at :math:`E` with the shift :math:`s` is folded as the same point
 without a shift at :math:`E + s`, the target's stopping taken at the shifted
 energies (:doc:`../user_guide/experimental_effects`).
 
+An angle offset (``angle_scale``) is a calibration of the detection angle,
+shared by the data sets that name the record in their ``angle_shift`` field:
+one fit parameter :math:`d` in deg, ``<record>.offset``, whatever the number of
+data sets::
+
+   angle_scale sydow_angle
+       offset         0 deg fit prior 0 0.5
+       frame          lab
+   dataset sydow_1
+       ...
+       columns        E_lab[MeV] theta_cm[deg] value error
+       angle_shift    sydow_angle
+
+With ``frame lab`` (the default) the detector stood at :math:`\theta_\mathrm{lab}
++ d`: a row given at a lab angle is converted to the c.m. at
+:math:`\theta_\mathrm{lab} + d` (angle and Jacobian), and a row given at a c.m.
+angle :math:`\theta_\mathrm{cm}` is taken to the lab with the two-body map of the
+detected particle, :math:`\tan\theta_\mathrm{lab} = \sin\theta_\mathrm{cm} /
+(\cos\theta_\mathrm{cm} + g)`, :math:`g` the speed of the c.m. over the c.m.
+speed of the detected particle (:math:`m_1/m_2` for elastic scattering, a
+function of the energy through the Q value for a reaction), offset by
+:math:`d`, and taken back (for :math:`g > 1` on the branch nearest the row's own
+angle); its value is not changed.  The map is taken at the point's **shifted**
+lab energy, the energy it carries after its energy shift (``shift``), so a data
+set with both a shift and an angle offset is converted at
+:math:`E + \Delta E`.  With ``frame cm`` the c.m. angle is
+:math:`\theta_\mathrm{cm} + d`.  The ``angle_window`` selects the rows on the
+angles **as given** in the file, once, when the project is read: an offset does
+not move a row into or out of the window.  The penalty of a prior is
+:math:`((d - c)/w)^2`, paid while :math:`d` is free (``chiSquared.out``,
+``Total-Angle-Scale-Chi-Squared``).  The offset is differenced on the whole
+:math:`\chi^2` (no analytic derivative).  Refused (``E_ANGLE_SHIFT``): a data
+set with a ``target``, ``beam`` or ``detector`` (the angles of its fold are made
+once, from the angles as given), a sum or a ratio, and a lab offset on c.m.
+angles with a photon exit or with ``relativistic=1``, where the map above does
+not hold (give ``frame cm`` or the data at lab angles); a data set without an
+angle column cannot name one.
+
 Parameter names follow the records: a data set's own are
 ``<data set>.norm``, ``<data set>.shift.offset`` and ``<data set>.shift.sqrt``
 (every data set has the two shift parameters, fixed at 0 without a shift); a
@@ -762,7 +800,8 @@ shared record's belong to the first active data set of the group
 (``D.value``, ``G.offset``, ``G.a0``, ``<target>.areal_density``) and a later
 member keeps a fixed parameter of its own, ``D.value[s03_diff150]``; the
 effects of a target are ``<target>.areal_density``, ``<target>.doppler``,
-``<target>.screening``, an isotope's abundance ``<target>.isotope.<nuclide>``.
+``<target>.screening``, an isotope's abundance ``<target>.isotope.<nuclide>``,
+an angle offset ``<angle_scale>.offset``.
 ``AZURE2 --convert`` reports the map from the old names
 (``segment_2_norm``) to these in its ``--json-report`` (``parameters``) and
 renames the rows of ``<parameterSettings>`` by it.

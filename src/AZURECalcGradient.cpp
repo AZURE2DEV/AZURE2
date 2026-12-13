@@ -378,13 +378,13 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
   if (environment.Set(azure2::support::Switch::kGradCheck)) {
     const std::string &gc = environment.Text(azure2::support::Switch::kGradCheck);
     if (!configure().diagnostics->gradientChecked.exchange(true)) {
-      static const char *const kindName[] = {"energy", "gamma", "norm", "shift", "shift_sqrt", "shift_fn", "abundance", "screening",
-                                       "density", "doppler", "thickness", "cbkg", "apparatus", "radiative",
-                                       "isospin_shift", "isospin_mix"};
+      // one count per kind of the table (a list of names here missed a new kind and wrote past its arrays); the
+      // report keeps its own word "gamma" for the width kind, which the test suites read
+      auto kindName = [](int k) { return k == (int)ParamKind::Gamma ? "gamma" : ParamKindTable()[k].key; };
       struct Row { double score, g, fd; int idx; ParamDesc d; double gj, scoreJ; };
       std::vector<Row> rows;
-      constexpr int kNumKinds = sizeof(kindName) / sizeof(kindName[0]);  // one per ParamKind
-      int nBad[kNumKinds] = {}, nAll[kNumKinds] = {}, nBadJ[kNumKinds] = {};
+      const int kNumKinds = (int)ParamKindTable().size();
+      std::vector<int> nBad(kNumKinds, 0), nAll(kNumKinds, 0), nBadJ(kNumKinds, 0);
       const bool haveJ = route.jacobianPathGradient && route.jacobianPathGradient->size() == grad.size();
       const auto tc0 = std::chrono::steady_clock::now();
       const double f0 = Chi2Value(p);
@@ -455,11 +455,11 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
       std::cerr << "[grad-check] chi2 " << f0 << ", analytic block " << (eg ? "used" : "BAILED (all finite differences)")
                 << "; components with relative disagreement > 1e-2:";
       for (int k = 0; k < kNumKinds; k++)
-        if (nAll[k]) std::cerr << " " << kindName[k] << " " << nBad[k] << "/" << nAll[k];
+        if (nAll[k]) std::cerr << " " << kindName(k) << " " << nBad[k] << "/" << nAll[k];
       if (haveJ) {
         std::cerr << "; Jacobian path:";
         for (int k = 0; k < kNumKinds; k++)
-          if (nAll[k]) std::cerr << " " << kindName[k] << " " << nBadJ[k] << "/" << nAll[k];
+          if (nAll[k]) std::cerr << " " << kindName(k) << " " << nBadJ[k] << "/" << nAll[k];
       }
       std::cerr << std::endl;
       // Full precision, so two runs (e.g. two builds, or two thread counts) can be
@@ -468,7 +468,7 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
       const int maxRows = static_cast<int>(environment.Integer(azure2::support::Switch::kGradCheckRows, 60));
       for (int r = 0; r < (int)rows.size() && r < maxRows; r++) {
         const Row &w = rows[r];
-        std::cerr << "[grad-check] idx " << w.idx << " " << kindName[(int)w.d.kind] << " J" << w.d.jGroup << " L" << w.d.level
+        std::cerr << "[grad-check] idx " << w.idx << " " << kindName((int)w.d.kind) << " J" << w.d.jGroup << " L" << w.d.level
                   << " ch" << w.d.channel << " seg" << w.d.segment << "  analytic " << w.g << "  fd " << w.fd
                   << "  rel " << w.score;
         if (haveJ) std::cerr << "  jacobian " << w.gj << "  relJ " << w.scoreJ;

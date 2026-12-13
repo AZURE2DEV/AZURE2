@@ -18,7 +18,7 @@ Sections
    * - section
      - record kinds
    * - ``<data>``
-     - ``dataset``, ``normalization``, ``energy_scale``
+     - ``dataset``, ``normalization``, ``energy_scale``, ``angle_scale``
    * - ``<targets>``
      - ``target``, ``beam``, ``detector``
    * - ``<extrapolations>``
@@ -174,6 +174,10 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - ``offset <value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | sqrt <value> <sqrt_energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a energy_scale>``
      - optional; repeatable
      - a term of the energy shift; terms add
+   * - ``angle_shift``
+     - ``<name of a angle_scale>``
+     - only when the record has an angle axis (a theta column or an angle grid); optional
+     - the angle_scale record whose offset the detection angles of the rows take (angle_window selects on the angles as given)
    * - ``energy_error``
      - ``column | constant <number> <energy unit> | percent <number > 0>``
      - optional
@@ -327,6 +331,28 @@ Shared energy scale, in ``<data>``.  Energy-shift terms shared by the data sets 
 
 At least one of: ``offset``, ``sqrt``, ``function``.
 
+angle_scale
+~~~~~~~~~~~
+
+Shared angle offset, in ``<data>``.  One offset of the detection angle shared by the data sets that name it (angle_shift): theta' = theta + offset in the frame of \`frame\`.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``offset``
+     - ``<value> <angle unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - required
+     - the angle offset (deg): theta' = theta + offset
+   * - ``frame``
+     - ``lab|cm``
+     - optional (default ``lab``)
+     - the frame of the offset: lab (the detector's angle; rows given at c.m. angles are taken to the lab at their shifted lab energy and back) or cm (added to the c.m. angle)
+
 extrapolation
 ~~~~~~~~~~~~~
 
@@ -453,7 +479,7 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
      - only when thm is given; optional
      - the weight table of <thm> weight[k]
 
-Refused here: ``file`` (an extrapolation has no data file (F20)); ``columns`` (an extrapolation has no data file (F20)); ``norm`` (an extrapolation has no normalization (F20)); ``shift`` (an extrapolation has no energy shift (F20)); ``covariance`` (an extrapolation has no data (F20)); ``energy_error`` (an extrapolation has no data, hence no x errors (F20)); ``energy_window`` (the grid is the extrapolation's energy range (F20)); ``angle_window`` (the grid is the extrapolation's angle range (F20)).
+Refused here: ``file`` (an extrapolation has no data file (F20)); ``columns`` (an extrapolation has no data file (F20)); ``norm`` (an extrapolation has no normalization (F20)); ``shift`` (an extrapolation has no energy shift (F20)); ``covariance`` (an extrapolation has no data (F20)); ``energy_error`` (an extrapolation has no data, hence no x errors (F20)); ``energy_window`` (the grid is the extrapolation's energy range (F20)); ``angle_window`` (the grid is the extrapolation's angle range (F20)); ``angle_shift`` (an extrapolation has no measured angles to offset (F20)).
 
 Deleted from format 3 (``E_FIELD_DELETED``): ``fold_windows`` (remove it; the shared mesh folds every point of the data set, and energy windows, the blend at their edges and the automatic tolerance no longer exist).
 
@@ -2389,6 +2415,9 @@ Diagnostic codes
    * - ``E_ENERGY_ERROR``
      - error
      - the energy_error (x error) of a data set: 'column' without an energy_error[<unit>] column, a THM, beta-delayed or covariance data set, or a row whose energy uncertainty is negative or not a number
+   * - ``E_ANGLE_SHIFT``
+     - error
+     - an angle_shift on a data set the offset cannot reach: a target, beam or detector record (its fold's angle rows are built once from the angles as given), a sum or ratio, or a lab offset on c.m. angles with a photon exit or relativistic=1 (no inverse map)
    * - ``W_ENERGY_ERROR_COARSE``
      - warning
      - a data set's energy error comparable to the structure of the model, max \|f(E +- sqrt3 sigma) - f(E)\| > 0.3 f(E): the three-point effective variance is approximate there (run)

@@ -12,7 +12,8 @@ namespace inference {
  * The diagonal priors of the objective as one list (docs/upgrade/objective_arrays.md section 2.1): each entry one
  * Gaussian prior ((x - x0)/sigma)^2 on one parameter (GaussianPrior.h), every number in the unit of the parameter's
  * kind (ParamKindTable(): a normalization dimensionless, an energy shift in MeV, U_e in eV, an areal density in
- * atoms/cm^2, a temperature in K, a thickness in atoms/b, an apparatus parameter in its kernel's engine unit).
+ * atoms/cm^2, a temperature in K, a thickness in atoms/b, an apparatus parameter in its kernel's engine unit, an angle
+ * offset in deg).
  *
  * Which parameter carries a prior, and the value it is formed on, is the engine's gather (include/DiagonalPriors.h):
  * this header holds no rule of eligibility, only the arithmetic over the list.  The value of the objective is formed
@@ -30,6 +31,7 @@ enum class PriorSource {
   kDoppler,    ///< T8, a fitted Doppler temperature
   kThickness,  ///< T8, a fitted sample thickness
   kApparatus,  ///< T8, an apparatus parameter (group: its row of ApparatusRows())
+  kAngleScale, ///< T8, the offset of an angle_scale record (deg)
   kAbundance,  ///< T7, the prior of one nucleus in one sample
   kNuisance    ///< T5, a <parameterSettings> nuisance prior
 };

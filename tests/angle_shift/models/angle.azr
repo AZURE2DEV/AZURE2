@@ -1,0 +1,59 @@
+<config>
+true                                                                                                #Perform A-Matrix Calculation
+output/
+checks/
+none                                                                                                #Compond Nucleus Check
+none                                                                                                #Boundary Condition Check
+none                                                                                                #Data Check
+none                                                                                                #Lo-Matrix and Penetrability Check
+none                                                                                                #Legendre Polynomial Check
+none                                                                                                #Coulomb Amplitudes Check
+none                                                                                                #Reaction Pathway Check
+none                                                                                                #Angular Distributions Check
+use_brune=1
+ignore_externals=1
+use_long_wavelength=0
+format=3
+</config>
+<levels>
+0.5 1 2.3651196 1 1 1 1 0 1 1 1 34183.4 0.5 1 0 1 0 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+1.5 -1 3.50051 1 1 1 1 2 2 1 1 52895.7 0.5 1 0 1 0 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+1.5 -1 3.50051 1 1 3 3 2 2 1 1 0 0.5 1 2 1 4.43891 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+1.5 -1 3.50051 1 1 3 5 2 2 1 1 0 0.5 1 2 1 4.43891 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+2.5 1 3.547 1 1 1 1 4 3 1 1 47000 0.5 1 0 1 0 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+1.5 -1 8.0 1 1 1 1 2 4 1 1 150000 0.5 1 0 1 0 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+1.5 -1 8.0 1 1 3 3 2 4 1 1 80000 0.5 1 2 1 4.43891 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+1.5 -1 8.0 1 1 3 5 2 4 1 1 -30000 0.5 1 2 1 4.43891 1.007825031898 12 1 6 1.94351 1.94351 0 0 0.0 0 3.5 0 0 0
+</levels>
+<data>
+angle_scale ang
+    offset         0 deg fixed
+
+dataset el_cm
+    reaction       12C(p,p)12C
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/el_cm.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    norm           1 fixed
+    angle_shift    ang
+
+dataset el_lab
+    reaction       12C(p,p)12C
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/el_lab.dat
+    columns        E_lab[MeV] theta_lab[deg] value error
+    norm           1 fixed
+    angle_shift    ang
+
+dataset inel_cm
+    reaction       12C(p,p)12C[4.439]
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/inel_cm.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    norm           1 fixed
+    shift          offset 0.3 MeV fixed
+    angle_shift    ang
+</data>

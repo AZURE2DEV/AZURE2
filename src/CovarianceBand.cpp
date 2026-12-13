@@ -45,6 +45,7 @@ std::tuple<int, int, int, int> IdentityKey(const ParamDesc &d) {
     case ParamKind::Apparatus: return std::make_tuple(kind, d.apparatus, -1, -1);
     case ParamKind::IsospinShift: return std::make_tuple(kind, d.nucleus, -1, -1);
     case ParamKind::IsospinMix: return std::make_tuple(kind, d.jGroup, d.level, d.channel);
+    case ParamKind::AngleShift: return std::make_tuple(kind, d.angleScale, -1, -1);
   }
   return std::make_tuple(kind, -1, -1, -1);
 }

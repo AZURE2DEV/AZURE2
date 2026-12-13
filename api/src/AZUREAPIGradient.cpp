@@ -349,7 +349,7 @@ vector_r AZUREAPI::CalculateResidualJacobianRWA(const vector_r &params, const st
         if (fixed_[f]) continue;
         const ParamKind kind = pmap.Desc(f).kind;
         if (kind != ParamKind::EnergyShift && kind != ParamKind::EnergyShiftSqrt && kind != ParamKind::EnergyShiftFn &&
-            kind != ParamKind::Density && kind != ParamKind::Apparatus)
+            kind != ParamKind::Density && kind != ParamKind::Apparatus && kind != ParamKind::AngleShift)
           continue;
         const int packed = pmap.FullToPacked(f);
         if (packed < 0 || packed >= (int)params.size() || skip[packed]) continue;
