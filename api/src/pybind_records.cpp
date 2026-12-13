@@ -165,6 +165,10 @@ const std::vector<ParameterField> &ParameterFields() {
        [](const ParameterView &v) -> py::object { return py::bool_(v.freeIndex < 0); }},
       {"free_index", "", kEveryKind, false, "position in the fit vector x, None when fixed",
        [](const ParameterView &v) -> py::object { return OrNone(v.freeIndex); }},
+      {"fixed_by_project", "", kEveryKind, false,
+       "the project's own fix flag holds it (a level energy or width whose <levels> fix flag is set): the program's "
+       "external parameter file never frees it, even from 0",
+       [](const ParameterView &v) -> py::object { return py::bool_(v.record->fixedByProject); }},
       {"bounds", "unit", kEveryKind, false,
        "(lower, upper) limits of the fit, -inf / inf where it has none: those the parameter is created with, then "
        "those of a <parameterSettings> block; outside them Objective.log_prob is -inf, as the program's sampler has it",

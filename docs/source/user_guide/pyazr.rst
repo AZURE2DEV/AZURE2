@@ -226,7 +226,8 @@ other widths. The engine offers no inverse: a new ``x`` is made from ``x0`` (``p
 order of the engine's vector. Each row is the engine's record of the parameter, written where the parameter is
 created, never parsed from its name, which is only a label: ``name``, ``kind``, ``unit``, ``start`` (in the fit
 vector's basis and ``unit``), ``value`` (as the project states it: a partial width in eV, an ANC, an energy in MeV),
-``fixed``, ``free_index`` (its entry of the fit vector), ``bounds``, and the fields of its kind (a level's
+``fixed``, ``free_index`` (its entry of the fit vector), ``fixed_by_project`` (held by the project's fix flag),
+``bounds``, and the fields of its kind (a level's
 ``level_label``, ``J``, ``parity``, ``level_energy``; a channel's ``L``, ``S``, ``pair``, ``pair_key``,
 ``radiation_type``, ``wigner_limit``, ``width_is_amplitude``; a data set's ``segment_key``; a nuisance's
 ``prior_centre`` and ``prior_sigma``; ...). ``pyazr.kinds()["parameter_fields"]`` lists every field with its unit,
@@ -788,7 +789,11 @@ by what the file is to do:
   then the file's free values. Use it to evaluate "the project and this fit" as the program does: a file whose fixed
   values differ from the project's describes another model (11B+α: ten fixed widths up to 1.6 % apart, χ² 9925.03
   with the free values alone against the program's 9868.04). Names are matched as the program matches them; in an
-  extrapolation run the data sets' normalizations and shifts are not applied.
+  extrapolation run the data sets' normalizations and shifts are not applied. The free / fixed split stays the
+  project's: where the program's differs (it frees a parameter given as 0 in the project, without its fix flag, that
+  the file makes non-zero, and fixes a free one the file sets to 0) the session warns with the count and the names,
+  since a fit from it would fit another set of parameters. A non-zero start in ``<levels>`` frees such a width in
+  both; the record field ``fixed_by_project`` says whether the project's fix flag holds a parameter.
 
 ``pyazr.bands.best_fit_params(s, path)`` gives the bands the fit vector of a parameter file: the session's own
 ``parameters.x0`` when it was made with ``parameter_file=path``, else the vector of a second session of the same
