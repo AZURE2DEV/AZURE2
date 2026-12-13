@@ -90,6 +90,40 @@ def gram_trf(enabled=True):
         _trf.svd = orig
 
 
+@contextlib.contextmanager
+def threaded_svd(n=None):
+    """Within the block the decomposition TRF calls (scipy's ``svd``, or :func:`gram_svd` under :func:`gram_trf`) runs with
+    the master's OpenBLAS at ``n`` threads (default ``rmfit.blas.wanted()``: $RMFIT_MASTER_BLAS_THREADS, else $NSLOTS),
+    and only it: the threads go back to their old count before TRF calls the residuals and the Jacobian again
+    (2026-12-12).  rmfit.blas.master_threads around the whole least_squares (2026-12-04..12-12) left the master at the job's
+    slot count during the sharded evaluations too, where idle OpenBLAS threads compete with the shard workers: on the
+    a model of 554 free parameters (4 shards, 20 slots) 41 evaluations took 137 s at 20 threads against 80 s at 1, and a drive's polish rounds
+    5x longer per iteration.  Nest inside :func:`gram_trf` so that the wrapper wraps whichever decomposition is in force.
+    Yields the thread count used (0: nothing changed)."""
+    from .blas import master_threads, wanted
+    n = wanted() if n is None else int(n)
+    if n <= 0:
+        yield 0
+        return
+    from scipy.optimize._lsq import trf as _trf
+    if not callable(getattr(_trf, "svd", None)):
+        warnings.warn("rmfit.trsolve: scipy.optimize._lsq.trf has no module-level svd; the master's BLAS threads stay as "
+                      "they are", RuntimeWarning, stacklevel=3)
+        yield 0
+        return
+    inner = _trf.svd
+
+    def svd_threaded(*a, **k):
+        with master_threads(n):
+            return inner(*a, **k)
+
+    _trf.svd = svd_threaded
+    try:
+        yield n
+    finally:
+        _trf.svd = inner
+
+
 def _unsupported(trf_module):
     """Why the patch cannot be applied to this scipy (None if it can).  Written for scipy 1.18 (svd called in
     trf_bounds and trf_no_bounds, U only as U.T.dot(f)); checked again at every use so that a scipy that renames or
