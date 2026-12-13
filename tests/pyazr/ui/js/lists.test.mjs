@@ -58,7 +58,8 @@ test("a data set's list: the description's entries pyazr marks for the list, the
   });
 
 test("the data sets' list comes before the records they name", { skip }, () => {
-  assert.deepEqual(lists.listKinds(schema, schema.sections.data), ["dataset", "normalization", "energy_scale"]);
+  assert.deepEqual(lists.listKinds(schema, schema.sections.data), ["dataset", "normalization", "energy_scale",
+    "angle_scale"]);
   assert.deepEqual(lists.listKinds(schema, ["normalization", "dataset"]), ["dataset", "normalization"]);
 });
 
