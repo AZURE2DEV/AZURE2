@@ -19,8 +19,9 @@
 # Checks:
 #   (a) total_first runs;
 #   (b) each data set's chi^2 is the same in both orders, and the same as with the other set inactive (no sharing);
-#   (c) a second run of total_first that reads its intEC.dat back (--capture-amplitudes) gives the same chi^2, and the
-#       two orders' intEC.dat files have the same number of lines.
+#   (c) a second run of total_first that reads its intEC.dat back (--capture-amplitudes) gives the same chi^2 to 1e-4
+#       relative (a read-back is not bit-exact on every platform: the Windows runner gave 7e-6, as
+#       ec_integrals_signature allows), and the two orders' intEC.dat files have the same number of lines.
 #
 #   ./tests/ec_shared_slots/check.sh path/to/AZURE2
 
@@ -62,6 +63,11 @@ same() {
   awk -v a="$1" -v b="$2" 'BEGIN { if (!(a ~ /^ *[-+]?\.?[0-9]/ && b ~ /^ *[-+]?\.?[0-9]/)) exit 1
     d = a - b; if (d < 0) d = -d; s = (a < 0 ? -a : a); exit !(d <= 1e-9 * s + 1e-300) }'
 }
+# close <a> <b>: equal to 1e-4 relative (and both numbers), for a run that reads its amplitudes back
+close() {
+  awk -v a="$1" -v b="$2" 'BEGIN { if (!(a ~ /^ *[-+]?\.?[0-9]/ && b ~ /^ *[-+]?\.?[0-9]/)) exit 1
+    d = a - b; if (d < 0) d = -d; s = (a < 0 ? -a : a); exit !(d <= 1e-4 * s + 1e-300) }'
+}
 
 setup total_first total_first; run total_first
 setup gs_first gs_first; run gs_first
@@ -95,8 +101,8 @@ cp "$WORK/total_first/output/intEC.dat" "$WORK/reread/saved_intEC.dat" 2>/dev/nu
 cp "$WORK/total_first/output/intEC.dat.sig" "$WORK/reread/saved_intEC.dat.sig" 2>/dev/null
 run reread --capture-amplitudes=saved_intEC.dat
 t3="$(chi reread 1)"; g3="$(chi reread 2)"
-if [ "$(cat "$WORK/reread/status")" = 0 ] && same "$t1" "$t3" && same "$g1" "$g3"; then
-  ok "(c) total_first with its intEC.dat read back: the same chi^2 ($t3, $g3)"
+if [ "$(cat "$WORK/reread/status")" = 0 ] && close "$t1" "$t3" && close "$g1" "$g3"; then
+  ok "(c) total_first with its intEC.dat read back: the same chi^2 to 1e-4 ($t3, $g3)"
 else
   bad "(c) read back: exit $(cat "$WORK/reread/status"), chi^2 '$t3' '$g3', want '$t1' '$g1'"; tail -3 "$WORK/reread/run.log"
 fi
