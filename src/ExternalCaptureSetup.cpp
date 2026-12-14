@@ -424,6 +424,15 @@ std::string ECProgressBar(int done, int total) {
   return text.str();
 }
 
+// The intEC line of slot j of `point`: its amplitude if the point writes the slot, 0 otherwise.  A slot is written by
+// the first point in data order whose range holds it (SlotGroup.h), and the amplitudes of a leaf's slots are
+// calculated after the data sets' are written (InitializeLeaves): a data set's point that reads a slot a leaf writes
+// found it empty, and the program crashed (a [total] capture data set before a single-final-state one of the same
+// reaction, both folded, their ranges overlapping).  The reader skips the line of a slot it does not write.
+complex ECSlotLine(const WorkingCopy &data, const Unit &point, int j, int k, int ecm) {
+  return data.WritesSlot(point, j) ? point.GetSubPoint(data, j)->GetECAmplitude(k, ecm) : complex(0.0, 0.0);
+}
+
 }  // namespace
 
 // Redraws the bar from inside the OpenMP loop of those two loops.  Every thread finishes points and wants to
@@ -630,9 +639,8 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
                     for (int ecm = 1; ecm <= P.Group(exit, k).num_external; ecm++) {
                       if (!usePrevious) {
                         if (out.is_open()) out << point->GetECAmplitude(k, ecm) << std::endl;
-                        for (Site *subPoint = point->GetSubPoints(*this).begin();
-                             subPoint < point->GetSubPoints(*this).end(); subPoint++)
-                          if (out.is_open()) out << subPoint->GetECAmplitude(k, ecm) << std::endl;
+                        for (int j = 1; j <= point->NumSubPoints(); j++)
+                          if (out.is_open()) out << ECSlotLine(*this, *point, j, k, ecm) << std::endl;
                       } else {
                         complex ecAmplitude(0.0, 0.0);
                         in >> ecAmplitude;
@@ -749,9 +757,8 @@ int WorkingCopy::LeafECAmplitudes(const CompoundSystem *compound, const Config &
                   for (int ecm = 1; ecm <= P.Group(exit, k).num_external; ecm++) {
                     if (!usePrevious) {
                       if (out.is_open()) out << point->GetECAmplitude(k, ecm) << std::endl;
-                      for (Site *subPoint = point->GetSubPoints(*this).begin();
-                           subPoint < point->GetSubPoints(*this).end(); subPoint++)
-                        if (out.is_open()) out << subPoint->GetECAmplitude(k, ecm) << std::endl;
+                      for (int j = 1; j <= point->NumSubPoints(); j++)
+                        if (out.is_open()) out << ECSlotLine(*this, *point, j, k, ecm) << std::endl;
                     } else {
                       complex ecAmplitude(0.0, 0.0);
                       in >> ecAmplitude;
