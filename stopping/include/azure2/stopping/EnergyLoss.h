@@ -59,7 +59,8 @@ double EnergyAfterScaleDerivative(const StoppingFunction &epsilon, double energy
 double RangeScaleDerivative(const StoppingFunction &epsilon, double energy_MeV, const std::vector<double> &breaks_MeV = {});
 
 /// int_{a}^{b} f(E) dE for E in [a, b] with 0 <= a <= b, in u = sqrt(E), adaptive Gauss-Kronrod 7-15 on each piece
-/// between the break points inside (a, b), to the relative tolerance \p rel_tol of the whole (absolute floor 1e-300).
+/// between the break points inside (a, b), to the relative tolerance \p rel_tol of the whole; a panel whose error is
+/// below 1e-15 of the whole is accepted at any depth (p and d in hydrogen, EnergyLoss.cpp kQuadratureFloor).
 /// The quadrature every function above uses; exposed for the straggling propagation and its tests.
 double IntegrateInSqrtE(const std::function<double(double)> &f, double a_MeV, double b_MeV, double rel_tol,
                         const std::vector<double> &breaks_MeV = {});
