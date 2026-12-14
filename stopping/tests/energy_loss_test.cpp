@@ -104,6 +104,30 @@ int main(int argc, char **argv) {
     }
   }
 
+  // p and d in hydrogen-bearing materials: the range integral runs down to E = 0, where the nuclear stopping of the
+  // SNUC03 pair (1, 1) leaves a u^0.088 term in the integrand; before kQuadratureFloor (EnergyLoss.cpp) Range and
+  // EnergyAfter threw "quadrature did not converge ... after 60 bisections" for them (alpha and C targets were fine).
+  // The range against N(E, 1e-12 MeV), which stays away from 0 (the tail below 1e-12 MeV is ~1e-7 of it), and E_out
+  // against N; the loss of 2.9 MeV deuterons in 744 ug/cm^2 of CH2 against a root of N(E_in, E_out) (173.71 keV;
+  // 174 keV from a hand integration of the stopping, 10B+a session 2026-12-14).
+  for (const char *formula : {"H", "CH2", "H2O"}) {
+    const Material hm = MaterialFromFormula(formula);
+    for (const Projectile &p : {Proton(), Deuteron()}) {
+      const std::string tag = p.label + " in " + formula;
+      const double range = Range(hm, p, 1.0);
+      check::Rel(tag + ": R(1 MeV) = N(1 MeV, 1e-12 MeV)", range, ArealDensityBetween(hm, p, 1.0, 1e-12), 1e-6);
+      const double n = 0.3 * range;
+      check::Rel(tag + ": N(1 MeV, E_out(1 MeV, 0.3 R)) = 0.3 R", ArealDensityBetween(hm, p, 1.0, EnergyAfter(hm, p, 1.0, n)),
+                 n, 1e-9);
+    }
+  }
+  {
+    const Material ch2 = MaterialFromFormula("CH2");
+    const double n = 744e-6 / 14.027 * 6.02214076e23 * 3;  // atoms/cm^2: 3 atoms per CH2
+    check::Rel("d in 744 ug/cm^2 CH2 at 2.9 MeV: energy loss 173.71 keV", 2.9 - EnergyAfter(ch2, Deuteron(), 2.9, n),
+               0.17371, 1e-4);
+  }
+
   // The energy after a layer against LunaSRIM (RK4 in depth on a log-log interpolated table, 2000 steps; this module:
   // adaptive quadrature to 1e-10 and a root).  Compared: the energy loss E_in - E_out.
   for (const auto &r : check::Rows(ref, "layer")) {

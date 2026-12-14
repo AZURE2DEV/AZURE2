@@ -25,6 +25,11 @@ constexpr std::array<double, 8> kWgk = {0.022935322010529224963732008058970, 0.0
 constexpr std::array<double, 4> kWg = {0.129484966168869693270611432679082, 0.279705391489276667901467771423780,
                                        0.381830050505118944950369775488975, 0.417959183673469387755102040816327};
 constexpr int kMaxDepth = 60;
+// A panel is also accepted once its error is below this fraction of the whole integral (the first estimate), the
+// rounding level of the sum: the bisection halves the tolerance with the interval, so a panel at E = 0 whose
+// integrand has a small-power term (u^0.088 for p and d in hydrogen, SNUC03 pair (1, 1): c3 = 0.456 < 0.5 and
+// c2 << c4) gains only 2^-0.088 per level on it and would not converge in kMaxDepth bisections.
+constexpr double kQuadratureFloor = 1.0e-15;
 
 /// One Gauss-Kronrod 7-15 panel on [a, b]: the Kronrod value and |Kronrod - Gauss|.
 std::pair<double, double> Panel(const std::function<double(double)> &g, double a, double b) {
@@ -42,16 +47,17 @@ std::pair<double, double> Panel(const std::function<double(double)> &g, double a
   return {kronrod * h, std::fabs((kronrod - gauss) * h)};
 }
 
-double Adaptive(const std::function<double(double)> &g, double a, double b, double abs_tol, int depth) {
+double Adaptive(const std::function<double(double)> &g, double a, double b, double abs_tol, double abs_floor, int depth) {
   const auto [value, error] = Panel(g, a, b);
-  if (error <= abs_tol || std::fabs(value) <= 1e-300) return value;
+  if (error <= std::max(abs_tol, abs_floor) || std::fabs(value) <= 1e-300) return value;
   if (depth >= kMaxDepth) {
     std::ostringstream o;
     o << "stopping: quadrature did not converge on [" << a << ", " << b << "] (sqrt(MeV)) after " << kMaxDepth << " bisections";
     throw std::runtime_error(o.str());
   }
   const double m = 0.5 * (a + b);
-  return Adaptive(g, a, m, 0.5 * abs_tol, depth + 1) + Adaptive(g, m, b, 0.5 * abs_tol, depth + 1);
+  return Adaptive(g, a, m, 0.5 * abs_tol, abs_floor, depth + 1) +
+         Adaptive(g, m, b, 0.5 * abs_tol, abs_floor, depth + 1);
 }
 
 /// 1/epsilon in cm^2 per (MeV atom) x atoms: dN/dE = 1 / (epsilon [eV/(1e15 atoms/cm^2)] x 1e-21 MeV cm^2).
@@ -82,8 +88,9 @@ double IntegrateInSqrtE(const std::function<double(double)> &f, double a_MeV, do
   double first = 0.0;
   for (std::size_t k = 0; k + 1 < nodes.size(); ++k) first += std::fabs(Panel(g, nodes[k], nodes[k + 1]).first);
   const double piece_tol = std::max(rel_tol * first / static_cast<double>(nodes.size() - 1), 1e-300);
+  const double abs_floor = std::max(kQuadratureFloor * first, 1e-300);
   double sum = 0.0;
-  for (std::size_t k = 0; k + 1 < nodes.size(); ++k) sum += Adaptive(g, nodes[k], nodes[k + 1], piece_tol, 0);
+  for (std::size_t k = 0; k + 1 < nodes.size(); ++k) sum += Adaptive(g, nodes[k], nodes[k + 1], piece_tol, abs_floor, 0);
   return sum;
 }
 
