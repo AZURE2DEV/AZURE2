@@ -1250,9 +1250,12 @@ class Sharded(Evaluator):
         self._plan_args = (nshards, weights, tuple(no_split))
         self.balance_info = None
         cached = self._balance_cache_load() if balance else None
+        # a cached result that kept the objective-cost packing ("repacked": false) builds that packing: its model
+        # was measured not to pay (2026-12-13), so it is not used to pack
         self.shards: List[ShardSpec] = build_shards(self.base_azr, nshards, self.workdir,
                                                     weights=weights, no_split=no_split,
-                                                    balance=cached["model"] if cached else None)
+                                                    balance=(cached["model"] if cached and cached.get("repacked")
+                                                             else None))
         self._start_workers()
         if balance and cached is None and len(self.shards) > 1:
             self._rebalance()
@@ -1301,7 +1304,9 @@ class Sharded(Evaluator):
             d = json.load(open(self._balance_cache_path()))
         except (OSError, ValueError):
             return None
-        return d if d.get("signature") == self._balance_signature() and d.get("model") else None
+        if d.get("signature") != self._balance_signature():
+            return None
+        return d if (d.get("model") or d.get("repacked") is False) else None
 
     def _measure_shards(self, x):
         segs = self.segments
@@ -1314,10 +1319,31 @@ class Sharded(Evaluator):
                              pieces=[(int(p.base_key), float(p.cost)) for p in s.pieces]))
         return rows
 
+    def _plan_of(self, shards=None):
+        """The current packing as a comparable value: per shard, the set of (segment, energy range) pieces."""
+        return sorted(tuple(sorted((int(p.base_key), p.e_lo, p.e_hi) for p in s.pieces))
+                      for s in (shards if shards is not None else self.shards))
+
+    def _repack(self, model):
+        """Rebuild the shards and workers for ``model`` (None: the objective-cost packing); returns seconds."""
+        nshards, weights, no_split = self._plan_args
+        t0 = time.time()
+        self.close()
+        self.shards = build_shards(self.base_azr, nshards, self.workdir, weights=weights, no_split=no_split,
+                                   balance=model)
+        self._start_workers()
+        return time.time() - t0
+
     def _rebalance(self):
         """Measure, fit the cost model, repack if it predicts a >= 15 % shorter Jacobian; up to
-        RMFIT_BALANCE_ROUNDS (2) rounds, each correcting the per-segment costs by the measured / predicted residual
-        time of the shards holding them; cache the model."""
+        RMFIT_BALANCE_ROUNDS (2) rounds; cache the result.
+
+        2026-12-13 (a campaign of ~4000 free parameters, 6 shards: two rounds took 17,086 and 41,380 s and
+        the Jacobian stayed at 240 and 300 s): the per-segment correction is taken from the measured resid+Jacobian
+        time, not the residual time, so a shard whose Jacobian is far dearer than alpha times its residual (there
+        80x, alpha 14) is costed as measured; a plan that packs the shards as they are is not rebuilt; a repack is
+        measured in the next round and, if it did not deliver the gain it was made for, the best measured packing is
+        restored and the rounds stop; a result that keeps the objective-cost packing is cached as such."""
         x = np.asarray(self.x0, float)
         t_start = time.time()
         nshards, weights, no_split = self._plan_args
@@ -1328,16 +1354,38 @@ class Sharded(Evaluator):
         factors: Dict[str, float] = {}
         model = None
         msgs = []
-        for rnd in range(nround):
+        best = None          # (fastest measured slowest shard, model of that packing or None for objective-cost)
+        current_model = None
+        rebuild_s = 0.0
+        for rnd in range(nround + 1):
             try:
                 rows = self._measure_shards(x)
             except EvalError as err:
                 msgs.append(f"round {rnd + 1}: measurement failed at x0 ({err})")
                 break
-            allrows += rows
             Jmax = max(r["jac"] for r in rows)
-            if model is not None:
-                rounds[-1]["measured_max"] = Jmax          # what the previous round's plan gave
+            if rounds:
+                # this measures the previous round's repack: keep it only if it delivered the gain it was made for
+                # (a negative RMFIT_BALANCE_MIN_GAIN forces repacks, as the tests do)
+                rounds[-1]["measured_max"] = Jmax
+                prev = best[0]
+                if Jmax < prev:
+                    best = (Jmax, current_model)
+                if Jmax >= max(1.0, 1.0 - gain) * prev:
+                    msgs.append(f"the repack measured {Jmax:.3g} s against {prev:.3g} s before -- restored the "
+                                f"{'objective-cost' if best[1] is None else 'earlier'} packing")
+                    rebuild_s += self._repack(best[1])
+                    current_model = best[1]
+                    break
+                if not Jmax < (1.0 - gain) * prev:
+                    msgs.append(f"the repack measured {Jmax:.3g} s against {prev:.3g} s before, less than "
+                                f"{100 * gain:.0f} % -- kept, no further round")
+                    break
+            else:
+                best = (Jmax, None)
+            if rnd == nround:
+                break
+            allrows += rows
             R = np.array([r["plain"] for r in allrows])
             Jt = np.array([r["jac"] for r in allrows])
             k = np.array([r["k"] for r in allrows], float)
@@ -1346,10 +1394,11 @@ class Sharded(Evaluator):
             else:
                 alpha, beta = float(np.sum(Jt * R) / max(np.sum(R * R), 1e-300)), 0.0
             alpha = max(float(alpha), 1.0)
-            # per-segment correction: the cost-weighted mean of measured / predicted over the shards holding it
+            # per-segment correction: the cost-weighted mean, over the shards holding it, of the measured
+            # resid+Jacobian time over the modelled one (cost (alpha + beta k)); costs are in seconds from round 2 on
             num, den = {}, {}
             for r in rows:
-                q = r["plain"] / max(r["cost"], 1e-300)
+                q = r["jac"] / max(r["cost"] * (alpha + beta * r["k"]), 1e-300)
                 for key, c in r["pieces"]:
                     num[key] = num.get(key, 0.0) + c * q
                     den[key] = den.get(key, 0.0) + c
@@ -1358,32 +1407,37 @@ class Sharded(Evaluator):
                     factors[str(key)] = factors.get(str(key), 1.0) * num[key] / den[key]
             model = dict(alpha=float(alpha), beta=float(beta), factors=dict(factors),
                          default_factor=float(np.median(list(factors.values()))) if factors else 1.0)
-            _, loads = plan_balanced(self.base_azr, nshards, weights, no_split, True, model)
+            bins, loads = plan_balanced(self.base_azr, nshards, weights, no_split, True, model)
             pred = float(np.max(loads))
             rec = dict(round=rnd + 1, measured=rows, measured_max_before=Jmax, alpha=float(alpha), beta=float(beta),
                        predicted=[float(t) for t in loads], predicted_max=pred)
             rounds.append(rec)
-            if not pred < (1.0 - gain) * Jmax:
+            same = self._plan_of([type("S", (), {"pieces": b})() for b in bins if b]) == self._plan_of()
+            if same or not pred < (1.0 - gain) * Jmax:
                 rec["repacked"] = False
-                msgs.append(f"round {rnd + 1}: slowest shard {Jmax:.3g} s, plan predicts {pred:.3g} s -- kept")
+                msgs.append(f"round {rnd + 1}: slowest shard {Jmax:.3g} s, plan predicts {pred:.3g} s"
+                            + (" with the same packing" if same else "") + " -- kept")
                 break
-            self.close()
-            self.shards = build_shards(self.base_azr, nshards, self.workdir, weights=weights, no_split=no_split,
-                                       balance=model)
-            self._start_workers()
+            rebuild_s += self._repack(model)
+            current_model = model
             rec["repacked"] = True
             msgs.append(f"round {rnd + 1}: slowest shard {Jmax:.3g} s (alpha {alpha:.2f}, beta {beta:.2f}), "
                         f"repacked for {pred:.3g} s")
-        info = dict(signature=self._balance_signature(), model=model, rounds=rounds,
-                    repacked=any(r.get("repacked") for r in rounds), created=time.strftime("%Y-%m-%d %H:%M"))
-        if model is not None and info["repacked"]:
+        repacked = current_model is not None
+        info = dict(signature=self._balance_signature(), model=current_model if repacked else model, rounds=rounds,
+                    repacked=repacked, created=time.strftime("%Y-%m-%d %H:%M"), rebuild_s=rebuild_s)
+        if best is not None:
+            info["measured_max"] = best[0]
+        if repacked:
             t0 = time.time()
             self._broadcast("resid", lambda m_: (x[m_], True))
             info["after_parallel_jac"] = time.time() - t0
             msgs.append(f"a parallel resid+Jacobian now takes {info['after_parallel_jac']:.3g} s")
+        if rebuild_s:
+            msgs.append(f"rebuilding the shards took {rebuild_s:.0f} s")
         info["overhead_s"] = time.time() - t_start
         self.balance_info = info
-        if model is not None:
+        if rounds:
             try:
                 tmp = self._balance_cache_path() + ".tmp"
                 json.dump(info, open(tmp, "w"), indent=1)

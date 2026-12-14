@@ -11,7 +11,11 @@ Checks:
       J^T r and per-segment chi2; groups still in one shard; jac_balance.json written with repacked=true;
   (c) a second Sharded on the same workdir uses the cache (no measurement) and gives the same objective;
   (d) relvector_p12c fixture (covariance + normgroups, 3 shards), forced repack: objective and gradient = unbalanced;
-  (e) RMFIT_JAC_BALANCE=0 / balance=False: no measurement, no cache file.
+  (e) RMFIT_JAC_BALANCE=0 / balance=False: no measurement, no cache file;
+  (f) 2026-12-13, measured times faked: a repack that measures slower than the packing before it is undone (the
+      objective-cost packing is rebuilt, the cache says repacked false) and a second evaluator on that workdir builds the
+      objective-cost packing without measuring; the objective is unchanged;
+  (g) a plan that packs the shards as they are is not rebuilt ("kept", no rebuild).
 Needs a pyazr that knows shiftfngroup (AZURE2 dev >= 62392fc)."""
 import json
 import os
@@ -121,6 +125,90 @@ def compare(name, azr, cwd, tmp, nshards, flags, perturb):
         sc.close()
 
 
+def verify_step(azr, tmp, flags):
+    """(f), (g): the keep/restore logic of Sharded._rebalance with faked shard times."""
+    import rmfit.engine as E
+    from rmfit.engine import Sharded, SingleSession
+    with SingleSession(azr, cwd=os.path.dirname(azr), flags=flags, name="single_f") as ss:
+        o_s = ss.objective(ss.x0)
+    calls = {"measure": 0, "repack": 0}
+
+    class Fake(Sharded):
+        script = []
+
+        def _measure_shards(self, x):
+            calls["measure"] += 1
+            slow = self.script[min(calls["measure"], len(self.script)) - 1]
+            rows = []
+            for i, s in enumerate(self.shards):
+                rows.append(dict(name=s.name, plain=1.0, jac=(slow if i == 0 else 1.0),
+                                 cost=float(sum(p.cost for p in s.pieces)), k=0,
+                                 pieces=[(int(p.base_key), float(p.cost)) for p in s.pieces]))
+            return rows
+
+        def _repack(self, model):
+            calls["repack"] += 1
+            return super()._repack(model)
+
+    real = E.plan_balanced
+    p0 = Sharded(azr, os.path.join(tmp, "f_ref"), nshards=3, flags=flags, balance=False)
+    plain_shards = list(p0.shards)
+    p0.close()
+    try:
+        # (f) the plan promises 1 s; the repack then measures 20 s against 10 s before
+        def promise(base, n, w, ns, cg, model):
+            bins = [list(b.pieces) for b in plain_shards]          # a different packing: two shards merged
+            bins = [bins[0] + bins[1]] + bins[2:]
+            return bins, [1.0] * len(bins)
+        E.plan_balanced = promise
+        Fake.script = [10.0, 20.0]
+        wf = os.path.join(tmp, "f_bal")
+        ev = Fake(azr, wf, nshards=3, flags=flags, balance=True)
+        try:
+            info = ev.balance_info or {}
+            check("(f) a slower repack is undone: repacked false", info.get("repacked") is False, f"{info}")
+            check("(f) two rebuilds (the repack and the restore), two measurements",
+                  calls == {"measure": 2, "repack": 2}, f"{calls}")
+            plain = Sharded(azr, os.path.join(tmp, "f_plain"), nshards=3, flags=flags, balance=False)
+            try:
+                check("(f) restored packing = objective-cost packing", ev._plan_of() == plain._plan_of(), "")
+            finally:
+                plain.close()
+            check("(f) objective unchanged", np.isclose(ev.objective(ev.x0), o_s, rtol=1e-9), "")
+            check("(f) cache written with repacked false",
+                  json.load(open(os.path.join(wf, "jac_balance.json"))).get("repacked") is False)
+        finally:
+            ev.close()
+        calls.update(measure=0, repack=0)
+        ev = Fake(azr, wf, nshards=3, flags=flags, balance=True)
+        try:
+            check("(f) second evaluator: from the cache, no measurement, no rebuild",
+                  (ev.balance_info or {}).get("source") == "cache" and calls == {"measure": 0, "repack": 0},
+                  f"{calls} {ev.balance_info}")
+        finally:
+            ev.close()
+        # (g) the plan is the current packing: kept without a rebuild
+        def same(base, n, w, ns, cg, model):
+            return [list(s.pieces) for s in current[0].shards], [0.1] * len(current[0].shards)
+        current = [None]
+
+        class FakeSame(Fake):
+            def _rebalance(self):
+                current[0] = self
+                return super()._rebalance()
+        E.plan_balanced = same
+        Fake.script = [10.0]
+        calls.update(measure=0, repack=0)
+        ev = FakeSame(azr, os.path.join(tmp, "g_bal"), nshards=3, flags=flags, balance=True)
+        try:
+            check("(g) the same packing is not rebuilt", calls == {"measure": 1, "repack": 0}
+                  and (ev.balance_info or {}).get("repacked") is False, f"{calls} {ev.balance_info}")
+        finally:
+            ev.close()
+    finally:
+        E.plan_balanced = real
+
+
 def main():
     synthetic()
     import rmfit  # noqa: F401
@@ -167,6 +255,7 @@ def main():
                     x[j] *= 1.03
             return x
         compare("d", os.path.join(d, "ngrel.azr"), d, tmp, 3, dict(use_brune=True), perturb2)
+        verify_step(os.path.join(d, "ngrel.azr"), tmp, dict(use_brune=True))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("FAILED: " + ", ".join(failures) if failures else "all passed")
