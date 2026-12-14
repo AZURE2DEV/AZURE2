@@ -36,8 +36,11 @@ jobs:
           - name: linux
             os: ubuntu-24.04
             untested: false
+          # Apple silicon: since 2026-09 Homebrew treats macOS on Intel as Tier 3 and builds every formula from
+          # source there; on macos-15-intel the qt install ran for an hour and failed (python@3.15 link, then
+          # gobject-introspection's pip), so the job was red from 2026-12-11 on. arm64 has bottles.
           - name: macos
-            os: macos-15-intel
+            os: macos-15
             untested: true
           - name: windows
             os: windows-latest
@@ -79,7 +82,10 @@ jobs:
       - name: Install dependencies (macos)
         if: matrix.name == 'macos'
         run: |
-          brew install ninja gsl libomp qt
+          # A failed brew link (the image's python.org Python over Homebrew's python@3.x, a qt dependency) makes
+          # brew exit 1 with everything installed: go on only if all four formulas are there.
+          brew install ninja gsl libomp qt || brew list --versions ninja gsl libomp qt ||
+            { echo "::error::macos: brew install ninja gsl libomp qt failed"; exit 1; }
           python3 -m venv "$RUNNER_TEMP/pyazr-venv"
           PY="$RUNNER_TEMP/pyazr-venv/bin/python"
           "$PY" -m pip install --quiet --upgrade pip
