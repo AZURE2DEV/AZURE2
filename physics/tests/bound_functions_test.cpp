@@ -9,6 +9,7 @@
 //     exp and sin.
 // Argument: the path of bessel_k.csv.
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <fstream>
 #include <initializer_list>
@@ -69,6 +70,10 @@ int main(int argc, char **argv) {
     return 2;
   }
   std::printf("bessel_k_scaled vs mpmath\n");
+  // bessel_k_scaled sums its trapezoid rule in long double: 2e-15 holds where long double has more digits than double
+  // (x86-64 Linux, MinGW); where it is double (Apple silicon, MSVC) the worst is 1.4e-14 (K_16-K_21 at x = 500; the
+  // macos-15 runner and a double-only build on x86-64 agree, 2026-12-14), so the bound there is 5e-14.
+  const double kBesselTol = std::numeric_limits<long double>::digits > 53 ? 2e-15 : 5e-14;
   {
     std::ifstream in(argv[1]);
     std::string line;
@@ -79,7 +84,7 @@ int main(int argc, char **argv) {
       int order;
       double x, ref;
       s >> order >> x >> ref;
-      close("K_" + std::to_string(order) + "(" + std::to_string(x) + ")", bessel_k_scaled(order, x), ref, 2e-15);
+      close("K_" + std::to_string(order) + "(" + std::to_string(x) + ")", bessel_k_scaled(order, x), ref, kBesselTol);
       n++;
     }
     if (n < 300) {

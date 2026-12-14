@@ -25,6 +25,7 @@ Skipped (exit 77) where the resource module is missing (Windows).  About 1 s a r
 
 import argparse
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -41,6 +42,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 EXAMPLE = os.path.join(ROOT, "examples", "c12c12_tumino2018")
 BOUND_MIB = 125.0
+# macOS on Apple silicon (the macos-15 runner, PR #93, 2026-12-14): 138.0 MiB (peak 151.3, without folds 13.3), close
+# to the 131.3 MiB of the Intel run with libmalloc's large cache on, so MallocLargeCache=0 apparently does not switch
+# that cache off there, and the 16 KiB pages round each resident block up.  Its own bound, with the same ~20 % margin;
+# the regressions above (+41 MiB and more over the platform's own figure) still exceed it, and Linux keeps 125 MiB.
+if sys.platform == "darwin" and platform.machine() == "arm64":
+    BOUND_MIB = 165.0
 # The direct extrapolations folded here, with the beam of the example's <targets> each takes.
 DIRECT_BEAMS = {9: "beam_targetInt7", 10: "beam_targetInt5", 11: "beam_targetInt5", 12: "beam_targetInt7"}
 
