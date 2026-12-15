@@ -24,6 +24,13 @@ Model levels in the range without an ENSDF partner are listed too (not an error:
 The mirror nucleus's ENSDF levels are compared as well (2026-12-09, ``match_mirror``; ``--no-mirror`` to skip): a mirror
 level with no known partner and no model level of its J^pi near its expected energy is a MIRROR ONLY row, which needs a
 disposition like a MISSING one.
+The newest TUNL evaluation of the compound nucleus and of its mirror (A = 3-20; ``rmfit.tunl``; ``--no-tunl`` to skip)
+is listed too (2026-12-14; the evaluator: "Make sure our R-matrix fits are also checking the TUNL evaluation when available,
+because it is often more up to date and complete than ENSDF"): it is downloaded, its adopted-levels pages are named, and
+the comparison with the ENSDF table stays open until it is recorded with ``--tunl-checked "<what differs, what was
+done>"`` (a newer TUNL document re-opens it).  TUNL publishes PDFs and HTML only, so the session reads the pages; where
+TUNL and ENSDF differ (energy, J^pi, width, a level ENSDF lacks), the newer evaluation is the one to follow, and a
+difference is recorded in the readme.
 The gate (``gate_reason``): a campaign may not be polished while LEVELS.md is missing or has open rows.  Until the gate
 is announced to the sessions whose queue jobs import rmfit it is on only with RMFIT_LEVELS_GATE=1.
 """
@@ -266,8 +273,13 @@ def _row_label(r: dict) -> str:
     return f"{r['energy']:.4f} {r['jp'] or '?'}"
 
 
+def tunl_open(entries: Optional[Sequence[dict]]) -> List[dict]:
+    """TUNL entries with a document whose comparison with ENSDF is not recorded."""
+    return [t for t in (entries or []) if t.get("newest") and not t.get("checked")]
+
+
 def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict], extra: Sequence[dict], model: str,
-                note: str = "", mirror: Optional[dict] = None) -> None:
+                note: str = "", mirror: Optional[dict] = None, tunl: Optional[Sequence[dict]] = None) -> None:
     mrows = (mirror or {}).get("rows") or []
     nopen = len(open_rows(list(rows) + list(mrows)))
     nmiss = sum(r["status"] == "MISSING" for r in rows)
@@ -275,7 +287,8 @@ def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict
          f"Model `{model}`; ENSDF adopted levels of {cn} in Ex {ex[0]:.3f}-{ex[1]:.3f} MeV; written by `rmfit levels` {time.strftime('%Y-%m-%d %H:%M')}.",
          f"{len(rows)} known levels: {len(rows) - nmiss} in the model, {nmiss} MISSING"
          + (f"; mirror {mirror['cn']}: {sum(r['status'] == 'MIRROR ONLY' for r in mrows)} MIRROR ONLY" if mirror and mirror.get("cn") else "")
-         + f"; **{nopen} open** (no disposition).",
+         + f"; **{nopen} open** (no disposition)"
+         + (f"; TUNL comparison **open** ({', '.join(t['nuclide'] for t in tunl_open(tunl))})" if tunl_open(tunl) else "") + ".",
          ""]
     if note:
         L += [note, ""]
@@ -313,6 +326,23 @@ def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict
         L.append("")
     elif mirror and mirror.get("note"):
         L += ["## Mirror levels", "", mirror["note"], ""]
+    if tunl is not None:
+        from . import tunl as _tu
+        L += ["## TUNL evaluations", "",
+              "TUNL (nucldata.tunl.duke.edu, A = 3-20) is often newer and more complete than ENSDF (17O: ENSDF's 2021 file "
+              "converted resonance energies with mass numbers; TUNL 2026 uses real masses).  Read the adopted levels of the "
+              "newest document AS IMAGES (the PNG pages named below: text extraction drops the rows with a footnote mark) and compare them with the ENSDF table above: energies, J^pi and widths that differ, levels "
+              "ENSDF lacks (a missing level becomes a row to add or a test).  Follow the newer evaluation; note that a "
+              "preliminary one can change, and that TUNL's Ex above a threshold may be relativistic (AZURE2 is not: "
+              "recompute from the lab resonance energy).  Record it with `rmfit <campaign> levels --tunl-checked "
+              "\"<what differs, what was done>\" --who <name>`.", ""]
+        for t in tunl:
+            L += _tu.describe(t)
+            if t.get("newest"):
+                ck = t.get("checked")
+                L.append(f"  - comparison: checked {ck['date']}" + (f" ({ck['who']})" if ck.get("who") else "") + f": {ck['note']}"
+                         if ck else "  - comparison: **OPEN**")
+        L.append("")
     if extra:
         L += [f"Model levels in the range without an ENSDF partner ({len(extra)}; background poles and new levels are expected here):", ""]
         L += [f"- {e['jpi']} at {e['energy']:.4f} MeV" for e in sorted(extra, key=lambda q: q["energy"])]
@@ -377,9 +407,11 @@ def known_levels(cn: str, ex: Tuple[float, float]) -> List[dict]:
 
 def run(model_path: str, out_dir: str, cn: Optional[str] = None, ex: Optional[Sequence[float]] = None,
         known: Optional[List[dict]] = None, match_kev: float = MATCH_KEV, mirror: bool = True,
-        mirror_known: Optional[List[dict]] = None, mirror_kev: float = MIRROR_KEV) -> dict:
+        mirror_known: Optional[List[dict]] = None, mirror_kev: float = MIRROR_KEV, tunl: bool = True,
+        tunl_info: Optional[dict] = None) -> dict:
     """Build LEVELS.md / levels.json in ``out_dir``.  ``known`` replaces the ENSDF fetch (tests, a literature list);
-    ``mirror_known`` the mirror's (with ``known`` given and no ``mirror_known`` the mirror part is skipped)."""
+    ``mirror_known`` the mirror's (with ``known`` given and no ``mirror_known`` the mirror part is skipped).
+    ``tunl_info`` ({nuclide: rmfit.tunl.check() result}) replaces the TUNL lookup (tests); ``tunl=False`` skips it."""
     os.makedirs(out_dir, exist_ok=True)
     jpath = os.path.join(out_dir, "levels.json")
     old = json.load(open(jpath)) if os.path.exists(jpath) else None
@@ -423,12 +455,53 @@ def run(model_path: str, out_dir: str, cn: Optional[str] = None, ex: Optional[Se
                        npairs=sum(r["status"] == "partner" for r in mrows))
         except Exception as err:  # noqa: BLE001  (ENSDF unreachable: the table is still written)
             mir["note"] = f"Mirror {mcn}: ENSDF fetch failed ({type(err).__name__}: {err}); not compared."
+    tl = tunl_entries([cn] + ([mir["cn"]] if mir.get("cn") else []), old, tunl_info) if tunl else None
     res = dict(cn=cn, ex=list(ex), ex_given=given, model=os.path.abspath(model_path), source=source, rows=rows, extra=extra,
-               mirror=dict((k, v) for k, v in mir.items() if k != "rows"), mirror_rows=mir["rows"],
+               mirror=dict((k, v) for k, v in mir.items() if k != "rows"), mirror_rows=mir["rows"], tunl=tl,
                written=time.strftime("%Y-%m-%d %H:%M"))
     json.dump(res, open(jpath, "w"), indent=1)
-    write_table(os.path.join(out_dir, "LEVELS.md"), cn, ex, rows, extra, os.path.basename(model_path), note, mirror=mir)
+    write_table(os.path.join(out_dir, "LEVELS.md"), cn, ex, rows, extra, os.path.basename(model_path), note, mirror=mir, tunl=tl)
     return res
+
+
+def tunl_entries(nuclides: Sequence[str], old: Optional[dict], info: Optional[dict] = None) -> List[dict]:
+    """One rmfit.tunl.check() result per nuclide (downloaded), with the recorded comparison carried over from the old
+    levels.json while the newest document is the same one."""
+    from . import tunl as _tu
+    prev = {t.get("nuclide"): t for t in (old or {}).get("tunl") or []}
+    out = []
+    for n in nuclides:
+        if info is not None:
+            t = dict(info.get(n) or dict(nuclide=n, A=None, chain=None, docs=[], newest=None, note="not looked up"))
+        else:
+            try:
+                t = _tu.check(n, get=True, png=True)
+            except Exception as err:  # noqa: BLE001  (TUNL unreachable: the table is still written)
+                t = dict(nuclide=n, A=None, chain=None, docs=[], newest=None, note=f"TUNL lookup failed ({type(err).__name__}: {err})")
+        p = prev.get(t.get("nuclide"))
+        if p and p.get("checked") and p.get("newest") and t.get("newest") and p["newest"].get("url") == t["newest"].get("url"):
+            t["checked"] = p["checked"]
+        out.append(t)
+    return out
+
+
+def set_tunl_checked(out_dir: str, note: str, who: str = "", nuclide: Optional[str] = None) -> List[dict]:
+    """Record that the newest TUNL evaluation(s) were compared with the ENSDF table (all, or ``nuclide`` only)."""
+    jpath = os.path.join(out_dir, "levels.json")
+    if not os.path.exists(jpath):
+        raise SystemExit(f"rmfit levels --tunl-checked: no levels.json in {out_dir}; run `levels` first")
+    if not note:
+        raise SystemExit("rmfit levels --tunl-checked: say what differs and what was done")
+    res = json.load(open(jpath))
+    hit = [t for t in res.get("tunl") or [] if t.get("newest") and (nuclide is None or t.get("nuclide") == nuclide)]
+    if not hit:
+        raise SystemExit("rmfit levels --tunl-checked: no TUNL evaluation listed" + (f" for {nuclide}" if nuclide else ""))
+    for t in hit:
+        t["checked"] = dict(note=note, who=who, date=time.strftime("%Y-%m-%d"))
+    json.dump(res, open(jpath, "w"), indent=1)
+    write_table(os.path.join(out_dir, "LEVELS.md"), res["cn"], tuple(res["ex"]), res["rows"], res["extra"],
+                os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"))
+    return hit
 
 
 def _mirror_of_res(res: dict) -> dict:
@@ -454,7 +527,7 @@ def set_disposition(out_dir: str, energy: float, disposition: str, why: str = ""
     hit[0].update(disposition=disposition, why=why, who=who, date=time.strftime("%Y-%m-%d"))
     json.dump(res, open(jpath, "w"), indent=1)
     write_table(os.path.join(out_dir, "LEVELS.md"), res["cn"], tuple(res["ex"]), res["rows"], res["extra"],
-                os.path.basename(res["model"]), mirror=_mirror_of_res(res))
+                os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"))
     return hit[0]
 
 
@@ -482,6 +555,11 @@ def gate_reason(campaign_dir: str, cfg: Optional[dict] = None) -> Optional[str]:
         return (f"LEVELS.md has {what} missing from the model without a disposition ("
                 + ", ".join(_row_label(r) for r in op[:6]) + (" ..." if len(op) > 6 else "")
                 + "): add them, queue them as tests and run those first, or set a disposition (`rmfit <campaign> levels --set ...`)")
+    tu = tunl_open(res.get("tunl"))
+    if tu:
+        return ("LEVELS.md: the newest TUNL evaluation of " + ", ".join(t["nuclide"] for t in tu) + " is not yet compared with "
+                "the ENSDF table: read its adopted levels (LEVELS.md names the file and pages), act on what differs, and record "
+                "it with `rmfit <campaign> levels --tunl-checked \"<what differs, what was done>\" --who <name>`")
     return None
 
 
@@ -498,15 +576,24 @@ def main(argv=None):
     p.add_argument("--set", nargs=2, default=None, metavar=("EX", "DISPOSITION"))
     p.add_argument("--why", default="")
     p.add_argument("--who", default="")
+    p.add_argument("--no-tunl", action="store_true", help="do not look up the TUNL evaluations (A = 3-20)")
+    p.add_argument("--tunl-checked", default=None, metavar="NOTE",
+                   help="record that the newest TUNL evaluation was compared with the ENSDF table (what differs, what was done)")
+    p.add_argument("--tunl-nuclide", default=None, help="with --tunl-checked: only this nuclide (default: all listed)")
     a = p.parse_args(argv)
     out = a.out or os.path.dirname(os.path.abspath(a.model))
+    if a.tunl_checked is not None:
+        for t in set_tunl_checked(out, a.tunl_checked, a.who, a.tunl_nuclide):
+            print(f"TUNL {t['nuclide']} ({t['newest']['file']}): checked")
+        return 0
     if a.set:
         r = set_disposition(out, float(a.set[0]), a.set[1], a.why, a.who)
         print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
         return 0
-    res = run(a.model, out, cn=a.cn, ex=a.ex, match_kev=a.match_kev, mirror=not a.no_mirror, mirror_kev=a.mirror_kev)
+    res = run(a.model, out, cn=a.cn, ex=a.ex, match_kev=a.match_kev, mirror=not a.no_mirror, mirror_kev=a.mirror_kev,
+              tunl=not a.no_tunl)
     print(open(os.path.join(out, "LEVELS.md")).read())
-    return 0 if not open_rows(list(res["rows"]) + list(res["mirror_rows"])) else 3
+    return 0 if not (open_rows(list(res["rows"]) + list(res["mirror_rows"])) or tunl_open(res.get("tunl"))) else 3
 
 
 if __name__ == "__main__":

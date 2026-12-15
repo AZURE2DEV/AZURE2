@@ -27,7 +27,7 @@ set(RMFIT_FAST
     sanity_same_jpi scoring_segments separate_close_levels sign_distance site_mail site_shell site_slurm
     split_evidence template_channels total_width_floor uq_rerun uq_basins width_bound width_bound_pins width_floor window_delta
     window_patterns threshold_guard azure2_root spec_decisions seed_omitted audit_subagent py_compat drive_ensdf_flags
-    drive_prune_scan)
+    drive_prune_scan levels_tunl)
 
 file(GLOB RMFIT_TEST_SCRIPTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_*.py)
 foreach(script ${RMFIT_TEST_SCRIPTS})
