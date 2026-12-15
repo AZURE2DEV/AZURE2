@@ -202,8 +202,9 @@ def main(argv=None):
     p.add_argument("what", choices=["check", "render", "derive", "fields"])
     p.add_argument("--spec", default=None, help="path (default <campaign>/spec.json)")
     p.add_argument("--azr", default=None, help="model to check (default the campaign's base model)")
-    p = sub.add_parser("levels", help="the compound nucleus's known levels (ENSDF) and its mirror's against the model -> LEVELS.md; required "
-                                      "before the first polish (trial methods 2, 9); --set records a disposition for a missing level")
+    p = sub.add_parser("levels", help="the compound nucleus's known levels (ENSDF) and its mirror's against the model, and the newest TUNL "
+                                      "evaluation (A = 3-20) to compare -> LEVELS.md; required before the first polish (trial methods 2, 9); "
+                                      "--set records a disposition for a missing level, --tunl-checked the TUNL comparison")
     p.add_argument("--cn", default=None, help="compound nucleus, e.g. 16O (default: spec.json compound_nucleus)")
     p.add_argument("--ex", nargs=2, type=float, default=None, metavar=("LO", "HI"), help="Ex range, MeV (default: the active data's)")
     p.add_argument("--set", nargs=2, default=None, metavar=("EX", "DISPOSITION"))
@@ -212,6 +213,10 @@ def main(argv=None):
     p.add_argument("--ok", default=None, metavar="WHY", help="record in campaign.json that the table does not apply (benchmark, fixture)")
     p.add_argument("--no-mirror", action="store_true", help="do not compare the mirror nucleus's ENSDF levels")
     p.add_argument("--mirror-kev", type=float, default=500.0, help="pairing window for mirror levels (keV, default 500)")
+    p.add_argument("--no-tunl", action="store_true", help="do not look up the TUNL evaluations (A = 3-20)")
+    p.add_argument("--tunl-checked", default=None, metavar="NOTE",
+                   help="record that the newest TUNL evaluation was compared with the ENSDF table (what differs, what was done)")
+    p.add_argument("--tunl-nuclide", default=None, help="with --tunl-checked: only this nuclide (default: all listed)")
     p = sub.add_parser("audit", help="pre-flight checks -> AUDIT.md; --kind writes a subagent prompt; --findings lists their reports")
     p.add_argument("--azr", default=None, help="model (default the campaign's base model)")
     p.add_argument("--no-target-energies", action="store_true")
@@ -457,6 +462,11 @@ def main(argv=None):
                     json.dump(c.cfg, f, indent=2)
                 c.note(f"levels --ok: the known-levels table does not apply ({a.ok})")
                 print("recorded in campaign.json:", a.ok)
+            elif a.tunl_checked is not None:
+                for t in _lv.set_tunl_checked(c.dir, a.tunl_checked, a.who, a.tunl_nuclide):
+                    c.note(f"levels: TUNL {t['nuclide']} ({t['newest']['file']}) compared with ENSDF: {a.tunl_checked}"
+                           + (f", {a.who}" if a.who else ""))
+                    print(f"TUNL {t['nuclide']} ({t['newest']['file']}): checked")
             elif a.set:
                 r = _lv.set_disposition(c.dir, float(a.set[0]), a.set[1], a.why, a.who)
                 c.note(f"levels: known level {r['energy']:.4f} {r['jp']} missing from the model: {r['disposition']}"
@@ -464,14 +474,16 @@ def main(argv=None):
                 print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
             else:
                 cn = a.cn or (c.spec.get("compound_nucleus") if getattr(c, "spec", None) is not None else None)
-                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex, mirror=not a.no_mirror, mirror_kev=a.mirror_kev)
+                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex, mirror=not a.no_mirror, mirror_kev=a.mirror_kev, tunl=not a.no_tunl)
                 print(open(os.path.join(c.dir, "LEVELS.md")).read())
                 nopen = len(_lv.open_rows(list(res["rows"]) + list(res["mirror_rows"])))
                 mcn = (res.get("mirror") or {}).get("cn")
                 c.note(f"levels: LEVELS.md written ({res['cn']}, Ex {res['ex'][0]:.3f}-{res['ex'][1]:.3f} MeV): {len(res['rows'])} known levels, "
                        f"{sum(r['status'] == 'MISSING' for r in res['rows'])} missing from the model"
                        + (f", mirror {mcn}: {sum(r['status'] == 'MIRROR ONLY' for r in res['mirror_rows'])} mirror-only" if mcn else "")
-                       + f", {nopen} open")
+                       + f", {nopen} open"
+                       + "".join(f"; TUNL {t['nuclide']}: {t['newest']['file']} ({t['newest'].get('date') or '?'}) to compare"
+                                 for t in _lv.tunl_open(res.get("tunl"))))
         elif a.cmd == "polish":
             from rmfit import levels as _lv
             _why = _lv.gate_reason(c.dir, c.cfg) if _lv.gate_on() else None

@@ -680,6 +680,11 @@ without rmfit; where rmfit enforces one, the command is named.  Record in the re
   energies are not level energies: Coulomb and Thomas-Ehrman shifts of s-wave levels near threshold reach several hundred
   keV.  A widthless ENSDF entry at a separation energy is usually a capture state, not a level.  A self-conjugate
   nucleus has no mirror.  The drive's CANDIDATES stage queues the mirror-only levels.
+  For A = 3-20 the list also names the newest **TUNL evaluation** of the compound nucleus and its mirror, which is
+  often newer and more complete than ENSDF (`python3 -m rmfit.tunl <nuclide> --get` downloads it).  TUNL publishes
+  PDF and HTML only, so read its adopted-levels pages against the ENSDF table; where they differ, follow the newer
+  evaluation.  The comparison stays open until it is recorded with `levels --tunl-checked "<what differs, what was
+  done>"` (`--no-tunl` skips the lookup).
 - **Broad levels first, narrow alignment later.**  A candidate at a misfit or at an ENSDF energy is seeded at a physical
   fraction of the Wigner limit with a wide energy window (about 1 MeV).  A tiny-width seed that collapses is not a
   rejection.
