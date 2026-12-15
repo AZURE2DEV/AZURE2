@@ -434,16 +434,20 @@ bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &ang
     }
     const PairInfo *entrance = c.Pair(spec.entranceKey), *exit = c.Pair(spec.exitKey);
     if (!entrance || !exit) return false;  // the pairs were refused already
-    if (entrance->kind != 0 || exit->kind != 0) {
+    const bool capture = entrance->kind == 0 && exit->kind == 10;
+    if (!capture && (entrance->kind != 0 || exit->kind != 0)) {
       c.Error(codes::kReactionNotAllowed, r, "reaction",
-              "a spin observable needs particle pairs on both sides; " + std::string(entrance->kind != 0 ? "entrance" : "exit") +
-                  " pair " + std::to_string(entrance->kind != 0 ? spec.entranceKey : spec.exitKey) + " is " +
-                  ((entrance->kind != 0 ? entrance->kind : exit->kind) == 20 ? "a beta decay" : "a photon pair") +
-                  " (for capture only A_y, quantity analyzing_power, is computed)");
+              "a spin observable needs particle pairs on both sides, or a particle entrance and a photon exit "
+              "(capture); " + std::string(entrance->kind != 0 ? "entrance" : "exit") + " pair " +
+                  std::to_string(entrance->kind != 0 ? spec.entranceKey : spec.exitKey) + " is " +
+                  ((entrance->kind != 0 ? entrance->kind : exit->kind) == 20 ? "a beta decay" : "a photon pair"));
       return false;
     }
-    if (!observable.Check(0.5 * entrance->twoJLight, 0.5 * entrance->twoJHeavy, 0.5 * exit->twoJLight, 0.5 * exit->twoJHeavy,
-                          why)) {
+    // Capture: an analysing power of the beam up to rank 2 (Seyler and Weller; physics::CaptureSpinWeightsOf).
+    physics::CaptureSpinWeights weights;
+    if (capture ? !physics::CaptureSpinWeightsOf(&observable, 0.5 * entrance->twoJLight, weights, why)
+                : !observable.Check(0.5 * entrance->twoJLight, 0.5 * entrance->twoJHeavy, 0.5 * exit->twoJLight,
+                                    0.5 * exit->twoJHeavy, why)) {
       c.Error(codes::kReactionNotAllowed, r, "operator", "operator " + op->word + ": " + why);
       return false;
     }

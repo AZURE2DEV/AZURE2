@@ -1127,8 +1127,14 @@ int main() {
     ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(spin + "    operator e1:y\n")));
     ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(spin + "    operator b:yy\n")));
     ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(spin + "    operator b:T20\n")));
-    // a photon pair has no product basis here: for capture only analyzing_power is computed
-    ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(Set(spin, "reaction", "    reaction 15N(p,g)16O") + "    operator b:y\n")));
+    // capture (a photon exit): an analysing power of the beam, up to rank 2 (Seyler and Weller)
+    const std::string capture = Set(spin, "reaction", "    reaction 15N(p,g)16O");
+    const BuiltProject by = BuildText(Data(capture + "    operator b:y\n"));
+    check("spin_observable b:y on 15N(p,g)16O: the analysing-power observable of capture",
+          by.Ok() && data(by).reaction.observable == Observable::AnalyzingPower && data(by).reaction.spinObservable == "b:y");
+    ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(capture + "    operator t:y\n")));     // the target's: not computed
+    ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(capture + "    operator b:y*t:y\n")));
+    ExpectOne("E_REACTION_NOT_ALLOWED", BuildText(Data(capture + "    operator b:T20\n")));   // rank 2 > 2 x 1/2
     // a lab angle
     ExpectOne("E_NOT_BUILT", BuildText(Data(Set(spin, "columns", "    columns E_lab[MeV] theta_lab[deg] value error") + "    operator b:y\n")));
     // the operator is required, and its grammar is the validator's

@@ -64,6 +64,28 @@ struct SpinObservable {
 };
 
 /*!
+ * A spin observable of radiative capture as the Legendre sums of Seyler and Weller (Phys. Rev. C 20 (1979) 453, Eq.
+ * (11); ObservableCoupling.h, capture_ay_coefficients and capture_tensor_coefficients) give it:
+ *   O = constant + (vector sum_k b_k P_k^1 + t20 sum_k c_k P_k + t21 sum_k d_k P_k^1 + t22 sum_k e_k P_k^2)
+ *                  / sum_k a_k P_k.
+ * The operator acts on the beam only (Seyler and Weller's polarized projectile of spin x); in the Madison frame
+ * parity leaves T_10 = 0, T_11 imaginary and T_2q real, with iT_11 = -[(x+1)/(6x)]^(1/2) sum b_k P_k^1 / sum a_k P_k
+ * (so the vector A_y = <S_y>/x is (x+1)/(3x) sum b_k P_k^1 / sum a_k P_k: Seyler and Weller's Eq. (11) is written
+ * for p_y = <S_y>/x times 3x/(x+1), their (3/2) p_y A_y for x = 1).
+ */
+struct CaptureSpinWeights {
+  double constant = 0.0, vector = 0.0, t20 = 0.0, t21 = 0.0, t22 = 0.0;
+};
+
+/*!
+ * The weights of `observable` for a beam of spin x (A_y = S_y/x when `observable` is null): the operator is expanded
+ * in the Madison tau_kq, A = sum a_kq tau_kq with a_kq = Tr(tau_kq^dagger A)/(2x+1), and Re(c sum a_kq T_kq) taken
+ * with the T_kq of capture above.  False, with `error`, for an operator on another particle than the beam, or with a
+ * part of rank above 2.
+ */
+bool CaptureSpinWeightsOf(const SpinObservable *observable, double x, CaptureSpinWeights &weights, std::string &error);
+
+/*!
  * Re(c Tr(F A F^dagger B)) / Tr(F F^dagger) for the amplitude F (dout x din, row-major: exit index, entrance index;
  * din = (2 j1 + 1)(2 j2 + 1), dout = (2 j3 + 1)(2 j4 + 1)), 0 when F vanishes.  With `gradient` not null it also
  * gives dO/dF* per element of F (Wirtinger: [(c B F A + c* B^dagger F A^dagger)/2 - O F] / Tr(F F^dagger)).

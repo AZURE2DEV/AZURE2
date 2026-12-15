@@ -34,6 +34,8 @@ class AngCoeff {
    * this is its negative.
    */
   static double LegendreP1(int, double);
+  /// P_l^2 without the Condon-Shortley phase (Seyler and Weller's Eq. (12)), 0 below l = 2.
+  static double LegendreP2(int, double);
 };
 
 #endif

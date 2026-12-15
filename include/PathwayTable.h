@@ -70,6 +70,7 @@ struct CaptureAyTerm {
   bool isEC2;
   double ak;    ///< Eq. (20)
   double bk;    ///< Eq. (21)
+  double ck = 0.0, dk = 0.0, ek = 0.0;  ///< Eqs. (23)-(25), the rank-2 terms (zero below projectile spin 1)
 };
 
 /// An internal pathway: entrance channel ch and exit channel chp of one J-group.

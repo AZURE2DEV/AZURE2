@@ -342,13 +342,14 @@ Quantity AnalyzingPower() {
   q.angleRoles = {"theta_lab", "theta_cm"};
   q.angle = Quantity::RequiredAngle;
   q.reaction = {R::kSpinHalfProjectile, "spin-1/2 projectile"};
-  q.fields = {Allows("target"), Allows("beam"), Allows("detector")};
+  q.fields = {Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit)};
   q.targetKinds = {"layer", "none"};
   q.tree = "A_y(r, theta), folded as A_y sigma over sigma";
   q.exfor = {",POL/DA,,ANA"};
   q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "spin",
                                     "A_y is the vector analysing power of a spin-1/2 projectile (n, p, t, h); "
-                                    "tensor analysing powers are not supported")};
+                                    "for another spin, and for tensor analysing powers, use the quantity "
+                                    "spin_observable (operator b:y, b:T20, b:yy, ...)")};
   return q;
 }
 
@@ -357,21 +358,23 @@ Quantity SpinObservable() {
   q.name = "spin_observable";
   q.title = "Spin observable";
   q.doc = "A polarization observable named by its operator (tensor analysing powers, spin correlations, outgoing "
-          "polarizations, polarization transfers) of a reaction between particle pairs; folded as O sigma over sigma.";
+          "polarizations, polarization transfers) of a reaction between particle pairs, or an analysing power of the "
+          "beam (vector or tensor, up to rank 2) in radiative capture; folded as O sigma over sigma.";
   q.recordKinds = kDataKinds;
   q.engineUnit = "1";
   q.units = {OneUnit("1")};
   q.energyRoles = {"E_lab", "E_cm"};
   q.angleRoles = {"theta_lab", "theta_cm"};
   q.angle = Quantity::RequiredAngle;
-  q.fields = {Requires("operator"), Allows("target"), Allows("beam"), Allows("detector")};
+  q.fields = {Requires("operator"), Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit)};
   q.targetKinds = {"layer", "none"};
   q.tree = "O(r, theta) = Re(c Tr(F A F^dagger B))/Tr(F F^dagger), folded as O sigma over sigma";
-  q.refusals = {RefusedAtBuild("E_REACTION_NOT_ALLOWED", "a photon or beta pair, or a particle without the spin of its "
-                                                         "operator",
+  q.refusals = {RefusedAtBuild("E_REACTION_NOT_ALLOWED", "a beta pair, a photon entrance, a particle without the spin of "
+                                                         "its operator, or a capture operator beyond the beam's rank 2",
                                "the operator acts on the spins of the four particles of a reaction between particle "
                                "pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; "
-                               "for capture only A_y (analyzing_power) is computed")};
+                               "for capture (a photon exit) it acts on the beam alone, up to rank 2 (Seyler and Weller "
+                               "1979)")};
   return q;
 }
 

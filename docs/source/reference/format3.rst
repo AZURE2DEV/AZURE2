@@ -233,7 +233,7 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
    * - ``line_window``
      - ``<number> <energy unit>``
      - by quantity
-     - capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section is integrated over the final state's line shape for E_f within E_R +- W
+     - capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W
    * - ``shape``
      - ``<number> <inverse_energy unit>``
      - by quantity
@@ -445,7 +445,7 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
    * - ``line_window``
      - ``<number> <energy unit>``
      - by quantity
-     - capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section is integrated over the final state's line shape for E_f within E_R +- W
+     - capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W
    * - ``shape``
      - ``<number> <inverse_energy unit>``
      - by quantity
@@ -1441,6 +1441,8 @@ Analyzing power (``dataset``, ``extrapolation``).  A_y of a spin-1/2 projectile;
      - allowed
    * - ``detector``
      - allowed
+   * - ``line_window``
+     - allowed when the reaction has a photon exit
    * - target kinds
      - ``layer``, ``none``
    * - tree
@@ -1448,12 +1450,12 @@ Analyzing power (``dataset``, ``extrapolation``).  A_y of a spin-1/2 projectile;
    * - EXFOR
      - ``,POL/DA,,ANA``
    * - refused (validate)
-     - spin: A_y is the vector analysing power of a spin-1/2 projectile (n, p, t, h); tensor analysing powers are not supported (``E_REACTION_NOT_ALLOWED``)
+     - spin: A_y is the vector analysing power of a spin-1/2 projectile (n, p, t, h); for another spin, and for tensor analysing powers, use the quantity spin_observable (operator b:y, b:T20, b:yy, ...) (``E_REACTION_NOT_ALLOWED``)
 
 spin_observable
 ~~~~~~~~~~~~~~~
 
-Spin observable (``dataset``, ``extrapolation``).  A polarization observable named by its operator (tensor analysing powers, spin correlations, outgoing polarizations, polarization transfers) of a reaction between particle pairs; folded as O sigma over sigma.
+Spin observable (``dataset``, ``extrapolation``).  A polarization observable named by its operator (tensor analysing powers, spin correlations, outgoing polarizations, polarization transfers) of a reaction between particle pairs, or an analysing power of the beam (vector or tensor, up to rank 2) in radiative capture; folded as O sigma over sigma.
 
 .. list-table::
    :header-rows: 1
@@ -1477,12 +1479,14 @@ Spin observable (``dataset``, ``extrapolation``).  A polarization observable nam
      - allowed
    * - ``detector``
      - allowed
+   * - ``line_window``
+     - allowed when the reaction has a photon exit
    * - target kinds
      - ``layer``, ``none``
    * - tree
      - ``O(r, theta) = Re(c Tr(F A F^dagger B))/Tr(F F^dagger), folded as O sigma over sigma``
    * - refused (build)
-     - a photon or beta pair, or a particle without the spin of its operator: the operator acts on the spins of the four particles of a reaction between particle pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; for capture only A_y (analyzing_power) is computed (``E_REACTION_NOT_ALLOWED``)
+     - a beta pair, a photon entrance, a particle without the spin of its operator, or a capture operator beyond the beam's rank 2: the operator acts on the spins of the four particles of a reaction between particle pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; for capture (a photon exit) it acts on the beam alone, up to rank 2 (Seyler and Weller 1979) (``E_REACTION_NOT_ALLOWED``)
 
 phase_shift
 ~~~~~~~~~~~

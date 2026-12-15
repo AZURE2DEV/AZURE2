@@ -402,10 +402,30 @@ conventions had to be settled numerically against their worked example; see
 analysing powers, spin correlations, outgoing polarizations and polarization
 transfers of a reaction between particle pairs are the quantity
 ``spin_observable``, one trace over the same amplitude matrix
-(:doc:`polarization_implementation`, the last section). For capture they
-remain unimplemented and should not be assumed to work: Seyler and Weller's
-Eqs. (22)–(25) give the :math:`c_k`, :math:`d_k` and :math:`e_k` coefficients
-that would be needed, in the same notation as the :math:`b_k` already coded.
+(:doc:`polarization_implementation`, the last section). For capture the same
+quantity gives the vector and tensor analysing powers of the beam (spin 1/2, 1,
+3/2, ...; ranks up to 2) from Seyler and Weller's Eqs. (22)–(25), the
+coefficients :math:`c_k`, :math:`d_k` and :math:`e_k` of
+:math:`P_k t_{20}`, :math:`P_k^1\,\mathrm{Re}\,t_{21}` and
+:math:`P_k^2\,\mathrm{Re}\,t_{22}`, with the same :math:`(-1)^{s-s'}` as
+:math:`b_k`:
+
+.. math::
+
+   T_{20} = \frac{\sum_k c_k P_k}{\sum_k a_k P_k}, \qquad
+   T_{21} = \frac{\sum_k d_k P_k^1}{2\sum_k a_k P_k}, \qquad
+   T_{22} = \frac{\sum_k e_k P_k^2}{2\sum_k a_k P_k}, \qquad
+   iT_{11} = \sqrt{\frac{x+1}{6x}}\,\frac{\sum_k b_k P_k^1}{\sum_k a_k P_k}
+
+(Madison convention). Their Eq. (11) is written for
+:math:`p_y = \langle S_y\rangle/x` times :math:`3x/(x+1)` (their
+:math:`\tfrac32 p_y A_y` for :math:`x = 1`), so the vector analysing power
+:math:`A_y = \langle S_y\rangle/x` of a beam of spin :math:`x` is
+:math:`(x+1)/(3x)\,\sum b_k P_k^1/\sum a_k P_k`: the ratio itself only for
+:math:`x = 1/2`. A Cartesian operator is expanded in the :math:`\tau_{kq}`
+(:math:`A_{yy} = -T_{20}/\sqrt2 - \sqrt3\,T_{22}`, ...); an operator on the
+target or the residual nucleus is not computed. The quantity
+``analyzing_power`` stays that of a spin-1/2 projectile.
 
 .. [LaneThomas1958] A. M. Lane and R. G. Thomas, *Reviews of Modern Physics*
    **30** (1958) 257. The formalism AZURE2 is built on; the source of

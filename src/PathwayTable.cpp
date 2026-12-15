@@ -183,8 +183,11 @@ void AddCaptureAy(const phys::System &system, int entrancePair, int maxL, Entran
     for (const Pathway &t2 : paths)
       for (int k = 0; k <= maxL; k++) {
         const phys::CaptureAyCoefficients c = phys::capture_ay_coefficients(t1.t, t2.t, k, two_x, two_a, two_c);
-        if (std::fabs(c.a) < 1.e-10 && std::fabs(c.b) < 1.e-10) continue;
-        P.capture_ay.push_back(CaptureAyTerm{k, t1.k, t1.m, t1.ec, t2.k, t2.m, t2.ec, c.a, c.b});
+        const phys::CaptureTensorCoefficients r = phys::capture_tensor_coefficients(t1.t, t2.t, k, two_x, two_a, two_c);
+        if (std::fabs(c.a) < 1.e-10 && std::fabs(c.b) < 1.e-10 && std::fabs(r.c) < 1.e-10 && std::fabs(r.d) < 1.e-10 &&
+            std::fabs(r.e) < 1.e-10)
+          continue;
+        P.capture_ay.push_back(CaptureAyTerm{k, t1.k, t1.m, t1.ec, t2.k, t2.m, t2.ec, c.a, c.b, r.c, r.d, r.e});
       }
   exit.num_capture_ay = (int)P.capture_ay.size() - exit.first_capture_ay;
 }

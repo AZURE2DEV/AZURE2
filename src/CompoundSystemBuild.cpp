@@ -487,7 +487,8 @@ void CheckLineWindowsOf(const CompoundSystem &compound, const Config &configure,
     if (!spec.active || !(window > 0.0)) continue;
     const Observable o = spec.reaction.observable;
     const bool crossSection = o == Observable::CrossSection || o == Observable::CrossSectionE1 || o == Observable::CrossSectionE2 ||
-                              o == Observable::DifferentialLab || o == Observable::DifferentialCM;
+                              o == Observable::DifferentialLab || o == Observable::DifferentialCM ||
+                              o == Observable::AnalyzingPower;
     std::string why;
     if (spec.reaction.combination != azure2::experiment::ReactionSpec::Combination::None)
       why = "a sum or a ratio is not integrated over a line shape";

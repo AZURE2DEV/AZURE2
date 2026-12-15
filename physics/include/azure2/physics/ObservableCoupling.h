@@ -94,6 +94,27 @@ struct CaptureAyCoefficients {
 CaptureAyCoefficients capture_ay_coefficients(const CapturePathway &t1, const CapturePathway &t2, int k, int two_x,
                                               int two_a, int two_c);
 
+/// The rank-2 coefficients (c_k, d_k, e_k) of one pair of capture pathways at Legendre order k.
+struct CaptureTensorCoefficients {
+  double c = 0.0;
+  double d = 0.0;
+  double e = 0.0;
+};
+
+/*!
+ * c_k, d_k and e_k of Seyler and Weller, Phys. Rev. C 20 (1979) 453, Eqs. (22)-(25): the coefficients of P_k t_20,
+ * P_k^1 Re t_21 and P_k^2 Re t_22 in their Eq. (11), so that the tensor analysing powers of capture (Madison
+ * convention, their Eq. (5)) are
+ *   T_20 = sum c_k P_k / sum a_k P_k,   T_21 = sum d_k P_k^1 / (2 sum a_k P_k),   T_22 = sum e_k P_k^2 / (2 sum a_k P_k),
+ * each term times Re(T1 T2*), with P_k^M without the Condon-Shortley phase.  F(k, k_l) of Eq. (22) is summed over
+ * k_l = k - 2, k, k + 2; X(l s b; l' s' b'; k_l 2 k) is the bare 9-j as in b_k, and the product carries the
+ * (-1)^(s1 - s2) of the light-first channel spin as b_k does.  All zero for a projectile of spin below 1 (W(x s x s';
+ * a 2) vanishes), when the parity bracket of Eq. (15) vanishes, and for d_k below k = 1 and e_k below k = 2.
+ * Checked against the trace of the m-scheme amplitude (physics/tests/capture_spin_test.cpp).
+ */
+CaptureTensorCoefficients capture_tensor_coefficients(const CapturePathway &t1, const CapturePathway &t2, int k,
+                                                      int two_x, int two_a, int two_c);
+
 }  // namespace physics
 }  // namespace azure2
 

@@ -522,6 +522,9 @@ class Site {
     int amplitudes = 0, orders = 0;
     vector_c coefficients;          ///< particle: C(a, l') at a orders + l'
     vector_r denominator, numerator;  ///< capture: d_k, n_k
+    /// capture, a beam of spin 1 or more: the sums of c_k, d_k, e_k (with Re T T'*), and twice the beam's spin
+    vector_r tensor20, tensor21, tensor22;
+    int twoBeamSpin = 1;
   };
   void SetAnalyzingPowerCoefficients(azure2::Results &r, const AnalyzingPowerCoefficients &a) const;
   /// A value without an angular dependence (B_0 alone) in the record of an angle-free site, laid out as its kind's.

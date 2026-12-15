@@ -458,7 +458,7 @@
      "dimension": "energy",
      "units": ["MeV", "keV", "eV", "meV", "ueV"],
      "positive": true,
-     "doc": "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section is integrated over the final state's line shape for E_f within E_R +- W"
+     "doc": "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W"
     },
     "shape": {
      "title": "Shape constant g",
@@ -1023,7 +1023,7 @@
      "dimension": "energy",
      "units": ["MeV", "keV", "eV", "meV", "ueV"],
      "positive": true,
-     "doc": "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section is integrated over the final state's line shape for E_f within E_R +- W"
+     "doc": "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W"
     },
     "shape": {
      "title": "Shape constant g",
@@ -3536,6 +3536,13 @@
     },
     "detector": {
      "required": false
+    },
+    "line_window": {
+     "required": false,
+     "when": {
+      "if": "gamma_exit",
+      "text": "the reaction has a photon exit"
+     }
     }
    },
    "target_kinds": ["layer", "none"],
@@ -3545,14 +3552,14 @@
     {
      "code": "E_REACTION_NOT_ALLOWED",
      "rule": "spin",
-     "message": "A_y is the vector analysing power of a spin-1/2 projectile (n, p, t, h); tensor analysing powers are not supported",
+     "message": "A_y is the vector analysing power of a spin-1/2 projectile (n, p, t, h); for another spin, and for tensor analysing powers, use the quantity spin_observable (operator b:y, b:T20, b:yy, ...)",
      "checked_by": "validate"
     }
    ]
   },
   "spin_observable": {
    "title": "Spin observable",
-   "doc": "A polarization observable named by its operator (tensor analysing powers, spin correlations, outgoing polarizations, polarization transfers) of a reaction between particle pairs; folded as O sigma over sigma.",
+   "doc": "A polarization observable named by its operator (tensor analysing powers, spin correlations, outgoing polarizations, polarization transfers) of a reaction between particle pairs, or an analysing power of the beam (vector or tensor, up to rank 2) in radiative capture; folded as O sigma over sigma.",
    "record_kinds": ["dataset", "extrapolation"],
    "engine_unit": "1",
    "units": {
@@ -3581,6 +3588,13 @@
     },
     "detector": {
      "required": false
+    },
+    "line_window": {
+     "required": false,
+     "when": {
+      "if": "gamma_exit",
+      "text": "the reaction has a photon exit"
+     }
     }
    },
    "target_kinds": ["layer", "none"],
@@ -3589,8 +3603,8 @@
    "refusals": [
     {
      "code": "E_REACTION_NOT_ALLOWED",
-     "rule": "a photon or beta pair, or a particle without the spin of its operator",
-     "message": "the operator acts on the spins of the four particles of a reaction between particle pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; for capture only A_y (analyzing_power) is computed",
+     "rule": "a beta pair, a photon entrance, a particle without the spin of its operator, or a capture operator beyond the beam's rank 2",
+     "message": "the operator acts on the spins of the four particles of a reaction between particle pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; for capture (a photon exit) it acts on the beam alone, up to rank 2 (Seyler and Weller 1979)",
      "checked_by": "build"
     }
    ]

@@ -117,7 +117,8 @@ s.write_outputs(x)                  # AZUREOut_*, chiSquared.out into the output
 ```
 
 E_x is the only axis common to all entrance pairs. A capture data set of `multipole E1` gives the E1 part as `model`.
-Special observables (A_y, Legendre data, phase shifts, sums and ratios, total capture, scattering lengths):
+Special observables (A_y, spin observables incl. capture tensor analysing powers, Legendre data, phase shifts, sums and
+ratios, total capture, scattering lengths):
 `references/observables.md`.
 
 ## Extrapolation
