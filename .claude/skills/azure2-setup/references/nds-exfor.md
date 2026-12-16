@@ -126,12 +126,17 @@ p.save()
 
 `fetch_levels("14n")` → `Level` objects: `energy` (keV), `energy_mev`, `jp`, `spin`, `parity` (±1), `half_life`;
 from the NNDC fallback also `width_kev`; `source` names the service. This adopted ENSDF scheme seeds the J-groups.
+**A half-life or width may be a bound**: `half_life_limit` (and `width_limit` for `width_kev`) is `LT`, `LE`, `GT`,
+`GE`, `AP` (approximate) or `""` (a value), from either service. 19F at 8.199 MeV is `half_life` `"0.8"` with
+`half_life_limit` `"LT"` and `half_life_unit` `"keV"`: a width below 0.8 keV, not a 0.8 keV width. A limit on a
+half-life (unit fs, ps, s) bounds the width the other way. Do not seed or fix a width from a bound.
+Before 2026-12-16 the limit was dropped.
 `fetch_gammas` gives transitions (E_γ keV, multipolarity, intensity) for decay-scheme checks. `fetch_ground_state`
 gives J^π, mass excess, S_n and S_p (keV), radius.
 
 ```python
 for lv in N.fetch_levels("14n"):
-    print(lv.energy_mev, lv.jp, lv.half_life)
+    print(lv.energy_mev, lv.jp, lv.half_life_limit, lv.half_life)   # "LT" "0.8": below 0.8
 gs = N.fetch_ground_state("14n")   # S_n = 10553 keV, S_p = 7550 keV, J^pi = 1+
 ```
 

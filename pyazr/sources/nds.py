@@ -1026,10 +1026,21 @@ class Level:
     half_life_sec: float
     width_kev: float = None    # ENSDF total width, keV (NNDC source only; None when not given)
     source: str = "livechart"  # "livechart" or "nndc": which service the record came from
+    # A half_life (or width) that ENSDF gives as a limit or an approximate value: LiveChart's operator_hl spelling,
+    # "LT" (<), "LE" (<=), "GT" (>), "GE" (>=), "AP" (~); "" for a measured value.  half_life and half_life_sec hold the
+    # bound itself: "LT 0.8 keV" is half_life "0.8" with half_life_limit "LT", never a 0.8 keV width.
+    half_life_limit: str = ""
+    width_limit: str = ""      # the same for width_kev (NNDC only)
+    # the unit of half_life, LiveChart's unit_hl: "keV", "eV" (ENSDF quotes a width) or "fs", "ps", "s", "y", ... (a
+    # half-life); "" when stable or not given.  It says which way a limit points: "LT 0.8 keV" is a width below 0.8
+    # keV, "LT 10 fs" a width above 46 eV.
+    half_life_unit: str = ""
 
     def __repr__(self):  # pragma: no cover
+        limit = f"{self.half_life_limit} " if self.half_life_limit else ""
+        unit = f" {self.half_life_unit}" if self.half_life_unit else ""
         return (f"<Level {self.symbol}{self.z + self.n} idx={self.index} "
-                f"{self.energy:.3f} keV {self.jp} {self.half_life}>")
+                f"{self.energy:.3f} keV {self.jp} {limit}{self.half_life}{unit}>")
 
     @property
     def energy_mev(self):
@@ -1121,6 +1132,15 @@ def fetch_levels(nuclide, source="auto"):
     LiveChart gives (``"68"`` for 68 fs, ``"12"`` for a 12 keV width -- the unit
     is not in it; use ``half_life_sec``) or ``"STABLE"``.  A NNDC record also
     carries ``width_kev``, the evaluated total width in keV when ENSDF gives one.
+
+    ``half_life_limit`` (and ``width_limit`` for ``width_kev``) says whether
+    the value is a bound: ``"LT"``, ``"LE"``, ``"GT"``, ``"GE"``, ``"AP"``
+    (approximate) or ``""`` (a value), LiveChart's ``operator_hl`` and the API's
+    limit in the same spelling.  The number is then the bound: 19F at 8.199 MeV
+    has ``half_life`` ``"0.8"`` with ``half_life_limit`` ``"LT"`` and
+    ``half_life_unit`` ``"keV"``, a width below 0.8 keV; a limit on a half-life
+    (unit fs, ps, s, ...) bounds the width the other way.  Before 2026-12-16 the limit was dropped and such a bound read as
+    the width itself.
     """
     if source not in ("auto", "livechart", "nndc"):
         raise ValueError(f"source must be 'auto', 'livechart' or 'nndc', got {source!r}.")
@@ -1147,11 +1167,10 @@ def _levels_livechart(nuclide):
             energy_unc=float(row["unc_e"] or 0),
             jp=row["jp"], half_life=row["half_life"],
             half_life_sec=float(row["half_life_sec"] or 0),
+            half_life_limit=(row.get("operator_hl") or "").strip().upper(),
+            half_life_unit=(row.get("unit_hl") or "").strip(),
         ))
     return out
-
-
-_WIDTH_TO_KEV = {"EV": 1e-3, "KEV": 1.0, "MEV": 1e3}
 
 
 def _levels_nndc(nuclide, page=500):
@@ -1165,36 +1184,8 @@ def _levels_nndc(nuclide, page=500):
         offset += page
         if not d["meta"].get("next") or offset >= d["meta"].get("total", 0):
             break
-    out = []
-    for r in rows:
-        ds = r.get("datasetSummary") or {}
-        e = r.get("energy") or {}
-        unc = (e.get("uncertainty") or {}).get("value")
-        hl = r.get("halflife") or {}
-        w = (r.get("decayWidths") or {}).get("totalWidth") or {}
-        if r.get("isStable"):
-            half_life = "STABLE"
-        elif hl.get("value") is not None:
-            half_life = f"{hl['value']:g}"            # LiveChart: the number alone, unit elsewhere
-        elif w.get("value") is not None:
-            half_life = f"{w['value']:g}"             # a width (keV for broad levels), as LiveChart
-        else:
-            half_life = ""
-        width = None
-        if w.get("value") is not None and str(w.get("unit", "")).upper() in _WIDTH_TO_KEV:
-            width = float(w["value"]) * _WIDTH_TO_KEV[str(w["unit"]).upper()]
-        out.append(Level(
-            z=int(ds.get("z", 0)), n=int(ds.get("n", 0)),
-            symbol=str(ds.get("elementSymbol", "")),
-            index=int(r.get("levelIndex", len(out))),
-            energy=float(e.get("value") or 0),
-            energy_unc=float(unc or 0),
-            jp=((r.get("spinParity") or {}).get("stringRepresentation") or "")
-                .replace("),(", " ").replace(",", " "),     # LiveChart's spelling of a J^pi list
-            half_life=half_life,
-            half_life_sec=float(r.get("halflifeSeconds") or 0),
-            width_kev=width, source="nndc",
-        ))
+    api = _exfor_module("ensdf_api.py")          # the record -> Level translation (no network)
+    out = [Level(**api.level_fields(r, i)) for i, r in enumerate(rows)]
     out.sort(key=lambda lv: (lv.energy, lv.index))
     return out
 
