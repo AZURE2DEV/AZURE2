@@ -24,7 +24,8 @@ n + 238U, formal Reich-Moore (`use_rmc=1 use_brune=0`), a = 9.42848 fm. J = 1/2+
 - `f_shift1`: the same amplitudes, no key (the default);
 - `t_shift0`: observed widths in eV (`transform=1`), `use_shift=0`, without the bound level (below threshold the
   observed value of a level is an ANC);
-- `brune`: `use_shift=0` with Brune (refused).
+- `brune`: `use_shift=0` with Brune (refused), written by `check.sh` from `f_shift0` and not committed: a project
+  refused when it is read cannot sit in `tests/` (`physics_pathway_table` loads every `.azr` there).
 
 ## Truths
 

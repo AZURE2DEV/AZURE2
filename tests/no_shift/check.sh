@@ -58,7 +58,11 @@ run f0 f_shift0
 run f1 f_shift1
 run t0 t_shift0
 run flag f_shift1 --no-shift
-run brune brune
+# (e) is written here, not committed: a project refused when its <config> is read cannot sit in tests/
+# (physics_pathway_table loads every .azr there).  f_shift0 without use_rmc=1 and use_brune=0: Brune, the default.
+mkdir -p "$WORK/brune/output" "$WORK/brune/checks"
+grep -v -e '^use_rmc=1$' -e '^use_brune=0$' "$HERE/models/f_shift0.azr" > "$WORK/brune/brune.azr"
+(cd "$WORK/brune" && run_limited 300 "$AZURE2_BIN" extrapolate --no-gui brune.azr > run.log 2>&1) || true
 
 echo "(a) use_shift=0"
 against f0 f_shift0 shift0 formal "(a)"

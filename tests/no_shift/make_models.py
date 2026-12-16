@@ -9,7 +9,8 @@
   f_shift1  the same amplitudes, use_shift=1 (the default): B = S(lowest level) = -kappa a for 1/2+, S_1(15 eV) for 1/2-
   t_shift0  the observed widths (eV) and energies, transform=1, use_shift=0: Gamma = 2 P gamma^2, E_lambda = E_r
             (without the bound level, whose observed value would be an ANC)
-  brune     f_shift0 with use_brune=1 and use_rmc=0 (refused: S - B = 0 is a convention of the formal level matrix)
+  (brune: f_shift0 without use_rmc and use_brune=0, refused; check.sh writes it, since a project refused when it is
+            read cannot be in tests/: physics_pathway_table loads every .azr there)
 
 Amplitudes: gamma_n = sqrt(Gamma_n/2P(|E_r|)), gamma_g = sqrt(Gamma_g/2), c.m., MeV^1/2 (as SAMMY's conversion)."""
 import math
@@ -72,4 +73,3 @@ if __name__ == "__main__":
     project("f_shift0", "use_rmc=1\nuse_brune=0\ntransform=0\nuse_shift=0\n")
     project("f_shift1", "use_rmc=1\nuse_brune=0\ntransform=0\n")
     project("t_shift0", "use_rmc=1\nuse_brune=0\nuse_shift=0\n", observed=True)
-    project("brune", "transform=0\nuse_shift=0\n")

@@ -722,6 +722,15 @@ exit 1
 == tests/natural_target/models/bad_ratio.azr
 extrapolation: set-up failed
 exit 1
+== tests/no_shift/models/f_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/no_shift/models/f_shift1.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/no_shift/models/t_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
 == tests/norm_groups/norm_groups.azr
 data xs_40_s08: dsdo_cm(1->1)
 data xs_90_s09: dsdo_cm(1->1)
