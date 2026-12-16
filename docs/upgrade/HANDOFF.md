@@ -2,6 +2,32 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-15 — `feature/line-window-group`: the line shape of the final J^pi group (`line_shape group`)
+
+Asked for by the 3H(d,g)5He work (the D+T session: the JET LaBr3 spectrum of Rebai et al. 2024 cannot decide the
+gamma1 feeding; gamma1/gamma0 0.6-2.7 at equal chi2 depending on whether the 1/2- background pole is in the final
+state and fed); the PI's approval 2026-12-15, "implement the D+T line_window request on its own branch". On
+`feature/capture-tensor-ap` (same LineWindow and gradient code).
+
+- **What:** the field `line_shape` (`level`, the default, or `group`) beside `line_window`
+  (`experiment::ReactionSpec::lineGroup`, `TermSettings::lineGroup`, compared in `SameObservable`). With `group` the
+  final state at each node is the scattering state of the Brune level matrix of the final level's J^pi group
+  (`physics::fill_level_matrix` at E_x(E_f), the group's channel functions stored with the nodes), and each level mu
+  of the group is fed through a capture pair of its own (`FindFeeders`: the exit pair feeds the final level; another
+  capture pair into the same nucleus and J^pi feeds the level whose energy it names). The node holds the fed levels'
+  amplitudes A_mu = sqrt(2mu/(pi hbar^2 k)) sqrt(ka) sqrt(P) n_mu Re(e^{-id} w_mu)/s (w = A~ g~, d = arg(1 + iP g~.w)),
+  and `AMatrixFunc::LineFedBilinear` sums the internal bilinears into the same multipole of each fed pair (the one
+  line of `AMatrixFunc.cpp` that read `GetUBilinear` now reads it; no line added). External capture's exterior uses d.
+  Equivalent to the multi-level feeding form sigma ~ E_g^(2L+1) P |c.A~.g~|^2 (README of the test).
+- **Refused:** formal and Park parametrizations, the R-matrix route, a capture pair into the group's J^pi that names
+  no level of it, external capture into a feeding pair, a window that reaches a second open channel of the group.
+  The analytic gradient declines (`LineUnitAdjoint`): finite differences.
+- **Checks:** `tests/line_window_group` (one level in the group = the one-level shape; the pole in the matrix and fed
+  with either sign against an independent feeding-form integral; the finite-difference gradient; refusals).
+- **Open:** Park and formal parametrizations; the analytic gradient; n_mu of a level below its group's open
+  threshold uses the closed-channel N_f terms (not exercised by a test); `LineGroupOf` forms the closed channels'
+  N_f integrals at every evaluation (cost, not value).
+
 ## 2026-12-14 — `feature/capture-tensor-ap`: vector and tensor analysing powers of capture
 
 Asked for by the 3H(d,g)5He work (the D+T session: Balbes et al. 1994 A_yy, Riley 1989; the PI's approval

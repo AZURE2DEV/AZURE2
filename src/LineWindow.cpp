@@ -12,8 +12,12 @@
 #include <gsl/gsl_integration.h>
 
 #include "AChannel.h"
+#include "AMatrixFunc.h"
+#include "azure2/physics/CollisionMatrix.h"
 #include "azure2/physics/ExternalCapture.h"
+#include "azure2/physics/LevelMatrixSolver.h"
 #include "ALevel.h"
+#include "ChannelTable.h"
 #include "CompoundSystem.h"
 #include "Config.h"
 #include "CoulFunc.h"
@@ -48,6 +52,7 @@ struct LineFinal {
   const PPair *fp = nullptr;
   double thr = 0.0;
   bool ecLinked = true;  ///< false: internal capture alone, the final level found by J^pi and energy
+  std::vector<std::pair<int, int>> feed;  ///< line_shape group: (capture pair, level of the final group it feeds)
 };
 
 /// The final level's energy at set-up (MeV, E_x): the energy external capture takes for it where it has the
@@ -127,6 +132,41 @@ std::string FindLineFinal(const CompoundSystem *c, int entranceKey, int exitKey,
       if (P.External(g, m).final_channel != lf.ch)
         return "its external capture also runs through a closed channel of the final level, which the line-shape "
                "integration does not handle";
+  }
+  return "";
+}
+
+/// line_shape group: the levels of the final J^pi group that capture feeds, each through a capture pair of its own.
+/// The exit pair feeds the final level; every other capture pair into the same nucleus and J^pi feeds the level of the
+/// group it names (its external-capture link, else the level of <levels> within 1 keV of its excitation energy).
+std::string FindFeeders(const CompoundSystem *c, LineFinal &lf) {
+  lf.feed = {{lf.ir, lf.la}};
+  const PPair *xp = c->GetPair(lf.ir);
+  const JGroup *jg = c->GetJGroup(lf.j);
+  const EntrancePathways &P = c->Pathways().Entrance(lf.aa);
+  for (int p = 1; p <= c->NumPairs(); p++) {
+    const PPair *pp = c->GetPair(p);
+    if (p == lf.ir || pp->GetPType() != 10 || pp->GetNucleus() != xp->GetNucleus() || pp->GetJ(2) != xp->GetJ(2) ||
+        pp->GetPi(2) != xp->GetPi(2))
+      continue;
+    const std::string name = "the capture pair key " + std::to_string(pp->GetPairKey());
+    int level = 0, matches = 0;
+    for (int la = 1; la <= jg->NumLevels(); la++) {
+      const ALevel *lv = jg->GetLevel(la);
+      if (lv->IsInRMatrix() && ((lv->IsECLevel() && lv->GetECPairNum() == p) || std::fabs(lv->FileE() - pp->GetHeavyExE()) <= 1.0e-3))
+        level = la, matches++;
+    }
+    if (matches != 1)
+      return name + " (into the final level's J^pi) names " + (matches ? "more than one level" : "no level") +
+             " of the final J^pi group within 1 keV of its excitation energy; with line_shape group each such pair feeds "
+             "one level of the group";
+    if (level == lf.la) return name + " feeds the final level, which the exit pair feeds already";
+    if (const int e = P.ExitOf(p))
+      for (int k = 1; k <= P.exits[e - 1].num_groups; k++)
+        if (P.Group(P.exits[e - 1], k).num_external > 0)
+          return name + " has external capture: with line_shape group the final state's exterior is one scattering "
+                        "state, taken once through the exit pair";
+    lf.feed.push_back({p, level});
   }
   return "";
 }
@@ -239,6 +279,19 @@ std::shared_ptr<const LineNodeSet> MakeLineNodes(const Site &site, const Compoun
         n.parts[k - 1][m - 1] = std::make_pair(pp[0], pp[1]);
       }
     }
+    if (site.IsLineGroup())  // the channel functions of the final group's level matrix (the open channel's as above)
+      for (int ch = 1; ch <= jg->NumChannels(); ch++) {
+        const AChannel *chan = jg->GetChannel(ch);
+        const PPair *p = c->GetPair(chan->GetPairNum());
+        ChannelTable::Row row{0.0, 0.0};
+        if (ch == lf.ch)
+          row.P = n.P, row.S = n.S;
+        else if (p->GetPType() == 0 && chan->GetRadType() == 'P')
+          row = ChannelTable::Compute(p, chan->GetL(), p->SpinOrbitTwoJ(jg->GetJ()), chan->GetRadius(),
+                                      lf.thr + n.ef - p->GetSepE() - p->GetExE(), configure);
+        n.groupS.push_back(row.S);
+        n.groupP.push_back(row.P);
+      }
     set->nodes.push_back(std::move(n));
   }
   return set;
@@ -269,9 +322,12 @@ std::shared_ptr<const LineNodeSet> LineNodesOf(const Site &site, const CompoundS
 
 }  // namespace
 
-std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable, const CompoundSystem *compound,
+std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable, bool group, const CompoundSystem *compound,
                               const Config &configure) {
   if (configure.paramMask & Config::USE_RMC_FORMALISM) return "the RMC formalism is not supported";
+  if (group && (!(configure.paramMask & Config::USE_BRUNE_FORMALISM) || (configure.paramMask & Config::USE_PARK_FORMALISM)))
+    return "line_shape group is built for the Brune parametrization only";
+  if (group && !(configure.paramMask & Config::USE_AMATRIX)) return "line_shape group is built for the A-matrix route only";
   if (otherObservable)
     return "only a capture cross section (angle-integrated or differential) or analysing power can be integrated over "
            "the line shape";
@@ -291,12 +347,13 @@ std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable
              "state that is the lowest level of its J^pi group (the one the boundary conditions are taken at); use the "
              "Brune parametrization, or switch external capture on for the pair";
   }
+  if (why.empty() && group) return FindFeeders(compound, lf);
   return why;
 }
 
 std::string LineWindowProblem(const Site &site, const CompoundSystem *compound, const Config &configure) {
   return LineWindowProblem(site.GetEntranceKey(), site.GetExitKey(), site.IsAngularDist() || site.IsPhase() || site.IsTHM(),
-                           compound, configure);
+                           site.IsLineGroup(), compound, configure);
 }
 
 namespace {
@@ -342,18 +399,141 @@ void SetLineNode(const LineFinal &lf, const LineLevel &L, const LineNodeData &n,
   }
 }
 
+/// line_shape group: the final J^pi group at the current parameters, as the nodes read it (its levels in the
+/// R-matrix and their Brune parameters; n_mu of each fed level, LineWindow.h).
+struct LineGroup {
+  int nl = 0, nc = 0;
+  std::vector<double> E, gamma, shift, d1, d2, boundary;  ///< per level; per level and channel (row-major); per channel
+  std::vector<char> rad;
+  std::vector<std::pair<int, int>> feed;  ///< (capture pair, position of its level among the levels)
+  std::vector<double> norm;               ///< n_mu of each fed level
+  double k1 = 0.0;                        ///< sqrt(a) / s of the open channel, a its radius
+};
+
+LineGroup LineGroupOf(const CompoundSystem *c, const LevelState &state, const Config &configure, const LineFinal &lf,
+                      double centre, double s) {
+  const JGroup *jg = c->GetJGroup(lf.j);
+  LineGroup g;
+  g.nc = jg->NumChannels();
+  std::vector<int> levels;
+  for (int la = 1; la <= jg->NumLevels(); la++)
+    if (jg->GetLevel(la)->IsInRMatrix()) levels.push_back(la);
+  g.nl = (int)levels.size();
+  const std::size_t cells = (std::size_t)g.nl * g.nc;
+  g.E.resize(g.nl);
+  g.gamma.resize(cells), g.shift.resize(cells), g.d1.resize(cells), g.d2.resize(cells);
+  for (int i = 0; i < g.nl; i++) {
+    g.E[i] = state.E(lf.j, levels[i]);
+    for (int ch = 1; ch <= g.nc; ch++) {
+      const std::size_t at = (std::size_t)i * g.nc + ch - 1;
+      g.gamma[at] = state.Gamma(lf.j, levels[i], ch);
+      g.shift[at] = state.Shift(lf.j, levels[i], ch);
+      g.d1[at] = state.ShiftDerivative(lf.j, levels[i], ch);
+      g.d2[at] = state.ShiftSecondDerivative(lf.j, levels[i], ch);
+    }
+  }
+  g.boundary.assign(g.nc, 0.0);
+  g.rad.resize(g.nc);
+  for (int ch = 1; ch <= g.nc; ch++) {
+    const AChannel *chan = jg->GetChannel(ch);
+    g.rad[ch - 1] = chan->GetRadType();
+    if (g.rad[ch - 1] != 'P') continue;
+    for (int i = 0; i < g.nl; i++)
+      if (std::fabs(g.gamma[(std::size_t)i * g.nc + ch - 1]) >= azure2::physics::kWidthCutoff) {
+        g.boundary[ch - 1] = chan->GetBoundaryCondition();
+        break;
+      }
+  }
+  for (const std::pair<int, int> &f : lf.feed) {
+    const int i = (int)(std::find(levels.begin(), levels.end(), f.second) - levels.begin());
+    double norm;
+    if (f.second == lf.la && lf.ecLinked && centre == SetUpEnergy(c, lf)) {
+      norm = 1.0 / state.SqrtNF(lf.j, lf.la);  // the state's N_f, as LineObservedAmplitude takes it
+    } else {
+      const std::vector<double> terms = LineNFTerms(c, configure, lf, g.E[i]);
+      double sum = 1.0;
+      for (int ch = 0; ch < g.nc; ch++) sum += std::pow(g.gamma[(std::size_t)i * g.nc + ch], 2.0) * terms[ch];
+      norm = std::sqrt(sum);
+    }
+    g.feed.push_back({f.first, i});
+    g.norm.push_back(norm);
+  }
+  g.k1 = std::sqrt(jg->GetChannel(lf.ch)->GetRadius()) / s;
+  return g;
+}
+
+/// line_shape group: the node `n` from the group's level matrix at E_f (LineWindow.h).
+void SetGroupNode(const LineFinal &lf, const LineLevel &L, const LineGroup &g, const LineNodeData &n, LineNode &node) {
+  std::vector<complex> lo(g.nc, complex(0.0, 0.0));  // a photon channel has no term in the level matrix
+  for (int ch = 1; ch <= g.nc; ch++) {
+    if (g.rad[ch - 1] != 'P') continue;
+    if (ch != lf.ch && n.groupP[ch - 1] > 0.0)
+      throw std::runtime_error("line_window: with line_shape group the window reaches a second open particle channel of "
+                               "the final J^pi group.");
+    lo[ch - 1] = complex(n.groupS[ch - 1] - g.boundary[ch - 1], n.groupP[ch - 1]);
+  }
+  azure2::physics::LevelMatrixTables t;
+  t.n = g.nl, t.nc = g.nc;
+  t.E = g.E.data(), t.gamma = g.gamma.data(), t.shift = g.shift.data(), t.shift_d1 = g.d1.data(), t.shift_d2 = g.d2.data();
+  t.lo = lo.data(), t.boundary = g.boundary.data(), t.rad_type = g.rad.data();
+  t.brune = true;
+  azure2::physics::LevelMatrixSolver::matrix_c M;
+  azure2::physics::fill_level_matrix(t, lf.thr + n.ef, M);
+  azure2::physics::LevelMatrixSolver solver;
+  if (!solver.Decompose(M)) throw std::runtime_error("line_window: the final J^pi group's level matrix is singular.");
+  std::vector<complex> w(g.nl);
+  for (int i = 0; i < g.nl; i++) w[i] = g.gamma[(std::size_t)i * g.nc + lf.ch - 1];
+  solver.Solve(w.data());
+  complex gw(0.0, 0.0);
+  for (int i = 0; i < g.nl; i++) gw += g.gamma[(std::size_t)i * g.nc + lf.ch - 1] * w[i];
+  // w = e^{i d} x a real vector; 1 + i P g~^T w = cos d e^{i d}, d the group's resonant phase
+  const double dR = std::arg(1.0 + complex(0.0, n.P) * gw);
+  const complex unphase = std::polar(1.0, -dR);
+  const double d = dR - std::atan2(n.Fa, n.Ga);
+  const double cd = std::cos(d), sd = std::sin(d);
+  // sqrt(k_f a)/s: sqrtDens = sqrt(2 mu/(pi hbar^2 k_f)), so k_f = 2 mu/(pi hbar^2 sqrtDens^2)
+  const double kf = 2.0 * lf.fp->GetRedMass() * uconv / (hbarc * hbarc) / (pi * n.sqrtDens * n.sqrtDens);
+  const double base = n.sqrtDens * std::sqrt(kf) * g.k1 * std::sqrt(n.P);
+  node.photonEnergy = L.inEnergy - (lf.thr + n.ef);
+  node.amp = 1.0;
+  node.feed.clear();
+  for (std::size_t f = 0; f < g.feed.size(); f++)
+    node.feed.push_back({g.feed[f].first, base * g.norm[f] * std::real(unphase * w[g.feed[f].second])});
+  node.ec.resize(n.parts.size());
+  for (std::size_t k = 0; k < n.parts.size(); k++) {
+    node.ec[k].resize(n.parts[k].size());
+    for (std::size_t m = 0; m < n.parts[k].size(); m++)
+      node.ec[k][m] = n.sqrtDens * (cd * n.parts[k][m].first + sd * n.parts[k][m].second);
+  }
+}
+
+/// The entrance's excitation energy and s = sqrt(2 mu a)/hbar of the open channel: what a node of the group line
+/// shape takes of LineLevel (whose one-level parameters it does not need).
+LineLevel GroupLineLevelOf(const CompoundSystem *c, const Site &site, const LineFinal &lf) {
+  LineLevel L;
+  L.s = std::sqrt(2.0 * lf.fp->GetRedMass() * uconv * c->GetJGroup(lf.j)->GetChannel(lf.ch)->GetRadius()) / hbarc;
+  const PPair *entrancePair = c->GetPair(lf.aa);
+  L.inEnergy = site.GetCMEnergy() + entrancePair->GetSepE() + entrancePair->GetExE();
+  return L;
+}
+
 /// node(weight) for each node of `set`, active in `func` with its T-matrix built.  Leaves the T-matrix of the last
 /// node in `func`, and no node active.
 template <class Visit>
 void VisitLineNodes(GenMatrixFunc &func, Site *site, const LineFinal &lf, double centre, const LineNodeSet &set,
                     double gt, Visit visit) {
   if (set.nodes.empty()) return;
-  const LineLevel L = LineLevelOf(func.compound(), *site, lf, centre, gt);
+  const bool group = !lf.feed.empty();
+  const LineLevel L = group ? GroupLineLevelOf(func.compound(), *site, lf) : LineLevelOf(func.compound(), *site, lf, centre, gt);
+  const LineGroup g = group ? LineGroupOf(func.compound(), func.state(), func.configure(), lf, centre, L.s) : LineGroup();
   LineNode node;
   func.SetActiveLineNode(&node);
   try {
     for (const LineNodeData &n : set.nodes) {
-      SetLineNode(lf, L, n, node);
+      if (group)
+        SetGroupNode(lf, L, g, n, node);
+      else
+        SetLineNode(lf, L, n, node);
       func.RecalculateTMatrix(site);
       visit(n.weight);
     }
@@ -414,6 +594,7 @@ LineFinal CheckedLineFinal(const Site &site, const CompoundSystem *c, const Conf
   if (!why.empty()) throw std::runtime_error("line_window: " + why + ".");
   LineFinal lf;
   FindLineFinal(c, site.GetEntranceKey(), site.GetExitKey(), lf);
+  if (site.IsLineGroup()) FindFeeders(c, lf);
   return lf;
 }
 
@@ -515,4 +696,24 @@ double GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) co
 
 complex GenMatrixFunc::ExternalElementAt(int k, int m, const complex &element) const {
   return lineNode_ ? lineNode_->ec[k - 1][m - 1] : element;
+}
+
+complex AMatrixFunc::LineFedBilinear(int jNum, int chNum, int chpNum) {
+  const azure2::LineNode *node = ActiveLineNode();
+  const JGroup *jg = compound()->GetJGroup(jNum);
+  const AChannel *x = jg->GetChannel(chpNum);
+  if (!node || node->feed.empty() || compound()->GetPair(x->GetPairNum())->GetPType() != 10)
+    return GetUBilinear(jNum, chNum, chpNum);
+  // line_shape group: the photon channel of the same multipole into each fed level's capture pair, times that
+  // level's amplitude (LineWindow.h)
+  complex sum(0.0, 0.0);
+  for (const std::pair<int, double> &f : node->feed)
+    for (int c = 1; c <= jg->NumChannels(); c++) {
+      const AChannel *y = jg->GetChannel(c);
+      if (y->GetPairNum() == f.first && y->GetL() == x->GetL() && y->GetRadType() == x->GetRadType() && y->GetS() == x->GetS()) {
+        sum += f.second * GetUBilinear(jNum, chNum, c);
+        break;
+      }
+    }
+  return sum;
 }

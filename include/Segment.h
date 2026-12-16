@@ -118,6 +118,8 @@ class Segment {
   bool SpinObservableAllowed(const CompoundSystem *compound, int number, bool isTest, const Config &configure) const;
   /// Half-width (keV) of the final-state line window of a capture into a broad unbound final state; 0: none.
   double GetLineWindow() const { return lineWindow_; };
+  /// The line shape of that window from the level matrix of the final J^pi group (line_shape group; LineWindow.h)?
+  bool IsLineGroup() const { return lineGroup_; };
   /// Unobserved-primary, observed-secondary reaction?
   bool IsUPOS() const;
   /// A UPOS segment whose secondary is a particle (secondary_particle), not a gamma ray.
@@ -600,6 +602,7 @@ class Segment {
   bool isAnalyzingPower_;
   std::shared_ptr<const azure2::physics::SpinObservable> spinObservable_;
   double lineWindow_ = 0.0;
+  bool lineGroup_ = false;
   bool isUPOS_;
   bool secondaryParticle_ = false;
   int secondaryDecayL_;

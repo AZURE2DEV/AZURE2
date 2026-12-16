@@ -107,6 +107,9 @@ struct ReactionSpec {
   /// > 0: a capture into a broad unbound final state, integrated over the final state's line shape for E_f within
   /// E_R +- this (keV; the field line_window, the engine's LineWindow.h)
   double lineWindow_keV = 0.0;
+  /// The line shape of that final state (the field line_shape): false the final level alone (level), true the level
+  /// matrix of its J^pi group, every level of the group fed through a capture pair of its own (group)
+  bool lineGroup = false;
   double phaseJ = 0.0;  ///< PhaseShift: total spin J of the partial wave
   int phaseL = 0;       ///< PhaseShift: orbital angular momentum l
   double phaseS = -1.0; ///< PhaseShift: channel spin s, < 0 when not given

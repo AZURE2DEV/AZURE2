@@ -344,6 +344,8 @@ bool PairsDecideElastic(Context &c, const ValidatedRecord &r, const ReactionSpec
 bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &angleFrame, ReactionSpec &spec) {
   // capture into a broad unbound final state (the table allows the field for a gamma exit): keV for the engine
   if (const Value *w = r.Get("line_window")) spec.lineWindow_keV = ToBase(w->number.value, w->unit) * 1.0e3;
+  // line_shape group: the level matrix of the final J^pi group, each level fed through its own capture pair
+  spec.lineGroup = Word(r, "line_shape", "level") == "group";
   const std::string q = r.quantity ? r.quantity->name : "";
   const bool data = r.kind == "dataset";
   using O = Observable;

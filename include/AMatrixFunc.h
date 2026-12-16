@@ -148,6 +148,9 @@ class AMatrixFunc : public GenMatrixFunc {
    * cutoff the explicit double loop over levels applied.
    */
   complex GetUBilinear(int jGroupNum, int chNum, int chpNum);
+  /// GetUBilinear for an internal capture pathway, at a node of a group line shape (line_shape group, LineWindow.h)
+  /// the sum over the fed levels' capture pairs of the bilinear into the same multipole, times each level's amplitude.
+  complex LineFedBilinear(int jGroupNum, int chNum, int chpNum);
   /*!
    * The same bilinear form for the channel-capture pathway, where levels whose
    * reduced width in `maskChannel` is negligible are excluded from both indices.

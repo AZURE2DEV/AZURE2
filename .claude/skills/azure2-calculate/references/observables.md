@@ -49,6 +49,12 @@ for A_y (θ_c.m.).
 - **Line window** (capture into a broad unbound state, `line_window`): the five Legendre sums are integrated over the
   line shape and the value is their ratio. Without external capture the ratio does not depend on E_f; with it, it
   does. The analytic gradient is not available there: such a fit takes finite differences for its whole gradient.
+- **Line shape of the final J^π group** (`line_shape group` beside `line_window`, any capture quantity that takes the
+  window): the final state's line shape from the Brune level matrix of the final level's whole J^π group, background
+  poles included; each level of the group is fed through a capture pair of its own (a pair into the pole's E_x: its
+  photon widths are the feeding amplitudes; no pair = not fed). Brune only; finite-difference gradient. Use it when a
+  broad final state has a background pole or a second level whose feeding matters (d+t γ1 into ⁵He 1/2⁻); the default
+  `level` is the final level alone. Worked case: `tests/line_window_group`.
 - Worked cases: `tests/capture_tensor_ap` (capture: a spin-1 model against a substate calculation; d + t into
   ⁵He with the line window), `tests/spin_observables_dd`, `_p3He`, `_reaction` (particle exits).
 

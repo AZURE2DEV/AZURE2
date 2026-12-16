@@ -52,6 +52,7 @@ void Segment::SetReaction(const azure2::experiment::ReactionSpec &r) {
     spinObservable_ = observable;
   }
   lineWindow_ = r.lineWindow_keV;
+  lineGroup_ = r.lineGroup;
   iscmdifferential_ = (r.observable == Observable::DifferentialCM || r.observable == Observable::AnalyzingPower);
   isdifferential_ = iscmdifferential_ || r.observable == Observable::DifferentialLab;
   isphase_ = (r.observable == Observable::PhaseShift);
@@ -780,6 +781,7 @@ std::shared_ptr<TermSettings> Segment::MakeOwnSettings() const {
   t->analyzingPower = IsAnalyzingPower();
   t->spinObservable = GetSpinObservable();
   t->lineWindow = GetLineWindow();
+  t->lineGroup = IsLineGroup();
   t->total = IsTotalTerm();
   t->upos = IsUPOS();
   t->secondaryParticle = secondaryParticle_;
