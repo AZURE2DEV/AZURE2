@@ -9,6 +9,7 @@
   wrong    T|Y  <truth dir> <bconv dir> N SIGMA_LAB M1 M2
            the same integral against the transform of the BROADENED cross sections (what must differ)
   natural  <nat dir> <natT dir> N                  max relative |T - exp(-N sigma_nat)|
+  rtrans   <bare dir> <elastic dir> <trans dir> N  max relative |T - exp(-N sigma_tot)|, and |T - exp(-N sigma_el)|
 """
 import math
 import sys
@@ -129,6 +130,17 @@ def reaction_yield(bare, elast, thin, n):
     print("%.3e n=%d elastic_vs_total %.3e" % (w, open_, sep))
 
 
+def reaction_transmission(bare, elast, trans, n):
+    """T of n + 20Ne against exp(-n sigma_t), sigma_t the total of the open reaction channels too (not the elastic)."""
+    st, el, t = out(bare, 2, 2), out(elast, 2, 2), out(trans, 2, 2)
+    if not (len(st) == len(el) == len(t) > 0):
+        print("nan rows %d %d %d" % (len(st), len(el), len(t)))
+        return
+    w, at = maxrel([(m[0], m[3], math.exp(-n * s[3])) for s, m in zip(st, t)])
+    elastic = max(abs(m[3] - math.exp(-n * e[3])) / m[3] for e, m in zip(el, t))
+    print("%.3e n=%d exp_minus_n_elastic_off_by %.3e" % (w, len(t), elastic))
+
+
 def natural(nat, natT, n):
     s = out(nat, 2, 2)
     t = out(natT, 2, 2)
@@ -149,5 +161,7 @@ if __name__ == "__main__":
         conv(a[0], a[1], a[2], float(a[3]), float(a[4]), float(a[5]), float(a[6]), wrong=(what == "wrong"))
     elif what == "reaction":
         reaction_yield(a[0], a[1], a[2], float(a[3]))
+    elif what == "rtrans":
+        reaction_transmission(a[0], a[1], a[2], float(a[3]))
     elif what == "natural":
         natural(a[0], a[1], float(a[2]))

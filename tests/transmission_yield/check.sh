@@ -22,7 +22,8 @@
 #       transmission and a yield on one line, and a transmission of a differential cross section, have no format-3
 #       form: the converter refuses the old lines, convert_constructs);
 #   (f) test segments (mode 3): the transmission and yield curves are the formula of the plain curves, to 1e-9;
-#   (g) a yield's sigma_t is the total, not the elastic: n + 20Ne with 1 keV widths in the reaction channels, a yield
+#   (g) a yield's and a transmission's sigma_t is the total, not the elastic: n + 20Ne with 1 keV widths in the
+#       reaction channels, a transmission exp(-n sigma_tot) to 1e-9 and a yield
 #       to alpha + 17O equals the formula with "total 1" to 1e-9 where the elastic is > 1e-3 off the total.
 #
 #
@@ -179,6 +180,13 @@ read -r w npts _ sep <<< "$("$PY" -I "$HERE/analyze.py" reaction "$WORK/ybare" "
 if le "$w" 1e-9 && gt "$sep" 1e-3; then
   ok "(g) Y0 of n+20Ne -> alpha+17O uses the total (max rel $w, $npts open points; elastic is $sep off the total)"
 else bad "(g) Y0 to alpha+17O: max rel $w vs the formula with the total ($npts points; elastic vs total $sep)"; fi
+# ... and so is a transmission's (quantity transmission of 20Ne(n,n)20Ne: exp(-n sigma_tot); before 2026-12-15 the
+# format-3 build took the elastic, which the converted "total 1 transmission n" line had not meant)
+run ytrans ytrans calculate neon
+read -r w npts _ sep <<< "$("$PY" -I "$HERE/analyze.py" rtrans "$WORK/ybare" "$WORK/yelast" "$WORK/ytrans" $NNAT)"
+if le "$w" 1e-9 && gt "$sep" 1e-3; then
+  ok "(g) T of n+20Ne = exp(-n sigma_tot) (max rel $w, $npts points; exp(-n sigma_el) is $sep off)"
+else bad "(g) T of n+20Ne: max rel $w vs exp(-n sigma_tot) ($npts points; exp(-n sigma_el) off by $sep)"; fi
 
 # (e) refusals: NAME DATA the text of the run's ERROR
 refuse() {

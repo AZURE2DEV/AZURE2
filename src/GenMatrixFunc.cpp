@@ -99,7 +99,10 @@ void GenMatrixFunc::CalculateBareCrossSection(Site *point, azure2::Results &resu
       // level matrix, U is unitary, so sum_c' |T_cc'|^2 over all exit channels is 2 Re T_cc (T = 1 - U for a neutral
       // pair), and sigma_tot = (pi/k^2) g sum_J (2J+1) sum_c 2 Re T_cc over the entrance channels -- one T-matrix (the
       // elastic one) instead of one per exit pair.  Photon channels carry no width in the level matrix and external
-      // capture is outside it, so capture is not included (add it as a SUM component).
+      // capture is outside it, so capture is not included (add it as a SUM component) -- except with --use-rmc
+      // (Reich-Moore), whose photon channels enter the level matrix as i gamma^2: U is then sub-unitary over the
+      // particle channels, and 2 Re T_cc = |T|^2 summed over them plus the eliminated (capture) loss, so the total
+      // includes the Reich-Moore capture, as SAMMY's.
       double total = 0.;
       for (int k = 1; k <= theDecay.num_groups; k++) {
         const azure2::SpinGroupRow &g = P.Group(theDecay, k);

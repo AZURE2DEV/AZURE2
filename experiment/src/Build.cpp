@@ -352,7 +352,9 @@ bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &ang
     const std::string multipole = Word(r, "multipole");
     spec.observable = multipole == "E1" ? O::CrossSectionE1 : multipole == "E2" ? O::CrossSectionE2 : O::CrossSection;
     if (spec.exitKey == -1 && spec.combination == ReactionSpec::Combination::None) spec.observable = O::TotalCapture;
-    spec.total = q == "sigma_total";
+    // A transmission is exp(-n sigma_tot): its elastic term is the total by the optical theorem, as the old
+    // "total 1 transmission n" line (which the converter writes as quantity transmission).
+    spec.total = q == "sigma_total" || q == "transmission";
     if (!PairsDecideElastic(c, r, spec)) return false;
     if (q == "sfactor" || q == "modified_sfactor") return SFactorOf(c, r, spec);
     if (q == "beta_delayed_spectrum") {

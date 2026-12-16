@@ -1571,7 +1571,7 @@ Yield (``dataset``, ``extrapolation``).  Reactions (or detected counts) per inci
 transmission
 ~~~~~~~~~~~~
 
-Transmission (``dataset``, ``extrapolation``).  Neutron transmission T = exp(-n sigma) through a sample of thickness n (atoms/b).
+Transmission (``dataset``, ``extrapolation``).  Neutron transmission T = exp(-n sigma_tot) through a sample of thickness n (atoms/b); the elastic term is the total by the optical theorem (capture included only with use_rmc; other capture as sum terms).
 
 .. list-table::
    :header-rows: 1
