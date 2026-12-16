@@ -224,7 +224,8 @@ void TestBitForBit() {
   std::printf("the engine's expressions before S6, bit for bit (20000 settings each)\n");
   bool energy = true, decay = true, elastic = true, reaction = true, relat = true, photon = true, jac = true,
        energyMaps = true;
-  int reached = 0, beyond = 0;
+  int reached = 0, beyond = 0, relRescued = 0;
+  double relWorst = 0.0;
   for (int k = 0; k < 20000; k++) {
     const Partition in = RandomPartition(), out = RandomPartition();
     const double eLab = uni(1e-3, 30.0), bl = eLab * uni(0.9, 1.0), bh = eLab * uni(1.0, 1.1);
@@ -282,7 +283,18 @@ void TestBitForBit() {
         const bool a = OldRelativistic(in, out, r, q.cmAngle, c1, f1, m1);
         AngleLimit l2;
         const bool b = RelativisticLabToCM(in, out, r.cmEnergy, angle, q.cmAngle, c2, f2, l2);
-        relat = relat && a == b && (!a || (same(c1, c2) && same(f1, f2))) && (a || same(l2.max, m1));
+        // To rounding, not bit for bit, since the root test was written without tan theta_l (2026-12-14): the old
+        // form refused some points near 90 deg lab as "beyond the kinematic maximum 180 deg" (x + g a difference of
+        // rounded numbers); the new one converts them.  Everything the old one converted, the new one converts.
+        if (a && b) {
+          relWorst = std::max(relWorst, std::fabs(c1 - c2) / std::max(1.0, std::fabs(c1)));
+          relWorst = std::max(relWorst, std::fabs(f1 - f2) / std::fabs(f1));
+        } else if (!a && b) {
+          relat = relat && m1 == 180.0;
+          relRescued++;
+        } else {
+          relat = relat && a == b && same(l2.max, m1);
+        }
       }
     }
     photon = photon && same(PhotonLabToCM(CMVelocity(in, eLab), angle), OldGammaAngle(in, pt)) &&
@@ -296,7 +308,9 @@ void TestBitForBit() {
   char d[96];
   std::snprintf(d, sizeof d, "%d reached, %d below threshold or beyond the maximum", reached, beyond);
   check("reaction angle (Marion-Young), maximum, refusal", reaction, d);
-  check("relativistic angle, Jacobian and maximum", relat);
+  std::snprintf(d, sizeof d, "worst relative difference %.1e; %d refused before as beyond 180 deg, now converted",
+                relWorst, relRescued);
+  check("relativistic angle, Jacobian and maximum (to rounding)", relat && relWorst < 1e-10, d);
   check("particle Jacobian (incl. 0 and 180 deg)", jac);
   check("photon velocity, aberration, Jacobian", photon);
 }
@@ -458,7 +472,7 @@ double D0(F toLab, double ts) {
 void TestRelativistic() {
   std::printf("relativistic branch against Lorentz boosts\n");
   double wE = 0.0, wD = 0.0, wA = 0.0, wJ = 0.0, wNR = 0.0;
-  int n = 0;
+  int n = 0, n90 = 0, bad90 = 0;
   for (int k = 0; k < 2000; k++) {
     const Partition in = RandomPartition(), out = RandomPartition();
     const double m1 = in.m1 * uconv, m2 = in.m2 * uconv, m3 = out.m1 * uconv, m4 = out.m2 * uconv;
@@ -484,6 +498,15 @@ void TestRelativistic() {
       const double pz = gam * (pStar * cos(ts) + beta * E3s), px = pStar * sin(ts);
       return atan2(px, pz) * 180. / pi;
     };
+    // exactly 90 deg lab with g < 1: the root is cos theta* = -g + O(cos theta_l), converted (not "beyond the
+    // kinematic maximum") and boosted back to 90 deg
+    if (beta * E3s < pStar) {
+      double c90, j90;
+      AngleLimit l90;
+      n90++;
+      if (!RelativisticLabToCM(in, out, eCM, 90.0, 90.0, c90, j90, l90) || std::fabs(toLab(c90 * pi / 180.) - 90.0) > 1e-7)
+        bad90++;
+    }
     const double thLab = toLab(thStar);
     double cm, J;
     AngleLimit lim;
@@ -519,6 +542,8 @@ void TestRelativistic() {
   std::snprintf(d, sizeof d, "%d settings, %s", n, rel(wA).c_str());
   check("theta* boosted to the lab and converted back", wA < 1e-9, d);
   check("relativistic Jacobian = d cos theta_lab / d cos theta* of the boost", wJ < 1e-9, rel(wJ));
+  std::snprintf(d, sizeof d, "%d of %d settings refused or wrong", bad90, n90);
+  check("exactly 90 deg lab (g < 1): converted and boosted back to 90 deg", n90 > 100 && bad90 == 0, d);
   check("relativistic -> non-relativistic angle and Jacobian at 1 keV/u (elastic)", wNR < 1e-5, rel(wNR));
 }
 

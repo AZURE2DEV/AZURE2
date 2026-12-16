@@ -108,6 +108,17 @@ if(AZURE2_SANITIZE)
     message(STATUS "Sanitizer build: -fsanitize=${AZURE2_SANITIZE}")
 endif()
 
+# ---------------------------------------------------------------- floating point
+# No contraction of a*b+c into a fused multiply-add, on every compiler that does it by default: GCC (-ffp-contract=fast
+# outside ISO mode) and Apple clang on arm64 (on), where the results then differ from x86-64 by rounding.  The macOS
+# arm64 CI run of 2026-12-14 showed it: unit tests that compare to 1e-13 failed (Clebsch-Gordan, K_l), and a lab
+# angle of exactly 90 deg was refused.  One rounding on every platform keeps the tests' reference values and the
+# results of a fit the same on Linux, macOS (Intel and Apple silicon) and Windows.  MSVC does not contract by default.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" OR CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-ffp-contract=off>
+                        $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-ffp-contract=off>)
+endif()
+
 # ---------------------------------------------------------------- physics/
 # The physics library (docs/upgrade/ARCHITECTURE.md section 2: it uses nothing).  Added here, after the sanitizer
 # flags (which it should get) and before the global GSL, OpenMP and Minuit2 include directories and flags

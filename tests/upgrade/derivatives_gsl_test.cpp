@@ -29,6 +29,16 @@ double Noise(double x) {
 }  // namespace
 
 int main() {
+#if defined(__APPLE__) && defined(__aarch64__)
+  // Same bits holds only if GSL was compiled with the same floating-point contraction as physics/.  The engine is built
+  // with -ffp-contract=off; Homebrew's GSL on Apple silicon is built by clang with its default (contraction on, FMA), so
+  // about half the cases differ there, and for the noisy and kinked functions GSL's choice of the optimal step differs
+  // too (the value by up to 1e-5 relative, the estimate by up to 50x).  The same happens on x86-64 with physics/ built
+  // -mfma -ffp-contract=fast against an uncontracted GSL (4805 of 10^4).  The port is checked bit for bit on the other
+  // platforms, whose GSL is not contracted.
+  std::printf("SKIP: GSL on macOS arm64 is compiled with FP contraction, physics/ without: no same-bits comparison\n");
+  return 77;
+#endif
   const std::function<double(double)> functions[] = {
       [](double x) { return std::exp(0.7 * x); },
       [](double x) { return std::sin(3.0 * x) + 0.1 * x; },

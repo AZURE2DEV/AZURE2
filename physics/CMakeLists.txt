@@ -15,6 +15,10 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   project(azure2_physics LANGUAGES C CXX)
   set(AZURE2_PHYSICS_STANDALONE ON)
   enable_testing()
+  # No contraction of a*b+c into a fused multiply-add, as in the top-level CMakeLists (which also covers this
+  # directory as a subdirectory): the physics tests' reference values are those of one rounding per operation.
+  add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-ffp-contract=off>
+                      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-ffp-contract=off>)
 endif()
 
 add_library(azure2_physics STATIC
