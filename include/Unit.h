@@ -67,7 +67,8 @@ class Unit : public Site {
     bool thm = false;
     /// A time-of-flight window (a UDR kernel): its width scales with the point's energy, down to neV at a thermal
     /// point, so the mesh measures "too narrow for a ladder" against the node spacing there (MeshPlanner.h,
-    /// MeshTimeOfFlightZeroWidth), not against MeshZeroWidth().
+    /// MeshTimeOfFlightZeroWidth), not against MeshZeroWidth().  Also a neutron point below the 1 keV floor
+    /// (SupportPoint::belowFloorNeutral), whose free-gas Doppler window is a fraction of an eV.
     bool timeOfFlight = false;
   };
   /// What the set-up worked out for this point that its evaluations read again (its sub-point grid's layout, its

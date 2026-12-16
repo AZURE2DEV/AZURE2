@@ -150,6 +150,10 @@ void BroadeningWeights(const EffectKernels &k, const KernelParameters &p, const 
 }
 
 void EffectSupport(const EffectKernels &k, const KernelParameters &p, const SupportPoint &s, double &high, double &low) {
+  // a neutral, non-THM point folded by Doppler alone or with a time-of-flight kernel: the Doppler window takes a floor
+  // relative to the point, so a window at eV energies, or one that reaches under 1 keV from above, is not cut there
+  SupportPoint t = s;
+  t.belowFloorNeutral = s.z1 * s.z2 == 0 && !s.thm && (!k.resolution || s.udr);
   if (k.resolution) {
     // the grid spans the parameters' layout values, so that a fitted width never folds beyond its nodes
     KernelParameters layout = p;
@@ -158,9 +162,10 @@ void EffectSupport(const EffectKernels &k, const KernelParameters &p, const Supp
   } else {
     high = s.energy;
     low = s.energy;
-    if (low < s.minimumEnergy) low = s.minimumEnergy;
+    // the Doppler window of such a point is taken around the point itself, not around the floor
+    if (low < s.minimumEnergy && !(k.broadening && t.belowFloorNeutral)) low = s.minimumEnergy;
   }
-  if (k.broadening) k.broadening->support(p, s, high, low);
+  if (k.broadening) k.broadening->support(p, t, high, low);
 }
 
 }  // namespace experiment
