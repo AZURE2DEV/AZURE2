@@ -83,7 +83,7 @@ class Session(
     @session_options.records_given
     def __init__(self, file, *, cwd=None, extrapolations=False, use_brune=True,
                  ignore_externals=True, transform=True,
-                 use_long_wavelength=True, use_rmc=False,
+                 use_long_wavelength=True, use_rmc=False, use_shift=True,
                  use_park=False, use_coulomb_table=True, coulomb_table=None,
                  replace_grids=True, use_ec_table=True, ec_convection_current=True, parameter_file=None,
                  fold_depth_steps=None):
@@ -138,6 +138,9 @@ class Session(
             No effect in the long-wavelength approximation.
         use_rmc : Reich-Moore approximation for capture (neutron capture only), CLI ``--use-rmc``.  The program
             then drops ``--use-brune`` and ``--use-park``; a session does not: pass ``use_brune=False`` with it.
+        use_shift : the shift function in the level matrix (the default).  ``False`` (CLI ``--no-shift``): S_c - B_c = 0
+            at every energy, so L = iP and Gamma = 2 P gamma**2, the convention of SAMMY and ENDF resonance files.
+            Needs ``use_brune=False``.
         use_park : use Park's level-dependent boundary conditions (Phys. Rev.
             C 104, 064612), the CLI's ``--use-park``.  The rwa vector then
             holds the *observed* reduced width amplitudes,

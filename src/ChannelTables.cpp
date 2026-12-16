@@ -313,7 +313,8 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
             // Exactly at the channel's threshold (the entrance channel of a scattering length):
             // the E -> 0 limit, P = 0 and S_l(0) from the zero-energy Coulomb solutions, in
             // place of the Whittaker log-derivative at zero binding, which is ill-conditioned.
-            complex loElement(ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) - theChannel->GetBoundaryCondition(), 0.0);
+            const double s0 = configure.useShift ? ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) : 0.0;
+            complex loElement(s0 - theChannel->GetBoundaryCondition(), 0.0);  // use_shift=0: S = B = 0
             this->AddLoElement(j, ch, loElement);
             this->AddSqrtPenetrability(j, ch, 0.0);
             this->AddExpCoulombPhase(j, ch, 1.0);
@@ -323,7 +324,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
             const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
                                                      theChannel->GetRadius(), localEnergy);
-            complex loElement(row.S - theChannel->GetBoundaryCondition(), row.P);
+            complex loElement((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
             this->AddLoElement(j, ch, loElement);
             this->AddSqrtPenetrability(j, ch, sqrt(row.P));
             this->AddExpCoulombPhase(j, ch, row.expCP);
