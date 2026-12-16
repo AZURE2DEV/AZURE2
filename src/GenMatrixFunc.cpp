@@ -531,15 +531,21 @@ Site::AnalyzingPowerCoefficients GenMatrixFunc::AnalyzingPowerCoefficientsOf(con
       orders = std::max(orders, P.capture_ay[theDecay.first_capture_ay + i].kOrder + 1);
     a.denominator.assign(orders, 0.0);
     a.numerator.assign(orders, 0.0);
+    a.tensor20.assign(orders, 0.0), a.tensor21.assign(orders, 0.0), a.tensor22.assign(orders, 0.0);
+    a.twoBeamSpin = (int)std::lround(2.0 * in->GetJ(1));
     for (int i = 0; i < theDecay.num_capture_ay; i++) {
       const azure2::CaptureAyTerm *term = &P.capture_ay[theDecay.first_capture_ay + i];
       complex T1 = term->isEC1 ? this->GetECTMatrixElement(term->kGroup1, term->path1)
                                : this->GetTMatrixElement(term->kGroup1, term->path1);
       complex T2 = term->isEC2 ? this->GetECTMatrixElement(term->kGroup2, term->path2)
                                : this->GetTMatrixElement(term->kGroup2, term->path2);
-      // a_k Re(T T'*) and b_k Re(i T T'*)
+      // a_k Re(T T'*) and b_k Re(i T T'*); the rank-2 c_k, d_k, e_k with Re(T T'*)
       azure2::physics::add_capture_ay_term(term->ak, term->bk, T1, T2, a.denominator[term->kOrder],
                                            a.numerator[term->kOrder]);
+      const double re = std::real(T1 * std::conj(T2));
+      a.tensor20[term->kOrder] += term->ck * re;
+      a.tensor21[term->kOrder] += term->dk * re;
+      a.tensor22[term->kOrder] += term->ek * re;
     }
     return a;
   }

@@ -2,6 +2,32 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-14 — `feature/capture-tensor-ap`: vector and tensor analysing powers of capture
+
+Asked for by the 3H(d,g)5He work (the D+T session: Balbes et al. 1994 A_yy, Riley 1989; the PI's approval
+2026-12-14, "yes, implement the capture analyzing powers").
+
+- **What:** `quantity spin_observable` on a photon exit (field `operator`, an operator on the beam of rank 2 at most):
+  A_y = `b:y` of any beam spin, `b:iT11`, `b:T20`, `b:T21`, `b:T22`, Cartesian `b:yy`, `b:xx`, `b:zz`, `b:xz`.
+  Seyler and Weller's c_k, d_k, e_k (PRC 20 (1979) 453, Eqs. 22-25) beside a_k, b_k in the pathway table
+  (`physics::capture_tensor_coefficients`, the (-1)^(s - s') of the light-first channel spin as on b_k); the
+  analysing-power record holds five sums per order and the beam spin (`ay_record::kBeamSpin`, `kOrders` 4 -> 5); the
+  reader's operator weights them (`physics::CaptureSpinWeightsOf`, the operator in Madison tau_kq); the gradient
+  through `capture_spin_cotangents` (replaces `add_capture_ay_sums`/`capture_ay_cotangents`).
+- **Normalisation found on the way:** Seyler and Weller's Eq. (11) is written for p_y = <S_y>/x times 3x/(x + 1), so
+  Sum b P^1 / Sum a P is A_y only for spin 1/2 ((3/2) A_y for a deuteron, as the capture_ay_coupling README had it).
+  `analyzing_power` keeps refusing other spins and now points to `spin_observable`.
+- **Line window:** `line_window` is allowed on `analyzing_power` and `spin_observable` of capture; WriteLine sums the
+  record's sums (keeping its layout slots) and the value is the ratio of the summed sums. Its analytic gradient is not
+  built: such a fit takes finite differences for the whole gradient (LineUnitAdjoint declines).
+- **Checks:** `physics_capture_spin` (the Legendre sums with the weights against the m-scheme trace,
+  SpinObservableValue, 1,904 cases with beam spins 1/2, 1, 3/2, 2e-15; the Balbes s-wave limit); `tests/capture_tensor_ap`
+  (nine operators of a spin-1 model against a substate truth, 3e-10; the pure 4S3/2 limit A_yy = 0.2; line window =
+  narrow without external capture; AZURE_GRAD_CHECK 2e-10; refusals); `experiment_build` (b:y on 15N(p,g) builds,
+  t:y and b:T20 on a proton refused). Schema regenerated (schema_version 3.0, fields only), predictions table extended.
+- **Open:** target, beam-target and residual-nucleus operators in capture (refused); the analytic gradient under a
+  line window; no independent truth for a capture analysing power with external capture under a line window.
+
 ## 2026-11-29 (example gallery, part 3) — `review2/physchk`: the examples finished for the PI's morning
 
 - **c12c12_tumino2018 111.661 → 117.516 explained:** merge 3c6d0e9b (one fold grid, the PI's decision of 2026-11-12;

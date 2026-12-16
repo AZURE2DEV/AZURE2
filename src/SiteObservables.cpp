@@ -15,6 +15,7 @@
 #include "PolarizationFunc.h"
 #include "Site.h"
 #include "TermSettings.h"
+#include "azure2/physics/SpinObservable.h"
 
 namespace {
 
@@ -89,26 +90,33 @@ double ParticleAnalyzingPower(const double *r, const AngularRow &row) {
   return row.spin ? m.SpinObservableValue(*row.spin) : m.AnalyzingPowerAy();
 }
 
-/// A_y of capture coefficients (ay_record, kCapture): sum_k n_k P_k^1 / sum_k d_k P_k over the orders of the
-/// reader's row, 0 where the denominator vanishes.
+/// A spin observable of capture coefficients (ay_record, kCapture): the reader's operator weights the five sums over
+/// the orders of its row (SpinObservable.h, CaptureSpinWeightsOf); NaN for an operator the weights refuse (Build
+/// refuses it first), the constant part where the denominator vanishes.
 double CaptureAnalyzingPower(const double *r, const AngularRow &row) {
   using namespace ay_record;
-  const int nk = std::min((int)r[kNumOrders], row.length);
-  const double *d = r + kOrders, *n = d + (int)r[kNumOrders];
+  const int orders = (int)r[kNumOrders];
+  const int nk = std::min(orders, row.length);
+  azure2::physics::CaptureSpinWeights w;
+  std::string error;
+  if (!azure2::physics::CaptureSpinWeightsOf(row.spin, 0.5 * r[kBeamSpin], w, error)) return kNaN;
+  const double *d = r + kOrders, *n = d + orders, *c20 = n + orders, *c21 = c20 + orders, *c22 = c21 + orders;
+  const double x = std::cos(row.theta);
   vector_r own;
   const double *p1 = row.p1;
   if (!p1) {
     own.assign((std::size_t)std::max(nk, 1), 0.0);
-    for (int k = 1; k < nk; k++) own[k] = AngCoeff::LegendreP1(k, std::cos(row.theta));
+    for (int k = 1; k < nk; k++) own[k] = AngCoeff::LegendreP1(k, x);
     p1 = own.data();
   }
-  double num = 0.0, den = 0.0;
+  double den = 0.0, num = 0.0;
   for (int k = 0; k < nk; k++) {
     if (d[k] != 0.0) den += d[k] * row.p[k];
-    if (n[k] != 0.0) num += n[k] * p1[k];
+    num += w.vector * n[k] * p1[k] + w.t20 * c20[k] * row.p[k] + w.t21 * c21[k] * p1[k];
+    if (w.t22 != 0.0 && k >= 2) num += w.t22 * c22[k] * AngCoeff::LegendreP2(k, x);
   }
-  if (std::fabs(den) < 1.e-300) return 0.0;
-  return num / den;
+  if (std::fabs(den) < 1.e-300) return w.constant;
+  return w.constant + num / den;
 }
 
 /// kAnalyzingPower: the cross section from its record (kElastic's or kLegendre's), A_y into `second`.
@@ -132,7 +140,7 @@ int AnalyzingPowerSlots(const RecordCapacity &c) {
   using namespace ay_record;
   const int weight = 1 + std::max(c.orders, elastic_record::Slots(c.orders));
   const int particle = kCoefficients + 2 * c.amplitudes * c.orders;
-  const int capture = kOrders + 2 * c.orders;
+  const int capture = kOrders + kCaptureSums * c.orders;
   return std::max(particle, capture) + weight - 1;
 }
 
@@ -319,7 +327,7 @@ void Site::WriteElastic(double *r, const ElasticCoefficients &e) {
 void Site::SetAnalyzingPowerCoefficients(azure2::Results &results, const AnalyzingPowerCoefficients &a) const {
   using namespace ay_record;
   double *r = Rec(results) + azure2::Results::AngularOffset();
-  const int body = a.capture ? kOrders + 2 * (int)a.denominator.size()
+  const int body = a.capture ? kOrders + kCaptureSums * (int)a.denominator.size()
                              : kCoefficients + 2 * (int)a.coefficients.size();
   const int weight = a.elastic ? elastic_record::kFirst + (int)a.weightElastic.nuclear.size() +
                                      4 * (int)a.weightElastic.direct.size()
@@ -334,8 +342,13 @@ void Site::SetAnalyzingPowerCoefficients(azure2::Results &results, const Analyzi
   if (a.capture) {
     const std::size_t k = a.denominator.size();
     r[kNumOrders] = (double)k;
-    std::copy(a.denominator.begin(), a.denominator.end(), r + kOrders);
-    std::copy(a.numerator.begin(), a.numerator.end(), r + kOrders + k);
+    r[kBeamSpin] = (double)a.twoBeamSpin;
+    const vector_r *sums[kCaptureSums] = {&a.denominator, &a.numerator, &a.tensor20, &a.tensor21, &a.tensor22};
+    for (int i = 0; i < kCaptureSums; i++) {
+      double *to = r + kOrders + i * k;
+      std::fill(to, to + k, 0.0);
+      std::copy(sums[i]->begin(), sums[i]->begin() + std::min(k, sums[i]->size()), to);
+    }
   } else {
     for (int i = 0; i < 4; i++) r[kSpins + i] = 2.0 * a.spins[i];
     r[kNumAmplitudes] = a.amplitudes;

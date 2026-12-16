@@ -27,6 +27,7 @@
 #include "Results.h"
 #include "RunScratch.h"
 #include "Site.h"
+#include "SiteObservable.h"
 
 /// The external-capture amplitude of one pathway with its parts by final-state exterior function
 /// (UnitExternalCapture.cpp).
@@ -272,7 +273,8 @@ std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable
                               const Config &configure) {
   if (configure.paramMask & Config::USE_RMC_FORMALISM) return "the RMC formalism is not supported";
   if (otherObservable)
-    return "only a capture cross section (angle-integrated or differential) can be integrated over the line shape";
+    return "only a capture cross section (angle-integrated or differential) or analysing power can be integrated over "
+           "the line shape";
   LineFinal lf;
   const std::string why = FindLineFinal(compound, entranceKey, exitKey, lf);
   // Without the external-capture link nothing keeps the observed energy and amplitude of a final state whose formal
@@ -293,9 +295,8 @@ std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable
 }
 
 std::string LineWindowProblem(const Site &site, const CompoundSystem *compound, const Config &configure) {
-  return LineWindowProblem(site.GetEntranceKey(), site.GetExitKey(),
-                           site.IsAngularDist() || site.IsPhase() || site.IsAnalyzingPower() || site.IsTHM(), compound,
-                           configure);
+  return LineWindowProblem(site.GetEntranceKey(), site.GetExitKey(), site.IsAngularDist() || site.IsPhase() || site.IsTHM(),
+                           compound, configure);
 }
 
 namespace {
@@ -363,22 +364,48 @@ void VisitLineNodes(GenMatrixFunc &func, Site *site, const LineFinal &lf, double
   func.SetActiveLineNode(nullptr);
 }
 
-/// The site's record: the weighted sum of the nodes' records for the final level at `centre` with amplitude `gt`.
+/// The slots of a site's record that hold its layout rather than values, kept (not summed) over the nodes: the count
+/// of a Legendre record; of an analysing power (ay_record, capture form) its offset, form, orders and beam spin and the
+/// count of the cross section's record after it.
+std::vector<char> LayoutSlots(const Site &site, const double *rec, std::size_t length) {
+  std::vector<char> layout(length, 0);
+  if (!site.HasAngularPart()) return layout;
+  const std::size_t a = Results::AngularOffset();
+  layout[a] = 1;
+  if (site.IsAnalyzingPower()) {
+    using namespace ay_record;
+    for (int i : {kForm, kElastic, kNumOrders, kBeamSpin})
+      if (a + i < length) layout[a + i] = 1;
+    const double w = rec[a + kWeight];
+    if (std::isfinite(w) && a + (std::size_t)w < length) layout[a + (std::size_t)w] = 1;
+  }
+  return layout;
+}
+
+/// The site's record: the weighted sum of the nodes' records for the final level at `centre` with amplitude `gt`.  An
+/// analysing power is a ratio: its record's sums add over the nodes, and the value is that of the summed record.
 void WriteLine(GenMatrixFunc &func, Site *site, Results &results, const LineFinal &lf, double centre,
                const LineNodeSet &set, double gt) {
   const std::size_t length = site->RecordLength();
-  const std::size_t countAt = site->HasAngularPart() ? Results::AngularOffset() : length;  // not a value: kept
-  std::vector<double> sum(length, 0.0);
-  double count = 0.0;
+  std::vector<double> sum(length, 0.0), kept(length, 0.0);
+  std::vector<char> layout;
   VisitLineNodes(func, site, lf, centre, set, gt, [&](double weight) {
     func.CalculateCrossSection(site, results);
     const double *rec = site->Record(results);
+    if (layout.empty()) layout = LayoutSlots(*site, rec, length);
     for (std::size_t i = 0; i < length; i++)
-      if (i != countAt) sum[i] += weight * rec[i];
-    if (countAt < length) count = std::max(count, rec[countAt]);
+      if (layout[i])
+        kept[i] = std::max(kept[i], rec[i]);
+      else
+        sum[i] += weight * rec[i];
   });
   double *rec = site->Record(results);
-  for (std::size_t i = 0; i < length; i++) rec[i] = (i == countAt) ? count : sum[i];
+  for (std::size_t i = 0; i < length; i++) rec[i] = (!layout.empty() && layout[i]) ? kept[i] : sum[i];
+  if (site->IsAnalyzingPower() && !site->IsSubPoint()) {
+    const double value = site->AnalyzingPowerFor(*site, 0, results);
+    site->SetAnalyzingPower(results, value);
+    site->SetFitCrossSection(results, value);
+  }
 }
 
 /// The final level of a site that passed LineWindowProblem (throws what it says otherwise).

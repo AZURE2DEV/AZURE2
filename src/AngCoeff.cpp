@@ -33,6 +33,11 @@ double AngCoeff::LegendreP1(int l, double x) {
   return -gsl_sf_legendre_Plm(l, 1, x);
 }
 
+double AngCoeff::LegendreP2(int l, double x) {
+  if (l < 2) return 0.0;
+  return gsl_sf_legendre_Plm(l, 2, x);  // (-1)^2: the same with and without the Condon-Shortley phase
+}
+
 complex AngCoeff::SphericalHarmonic(int l, int m, double theta, double phi) {
   if (l < 0 || std::abs(m) > l) return complex(0.0, 0.0);
 

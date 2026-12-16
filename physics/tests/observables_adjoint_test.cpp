@@ -9,7 +9,7 @@
 //    itself, absolute and normalised (the normalised one with the cotangent of sigma_int);
 //  - an unobserved primary with an observed secondary (upos_term);
 //  - the Coulomb-nuclear interference of elastic scattering, with and without the spin-dependent exchange;
-//  - the analysing power of capture, a ratio of two sums.
+//  - a spin observable of capture (A_y and the rank-2 shares), a ratio of two sums.
 // Differences: Richardson's (4 D(h/2) - D(h)) / 3 of the central difference D, h = 1e-3; the agreement reached is
 // printed with each check.
 //   physics_observables_adjoint_test
@@ -242,37 +242,52 @@ int main() {
     check(spinDependent ? "identical particles with spin: f_d + (-1)^s f_x" : "coulomb_interference_cotangent", value, tb);
   }
 
-  std::printf("analysing power of capture\n");
+  std::printf("spin observable of capture\n");
   {
+    // O = (sum h_k Re(i T T'*) P_k^1 + g_k Re(T T'*) Q_k) / sum a_k Re(T T'*) P_k, Q_k standing for any angular
+    // function of the rank-2 terms (P_k, P_k^1, P_k^2): the forward sum from add_capture_ay_term (den, num) with the
+    // rank-2 part added term by term, against add_capture_spin_sums and capture_spin_cotangents.
     struct Term {
       int k, a, b;
-      double ak, bk;
+      double ak, bk, gk;
     };
-    const std::vector<Term> terms = {{0, 0, 0, 1.3, 0.0}, {0, 1, 1, 0.8, 0.0}, {1, 0, 1, 0.5, 0.9},
-                                     {1, 2, 3, -0.4, 0.6}, {2, 4, 5, 0.3, -0.7}, {2, 1, 4, 0.0, 0.35}};
+    const std::vector<Term> terms = {{0, 0, 0, 1.3, 0.0, 0.2}, {0, 1, 1, 0.8, 0.0, -0.5}, {1, 0, 1, 0.5, 0.9, 0.3},
+                                     {1, 2, 3, -0.4, 0.6, 0.0}, {2, 4, 5, 0.3, -0.7, 0.45}, {2, 1, 4, 0.0, 0.35, -0.25}};
     const double pk[3] = {1.0, x, legendre(2, x)};
     const double sn = std::sqrt(1.0 - x * x);
     const double pk1[3] = {0.0, -sn, -3.0 * x * sn};  // P_k^1 (the sign convention does not enter the check)
-    auto ay = [&](const Ts &T) {
-      double den[3] = {0.0, 0.0, 0.0}, num[3] = {0.0, 0.0, 0.0};
-      for (const Term &t : terms) add_capture_ay_term(t.ak, t.bk, T[t.a], T[t.b], den[t.k], num[t.k]);
-      double d = 0.0, n = 0.0;
-      for (int k = 0; k < 3; k++) {
-        d += den[k] * pk[k];
-        n += num[k] * pk1[k];
+    const double qk[3] = {0.7, -0.2, 3.0 * (1.0 - x * x)};
+    for (const bool withTensor : {false, true}) {
+      auto value = [&](const Ts &T) {
+        double den[3] = {0.0, 0.0, 0.0}, num[3] = {0.0, 0.0, 0.0}, ten = 0.0;
+        for (const Term &t : terms) {
+          add_capture_ay_term(t.ak, t.bk, T[t.a], T[t.b], den[t.k], num[t.k]);
+          if (withTensor) ten += t.gk * qk[t.k] * std::real(T[t.a] * std::conj(T[t.b]));
+        }
+        double d = 0.0, n = ten;
+        for (int k = 0; k < 3; k++) {
+          d += den[k] * pk[k];
+          n += num[k] * pk1[k];
+        }
+        return bar * n / d;
+      };
+      auto shares = [&](const Term &t) {
+        CaptureSpinShares sh;
+        sh.a = t.ak * pk[t.k], sh.h = t.bk * pk1[t.k], sh.g = withTensor ? t.gk * qk[t.k] : 0.0;
+        return sh;
+      };
+      double den = 0.0, num = 0.0;
+      for (const Term &t : terms) add_capture_spin_sums(shares(t), T0[t.a], T0[t.b], den, num);
+      Ts tb(nT, complex(0.0, 0.0));
+      for (const Term &t : terms) {
+        complex d1, d2;
+        capture_spin_cotangents(shares(t), num / den, den, T0[t.a], T0[t.b], d1, d2);
+        tb[t.a] += bar * d1;
+        tb[t.b] += bar * d2;
       }
-      return bar * n / d;
-    };
-    double den = 0.0, num = 0.0;
-    for (const Term &t : terms) add_capture_ay_sums(t.ak, t.bk, pk[t.k], pk1[t.k], T0[t.a], T0[t.b], den, num);
-    Ts tb(nT, complex(0.0, 0.0));
-    for (const Term &t : terms) {
-      complex d1, d2;
-      capture_ay_cotangents(t.ak, t.bk, pk[t.k], pk1[t.k], num / den, den, T0[t.a], T0[t.b], d1, d2);
-      tb[t.a] += bar * d1;
-      tb[t.b] += bar * d2;
+      check(withTensor ? "capture_spin_cotangents, vector and rank-2 shares" : "capture_spin_cotangents, A_y shares (b_k)",
+            value, tb);
     }
-    check("add_capture_ay_sums, capture_ay_cotangents", ay, tb);
   }
 
   std::printf("%s\n", failures ? "FAILED" : "all checks passed");
