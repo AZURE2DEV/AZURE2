@@ -295,9 +295,10 @@ bool LineUnitAdjoint(AMatrixFunc &amf, WorkingCopy &data, Results &results, Unit
   Site *site = &data.SiteAt(u);
   // a screened value's dY/dU_e is taken per record (AMatrixFunc::PointTBar), not per node
   if (site->GetScreeningParam() > 0) return false;
-  // an analysing power is the ratio of the summed record's sums, not the sum of the nodes' ratios: outside this path
+  // an analysing power is the ratio of the summed record's sums, not the sum of the nodes' ratios, and a group line
+  // shape (line_shape group) feeds other channels than the exit's: outside this path
   for (const LineRead &r : reads)
-    if (r.k->xsComponent < 0 || r.k->ayCrossSection || site->IsAnalyzingPower()) return false;
+    if (r.k->xsComponent < 0 || r.k->ayCrossSection || site->IsAnalyzingPower() || site->IsLineGroup()) return false;
   bool ok = true;
   TMatrixCotangent bar;
   std::vector<std::vector<BilinearTerm>> terms;

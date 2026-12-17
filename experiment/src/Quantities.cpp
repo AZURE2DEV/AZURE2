@@ -100,7 +100,7 @@ Quantity Sigma() {
   q.windowRoles = true;
   q.reaction = {R::kSum | R::kRatio | R::kNoChargedElastic, "sums and ratios; no charged-particle elastic"};
   q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("multipole", kGammaExit),
-              Allows("line_window", kGammaExit),
+              Allows("line_window", kGammaExit), Allows("line_shape", Condition::Present("line_window")),
               Allows("secondary_gamma"), Allows("secondary_particle"), Allows("thm")};
   q.targetKinds = {"layer", "none"};
   q.tree = "Sigma(r) [amplitude filter]; Sum/Scale/Ratio from the reaction; Weighted if the target has isotopes; folds "
@@ -181,7 +181,8 @@ Quantity DsigmaDomega() {
   q.windowRoles = true;  // a beam-profile kernel on differential data (tests/beam_profile_kernel)
   q.reaction = {R::kSum | R::kRatio | R::kNoTotal, "sums and ratios; no [total] exit"};
   q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("secondary_gamma"), Allows("secondary_particle"),
-              Allows("thm"), Allows("line_window", kGammaExit)};
+              Allows("thm"), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.targetKinds = {"layer", "none"};
   q.tree = "dsdo_cm(r, theta); lab data converted at load";
   q.exfor = {",DA", "PAR,DA"};
@@ -202,7 +203,8 @@ Quantity SFactor() {
   q.units = {AnyUnitOf("sfactor")};
   q.energyRoles = {"E_cm", "E_lab"};
   q.reaction = {R::kChargedEntrance, "charged entrance"};
-  q.fields = {Allows("multipole", kGammaExit), Allows("line_window", kGammaExit)};
+  q.fields = {Allows("multipole", kGammaExit), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.tree = "Scale_SF(E) o Sigma(r)";
   q.exfor = {",SIG,,SFC", "PAR,SIG,,SFC", "EP/PAR,SIG,,SFC"};
   q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "neutral",
@@ -220,7 +222,8 @@ Quantity ModifiedSFactor() {
   q.units = {AnyUnitOf("sfactor")};
   q.energyRoles = {"E_cm", "E_lab"};
   q.reaction = {R::kChargedEntrance, "charged entrance"};
-  q.fields = {Requires("shape"), Allows("multipole", kGammaExit), Allows("line_window", kGammaExit)};
+  q.fields = {Requires("shape"), Allows("multipole", kGammaExit), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.tree = "Scale_SF*(E; g) o Sigma(r)";
   // no EXFOR code: S* is not an EXFOR quantity (its data are SIG, which the importer maps to sigma)
   q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "neutral",
@@ -342,7 +345,8 @@ Quantity AnalyzingPower() {
   q.angleRoles = {"theta_lab", "theta_cm"};
   q.angle = Quantity::RequiredAngle;
   q.reaction = {R::kSpinHalfProjectile, "spin-1/2 projectile"};
-  q.fields = {Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit)};
+  q.fields = {Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.targetKinds = {"layer", "none"};
   q.tree = "A_y(r, theta), folded as A_y sigma over sigma";
   q.exfor = {",POL/DA,,ANA"};
@@ -366,7 +370,8 @@ Quantity SpinObservable() {
   q.energyRoles = {"E_lab", "E_cm"};
   q.angleRoles = {"theta_lab", "theta_cm"};
   q.angle = Quantity::RequiredAngle;
-  q.fields = {Requires("operator"), Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit)};
+  q.fields = {Requires("operator"), Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.targetKinds = {"layer", "none"};
   q.tree = "O(r, theta) = Re(c Tr(F A F^dagger B))/Tr(F F^dagger), folded as O sigma over sigma";
   q.refusals = {RefusedAtBuild("E_REACTION_NOT_ALLOWED", "a beta pair, a photon entrance, a particle without the spin of "

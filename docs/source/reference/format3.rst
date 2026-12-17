@@ -234,6 +234,10 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - ``<number> <energy unit>``
      - by quantity
      - capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W
+   * - ``line_shape``
+     - ``level|group``
+     - by quantity
+     - with line_window: 'level' (the default) the line shape of the final level alone; 'group' that of the level matrix of the final level's J^pi group (background poles included), each level of the group fed by the photon widths of its own capture pair (a level without one is not fed); Brune parametrization
    * - ``shape``
      - ``<number> <inverse_energy unit>``
      - by quantity
@@ -446,6 +450,10 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
      - ``<number> <energy unit>``
      - by quantity
      - capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W
+   * - ``line_shape``
+     - ``level|group``
+     - by quantity
+     - with line_window: 'level' (the default) the line shape of the final level alone; 'group' that of the level matrix of the final level's J^pi group (background poles included), each level of the group fed by the photon widths of its own capture pair (a level without one is not fed); Brune parametrization
    * - ``shape``
      - ``<number> <inverse_energy unit>``
      - by quantity
@@ -1051,6 +1059,8 @@ Cross section (``dataset``, ``extrapolation``).  Angle-integrated cross section 
      - allowed when the reaction has a photon exit
    * - ``line_window``
      - allowed when the reaction has a photon exit
+   * - ``line_shape``
+     - allowed when line_window is given
    * - ``secondary_gamma``
      - allowed
    * - ``secondary_particle``
@@ -1179,6 +1189,8 @@ Differential cross section (``dataset``, ``extrapolation``).  dsigma/dOmega at t
      - allowed
    * - ``line_window``
      - allowed when the reaction has a photon exit
+   * - ``line_shape``
+     - allowed when line_window is given
    * - target kinds
      - ``layer``, ``none``
    * - tree
@@ -1213,6 +1225,8 @@ Astrophysical S factor (``dataset``, ``extrapolation``).  S(E) = E sigma(E) exp(
      - allowed when the reaction has a photon exit
    * - ``line_window``
      - allowed when the reaction has a photon exit
+   * - ``line_shape``
+     - allowed when line_window is given
    * - tree
      - ``Scale_SF(E) o Sigma(r)``
    * - EXFOR
@@ -1245,6 +1259,8 @@ Modified S factor of heavy-ion fusion (``dataset``, ``extrapolation``).  S\*(E) 
      - allowed when the reaction has a photon exit
    * - ``line_window``
      - allowed when the reaction has a photon exit
+   * - ``line_shape``
+     - allowed when line_window is given
    * - tree
      - ``Scale_SF*(E; g) o Sigma(r)``
    * - refused (validate)
@@ -1443,6 +1459,8 @@ Analyzing power (``dataset``, ``extrapolation``).  A_y of a spin-1/2 projectile;
      - allowed
    * - ``line_window``
      - allowed when the reaction has a photon exit
+   * - ``line_shape``
+     - allowed when line_window is given
    * - target kinds
      - ``layer``, ``none``
    * - tree
@@ -1481,6 +1499,8 @@ Spin observable (``dataset``, ``extrapolation``).  A polarization observable nam
      - allowed
    * - ``line_window``
      - allowed when the reaction has a photon exit
+   * - ``line_shape``
+     - allowed when line_window is given
    * - target kinds
      - ``layer``, ``none``
    * - tree

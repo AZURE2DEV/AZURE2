@@ -113,6 +113,8 @@ class Site {
   const azure2::physics::SpinObservable *GetSpinObservable() const { return settings_->spinObservable; };
   //! Half-width (keV) of the final-state line window of a capture into a broad unbound final state; 0: none.
   double GetLineWindow() const { return settings_->lineWindow; };
+  //! The line shape of that window from the level matrix of the final J^pi group (line_shape group)?
+  bool IsLineGroup() const { return settings_->lineGroup; };
   //! The unit's whole record and its length: the line-shape integration sums the records of its nodes.
   double *Record(azure2::Results &r) const { return Rec(r); }
   std::size_t RecordLength() const { return azure2::Results::RecordSize(num_ang_slots_, num_natural_slots_); }

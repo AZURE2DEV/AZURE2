@@ -705,6 +705,23 @@ extrapolation leg_rsl: angdist(2->5; k=6)
 extrapolation leg_2l2: angdist(2->5; k=6)
 extrapolation leg_4pi: angdist(2->5; k=6)
 extrapolation dsdo_nodes: dsdo_cm(2->5)
+== tests/line_window_group/models/bad_pair.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_feed_m.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_feed_p.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_group.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_level.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/feed_fit.azr
+data: set-up failed
+exit 1
+== tests/line_window_group/models/one_group.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/one_level.azr
+extrapolation x1: sigma(1->3)
 == tests/mcmc_physical_norm/13N_fast.azr
 data: set-up failed
 exit 1

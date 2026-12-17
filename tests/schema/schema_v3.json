@@ -460,6 +460,15 @@
      "positive": true,
      "doc": "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W"
     },
+    "line_shape": {
+     "title": "Final-state line shape",
+     "type": "enum",
+     "grammar": "level|group",
+     "by_quantity": true,
+     "rare": true,
+     "values": ["level", "group"],
+     "doc": "with line_window: 'level' (the default) the line shape of the final level alone; 'group' that of the level matrix of the final level's J^pi group (background poles included), each level of the group fed by the photon widths of its own capture pair (a level without one is not fed); Brune parametrization"
+    },
     "shape": {
      "title": "Shape constant g",
      "type": "number_with_unit",
@@ -1024,6 +1033,15 @@
      "units": ["MeV", "keV", "eV", "meV", "ueV"],
      "positive": true,
      "doc": "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the cross section (or the sums of an analysing power of capture) is integrated over the final state's line shape for E_f within E_R +- W"
+    },
+    "line_shape": {
+     "title": "Final-state line shape",
+     "type": "enum",
+     "grammar": "level|group",
+     "by_quantity": true,
+     "rare": true,
+     "values": ["level", "group"],
+     "doc": "with line_window: 'level' (the default) the line shape of the final level alone; 'group' that of the level matrix of the final level's J^pi group (background poles included), each level of the group fed by the photon widths of its own capture pair (a level without one is not fed); Brune parametrization"
     },
     "shape": {
      "title": "Shape constant g",
@@ -2919,6 +2937,14 @@
       "text": "the reaction has a photon exit"
      }
     },
+    "line_shape": {
+     "required": false,
+     "when": {
+      "if": "field_present",
+      "field": "line_window",
+      "text": "line_window is given"
+     }
+    },
     "secondary_gamma": {
      "required": false
     },
@@ -3124,6 +3150,14 @@
       "if": "gamma_exit",
       "text": "the reaction has a photon exit"
      }
+    },
+    "line_shape": {
+     "required": false,
+     "when": {
+      "if": "field_present",
+      "field": "line_window",
+      "text": "line_window is given"
+     }
     }
    },
    "target_kinds": ["layer", "none"],
@@ -3179,6 +3213,14 @@
       "if": "gamma_exit",
       "text": "the reaction has a photon exit"
      }
+    },
+    "line_shape": {
+     "required": false,
+     "when": {
+      "if": "field_present",
+      "field": "line_window",
+      "text": "line_window is given"
+     }
     }
    },
    "tree": "Scale_SF(E) o Sigma(r)",
@@ -3229,6 +3271,14 @@
      "when": {
       "if": "gamma_exit",
       "text": "the reaction has a photon exit"
+     }
+    },
+    "line_shape": {
+     "required": false,
+     "when": {
+      "if": "field_present",
+      "field": "line_window",
+      "text": "line_window is given"
      }
     }
    },
@@ -3543,6 +3593,14 @@
       "if": "gamma_exit",
       "text": "the reaction has a photon exit"
      }
+    },
+    "line_shape": {
+     "required": false,
+     "when": {
+      "if": "field_present",
+      "field": "line_window",
+      "text": "line_window is given"
+     }
     }
    },
    "target_kinds": ["layer", "none"],
@@ -3594,6 +3652,14 @@
      "when": {
       "if": "gamma_exit",
       "text": "the reaction has a photon exit"
+     }
+    },
+    "line_shape": {
+     "required": false,
+     "when": {
+      "if": "field_present",
+      "field": "line_window",
+      "text": "line_window is given"
      }
     }
    },
