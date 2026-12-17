@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Self-test of the azure2-resonance-search scripts on tests/upgrade/T3 (8Be, synthetic) in a temporary directory:
 dump_residuals.py, rank_map.py, peakfind.py, eval_peaks.py, blur_map.py, make_broad_only.py, blur_compare.py,
-blur_figure.py, level_test.py.
+blur_figure.py, level_test.py, level_screen.py.
 
 The truth of T3 has a 2- level at E_x = 19.0006 MeV (p + 7Li and n + 7Be, l = 0).  The best fit of T3_start.azr
 (azure2-fit's lsq_fit.py, objective 509.348) is the base; the same model with that level removed and refitted
@@ -14,9 +14,13 @@ The truth of T3 has a 2- level at E_x = 19.0006 MeV (p + 7Li and n + 7Be, l = 0)
      is the one started at 19.0, it ends within 5 keV of 19.0006 MeV, the F test's p < 1e-10 and BIC falls.
   4. level_test.py removing the level from the base with n7be_total held out: the held-out chi-squared grows
      (more than tenfold) and the removal's Delta is negative.
-  5. make_broad_only.py zeroes the two levels narrower than 200 keV; blur_compare.py and blur_figure.py run on the
+  5. level_screen.py on the reduced model: map's worst E_x bin holds 19.0006 MeV; screen of that site with 2- and a
+     1+ decoy selects the 2- first, within 5 keV, with most of its gain inside its data window; joint gains more
+     than 80000 over its control; prune keeps the 2- and finds the 1+ worth less than 1 % of it; a screen of a quiet
+     site (18.35 MeV) on the full model selects nothing.
+  6. make_broad_only.py zeroes the two levels narrower than 200 keV; blur_compare.py and blur_figure.py run on the
      full and broad tables; eval_peaks.py runs.
-Prints PASS / FAIL lines; exit 0 all passed, 1 a failure, 77 the engine or the program is missing.  About 25 s at
+Prints PASS / FAIL lines; exit 0 all passed, 1 a failure, 77 the engine or the program is missing.  About 65 s at
 one thread.  Run: python3 selftest.py   (PYTHONPATH: the checkout; PYAZR_ENGINE_DIR; AZURE2_BIN: the program)
 """
 import json
@@ -135,6 +139,35 @@ def main():
             rows[1]["delta_objective"] < 0
         check("level_test remove with n7be_total held out: held-out chi2 "
               f"{rows[0].get('held_out_chi2', 0):.1f} -> {rows[1].get('held_out_chi2', 0):.1f}", ok, out[-300:])
+
+        code, out = run("level_screen.py", "reduced_fit.azr", "map", "--bin", "0.1", "--workdir", "ls",
+                        "--out", "map.json", cwd=t3)
+        bins = json.load(open(os.path.join(t3, "map.json")))["bins"] if code == 0 else [{"lo": 0, "hi": 0}]
+        check(f"level_screen map: worst bin {bins[0]['lo']:.2f}-{bins[0]['hi']:.2f} MeV holds the removed level",
+              bins[0]["lo"] <= TRUE_E < bins[0]["hi"], out[-300:])
+        code, out = run("level_screen.py", "reduced_fit.azr", "screen", "--from", "map.json", "--top", "1", "--jpi",
+                        "2-,1+", "--workdir", "ls", "--out", "screen.json", cwd=t3)
+        sel = json.load(open(os.path.join(t3, "screen.json")))["selected"] if code == 0 else []
+        ok = bool(sel) and sel[0]["jpi"] == "2-" and abs(sel[0]["energy"] - TRUE_E) < 0.005 and \
+            sel[0]["window_gain"] > 0.8 * sel[0]["total_gain"]
+        check("level_screen screen selects the 2- first" + (f" (E = {sel[0]['energy']:.4f}, window gain "
+              f"{sel[0]['window_gain']:.0f} of {sel[0]['total_gain']:.0f})" if sel else ""), ok, out[-300:])
+        code, out = run("level_screen.py", "reduced_fit.azr", "joint", "--from", "screen.json", "--workdir", "ls",
+                        "--out", "joint.json", cwd=t3)
+        joint = json.load(open(os.path.join(t3, "joint.json"))) if code == 0 else {"gain_over_control": 0}
+        check(f"level_screen joint gains {joint['gain_over_control']:.0f} over its control",
+              joint["gain_over_control"] > 80000, out[-300:])
+        code, out = run("level_screen.py", "reduced_fit.azr", "prune", "--from", "joint.json", "--workdir", "ls",
+                        "--out", "prune.json", cwd=t3)
+        cost = {r["label"].split()[0]: r["cost"] for r in json.load(open(os.path.join(t3, "prune.json")))["removals"]} \
+            if code == 0 else {}
+        ok = cost.get("2-", 0) > 10000 and cost.get("1+", 1e9) < 0.01 * cost.get("2-", 0)
+        check(f"level_screen prune: removal costs {cost}", ok, out[-300:])
+        code, out = run("level_screen.py", "best.azr", "screen", "--at", "18.35", "--jpi", "2-", "--workdir", "ls_q",
+                        "--out", "quiet.json", cwd=t3)
+        quiet = json.load(open(os.path.join(t3, "quiet.json"))) if code == 0 else {"selected": [None]}
+        check("level_screen screen of a quiet site on the full model selects nothing", not quiet["selected"],
+              out[-300:])
 
         code, out = run("make_broad_only.py", "best.azr", par, "broad.azr", "--gmax", "200", cwd=t3)
         check("make_broad_only zeroes the two levels narrower than 200 keV", code == 0 and out.startswith("2 levels"),
