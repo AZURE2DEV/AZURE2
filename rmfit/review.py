@@ -59,11 +59,18 @@ class Level:
     energy: float                      # Ex, MeV
     gamma_mev: Optional[float] = None  # total width (sum of |partial| over particle + gamma channels), MeV
     channels: list = field(default_factory=list)   # (pair, L, S, width_mev or None)
+    nucleus: Optional[str] = None      # compound nucleus ("21Ne") in a model of several, else None
+
+    @property
+    def group(self):
+        """The same-J^pi group: ``"1/2+"``, or ``"1/2+@21Ne"`` in a multi-nucleus model (levels of two nuclei never
+        share a J-group, whatever their J^pi)."""
+        return self.jpi + (f"@{self.nucleus}" if self.nucleus else "")
 
     @property
     def label(self):
         g = "" if self.gamma_mev is None else f" G={_fmt_width(self.gamma_mev)}"
-        return f"{self.jpi} {self.energy:.4f}{g}"
+        return f"{self.group} {self.energy:.4f}{g}"
 
 
 _LEVEL_SUBJECT = re.compile(r"^(?P<jpi>\S+)\s+(?P<ex>-?\d+(?:\.\d+)?)(?:\s+G=(?P<g>[0-9.eE+-]+)\s*(?P<u>meV|eV|keV|MeV))?$")
@@ -372,6 +379,29 @@ def levels_from_parameters_out(path: str) -> List[Level]:
     return levels
 
 
+def pair_nuclei(model) -> dict:
+    """``{pair key: compound-nucleus label}`` when the model's pairs form more than one compound nucleus, else ``{}``
+    (one nucleus, or a backend without ``nucleus_of_pair``).  A natural-target model (one beam on several isotopes of
+    a target) holds levels of two or more compound nuclei whose J^pi and energies can coincide."""
+    from .spec import pair_lines
+    try:
+        out = {int(k): str(model.nucleus_of_pair(k)) for k in pair_lines(model)}
+    except Exception:
+        return {}
+    return out if len(set(out.values())) > 1 else {}
+
+
+def tag_nuclei(levels: List[Level], nuclei: dict) -> List[Level]:
+    """Set each level's ``nucleus`` from the pair of its first channel (a J-group is nucleus-pure in the engine)."""
+    if nuclei:
+        for lv in levels:
+            for c in lv.channels:
+                if int(c[0]) in nuclei:
+                    lv.nucleus = nuclei[int(c[0])]
+                    break
+    return levels
+
+
 def levels_from_azr(azr_path: str) -> List[Level]:
     """Levels of the .azr with total widths from its ``gamma`` fields, which hold PHYSICAL values (eV for an open
     particle channel or a photon channel, an ANC for a closed one -- ``AzrModel.apply_fit`` docstring).  Open means
@@ -411,7 +441,7 @@ def levels_from_azr(azr_path: str) -> List[Level]:
             if w is not None:
                 g += w
         out.append(Level(jpi=jpi, energy=e, gamma_mev=g, channels=chans))
-    return out
+    return tag_nuclei(out, pair_nuclei(m))
 
 
 def levels_from_evaluator(ev, x) -> List[Level]:
@@ -447,7 +477,8 @@ def levels_from_evaluator(ev, x) -> List[Level]:
     out = []
     for lab, e in en.items():
         g = gam.get(lab)
-        out.append(Level(jpi=level_group(lab).split("@")[0], energy=e, gamma_mev=None if g is None else float(g) * 1e-6))
+        grp, _, nuc = level_group(lab).partition("@")     # "1/2+@21Ne" in a multi-nucleus model
+        out.append(Level(jpi=grp, energy=e, gamma_mev=None if g is None else float(g) * 1e-6, nucleus=nuc or None))
     out.sort(key=lambda l: l.energy)
     return out
 
@@ -1062,8 +1093,8 @@ class Review:
 
     # ---- close same-J^pi pairs (gap tied to the width) ------------------------------------------------------
     def close_pairs(self):
-        """Neighbouring levels of one J^pi inside the data range whose gap is below ``close_fraction`` x the narrower
-        total width.  Report only: such a pair is a merge candidate for the evaluator (two levels that close are told
+        """Neighbouring levels of one J^pi (and one compound nucleus) inside the data range whose gap is below
+        ``close_fraction`` x the narrower total width.  Report only: such a pair is a merge candidate for the evaluator (two levels that close are told
         apart only by a different pattern of partial widths), it is not moved, tied or merged here."""
         f = self.close_fraction
         if not f or f <= 0:
@@ -1071,7 +1102,7 @@ class Review:
         by = {}
         for lv in self.levels:
             if lv.gamma_mev is not None and lv.gamma_mev > 0 and np.isfinite(lv.gamma_mev) and self._in_data(lv, margin=0.0):
-                by.setdefault(lv.jpi, []).append(lv)
+                by.setdefault(lv.group, []).append(lv)   # never across two compound nuclei (a natural-target model)
         L = [f"| J^pi | Ex (1) | Gamma (1) | Ex (2) | Gamma (2) | gap | gap / narrower Gamma |", "|---|---:|---:|---:|---:|---:|---:|"]
         for jpi, ls in by.items():
             ls = sorted(ls, key=lambda l: l.energy)
@@ -1249,6 +1280,11 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
     pout = os.path.join(odir, "parameters.out")
     if os.path.exists(pout):
         levels = levels_from_parameters_out(pout); lsrc = pout
+        try:
+            from .backend import AzrModel
+            tag_nuclei(levels, pair_nuclei(AzrModel.from_file(azr_path)))
+        except Exception:
+            pass                                   # no model: one nucleus assumed, as before
     else:
         levels = levels_from_azr(azr_path); lsrc = azr_path + " (energies only)"
     segs = base_segments(azr_path)
