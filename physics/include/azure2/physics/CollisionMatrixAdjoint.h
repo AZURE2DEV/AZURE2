@@ -67,9 +67,31 @@ struct LevelMatrixAdjointTables {
   const std::complex<double> *kernel = nullptr;  ///< Lambda_c: L_c(E) - B_c, or what the caller differentiates with
   const double *boundary = nullptr;     ///< B_c, added to the kernel of a shift channel; null: the kernel has it
   const char *shift_channel = nullptr;  ///< channels whose kernel carries the level's shift (Brune, Park: particle), nc
+  /// Reich-Moore (LevelMatrixTables::rmc): the photon channels, nc, whose widths enter the diagonal as -i g^2; null:
+  /// no such term, or one the caller takes itself (a kernel it differentiates with: rmc_width_cotangent).
+  const char *rmc_photon = nullptr;
   bool brune = false;
   bool park = false;  ///< takes precedence over brune
 };
+
+/// Reich-Moore (R-matrix capture): the level matrix's diagonal carries -i g_ld^2 for each photon channel d
+/// (fill_level_matrix), so a photon width gets Re(conj(Mbar_ll) (-2 i g_ld)) from it.  `conj_mbar_ll` is conj(Mbar_ll);
+/// for the bilinear terms beta g_c^T A g_c' (Mbar = -sum beta conj(u_c) conj(u_c')^T, u = A g) it is
+/// -sum beta* u_c,l u_c',l (rmc_diagonal).
+inline double rmc_width_cotangent(std::complex<double> conj_mbar_ll, double g_ld) {
+  return std::real(conj_mbar_ll * std::complex<double>(0.0, -2.0 * g_ld));
+}
+
+/// conj(Mbar_ll) of bilinear terms (rmc_width_cotangent): -sum_t conj(beta_t) u_ch,l u_chp,l over n levels, with
+/// `solve(c)` the solve u_c = A g_c of channel c (from 1).
+template <class Solve>
+void rmc_diagonal(const std::vector<BilinearTerm> &terms, Solve &&solve, int n, std::vector<std::complex<double>> &out) {
+  out.assign(n, std::complex<double>(0.0, 0.0));
+  for (const BilinearTerm &t : terms) {
+    const std::complex<double> *a = solve(t.ch), *b = solve(t.chp);
+    for (int l = 0; l < n; l++) out[l] -= std::conj(t.beta) * a[l] * b[l];
+  }
+}
 
 /// Scratch of level_matrix_adjoint (the caller keeps it between calls).
 struct LevelMatrixAdjointScratch {
@@ -110,6 +132,12 @@ void level_matrix_adjoint(const LevelMatrixAdjointTables &t, const LevelMatrixSo
   const int nch = t.nc;
   // The (E_r - E) delta term: dM_aa/dE_a = 1.
   for (int a = 0; a < n; a++) sink.energy(a, std::real(Mbar[a][a]));
+  // Reich-Moore: M_aa carries -i sum_d g_ad^2 over the photon channels, dM_aa/dg_ad = -2 i g_ad.
+  if (t.rmc_photon)
+    for (int a = 0; a < n; a++)
+      for (int d = 0; d < nch; d++)
+        if (t.rmc_photon[d])
+          sink.width(a, d, rmc_width_cotangent(std::conj(Mbar[a][a]), t.gamma[(std::size_t)a * nch + d]));
 
   if (t.park) {
     // M is real-coefficient in E_l, so only Re(Mbar) enters.  The delta term above gave dM_rr/dE_r = 1; here it is

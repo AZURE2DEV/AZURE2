@@ -26,6 +26,9 @@ struct TMatrixCotangent {
   /// Electron screening: (screening parameter k, d/dU_e in eV) of the points these cotangents came from
   /// (PointTBar), added to the accumulator by TBarAdjoint.
   std::vector<std::pair<int, double>> screen;
+  /// Reich-Moore capture (--use-rmc, AMatrixFunc::PointTBar): rmc[ir-1][k-1][m-1] for the T(k,m) of every exit ir of
+  /// the entrance pair (the capture cross section is the absorption less the particle exits); t and ec then empty.
+  std::vector<std::vector<vector_c>> rmc;
 };
 
 /// One term beta * g_ch^T A g_chp of the level-matrix bilinear forms of a J-group (beta: the cotangent of the
@@ -182,7 +185,8 @@ class AMatrixFunc : public GenMatrixFunc {
    * observables; `xsComponent` selects the cross-section component (0 full, 1 E1, 2 E2, -1 the angle-integrated
    * A_0 of an angular distribution), `ayCrossSection` the differential cross section an A_y point carries
    * instead of A_y.  Returns false, with `bar` unusable, where the configuration is outside the analytic path
-   * (RMC, active-level compaction, angular-distribution test points): finite differences then.  `rows`: the point
+   * (active-level compaction, angular-distribution test points; with --use-rmc a capture point other than an
+   * unscreened angle-integrated one): finite differences then.  `rows`: the point
    * whose angular row reads the observable of `point` where `point` is a slot holding Legendre coefficients (its
    * Legendre rows, coefficient order: Site::ValueFor) and `rowSlot` the slot's number in its range (Site::RowP);
    * `point` itself and 0 otherwise.
@@ -282,6 +286,12 @@ class AMatrixFunc : public GenMatrixFunc {
                     const vector_matrix_r *shiftDeriv, Add add);
   std::vector<int> la_used_, la_slot_;
   std::vector<char> la_particle_;
+  /// Reich-Moore capture: PointTBar of an angle-integrated capture point (TMatrixCotangent::rmc).
+  bool RmcCaptureTBar(Site *point, double fitBar, TMatrixCotangent &bar);
+  /// The Reich-Moore photon channels of J-group j (nch flags), or null without --use-rmc.
+  const char *RmcPhotons(int j);
+  std::vector<char> rmc_photon_;
+  std::vector<complex> rmc_diag_;
   std::vector<const vector_c *> la_u_;
   vector_c la_gu_, la_ku_;
   /// Channel kernel Lambda_d of J-group j at the energy of `point` (as LevelMatrixAdjoint takes it).

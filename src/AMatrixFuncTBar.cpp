@@ -70,7 +70,16 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
   const Site *angles = &rows;  // the angular row (Legendre rows, coefficient order) is the reader's; the rest the site's
 
   // --- Common gating. ---
-  if (configure().paramMask & Config::USE_RMC_FORMALISM) return false;
+  bar.rmc.clear();
+  // Reich-Moore capture: the absorption less the particle exits (RmcCaptureTBar); every other observable reads the
+  // T-matrix of its own exit as without --use-rmc, with the photon widths inside the level matrix (LevelMatrixAdjoint).
+  if ((configure().paramMask & Config::USE_RMC_FORMALISM) &&
+      compound()->GetPair(compound()->GetPairNumFromKey(point->GetExitKey()))->GetPType() == 10) {
+    if (xsComponent != 0 || ayCrossSection || point->IsDifferential() || point->IsPhase() || point->IsAnalyzingPower() ||
+        angles->IsCoefficient() || point->GetScreeningParam() > 0)
+      return false;
+    return this->RmcCaptureTBar(point, fitBar, bar);
+  }
   if (point->IsAngularDist() && !angles->IsCoefficient()) UnreachableGate("an extrapolation's computed coefficients");
   // xsComponent < 0 asks for A_0 = sigma_int / 4 pi of an angular-distribution point: the angle-integrated
   // cotangent scaled by 1 / 4 pi (GradTargetEffectAdjoint, normalised coefficients under a target effect).
@@ -542,5 +551,60 @@ bool AMatrixFunc::TBarProducts(const azure2::EntrancePathways &P, const azure2::
   }
   tbar_decay_ = &theDecay;
   tbar_particle_ = particleExit;
+  return true;
+}
+
+/*!
+ * Reich-Moore capture (GenMatrixFunc::CalculateBareCrossSection): T = -i u on every exit of the entrance pair
+ * (rmc_t_matrix_element), and
+ *   sigma = (s / 100) [ sum_{elastic, c = c'} 2 g (2J+1) i1i2 Im T  -  sum_{particle exits} sum_{(J,l,l')} g (2J+1) i1i2 |sum T|^2 ]
+ * with s the (1+delta_12) of an identical entrance pair.  So an elastic diagonal T gets i 2 g (2J+1) i1i2 s/100
+ * fitBar, and every T of a coherent (J,l,l') sum -2 g (2J+1) i1i2 s/100 fitBar times the sum.
+ */
+bool AMatrixFunc::RmcCaptureTBar(Site *point, double fitBar, TMatrixCotangent &bar) {
+  const int aa = compound()->GetPairNumFromKey(point->GetEntranceKey());
+  const azure2::EntrancePathways &P = compound()->Pathways().Entrance(aa);
+  const int elastic = P.ExitOf(aa);
+  if (!elastic) return false;
+  bar.t.clear();
+  bar.ec.clear();
+  bar.rmc.assign(P.exits.size(), std::vector<vector_c>());
+  for (size_t ir = 0; ir < P.exits.size(); ir++) {
+    bar.rmc[ir].resize(P.exits[ir].num_groups);
+    for (int k = 1; k <= P.exits[ir].num_groups; k++)
+      bar.rmc[ir][k - 1].assign(P.Group(P.exits[ir], k).num_internal, complex(0.0, 0.0));
+  }
+  const double geom = point->GetGeometricalFactor(), i1i2 = compound()->GetPair(aa)->GetI1I2Factor();
+  const double scale = fitBar * compound()->GetPair(aa)->GetEntranceSymmetryFactor() / 100.0;
+  auto weight = [&](double J) { return geom * (2.0 * J + 1.0) * i1i2 * scale; };
+  const azure2::ExitRow &el = P.exits[elastic - 1];
+  for (int k = 1; k <= el.num_groups; k++)
+    for (int m = 1; m <= P.Group(el, k).num_internal; m++) {
+      const azure2::InternalRow &r = P.Internal(P.Group(el, k), m);
+      if (r.ch == r.chp) bar.rmc[elastic - 1][k - 1][m - 1] += complex(0.0, 2.0 * weight(compound()->GetJGroup(r.group)->GetJ()));
+    }
+  azure2::physics::PartialWaveSums sums;
+  for (int dp = 1; dp <= (int)P.exits.size(); dp++) {
+    const azure2::ExitRow &x = P.exits[dp - 1];
+    if (compound()->GetPair(x.pair)->GetPType() != 0) continue;
+    for (int k = 1; k <= x.num_groups; k++) {
+      const azure2::SpinGroupRow &g = P.Group(x, k);
+      if (g.CrossSpin()) continue;  // repeats pathways of the equal-spin groups (as the forward sum)
+      auto key = [&](int m, double &J, int &l, int &lp) {
+        const azure2::InternalRow &r = P.Internal(g, m);
+        const JGroup *jg = compound()->GetJGroup(r.group);
+        J = jg->GetJ(), l = jg->GetChannel(r.ch)->GetL(), lp = jg->GetChannel(r.chp)->GetL();
+      };
+      sums.clear();
+      double J;
+      int l, lp;
+      for (int m = 1; m <= g.num_internal; m++) key(m, J, l, lp), sums.add(J, l, lp, this->GetTMatrixElement(k, m, dp));
+      for (int m = 1; m <= g.num_internal; m++) {
+        key(m, J, l, lp);
+        for (const azure2::physics::PartialWaveSum &row : sums.rows)
+          if (row.J == J && row.l == l && row.lp == lp) bar.rmc[dp - 1][k - 1][m - 1] += -2.0 * weight(J) * row.T;
+      }
+    }
+  }
   return true;
 }
