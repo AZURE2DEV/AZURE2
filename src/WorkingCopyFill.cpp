@@ -159,8 +159,6 @@ static bool TotalAllowed(const CompoundSystem *compound, Segment &segment, int k
     return refuse("the optical theorem needs a neutral particle pair (the total cross section of charged particles "
                   "diverges).");
   if (pair->IsIdentical()) return refuse("not for a pair of identical particles.");
-  if (configure.paramMask & Config::USE_RMC_FORMALISM)
-    return refuse("not with the R-matrix-for-capture formalism (--use-rmc).");
   return true;
 }
 

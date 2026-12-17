@@ -436,7 +436,8 @@ Quantity Transmission() {
   Quantity q;
   q.name = "transmission";
   q.title = "Transmission";
-  q.doc = "Neutron transmission T = exp(-n sigma) through a sample of thickness n (atoms/b).";
+  q.doc = "Neutron transmission T = exp(-n sigma_tot) through a sample of thickness n (atoms/b); the elastic term is "
+          "the total by the optical theorem (capture included only with use_rmc; other capture as sum terms).";
   q.recordKinds = kDataKinds;
   q.engineUnit = "1";
   q.units = {OneUnit("1")};

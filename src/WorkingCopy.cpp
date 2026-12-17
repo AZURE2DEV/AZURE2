@@ -580,8 +580,6 @@ bool WorkingCopy::FinishTransformedSegment(const CompoundSystem *compound, Segme
                     std::to_string(seg->GetEntranceKey()) + ") to another exit pair.");
   }
   if (entrance->IsIdentical()) return refuse("not for a pair of identical particles.");
-  if (configure.paramMask & Config::USE_RMC_FORMALISM)
-    return refuse("the total cross section of Y0 needs the optical theorem, not available with --use-rmc.");
   if (!seg->HasComponents()) seg->SetOperationType(SUM);
   seg->MakeYieldTotalLeaf(*this, this->AddLeaf(*seg, seg->GetEntranceKey(), seg->GetEntranceKey(), std::nullopt, 1.0));
   return true;

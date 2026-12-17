@@ -3766,7 +3766,7 @@
   },
   "transmission": {
    "title": "Transmission",
-   "doc": "Neutron transmission T = exp(-n sigma) through a sample of thickness n (atoms/b).",
+   "doc": "Neutron transmission T = exp(-n sigma_tot) through a sample of thickness n (atoms/b); the elastic term is the total by the optical theorem (capture included only with use_rmc; other capture as sum terms).",
    "record_kinds": ["dataset", "extrapolation"],
    "engine_unit": "1",
    "units": {

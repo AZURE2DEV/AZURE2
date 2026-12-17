@@ -991,6 +991,16 @@ data pa_ang: dsdo_cm(1->1)
 extrapolation x1: dsdo_cm(1->1)
 == tests/relativistic/models/pa_hs_rel.azr
 extrapolation x1: dsdo_cm(1->1)
+== tests/rmc_total/models/cap.azr
+extrapolation x: sigma(1->2)
+== tests/rmc_total/models/el.azr
+extrapolation x: sigma(1->1)
+== tests/rmc_total/models/tot.azr
+extrapolation x: sigma_total(1->1)
+== tests/rmc_total/models/trans.azr
+extrapolation x: transmission(n=0.0002, sigma_total(1->1))
+== tests/rmc_total/models/yield.azr
+extrapolation x: yield(n=0.0002, sigma(1->2), sigma_total(1->1))
 == tests/scattering_length/be7p.azr
 extrapolation x1: phase(1->1; J=2; l=0; s=2)
 extrapolation x2: phase(1->1; J=1; l=0; s=1)

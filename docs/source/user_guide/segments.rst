@@ -704,11 +704,16 @@ T-matrix per point instead of one per exit pair. Photon channels have no width
 in the level matrix and external capture is outside it, so capture is not
 included; where it matters, keep the capture pair as a **Sum** component (a
 component whose exit pair differs from its entrance pair stays what it is).
+With the R-matrix-for-capture (Reich-Moore) formalism (``use_rmc``,
+``--use-rmc``) the photon channels enter the level matrix as
+:math:`i\gamma^2`: :math:`U` is then sub-unitary over the particle channels,
+and :math:`2\,\mathrm{Re}\,T_{cc}` is the sum of :math:`|T_{cc'}|^2` over
+them plus the eliminated loss, so the total *includes* the Reich-Moore capture
+(as SAMMY's does) and the capture pair must not be added again.
 
 The segment must be angle-integrated (data type 0), its exit pair its entrance
 pair, and the pair neutral (the total cross section of charged particles
-diverges) and not of identical particles; the R-matrix-for-capture formalism
-is refused. In a **Sum** composite every term whose exit pair is its entrance
+diverges) and not of identical particles. In a **Sum** composite every term whose exit pair is its entrance
 pair is a total, so a natural-target total is one line, e.g.::
 
    1 2 2 0 2.33 0 180 0 1 0 5 0 0 0 data/ntot.dat 1 0 2 4 4 -999 6 6 -999 0 sample 1 total 1
@@ -775,8 +780,11 @@ kernel.
 ``transmission``
    The segment's value -- its own term, a **Sum** of terms, or an
    abundance-weighted **sample** sum -- is :math:`\sigma` in
-   :math:`e^{-n\sigma}`. Write ``total 1`` for the total cross section by the
-   optical theorem (Neutron Total Cross Sections, above). A natural sample is
+   :math:`e^{-n\sigma}`; every term whose exit pair is its entrance pair is the
+   total cross section by the optical theorem (Neutron Total Cross Sections,
+   above), so write ``total 1`` (format 3: ``quantity transmission`` of the
+   elastic reaction, which is always the total; builds before 2026-12-15 took
+   the elastic there, leaving every open reaction channel out). A natural sample is
    one line, the sample sum of the nuclides' totals,
    :math:`T = e^{-n \sum_i w_i \sigma_{\mathrm{tot},i}}`.
 ``yield``
@@ -794,7 +802,8 @@ sample transmission under a sub-point target effect (the nuclides' terms sit on
 different sub-point grids). The optical-theorem total leaves capture
 out (photon channels have no width in the level matrix), which matters only
 where capture is not small against the total; for a transmission add the
-capture pairs as **Sum** components if it does. The multiple-scattering terms
+capture pairs as **Sum** components if it does -- except with the
+Reich-Moore formalism (``use_rmc``), whose total includes the capture. The multiple-scattering terms
 of a capture yield (SAMMY's :math:`Y_1`, :math:`Y_2`, ...), which need the
 sample geometry, are not included: correct the data for multiple scattering.
 

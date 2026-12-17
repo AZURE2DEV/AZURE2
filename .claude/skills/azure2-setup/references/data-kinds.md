@@ -49,7 +49,7 @@ the observable, the reaction tree with the pair keys it resolved to, the rows re
 | quantity | measures | note |
 |---|---|---|
 | `sigma` | σ(E), angle-integrated | capture: `multipole E1` or `E2` for one part; on a thin layer the layer average |
-| `sigma_total` | neutral-projectile total σ from the optical theorem | cannot leave an open channel out; capture not in it |
+| `sigma_total` | neutral-projectile total σ from the optical theorem | cannot leave an open channel out; capture not in it, except with `use_rmc` (Reich-Moore), where it is |
 | `sigma_nuclear` | the nuclear elastic integral π/k² Σ g\|T\|² | not measurable for a charged pair: diagnostics |
 | `dsigma_domega` | dσ/dΩ at the row's angle | frame of the value = frame of the angle column |
 | `ratio_to_rutherford`, `ratio_to_mott` | dσ/dΩ over Rutherford (Mott for identical particles), same c.m. angle | |
