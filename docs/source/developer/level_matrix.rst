@@ -179,7 +179,9 @@ In the analytic gradient (``--use-gradient``, the residual rows of
 -2i\gamma_{\lambda\gamma}`, contracted with the diagonal of the level-matrix
 cotangent on every route of the adjoint (``level_matrix_adjoint`` with
 ``rmc_photon``; the scalar pass and the rank-two rows through
-``rmc_diagonal``).  The capture cross section is the absorption less the
+``rmc_diagonal``; on the channel-space route, where the term makes the level
+energies complex, :math:`e_\lambda = E_\lambda - i\sum_\gamma
+\gamma_{\lambda\gamma}^2`, ``FormalBilinearAdjoint``).  The capture cross section is the absorption less the
 particle exits, with :math:`T = -iu` on every exit
 (``GenMatrixFunc::CalculateBareCrossSection``), so its cotangents sit on the T
 of every particle exit (``TMatrixCotangent::rmc``,

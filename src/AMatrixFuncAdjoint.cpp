@@ -412,7 +412,8 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
     list.push_back(BilinearTerm{chNum, chpNum, beta});
   };
   if (!bar.rmc.empty()) {
-    // Reich-Moore capture: T = -i u on every exit (rmc_t_matrix_element), so ubar = conj(-i) tbar = i tbar.
+    // Reich-Moore capture: T = -i u on every exit (rmc_t_matrix_element), so ubar = conj(-i) tbar = i tbar.  A T-matrix
+    // group has one exit pair (CalculationPlan), so these never meet the t of an elastic point.
     terms.assign(compound()->NumJGroups(), std::vector<BilinearTerm>());
     for (int ir = 1; ir <= (int)P.exits.size() && ir <= (int)bar.rmc.size(); ir++)
       for (int k = 1; k <= P.exits[ir - 1].num_groups; k++)
@@ -600,6 +601,15 @@ void AMatrixFunc::FormalBilinearAdjoint(int j, const std::vector<BilinearTerm> &
     azure2::physics::channel_space::kernel_column(f, st, b, yb);
     azure2::physics::channel_space::formal_bilinear_adjoint(t, ua.data(), ub.data(), ya.data(), yb.data(), n, nch, sink);
   }
+  // Reich-Moore (standard matrix only, so V = 1): e_k = E_k - i sum_photons g_kd^2 (ChannelSpace::Update), whose
+  // complex cotangent is the diagonal of conj(Mbar).
+  const char *photon = f.identity ? this->RmcPhotons(j) : nullptr;
+  if (!photon) return;
+  azure2::physics::rmc_diagonal(terms, [&](int c) { return this->FormalSolve(j, c - 1).data(); }, n, rmc_diag_);
+  for (int k = 0; k < n; k++)
+    for (int d = 0; d < nch; d++)
+      if (photon[d] && f.gcut[(size_t)k * nch + d] != 0.0)
+        sink.widths(k)[d] += azure2::physics::rmc_width_cotangent(rmc_diag_[k], f.gcut[(size_t)k * nch + d]);
 }
 
 /*!

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Models for tests/rmc_gradient, written at run time into <workdir>: the n + 238U Reich-Moore model of
 tests/rmc_total (two s-wave 1/2+ levels at E_n = 6.674 and 20.871 eV, use_rmc=1, transform=0) with every level
-energy and reduced width free, and five data sets on 24 energies from 3 to 30 eV lab:
+energy and reduced width free, a third level at 36.68 eV held fixed (three levels, two channels: the channel-space
+route of the solve and the gradient, where Reich-Moore makes the level energies complex), and five data sets on 24
+energies from 3 to 30 eV lab:
 
   tot   sigma_total (b)          el    sigma of (n,n) (b)        cap   sigma of (n,g) (b): the Reich-Moore capture
   trans transmission on sample S yield neutron_yield on S
@@ -41,6 +43,17 @@ def free(line):
     f = line.split()
     f[3], f[10] = "0", "0"
     return " ".join(f)
+
+
+def levels():
+    """rmc_total's two levels, free, and the 36.68 eV resonance (Gamma_gamma 22.9, Gamma_n 34 meV) fixed."""
+    two = rmc.RES
+    rmc.RES = two + [(36.68, 22.9e-3, 34.0e-3)]
+    try:
+        lines = rmc.levels()
+    finally:
+        rmc.RES = two
+    return [free(l) for l in lines[:4]] + lines[4:]
 
 
 def model_values(calc):
@@ -83,7 +96,7 @@ def main(work, calc=None):
     sample = [("kind", "sample"), ("active", "238U"), ("areal_density", "%g atoms/b fixed" % rmc.N_SAMPLE)]
     targets = record("target S", sample)
     text = ("<config>\ntrue\noutput/\nchecks/\n" + "none\n" * 8 + "format=3\nuse_rmc=1\nuse_brune=0\ntransform=0\n"
-            "</config>\n<levels>\n" + "\n".join(free(l) for l in rmc.levels()) +
+            "</config>\n<levels>\n" + "\n".join(levels()) +
             "\n</levels>\n<data>\n" + data + "</data>\n<extrapolations>\n</extrapolations>\n<targets>\n" + targets +
             "</targets>\n")
     with open(os.path.join(work, "rmc.azr"), "w") as f:
