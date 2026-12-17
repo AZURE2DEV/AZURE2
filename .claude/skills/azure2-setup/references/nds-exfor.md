@@ -130,7 +130,7 @@ from the NNDC fallback also `width_kev`; `source` names the service. This adopte
 `GE`, `AP` (approximate) or `""` (a value), from either service. 19F at 8.199 MeV is `half_life` `"0.8"` with
 `half_life_limit` `"LT"` and `half_life_unit` `"keV"`: a width below 0.8 keV, not a 0.8 keV width. A limit on a
 half-life (unit fs, ps, s) bounds the width the other way. Do not seed or fix a width from a bound.
-Before 2026-12-16 the limit was dropped.
+Builds before 2026-12-16 (expires: 2027-03-16) dropped the limit.
 `fetch_gammas` gives transitions (E_γ keV, multipolarity, intensity) for decay-scheme checks. `fetch_ground_state`
 gives J^π, mass excess, S_n and S_p (keV), radius.
 
