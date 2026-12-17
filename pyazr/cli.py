@@ -372,7 +372,7 @@ def _run_import_ensdf(v, ctx):
 
 
 def _text_ensdf(result, v):
-    columns = ["index", "energy", "energy_unc", "jp", "half_life", "width_kev"]
+    columns = ["index", "energy", "energy_unc", "jp", "half_life_limit", "half_life", "half_life_unit", "width_limit", "width_kev"]
     return "\n".join([f"{v.nuclide}: ENSDF adopted levels (energies in keV)",
                       _table(columns, [[_cell(level[c]) for c in columns] for level in result])])
 

@@ -578,6 +578,11 @@ add_test(NAME pyazr_nds_levels_fallback
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/nds_levels_fallback_test.py)
 
+# fetch_levels keeps ENSDF's limits (LT/LE/GT/GE/AP) from LiveChart and the NNDC API alike.  Offline (canned answers).
+add_test(NAME pyazr_nds_levels_limits
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/nds_levels_limits_test.py)
+
 
 # The parameter table, _all_rwa and the free vector follow the engine's layout
 # in data and extrapolation mode (test segments change the parameter count).
