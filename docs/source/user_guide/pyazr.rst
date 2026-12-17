@@ -953,8 +953,10 @@ AZURE2 form (network required).  EXFOR holds the measured reaction data; LiveCha
 
    # level scheme of the compound nucleus, from ENSDF (IAEA LiveChart, or the
    # NNDC ENSDF API when LiveChart cannot be reached; source="nndc" forces it)
+   # half_life_limit: "LT", "LE", "GT", "GE", "AP" when ENSDF gives the half-life
+   # or width as a bound or an approximate value ("" for a value)
    for lv in nds.fetch_levels("14n"):
-       print(lv.energy_mev, lv.jp, lv.half_life)
+       print(lv.energy_mev, lv.jp, lv.half_life_limit, lv.half_life)
 
    # the paper behind the dataset, resolved to a DOI
    ref = nds.reference("O2599004")

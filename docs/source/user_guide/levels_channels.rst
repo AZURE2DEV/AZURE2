@@ -411,6 +411,29 @@ energy and width also set the line shape; that part of their derivatives is
 taken from central differences of the line integration, and costs four more
 line integrations per windowed point while either is free.
 
+**The line shape of the whole final** :math:`J^\pi` **group.** By default the
+line shape is the final level's alone. With ``line_shape group`` beside
+``line_window`` it is the scattering state of the level matrix of the final
+level's whole :math:`J^\pi` group, background poles included, and each level
+of the group is fed through a capture pair of its own: the data set's exit
+pair feeds the final level, and any other capture pair into the same nucleus
+and :math:`J^\pi` feeds the level of the group whose energy it names (the
+photon widths of that pair are the level's feeding amplitudes; a level without
+a pair is not fed). A pair into a background pole above the entrance energy is
+a closed photon channel at every data energy and enters only here. The windowed
+internal capture of one initial level is then the multi-level feeding form
+:math:`\sigma(E_f) \propto E_\gamma^{2L+1} P(E_f)\,|\sum_\mu c_\mu (\tilde A
+\tilde\gamma)_\mu|^2`, :math:`\tilde A` the group's Brune level matrix at
+:math:`E_f`, with :math:`c_\mu` the photon amplitude into level :math:`\mu`'s
+pair times :math:`(1 + \sum_c \tilde\gamma_{\mu c}^2 S_c')^{1/2}`, so that a
+narrow level fed alone keeps a line of unit area. For one level in the group it
+is the one-level shape. It needs the Brune parametrization; the analytic
+gradient declines a group line shape (the fit takes finite differences).
+Every other capture pair into the group's :math:`J^\pi` must name a level of
+it and have no external capture (the final state's exterior is taken once,
+through the exit pair). ``tests/line_window_group`` checks it against the
+feeding form computed independently.
+
 One case is refused (``E_FINAL_STATE_UNBOUND``, by ``AZURE2 --validate``, by
 every run and by pyazr): a final state with external capture at such a
 threshold, or so close above the threshold of a charged pair that its

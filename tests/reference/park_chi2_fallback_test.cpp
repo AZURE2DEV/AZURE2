@@ -33,8 +33,11 @@
  *      bound and free, the 1/2+ resonance's proton width free.
  * Variant D reaches another gate of the adjoint that input reaches (AMatrixFunc::PointTBar), without Park's
  * formalism (the fallback's gradient against central differences of the objective):
- *   D  variant A's project with --use-rmc (Reich-Moore capture, --no-brune): the adjoint does not cover it, for
- *      every point.
+ *   D  variant C's project without the beam spread, the background width at its own 5 MeV (past the bound no
+ *      standard R-matrix exists) and the 1/2+ width at 40 keV (34 keV fits the data), with --use-rmc (Reich-Moore capture, --no-brune): a capture analyzing power
+ *      under Reich-Moore, which the adjoint does not cover (a capture cross section it does);
+ *   D' variant A's project with --use-rmc: no capture point, so the adjoint applies (the photon widths, none here,
+ *      enter through the level matrix); its gradient against the same differences.
  * The gates of PointTBar that no project reaches are assertions there (the reason at each).
  *   E  variant A with the wall level's J set to NaN: the value, the rows and the gradient all skip it (the gradient
  *      tested J >= 0 until 2026-11-16 and gave NaN; NanVariant).
@@ -135,7 +138,7 @@ bool writeProject(const std::string &source, const std::string &target, bool con
 
 // tests/13N_capture_ay with every energy and width fixed but two widths, the 1/2- background level's proton width
 // (20 MeV, 5e6 eV) raised past Park's bound, and a beam spread on the capture analyzing power (data set capture_ay).
-bool writeCaptureProject(const std::string &source, const std::string &target) {
+bool writeCaptureProject(const std::string &source, const std::string &target, bool spread = true, bool wall = true) {
   std::ifstream in(source.c_str());
   if (!in) return false;
   std::ofstream out(target.c_str());
@@ -154,11 +157,12 @@ bool writeCaptureProject(const std::string &source, const std::string &target) {
         f[3] = "1";   // energy fixed
         f[10] = "1";  // width fixed
         if (!wallDone && f[0] == "0.5" && f[1] == "-1" && f[2] == "20" && f[11] == "5e+06") {
-          f[11] = kCaptureWall;  // past the bound, free
+          if (wall) f[11] = kCaptureWall;  // past the bound, free
           f[10] = "0";
           wallDone = true;
         } else if (!secondDone && f[2] == "2.3682" && f[11] == "34000") {  // the 1/2+ resonance's proton width: free
           f[10] = "0";
+          if (!wall) f[11] = "40000";  // off the data's value, so that the derivatives are not zero
           secondDone = true;
         }
         for (size_t i = 0; i < f.size(); i++) out << (i ? " " : "") << f[i];
@@ -168,11 +172,11 @@ bool writeCaptureProject(const std::string &source, const std::string &target) {
     }
     if (line == "dataset capture_ay") inAy = true;
     out << line << "\n";
-    if (inAy && line.find("    norm ") == 0) {
+    if (spread && inAy && line.find("    norm ") == 0) {
       out << "    beam           spread_ay\n    quadrature     points 10\n";
       inAy = false;
     }
-    if (line == "<targets>") out << "beam spread_ay\n    spread         0.002 MeV lab\n\n";
+    if (spread && line == "<targets>") out << "beam spread_ay\n    spread         0.002 MeV lab\n\n";
   }
   return wallDone && secondDone;
 }
@@ -300,9 +304,9 @@ double Variant(const std::string &label, const std::string &azr, bool expectAdjo
   return wallGrad;
 }
 
-// A variant without Park's formalism whose adjoint bails at a gate of PointTBar: the gradient of every free parameter
-// against central differences of the objective.
-void FallbackVariant(const std::string &label, const std::string &azr, unsigned mask) {
+// A variant without Park's formalism, whose adjoint bails at a gate of PointTBar (expectAdjoint false) or applies: the
+// gradient of every free parameter against central differences of the objective.
+void FallbackVariant(const std::string &label, const std::string &azr, unsigned mask, bool expectAdjoint = false) {
   std::printf("== %s\n", label.c_str());
   Model m(azr, false, mask);
   if (!m.Load()) {
@@ -320,7 +324,8 @@ void FallbackVariant(const std::string &label, const std::string &azr, unsigned 
     if (!fixed[i]) freeIdx.push_back(i);
   }
   check(label + ": free parameters (" + std::to_string(freeIdx.size()) + ")", !freeIdx.empty());
-  check(label + ": analytic adjoint bails (fallback path)", !AdjointApplies(m, p));
+  check(label + (expectAdjoint ? ": analytic adjoint applies" : ": analytic adjoint bails (fallback path)"),
+        AdjointApplies(m, p) == expectAdjoint);
   azure2::Results results;
   AZURECalc calc(m.data, results, m.compound, m.state, m.inputs, m.fitterStates, m.cfg);
   calc.SetErrorDef(1.0);
@@ -415,14 +420,15 @@ int main(int argc, char **argv) {
     return 2;
   }
   if (!writeProject(argv[1], "park_a.azr", false) || !writeProject(argv[1], "park_b.azr", true) ||
-      !writeCaptureProject(argv[2], "park_c.azr")) {
+      !writeCaptureProject(argv[2], "park_c.azr") || !writeCaptureProject(argv[2], "park_d.azr", false, false)) {
     std::fprintf(stderr, "cannot read or adapt %s or %s\n", argv[1], argv[2]);
     return 2;
   }
   const double gA = Variant("A: analytic gradient", "park_a.azr", true, 1, false);
   const double gB = Variant("B: a convolved analyzing power", "park_b.azr", true, 1, false);
   Variant("C: a folded capture analyzing power (the fallback)", "park_c.azr", false, 4, true);
-  FallbackVariant("D: Reich-Moore capture (--use-rmc)", "park_a.azr", Config::USE_RMC_FORMALISM);
+  FallbackVariant("D: a Reich-Moore capture analyzing power (--use-rmc)", "park_d.azr", Config::USE_RMC_FORMALISM);
+  FallbackVariant("D': variant A with --use-rmc (the adjoint covers it)", "park_a.azr", Config::USE_RMC_FORMALISM, true);
   NanVariant("park_a.azr");
   check("A and B agree on the wall width's derivative (" + num(gA) + " vs " + num(gB) + ")",
         std::fabs(gA - gB) <= 1e-3 * std::fabs(gA));

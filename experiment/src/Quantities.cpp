@@ -100,7 +100,7 @@ Quantity Sigma() {
   q.windowRoles = true;
   q.reaction = {R::kSum | R::kRatio | R::kNoChargedElastic, "sums and ratios; no charged-particle elastic"};
   q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("multipole", kGammaExit),
-              Allows("line_window", kGammaExit),
+              Allows("line_window", kGammaExit), Allows("line_shape", Condition::Present("line_window")),
               Allows("secondary_gamma"), Allows("secondary_particle"), Allows("thm")};
   q.targetKinds = {"layer", "none"};
   q.tree = "Sigma(r) [amplitude filter]; Sum/Scale/Ratio from the reaction; Weighted if the target has isotopes; folds "
@@ -181,7 +181,8 @@ Quantity DsigmaDomega() {
   q.windowRoles = true;  // a beam-profile kernel on differential data (tests/beam_profile_kernel)
   q.reaction = {R::kSum | R::kRatio | R::kNoTotal, "sums and ratios; no [total] exit"};
   q.fields = {Allows("target", kNoThm), Allows("beam"), Allows("detector"), Allows("secondary_gamma"), Allows("secondary_particle"),
-              Allows("thm"), Allows("line_window", kGammaExit)};
+              Allows("thm"), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.targetKinds = {"layer", "none"};
   q.tree = "dsdo_cm(r, theta); lab data converted at load";
   q.exfor = {",DA", "PAR,DA"};
@@ -202,7 +203,8 @@ Quantity SFactor() {
   q.units = {AnyUnitOf("sfactor")};
   q.energyRoles = {"E_cm", "E_lab"};
   q.reaction = {R::kChargedEntrance, "charged entrance"};
-  q.fields = {Allows("multipole", kGammaExit), Allows("line_window", kGammaExit)};
+  q.fields = {Allows("multipole", kGammaExit), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.tree = "Scale_SF(E) o Sigma(r)";
   q.exfor = {",SIG,,SFC", "PAR,SIG,,SFC", "EP/PAR,SIG,,SFC"};
   q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "neutral",
@@ -220,7 +222,8 @@ Quantity ModifiedSFactor() {
   q.units = {AnyUnitOf("sfactor")};
   q.energyRoles = {"E_cm", "E_lab"};
   q.reaction = {R::kChargedEntrance, "charged entrance"};
-  q.fields = {Requires("shape"), Allows("multipole", kGammaExit), Allows("line_window", kGammaExit)};
+  q.fields = {Requires("shape"), Allows("multipole", kGammaExit), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.tree = "Scale_SF*(E; g) o Sigma(r)";
   // no EXFOR code: S* is not an EXFOR quantity (its data are SIG, which the importer maps to sigma)
   q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "neutral",
@@ -342,13 +345,15 @@ Quantity AnalyzingPower() {
   q.angleRoles = {"theta_lab", "theta_cm"};
   q.angle = Quantity::RequiredAngle;
   q.reaction = {R::kSpinHalfProjectile, "spin-1/2 projectile"};
-  q.fields = {Allows("target"), Allows("beam"), Allows("detector")};
+  q.fields = {Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.targetKinds = {"layer", "none"};
   q.tree = "A_y(r, theta), folded as A_y sigma over sigma";
   q.exfor = {",POL/DA,,ANA"};
   q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "spin",
                                     "A_y is the vector analysing power of a spin-1/2 projectile (n, p, t, h); "
-                                    "tensor analysing powers are not supported")};
+                                    "for another spin, and for tensor analysing powers, use the quantity "
+                                    "spin_observable (operator b:y, b:T20, b:yy, ...)")};
   return q;
 }
 
@@ -357,21 +362,24 @@ Quantity SpinObservable() {
   q.name = "spin_observable";
   q.title = "Spin observable";
   q.doc = "A polarization observable named by its operator (tensor analysing powers, spin correlations, outgoing "
-          "polarizations, polarization transfers) of a reaction between particle pairs; folded as O sigma over sigma.";
+          "polarizations, polarization transfers) of a reaction between particle pairs, or an analysing power of the "
+          "beam (vector or tensor, up to rank 2) in radiative capture; folded as O sigma over sigma.";
   q.recordKinds = kDataKinds;
   q.engineUnit = "1";
   q.units = {OneUnit("1")};
   q.energyRoles = {"E_lab", "E_cm"};
   q.angleRoles = {"theta_lab", "theta_cm"};
   q.angle = Quantity::RequiredAngle;
-  q.fields = {Requires("operator"), Allows("target"), Allows("beam"), Allows("detector")};
+  q.fields = {Requires("operator"), Allows("target"), Allows("beam"), Allows("detector"), Allows("line_window", kGammaExit),
+              Allows("line_shape", Condition::Present("line_window"))};
   q.targetKinds = {"layer", "none"};
   q.tree = "O(r, theta) = Re(c Tr(F A F^dagger B))/Tr(F F^dagger), folded as O sigma over sigma";
-  q.refusals = {RefusedAtBuild("E_REACTION_NOT_ALLOWED", "a photon or beta pair, or a particle without the spin of its "
-                                                         "operator",
+  q.refusals = {RefusedAtBuild("E_REACTION_NOT_ALLOWED", "a beta pair, a photon entrance, a particle without the spin of "
+                                                         "its operator, or a capture operator beyond the beam's rank 2",
                                "the operator acts on the spins of the four particles of a reaction between particle "
                                "pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; "
-                               "for capture only A_y (analyzing_power) is computed")};
+                               "for capture (a photon exit) it acts on the beam alone, up to rank 2 (Seyler and Weller "
+                               "1979)")};
   return q;
 }
 
@@ -433,7 +441,8 @@ Quantity Transmission() {
   Quantity q;
   q.name = "transmission";
   q.title = "Transmission";
-  q.doc = "Neutron transmission T = exp(-n sigma) through a sample of thickness n (atoms/b).";
+  q.doc = "Neutron transmission T = exp(-n sigma_tot) through a sample of thickness n (atoms/b); the elastic term is "
+          "the total by the optical theorem (capture included only with use_rmc; other capture as sum terms).";
   q.recordKinds = kDataKinds;
   q.engineUnit = "1";
   q.units = {OneUnit("1")};

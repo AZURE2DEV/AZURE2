@@ -258,6 +258,53 @@ std::vector<SpinObservable::complex> SpinObservable::PairOperator(int first, int
   return m;
 }
 
+bool CaptureSpinWeightsOf(const SpinObservable *observable, double x, CaptureSpinWeights &weights, std::string &error) {
+  weights = CaptureSpinWeights();
+  if (x < 0.25) {
+    error = "the beam has spin 0: no polarization observable";
+    return false;
+  }
+  const double vectorNorm = std::sqrt((x + 1.0) / (6.0 * x));  // -iT_11 per sum b_k P_k^1 / sum a_k P_k
+  if (!observable) {
+    weights.vector = (x + 1.0) / (3.0 * x);  // A_y = <S_y>/x
+    return true;
+  }
+  for (const SpinTerm &t : observable->terms)
+    if (t.who != 1) {
+      error = "a spin observable of capture is an analysing power of the beam: an operator on the target or on an "
+              "outgoing particle is not computed (Seyler and Weller give the polarized projectile's)";
+      return false;
+    }
+  if (!observable->Check(x, 0.0, 0.0, 0.0, error)) return false;
+  const int n = Dim(x);
+  const std::vector<complex> A = observable->PairOperator(1, 2, x, 0.0);  // the beam's operator (a spin-0 partner)
+  const complex c = observable->Prefactor();
+  // a_kq = Tr(tau_kq^dagger A)/(2x+1) for every rank up to 2x
+  auto component = [&](int k, int q) {
+    SpinTerm t;
+    t.kind = 3, t.k = k, t.q = q;
+    const std::vector<complex> tau = SpinObservable::TermMatrix(t, x);
+    complex sum(0.0, 0.0);
+    for (int r = 0; r < n; r++)
+      for (int col = 0; col < n; col++) sum += std::conj(tau[r * n + col]) * A[r * n + col];
+    return sum / (double)n;
+  };
+  for (int k = 3; k <= (int)std::lround(2.0 * x); k++)
+    for (int q = -k; q <= k; q++)
+      if (std::abs(component(k, q)) > 1.e-12) {
+        error = "the operator has a part of rank " + std::to_string(k) +
+                ": a capture analysing power is computed up to rank 2 (Seyler and Weller)";
+        return false;
+      }
+  // T_00 = 1, T_1+-1 = i t with t = -iT_11, T_2-q = (-1)^q T_2q (real), T_10 = 0.
+  weights.constant = std::real(c * component(0, 0));
+  weights.vector = -vectorNorm * std::real(c * complex(0.0, 1.0) * (component(1, 1) + component(1, -1)));
+  weights.t20 = std::real(c * component(2, 0));
+  weights.t21 = 0.5 * std::real(c * (component(2, 1) - component(2, -1)));
+  weights.t22 = 0.5 * std::real(c * (component(2, 2) + component(2, -2)));
+  return true;
+}
+
 double SpinObservableValue(const SpinObservable &observable, double j1, double j2, double j3, double j4,
                            const std::vector<complex> &F, std::vector<complex> *gradient) {
   const int din = Dim(j1) * Dim(j2), dout = Dim(j3) * Dim(j4);

@@ -559,10 +559,14 @@ central differences to about :math:`10^{-6}` of the column scale.
 What is not done
 ----------------
 
-* **Tensor observables in capture.** For particle channels they are done
-  (the quantity ``spin_observable``, below). For capture, Seyler and Weller's
-  Eqs. (22)–(25) give the :math:`c_k`, :math:`d_k` and :math:`e_k`
-  coefficients in the same notation as the :math:`b_k` already coded.
+* **Target and residual-nucleus operators in capture.** ``spin_observable``
+  on a photon exit computes analysing powers of the beam only (Seyler and
+  Weller's sums; below); target analysing powers, beam-target correlations and
+  the polarization of the residual nucleus are refused.
+* **The analytic gradient of a capture analysing power over a line window.**
+  The value is the ratio of the line-integrated sums, which the per-node
+  adjoint does not give; a fit with such a data set takes finite differences
+  for its whole gradient ("analytic block BAILED" under ``AZURE_GRAD_CHECK``).
 * **In-plane outgoing components** (:math:`P_{x'}`, :math:`K_x^{x'}`,
   :math:`K_z^{z'}` ...). They need the exit frame (:math:`z'` along
   :math:`\mathbf k_\text{out}`) pinned; only normal (*y*) exit operators are
@@ -654,10 +658,38 @@ code path with every result as it was.
 central differences to :math:`10^{-7}` of the largest component on the test
 projects.
 
-**What is refused.** A photon or beta pair on either side (for capture only
-:math:`A_y`, ``analyzing_power``, is computed); an operator on a particle of
-spin 0; a Cartesian tensor on a spin other than 1; a rank :math:`k > 2j`; a
-lab angle.
+**Capture.** On a photon exit (a particle entrance) the operator must act on
+the beam alone, up to rank 2. The pathway table holds, beside :math:`a_k` and
+:math:`b_k`, Seyler and Weller's :math:`c_k`, :math:`d_k`, :math:`e_k`
+(Eqs. (22)–(25), ``capture_tensor_coefficients``; zero below spin 1); the
+record keeps the five sums per order and the beam's spin, and the reader's
+operator weights them (``CaptureSpinWeightsOf``: the operator expanded in the
+Madison :math:`\tau_{kq}`, :math:`T_{10} = 0`, :math:`T_{1\pm1}` imaginary
+and :math:`T_{2q}` real by parity):
+
+.. math::
+
+   O = w_0 + \frac{\sum_k\left[w_v b_k P_k^1 + w_{20} c_k P_k + w_{21} d_k P_k^1
+         + w_{22} e_k P_k^2\right]}{\sum_k a_k P_k} ,
+
+with :math:`w_v = (x+1)/(3x)` for :math:`A_y`, :math:`w_{20} = 1` for
+:math:`T_{20}`, :math:`w_{21} = w_{22} = 1/2` for :math:`T_{21}`,
+:math:`T_{22}`. The gradient is that of :math:`A_y` with the shares
+:math:`h = w_v b_k P_k^1` (on :math:`\mathrm{Re}\,iTT'^*`) and
+:math:`g = w_{20} c_k P_k + w_{21} d_k P_k^1 + w_{22} e_k P_k^2` (on
+:math:`\mathrm{Re}\,TT'^*`), ``capture_spin_cotangents``. With ``line_window``
+the five sums are integrated over the final state's line shape and the value is
+their ratio. Checked against the trace of an m-scheme amplitude
+(``physics/tests/capture_spin_test.cpp``: 1,904 cases, spins 1/2, 1, 3/2, to
+2e-15) and end to end (``tests/capture_tensor_ap``: nine operators of a spin-1
+model against a substate truth to 3e-10, the pure :math:`^4S_{3/2}` limit
+:math:`A_{yy} = 0.2` of d + t capture, the line window, the analytic gradient
+to 2e-10).
+
+**What is refused.** A beta pair or a photon entrance; on a photon exit, an
+operator on the target or the residual nucleus, or of rank above 2; an
+operator on a particle of spin 0; a Cartesian tensor on a spin other than 1; a
+rank :math:`k > 2j`; a lab angle.
 
 **Validation** (``tests/spin_observables_p3He``, ``_dd``, ``_reaction``):
 

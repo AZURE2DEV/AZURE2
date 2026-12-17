@@ -42,14 +42,19 @@ constexpr long long kRowBlockDoubles = 4 << 20;
 bool DenseAdjointRequested(const Config &config) { return config.environment.denseAdjoint; }
 
 void AddCotangent(TMatrixCotangent &dst, const TMatrixCotangent &src) {
-  if (dst.t.empty() && dst.ec.empty()) {
-    dst = src;
-    return;
-  }
-  for (size_t k = 0; k < src.t.size() && k < dst.t.size(); k++)
-    for (size_t m = 0; m < src.t[k].size() && m < dst.t[k].size(); m++) dst.t[k][m] += src.t[k][m];
-  for (size_t k = 0; k < src.ec.size() && k < dst.ec.size(); k++)
-    for (size_t m = 0; m < src.ec[k].size() && m < dst.ec[k].size(); m++) dst.ec[k][m] += src.ec[k][m];
+  // Element-wise sums; a part the destination does not have yet (a Reich-Moore capture point's rmc onto an elastic
+  // point's t, or the reverse) is copied.
+  auto add2 = [](std::vector<vector_c> &d, const std::vector<vector_c> &s) {
+    if (d.empty()) d = s;
+    else
+      for (size_t k = 0; k < s.size() && k < d.size(); k++)
+        for (size_t m = 0; m < s[k].size() && m < d[k].size(); m++) d[k][m] += s[k][m];
+  };
+  add2(dst.t, src.t);
+  add2(dst.ec, src.ec);
+  if (dst.rmc.empty()) dst.rmc = src.rmc;
+  else
+    for (size_t ir = 0; ir < src.rmc.size() && ir < dst.rmc.size(); ir++) add2(dst.rmc[ir], src.rmc[ir]);
   dst.screen.insert(dst.screen.end(), src.screen.begin(), src.screen.end());
 }
 
@@ -290,8 +295,10 @@ bool LineUnitAdjoint(AMatrixFunc &amf, WorkingCopy &data, Results &results, Unit
   Site *site = &data.SiteAt(u);
   // a screened value's dY/dU_e is taken per record (AMatrixFunc::PointTBar), not per node
   if (site->GetScreeningParam() > 0) return false;
+  // an analysing power is the ratio of the summed record's sums, not the sum of the nodes' ratios, and a group line
+  // shape (line_shape group) feeds other channels than the exit's: outside this path
   for (const LineRead &r : reads)
-    if (r.k->xsComponent < 0 || r.k->ayCrossSection) return false;
+    if (r.k->xsComponent < 0 || r.k->ayCrossSection || site->IsAnalyzingPower() || site->IsLineGroup()) return false;
   bool ok = true;
   TMatrixCotangent bar;
   std::vector<std::vector<BilinearTerm>> terms;

@@ -64,8 +64,9 @@
  * other, and the capture route (CompoundSystem::CalcCaptureAnalyzingPower) ran for any
  * projectile spin but returned 3/(x+1) <S_y>, which is the Madison A_y only
  * at x = 1/2 (for a deuteron 1.5 times Ohlsen's Cartesian A_y).  Both are
- * refused here instead (2026-10-26, audit item 9); tensor observables and the
- * spin-1 vector analyzing power are not implemented.
+ * refused here instead (2026-10-26, audit item 9).  The vector and tensor
+ * analysing powers of a beam of any spin are the quantity spin_observable
+ * (b:y = <S_y>/x, b:T20, b:yy, ...), for capture too.
  */
 /*!
  * An angular-coefficient segment (isDiff 9) is the Legendre expansion of a reaction's c.m.
@@ -102,8 +103,8 @@ static bool AnalyzingPowerAllowed(const CompoundSystem *compound, const Segment 
   if (fabs(entrancePair->GetJ(1) - 0.5) < 1.e-6) return true;
   configure.outStream << "ERROR: " << (isTest ? "test segment #" : "segment #") << number
                       << ": an analyzing power needs a spin-1/2 projectile; entrance pair " << segment.GetEntranceKey()
-                      << " has a spin-" << entrancePair->GetJ(1) << " projectile (tensor observables and the spin-1 vector"
-                      << " analyzing power are not implemented)." << std::endl;
+                      << " has a spin-" << entrancePair->GetJ(1) << " projectile (its vector and tensor analysing powers are"
+                      << " the quantity spin_observable, operator b:y, b:T20, b:yy, ...)." << std::endl;
   return false;
 }
 
@@ -158,8 +159,6 @@ static bool TotalAllowed(const CompoundSystem *compound, Segment &segment, int k
     return refuse("the optical theorem needs a neutral particle pair (the total cross section of charged particles "
                   "diverges).");
   if (pair->IsIdentical()) return refuse("not for a pair of identical particles.");
-  if (configure.paramMask & Config::USE_RMC_FORMALISM)
-    return refuse("not with the R-matrix-for-capture formalism (--use-rmc).");
   return true;
 }
 

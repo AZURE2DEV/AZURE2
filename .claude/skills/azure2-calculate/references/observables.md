@@ -27,11 +27,36 @@ output files need nothing special (`s.evaluate(x).data[i].model` is A_y).
   ⟨A_y⟩ = ∫A_y σ dE / ∫σ dE is dominated by the low-energy Rutherford σ where A_y ≈ 0 (≈ 10⁻⁶ on a thick target);
   that is physics. A target-integrated A_y point also switches the whole fit to numerical derivatives, and for
   capture the attenuation coefficients have no counterpart for the P_k¹ numerator.
-- **Projectile spin ½ only.** Other projectiles are refused.
+- **Projectile spin ½ only.** Other projectiles are refused here: their analysing powers are `spin_observable`
+  (below).
 - **Outgoing polarization P of A(a,b)B** is the analyzing power of the inverse reaction B(b,a)A by time reversal.
   Enter P (divide published P·dσ/dΩ by dσ/dΩ at the same energies and angles) as an A_y data set of the inverse
   reaction (B(b,a)A).
 - Worked cases: `tests/upgrade/T1` (`ay_cm090`, `ay_cm150`), `tests/13N`, `tests/13N_capture_ay` (capture).
+
+## Spin observables (`quantity spin_observable`, field `operator`)
+
+An operator token on the four spins of the reaction, O = Re(c Tr(F A F† B))/Tr(F F†) in the Madison frame: `b:y`
+(A_y = ⟨S_y⟩/x of a beam of spin x), `b:iT11`, `b:T20`, `b:T21`, `b:T22`, Cartesian `b:yy`, `b:xx`, `b:zz`, `b:xz`
+(spin 1), `t:y`, `b:y*t:y`, `e1:y`, `b:y>e1:y` ... (`pyazr.spin_operator("Ayy", 1.0, 0.5)` names them). Columns as
+for A_y (θ_c.m.).
+
+- **Capture (photon exit).** Analysing powers of the beam only, rank ≤ 2, from Seyler and Weller's Eqs. (20)–(25)
+  (c_k, d_k, e_k of the tensor terms): T_20 = Σc_k P_k/Σa_k P_k, T_21 = Σd_k P_k¹/(2Σa_k P_k), T_22 =
+  Σe_k P_k²/(2Σa_k P_k); a Cartesian operator through the τ_kq (A_yy = −T_20/√2 − √3 T_22). Target and residual-
+  nucleus operators are refused. For a deuteron beam use `b:y` for A_y (Seyler and Weller's own Σb_k P_k¹/Σa_k P_k
+  is (3/2) A_y there) and `b:yy` for A_yy (Ohlsen: σ = σ_0[1 + (3/2) p_y A_y + (1/2) p_yy A_yy]).
+- **Line window** (capture into a broad unbound state, `line_window`): the five Legendre sums are integrated over the
+  line shape and the value is their ratio. Without external capture the ratio does not depend on E_f; with it, it
+  does. The analytic gradient is not available there: such a fit takes finite differences for its whole gradient.
+- **Line shape of the final J^π group** (`line_shape group` beside `line_window`, any capture quantity that takes the
+  window): the final state's line shape from the Brune level matrix of the final level's whole J^π group, background
+  poles included; each level of the group is fed through a capture pair of its own (a pair into the pole's E_x: its
+  photon widths are the feeding amplitudes; no pair = not fed). Brune only; finite-difference gradient. Use it when a
+  broad final state has a background pole or a second level whose feeding matters (d+t γ1 into ⁵He 1/2⁻); the default
+  `level` is the final level alone. Worked case: `tests/line_window_group`.
+- Worked cases: `tests/capture_tensor_ap` (capture: a spin-1 model against a substate calculation; d + t into
+  ⁵He with the line window), `tests/spin_observables_dd`, `_p3He`, `_reaction` (particle exits).
 
 ## Legendre coefficients as data (`quantity legendre`)
 

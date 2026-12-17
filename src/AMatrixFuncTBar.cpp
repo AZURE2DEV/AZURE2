@@ -14,6 +14,8 @@
 #include "Unit.h"
 #include "AZUREGrad.h"
 #include "azure2/physics/ExternalCapture.h"
+#include "azure2/physics/ObservablesAdjoint.h"
+#include "azure2/physics/SpinObservable.h"
 #include <stdexcept>
 #include "JGroup.h"
 #include "ALevel.h"
@@ -68,7 +70,16 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
   const Site *angles = &rows;  // the angular row (Legendre rows, coefficient order) is the reader's; the rest the site's
 
   // --- Common gating. ---
-  if (configure().paramMask & Config::USE_RMC_FORMALISM) return false;
+  bar.rmc.clear();
+  // Reich-Moore capture: the absorption less the particle exits (RmcCaptureTBar); every other observable reads the
+  // T-matrix of its own exit as without --use-rmc, with the photon widths inside the level matrix (LevelMatrixAdjoint).
+  if ((configure().paramMask & Config::USE_RMC_FORMALISM) &&
+      compound()->GetPair(compound()->GetPairNumFromKey(point->GetExitKey()))->GetPType() == 10) {
+    if (xsComponent != 0 || ayCrossSection || point->IsDifferential() || point->IsPhase() || point->IsAnalyzingPower() ||
+        angles->IsCoefficient() || point->GetScreeningParam() > 0)
+      return false;
+    return this->RmcCaptureTBar(point, fitBar, bar);
+  }
   if (point->IsAngularDist() && !angles->IsCoefficient()) UnreachableGate("an extrapolation's computed coefficients");
   // xsComponent < 0 asks for A_0 = sigma_int / 4 pi of an angular-distribution point: the angle-integrated
   // cotangent scaled by 1 / 4 pi (GradTargetEffectAdjoint, normalised coefficients under a target effect).
@@ -237,49 +248,56 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
     if (compound()->GetPair(aa)->GetPType() != 0) UnreachableGate("an A_y needs a particle entrance (Build refuses)");
 
     if (compound()->GetPair(exitPairNum)->GetPType() == 10) {
-      // ---- Capture analyzing power (Seyler and Weller, Phys. Rev. C 20
-      //      (1979) 453). The observable is a ratio of two forms that are each
-      //      bilinear in the T-matrix elements,
-      //        A_y = N/D,  N = sum bk Re(i T1 T2*) P_k^1,
-      //                    D = sum ak Re(T1 T2*)   P_k,
-      //      so with d Re(T1 T2*)/dT1* = T2/2 and d Re(i T1 T2*)/dT1* = -i T2/2
-      //      (and their partners with 1 <-> 2, i -> -i),
-      //        dA_y/dT1* = [ -i bk P_k^1 T2 - A_y ak P_k T2 ] / (2 D),
-      //        dA_y/dT2* = [ +i bk P_k^1 T1 - A_y ak P_k T1 ] / (2 D),
-      //      and the cotangent convention of this function supplies the 2. ----
+      // ---- Capture spin observable (Seyler and Weller, Phys. Rev. C 20 (1979)
+      //      453): with the reader's operator weights w (CaptureSpinWeightsOf),
+      //        O = w_0 + N/D,  D = sum ak Re(T1 T2*) P_k,
+      //        N = sum [ h Re(i T1 T2*) + g Re(T1 T2*) ],  h = w_v bk P_k^1,
+      //        g = w_20 ck P_k + w_21 dk P_k^1 + w_22 ek P_k^2,
+      //      a ratio of two bilinear forms: capture_spin_cotangents gives
+      //        dO/dT1* = [ (g - i h) T2 - (N/D) ak P_k T2 ] / (2 D)  and its partner. ----
       const int maxL = angles->GetMaxLOrder();
       if (!theDecay.has_capture_ay) return false;  // terms not requested: the forward pass refused the point
       const int nTerms = theDecay.num_capture_ay;
       if (nTerms == 0) return false;
+      azure2::physics::CaptureSpinWeights w;
+      std::string weightError;
+      if (!azure2::physics::CaptureSpinWeightsOf(point->GetSpinObservable(), compound()->GetPair(aa)->GetJ(1), w,
+                                                  weightError))
+        return false;
 
       const double xCos = cos(angles->SlotAngle(rowSlot) * pi / 180.0);  // the reader's angle at the slot
-      std::vector<double> assocP(maxL + 1, 0.0);
+      std::vector<double> assocP(maxL + 1, 0.0), assocP2(maxL + 1, 0.0);
       for (int k = 1; k <= maxL; k++) assocP[k] = AngCoeff::LegendreP1(k, xCos);
+      for (int k = 2; k <= maxL && w.t22 != 0.0; k++) assocP2[k] = AngCoeff::LegendreP2(k, xCos);
 
       auto element = [&](int kg, int p, bool isEC) -> complex {
         return isEC ? this->GetECTMatrixElement(kg, p)
                     : this->GetTMatrixElement(kg, p);
       };
+      auto shares = [&](const azure2::CaptureAyTerm &t) {
+        const double pk = angles->RowP(rowSlot, t.kOrder);
+        azure2::physics::CaptureSpinShares sh;
+        sh.a = t.ak * pk;
+        sh.h = w.vector * t.bk * assocP[t.kOrder];
+        sh.g = w.t20 * t.ck * pk + w.t21 * t.dk * assocP[t.kOrder] + w.t22 * t.ek * assocP2[t.kOrder];
+        return sh;
+      };
       double num = 0.0, den = 0.0;
       for (int i = 0; i < nTerms; i++) {
         const azure2::CaptureAyTerm *t = &P.capture_ay[theDecay.first_capture_ay + i];
         if (t->kOrder > maxL) continue;
-        azure2::physics::add_capture_ay_sums(t->ak, t->bk, angles->RowP(rowSlot, t->kOrder), assocP[t->kOrder],
-                                             element(t->kGroup1, t->path1, t->isEC1),
-                                             element(t->kGroup2, t->path2, t->isEC2), den, num);
+        azure2::physics::add_capture_spin_sums(shares(*t), element(t->kGroup1, t->path1, t->isEC1),
+                                               element(t->kGroup2, t->path2, t->isEC2), den, num);
       }
       if (fabs(den) < 1.e-300) return false;
-      const double ay = num / den;
 
       for (int i = 0; i < nTerms; i++) {
         const azure2::CaptureAyTerm *t = &P.capture_ay[theDecay.first_capture_ay + i];
         if (t->kOrder > maxL) continue;
         const complex T1 = element(t->kGroup1, t->path1, t->isEC1);
         const complex T2 = element(t->kGroup2, t->path2, t->isEC2);
-        const double pk = angles->RowP(rowSlot, t->kOrder);
-        const double pk1 = assocP[t->kOrder];
         complex d1, d2;
-        azure2::physics::capture_ay_cotangents(t->ak, t->bk, pk, pk1, ay, den, T1, T2, d1, d2);
+        azure2::physics::capture_spin_cotangents(shares(*t), num / den, den, T1, T2, d1, d2);
         if (t->isEC1)
           ecBar[t->kGroup1 - 1][t->path1 - 1] += fitBar * d1;
         else
@@ -533,5 +551,60 @@ bool AMatrixFunc::TBarProducts(const azure2::EntrancePathways &P, const azure2::
   }
   tbar_decay_ = &theDecay;
   tbar_particle_ = particleExit;
+  return true;
+}
+
+/*!
+ * Reich-Moore capture (GenMatrixFunc::CalculateBareCrossSection): T = -i u on every exit of the entrance pair
+ * (rmc_t_matrix_element), and
+ *   sigma = (s / 100) [ sum_{elastic, c = c'} 2 g (2J+1) i1i2 Im T  -  sum_{particle exits} sum_{(J,l,l')} g (2J+1) i1i2 |sum T|^2 ]
+ * with s the (1+delta_12) of an identical entrance pair.  So an elastic diagonal T gets i 2 g (2J+1) i1i2 s/100
+ * fitBar, and every T of a coherent (J,l,l') sum -2 g (2J+1) i1i2 s/100 fitBar times the sum.
+ */
+bool AMatrixFunc::RmcCaptureTBar(Site *point, double fitBar, TMatrixCotangent &bar) {
+  const int aa = compound()->GetPairNumFromKey(point->GetEntranceKey());
+  const azure2::EntrancePathways &P = compound()->Pathways().Entrance(aa);
+  const int elastic = P.ExitOf(aa);
+  if (!elastic) return false;
+  bar.t.clear();
+  bar.ec.clear();
+  bar.rmc.assign(P.exits.size(), std::vector<vector_c>());
+  for (size_t ir = 0; ir < P.exits.size(); ir++) {
+    bar.rmc[ir].resize(P.exits[ir].num_groups);
+    for (int k = 1; k <= P.exits[ir].num_groups; k++)
+      bar.rmc[ir][k - 1].assign(P.Group(P.exits[ir], k).num_internal, complex(0.0, 0.0));
+  }
+  const double geom = point->GetGeometricalFactor(), i1i2 = compound()->GetPair(aa)->GetI1I2Factor();
+  const double scale = fitBar * compound()->GetPair(aa)->GetEntranceSymmetryFactor() / 100.0;
+  auto weight = [&](double J) { return geom * (2.0 * J + 1.0) * i1i2 * scale; };
+  const azure2::ExitRow &el = P.exits[elastic - 1];
+  for (int k = 1; k <= el.num_groups; k++)
+    for (int m = 1; m <= P.Group(el, k).num_internal; m++) {
+      const azure2::InternalRow &r = P.Internal(P.Group(el, k), m);
+      if (r.ch == r.chp) bar.rmc[elastic - 1][k - 1][m - 1] += complex(0.0, 2.0 * weight(compound()->GetJGroup(r.group)->GetJ()));
+    }
+  azure2::physics::PartialWaveSums sums;
+  for (int dp = 1; dp <= (int)P.exits.size(); dp++) {
+    const azure2::ExitRow &x = P.exits[dp - 1];
+    if (compound()->GetPair(x.pair)->GetPType() != 0) continue;
+    for (int k = 1; k <= x.num_groups; k++) {
+      const azure2::SpinGroupRow &g = P.Group(x, k);
+      if (g.CrossSpin()) continue;  // repeats pathways of the equal-spin groups (as the forward sum)
+      auto key = [&](int m, double &J, int &l, int &lp) {
+        const azure2::InternalRow &r = P.Internal(g, m);
+        const JGroup *jg = compound()->GetJGroup(r.group);
+        J = jg->GetJ(), l = jg->GetChannel(r.ch)->GetL(), lp = jg->GetChannel(r.chp)->GetL();
+      };
+      sums.clear();
+      double J;
+      int l, lp;
+      for (int m = 1; m <= g.num_internal; m++) key(m, J, l, lp), sums.add(J, l, lp, this->GetTMatrixElement(k, m, dp));
+      for (int m = 1; m <= g.num_internal; m++) {
+        key(m, J, l, lp);
+        for (const azure2::physics::PartialWaveSum &row : sums.rows)
+          if (row.J == J && row.l == l && row.lp == lp) bar.rmc[dp - 1][k - 1][m - 1] += -2.0 * weight(J) * row.T;
+      }
+    }
+  }
   return true;
 }

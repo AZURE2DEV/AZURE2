@@ -344,6 +344,8 @@ bool PairsDecideElastic(Context &c, const ValidatedRecord &r, const ReactionSpec
 bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &angleFrame, ReactionSpec &spec) {
   // capture into a broad unbound final state (the table allows the field for a gamma exit): keV for the engine
   if (const Value *w = r.Get("line_window")) spec.lineWindow_keV = ToBase(w->number.value, w->unit) * 1.0e3;
+  // line_shape group: the level matrix of the final J^pi group, each level fed through its own capture pair
+  spec.lineGroup = Word(r, "line_shape", "level") == "group";
   const std::string q = r.quantity ? r.quantity->name : "";
   const bool data = r.kind == "dataset";
   using O = Observable;
@@ -352,7 +354,9 @@ bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &ang
     const std::string multipole = Word(r, "multipole");
     spec.observable = multipole == "E1" ? O::CrossSectionE1 : multipole == "E2" ? O::CrossSectionE2 : O::CrossSection;
     if (spec.exitKey == -1 && spec.combination == ReactionSpec::Combination::None) spec.observable = O::TotalCapture;
-    spec.total = q == "sigma_total";
+    // A transmission is exp(-n sigma_tot): its elastic term is the total by the optical theorem, as the old
+    // "total 1 transmission n" line (which the converter writes as quantity transmission).
+    spec.total = q == "sigma_total" || q == "transmission";
     if (!PairsDecideElastic(c, r, spec)) return false;
     if (q == "sfactor" || q == "modified_sfactor") return SFactorOf(c, r, spec);
     if (q == "beta_delayed_spectrum") {
@@ -434,16 +438,20 @@ bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &ang
     }
     const PairInfo *entrance = c.Pair(spec.entranceKey), *exit = c.Pair(spec.exitKey);
     if (!entrance || !exit) return false;  // the pairs were refused already
-    if (entrance->kind != 0 || exit->kind != 0) {
+    const bool capture = entrance->kind == 0 && exit->kind == 10;
+    if (!capture && (entrance->kind != 0 || exit->kind != 0)) {
       c.Error(codes::kReactionNotAllowed, r, "reaction",
-              "a spin observable needs particle pairs on both sides; " + std::string(entrance->kind != 0 ? "entrance" : "exit") +
-                  " pair " + std::to_string(entrance->kind != 0 ? spec.entranceKey : spec.exitKey) + " is " +
-                  ((entrance->kind != 0 ? entrance->kind : exit->kind) == 20 ? "a beta decay" : "a photon pair") +
-                  " (for capture only A_y, quantity analyzing_power, is computed)");
+              "a spin observable needs particle pairs on both sides, or a particle entrance and a photon exit "
+              "(capture); " + std::string(entrance->kind != 0 ? "entrance" : "exit") + " pair " +
+                  std::to_string(entrance->kind != 0 ? spec.entranceKey : spec.exitKey) + " is " +
+                  ((entrance->kind != 0 ? entrance->kind : exit->kind) == 20 ? "a beta decay" : "a photon pair"));
       return false;
     }
-    if (!observable.Check(0.5 * entrance->twoJLight, 0.5 * entrance->twoJHeavy, 0.5 * exit->twoJLight, 0.5 * exit->twoJHeavy,
-                          why)) {
+    // Capture: an analysing power of the beam up to rank 2 (Seyler and Weller; physics::CaptureSpinWeightsOf).
+    physics::CaptureSpinWeights weights;
+    if (capture ? !physics::CaptureSpinWeightsOf(&observable, 0.5 * entrance->twoJLight, weights, why)
+                : !observable.Check(0.5 * entrance->twoJLight, 0.5 * entrance->twoJHeavy, 0.5 * exit->twoJLight,
+                                    0.5 * exit->twoJHeavy, why)) {
       c.Error(codes::kReactionNotAllowed, r, "operator", "operator " + op->word + ": " + why);
       return false;
     }

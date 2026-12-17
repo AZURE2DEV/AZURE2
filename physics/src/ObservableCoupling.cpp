@@ -116,5 +116,39 @@ CaptureAyCoefficients capture_ay_coefficients(const CapturePathway &t1, const Ca
   return out;
 }
 
+CaptureTensorCoefficients capture_tensor_coefficients(const CapturePathway &t1, const CapturePathway &t2, int k,
+                                                      int two_x, int two_a, int two_c) {
+  CaptureTensorCoefficients out;
+  if (two_x < 2) return out;  // no rank-2 polarization below spin 1
+  if ((t1.L + t1.p + t2.L + t2.p + k) % 2 != 0) return out;
+  const double cgG = clebsch_gordan(2 * t1.L, 2, 2 * t2.L, -2, 2 * k, 0);
+  if (std::fabs(cgG) < 1.e-12) return out;
+  const double wG = racah_w(2 * t1.L, t1.two_b, 2 * t2.L, t2.two_b, two_c, 2 * k);
+  if (std::fabs(wG) < 1.e-12) return out;
+  const double wS = racah_w(two_x, t1.two_s, two_x, t2.two_s, two_a, 4);
+  if (std::fabs(wS) < 1.e-12) return out;
+  // Eq. (22) without the k_l-dependent factors: 2^ x^ s^ s'^ l^ l'^ L^ L'^ b^2 b'^2 (-1)^(a-x+c-b-s+l+1) W(x s x s'; a 2)
+  // (L 1 L' -1 | k 0) W(L b L' b'; c k), times the light-first (-1)^(s - s').
+  const double common = std::sqrt(5.0) * HatOfTwice(two_x) * HatOfTwice(t1.two_s) * HatOfTwice(t2.two_s) *
+                        std::sqrt(2. * t1.l + 1.) * std::sqrt(2. * t2.l + 1.) * std::sqrt(2. * t1.L + 1.) *
+                        std::sqrt(2. * t2.L + 1.) * (t1.two_b + 1.) * (t2.two_b + 1.) *
+                        PhaseOfTwice(two_a - two_x + two_c - t1.two_b - t1.two_s + 2 * t1.l + 2) * wS * cgG * wG *
+                        PhaseOfTwice(t1.two_s - t2.two_s);
+  // Eqs. (23)-(25): parity leaves k_l = k, k +- 2.
+  for (int kl = k - 2; kl <= k + 2; kl += 2) {
+    if (kl < 0) continue;
+    const double cgl = clebsch_gordan(2 * t1.l, 0, 2 * t2.l, 0, 2 * kl, 0);
+    if (std::fabs(cgl) < 1.e-12) continue;
+    const double x9j = wigner_9j(2 * t1.l, t1.two_s, t1.two_b, 2 * t2.l, t2.two_s, t2.two_b, 2 * kl, 4, 2 * k);
+    if (std::fabs(x9j) < 1.e-14) continue;
+    const double F = common * std::sqrt(2. * kl + 1.) * cgl * x9j;
+    out.c += clebsch_gordan(2 * kl, 0, 4, 0, 2 * k, 0) * F;
+    if (k >= 1) out.d += -2.0 / std::sqrt(k * (k + 1.0)) * clebsch_gordan(2 * kl, 0, 4, 2, 2 * k, 2) * F;
+    if (k >= 2)
+      out.e += 2.0 / std::sqrt((k - 1.0) * k * (k + 1.0) * (k + 2.0)) * clebsch_gordan(2 * kl, 0, 4, 4, 2 * k, 4) * F;
+  }
+  return out;
+}
+
 }  // namespace physics
 }  // namespace azure2

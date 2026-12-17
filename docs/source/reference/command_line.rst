@@ -346,7 +346,9 @@ Available Options
    * - ``--use-rmc``
      - Use the RMC capture formalism for neutron capture (equivalent to the
        GUI option).  Needs ``--no-brune`` (or ``use_brune=0`` in the
-       project): with Brune on, the run is refused.
+       project): with Brune on, the run is refused.  The analytic gradient
+       takes it (``--use-gradient``, ``--use-lm``); a differential, analysing-power
+       or screened capture point still takes finite differences.
    * - ``--no-shift``
      - :math:`S_c - B_c = 0` at every energy (``use_shift=0``), the
        convention of SAMMY and of ENDF Reich-Moore resonance files: the shift

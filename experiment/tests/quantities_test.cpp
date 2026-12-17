@@ -179,7 +179,8 @@ int main() {
       {"secondary_particle", "l 1 s 1/2 delta 0"}, {"charge_state", "1"},
       {"efficiency", "0.1 fixed"}, {"thm", "global"}, {"level", "1"}, {"reaction", "15N(p,a)12C"}, {"frame", "E_x"},
       {"pair", "p+15N"}, {"imag", "1 fm"}, {"imag_error", "1 fm"}, {"orders", "0 2"}, {"shape", "0.46 1/MeV"},
-      {"reference", "data/ref.dat"}, {"operator", "b:y"}, {"line_window", "39 keV"}};
+      {"reference", "data/ref.dat"}, {"operator", "b:y"}, {"line_window", "39 keV"},
+      {"line_shape", "group"}};
 
   for (const Quantity &q : Quantities()) {
     const auto it = variants.find(q.name);

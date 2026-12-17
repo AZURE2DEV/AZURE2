@@ -21,6 +21,7 @@ From tests/natural_neon/natural_neon.azr (three compound nuclei, natural sums):
 
   nat      only data set 1 (Vaughn, natural sum, no target effect) active
   natT     the same data set as a transmission of a natural sample NNAT thick: T = exp(-NNAT sigma_nat)
+  ytrans   the same n + 20Ne as a transmission of a 20Ne sample: exp(-n sigma_total), not exp(-n sigma_elastic)
   ybare, yelast, yreac   n + 20Ne with 1 keV reaction widths: sigma_total and sigma(n,alpha); the elastic; a
                          neutron_yield to alpha + 17O (its sigma_t must be the total, which differs from the elastic)
   refuse_natsub   data set 7 (Junghans, natural sum under an energy-dependent spread) as a transmission
@@ -274,6 +275,7 @@ def neon_models(src, work):
                                           ("energy_window", "0 2.33 MeV"), ("norm", "1 fixed"), ("target", tgt)])
     model("ybare", [vaughn("tot", "20Ne(n,n)20Ne", "sigma_total", "b"), vaughn("na", "20Ne(n,a)17O", "sigma", "b")], [], rhead)
     model("yelast", [vaughn("el", "20Ne(n,n)20Ne", "sigma", "b")], [], rhead)
+    model("ytrans", [vaughn("t", "20Ne(n,n)20Ne", "transmission", "1", "S")], [sample("S", NNAT, active="20Ne")], rhead)
     model("yreac", [vaughn("y", "20Ne(n,a)17O", "neutron_yield", "1", "S")], [sample("S", NNAT, active="20Ne")], rhead)
     model("refuse_natsub", only(7, transmission(data[6], "natS")), targets + [natural_sample("natS", NNAT)])
     natyield = vaughn("y", "20Ne(n,n)20Ne[1.63365]", "neutron_yield", "1", "natS")

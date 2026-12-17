@@ -131,6 +131,23 @@ def main():
     check("a larger scale also flags the 5/2+ pair (20 keV of 100 keV)", len(rev20.findings) == 2, [f.line() for f in rev20.findings])
     rev0 = rv.Review(tabc, lvc, None, close_fraction=0); rev0.close_pairs()
     check("close_fraction 0 switches the check off", not rev0.findings and not rev0.sections)
+    # 5c. two compound nuclei (a 1/2+ level of each, 4.5 keV apart, 56 and 95 keV wide) are never a merge
+    #     candidate; the same pair inside one nucleus is.  The nucleus comes from the pair of the
+    #     level's first channel (tag_nuclei).
+    exn = np.linspace(7.0, 7.5, 30)
+    tabn = rv.PointTable(key=np.full(30, 1), name=np.array(["X"] * 30, dtype=object), ecm=exn, ex=exn, ang=np.full(30, np.nan),
+                         fit=np.full(30, 5.0), data=np.full(30, 5.0), err=np.full(30, 0.5), norm=np.ones(30))
+    lvn = rv.tag_nuclei([rv.Level("1/2+", 7.2147, 0.0557, [(4, 0, 0.5, 0.0557)]), rv.Level("1/2+", 7.2192, 0.095, [(2, 0, 0.5, 0.095)])],
+                        {2: "21Ne", 4: "23Ne"})
+    check("tag_nuclei names each level's nucleus from its first channel", [l.nucleus for l in lvn] == ["23Ne", "21Ne"])
+    revn = rv.Review(tabn, lvn, None); revn.close_pairs()
+    check("levels of two compound nuclei are not a close pair", not revn.findings, [f.line() for f in revn.findings])
+    lvs = rv.tag_nuclei([rv.Level("1/2+", 7.2147, 0.0557, [(4, 0, 0.5, 0.0557)]), rv.Level("1/2+", 7.2192, 0.095, [(5, 0, 0.5, 0.095)])],
+                        {2: "21Ne", 4: "23Ne", 5: "23Ne"})
+    revs = rv.Review(tabn, lvs, None); revs.close_pairs()
+    check("the same pair inside one nucleus is flagged, named with its nucleus",
+          len(revs.findings) == 1 and "1/2+@23Ne" in revs.findings[0].message, [f.line() for f in revs.findings])
+    check("one nucleus (empty map) keeps the plain J^pi", rv.tag_nuclei([rv.Level("1/2+", 7.2, 0.1, [(1, 0, 0.5, 0.1)])], {})[0].group == "1/2+")
     # 6. zigzag: a saw-tooth fit over finely spaced points
     ex = np.linspace(11.40, 11.47, 36); c = 5.0 * (1 + 0.03 * np.where(np.arange(36) % 2, 1, -1)); d = np.full(36, 5.0); e = np.full(36, 0.5)
     tab3 = rv.PointTable(key=np.full(36, 89), name=np.array(["ND_an_t1"] * 36, dtype=object), ecm=ex, ex=ex, ang=np.full(36, np.nan),

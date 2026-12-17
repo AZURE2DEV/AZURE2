@@ -41,8 +41,9 @@ struct SpinObservable;
  * vector analyzing power A_y. Capture channels have no amplitude matrix of this
  * form and take the other route -- the Legendre coefficients of Seyler and
  * Weller, PRC 20 (1979) 453, built at set-up into the pathway table and
- * evaluated by GenMatrixFunc::CalculateCaptureAnalyzingPower. Tensor
- * observables are not implemented on either side.
+ * evaluated through the analysing-power record (SiteObservable.h, ay_record): A_y and, for a beam of spin 1 or
+ * more, the tensor analysing powers (spin_observable, CaptureSpinWeightsOf).  General spin observables of particle
+ * channels go through SpinObservableValue on this amplitude matrix.
  */
 namespace Polarization {
 

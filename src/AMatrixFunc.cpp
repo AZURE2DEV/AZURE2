@@ -500,7 +500,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
                                                   point->GetExpHardSpherePhase(jNum, chpNum)};
         const complex umatrix = azure2::physics::pathway_amplitude(point->GetSqrtPenetrability(jNum, chNum),
                                                                    this->ExitSqrtPenetrability(point, jNum, chpNum),
-                                                                   this->GetUBilinear(jNum, chNum, chpNum));
+                                                                   this->LineFedBilinear(jNum, chNum, chpNum));
         if (isRMC)
           this->AddTMatrixElement(k, m, azure2::physics::rmc_t_matrix_element(umatrix), ir);
         else

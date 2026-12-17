@@ -1,0 +1,562 @@
+{
+ "meta": {
+  "limit": 500,
+  "offset": 0,
+  "total": 8
+ },
+ "results": [
+  {
+   "counts": {
+    "emittedGammas": 0,
+    "feedingGammas": 28
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "energy": {
+    "uncertainty": {
+     "type": "none"
+    },
+    "unit": "keV",
+    "value": 0.0
+   },
+   "feedingGammas": [
+    2,
+    4,
+    18,
+    21,
+    117,
+    146,
+    156,
+    194,
+    211,
+    220,
+    237,
+    243,
+    249,
+    259,
+    260,
+    269,
+    272,
+    273,
+    295,
+    309,
+    318,
+    328,
+    329,
+    336,
+    340,
+    345,
+    346,
+    352
+   ],
+   "id": 43993,
+   "isStable": true,
+   "levelIndex": 0,
+   "spinParity": {
+    "stringRepresentation": "1/2+",
+    "values": [
+     {
+      "parity": "+",
+      "spin": 0.5,
+      "twoTimesSpin": 1
+     }
+    ]
+   }
+  },
+  {
+   "counts": {
+    "emittedGammas": 2,
+    "feedingGammas": 3
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "A": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "eV",
+     "value": 2.4
+    }
+   },
+   "emittedGammas": [
+    28,
+    106
+   ],
+   "energy": {
+    "uncertainty": {
+     "type": "symmetric",
+     "value": 0.9
+    },
+    "unit": "keV",
+    "value": 6500.0
+   },
+   "feedingGammas": [
+    92,
+    93,
+    119
+   ],
+   "halflifeSeconds": 1.900990675566997e-16,
+   "id": 44025,
+   "isStable": false,
+   "levelIndex": 32,
+   "spinParity": {
+    "stringRepresentation": "11/2+",
+    "values": [
+     {
+      "parity": "+",
+      "spin": 5.5,
+      "twoTimesSpin": 11
+     }
+    ]
+   }
+  },
+  {
+   "counts": {
+    "emittedGammas": 7,
+    "feedingGammas": 0
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "A": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    },
+    "P": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "isInclusive": true,
+      "limitType": "upper",
+      "type": "limit"
+     },
+     "unit": "keV",
+     "value": 0.3
+    }
+   },
+   "emittedGammas": [
+    31,
+    43,
+    135,
+    261,
+    302,
+    304,
+    309
+   ],
+   "energy": {
+    "uncertainty": {
+     "type": "symmetric",
+     "value": 1.2
+    },
+    "unit": "keV",
+    "value": 8137.7
+   },
+   "halflifeSeconds": 1.5207925404535975e-18,
+   "id": 44049,
+   "isStable": false,
+   "levelIndex": 56,
+   "spinParity": {
+    "stringRepresentation": "1/2+",
+    "values": [
+     {
+      "parity": "+",
+      "spin": 0.5,
+      "twoTimesSpin": 1
+     }
+    ]
+   }
+  },
+  {
+   "counts": {
+    "emittedGammas": 0,
+    "feedingGammas": 0
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "A": {
+     "uncertainty": {
+      "type": "none"
+     },
+     "unit": "%",
+     "value": 100.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "limitType": "upper",
+      "type": "limit"
+     },
+     "unit": "keV",
+     "value": 50.0
+    }
+   },
+   "energy": {
+    "uncertainty": {
+     "type": "none"
+    },
+    "unit": "keV",
+    "value": 8160.0
+   },
+   "halflifeSeconds": 9.124755242721585e-21,
+   "id": 44050,
+   "isStable": false,
+   "levelIndex": 57
+  },
+  {
+   "counts": {
+    "emittedGammas": 0,
+    "feedingGammas": 0
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "A": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    },
+    "P": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "limitType": "upper",
+      "type": "limit"
+     },
+     "unit": "keV",
+     "value": 0.8
+    }
+   },
+   "energy": {
+    "uncertainty": {
+     "type": "symmetric",
+     "value": 1.0
+    },
+    "unit": "keV",
+    "value": 8199.0
+   },
+   "halflifeSeconds": 5.70297202670099e-19,
+   "id": 44051,
+   "isStable": false,
+   "levelIndex": 58,
+   "spinParity": {
+    "stringRepresentation": "(5/2+)",
+    "values": [
+     {
+      "isTentativeParity": true,
+      "isTentativeSpin": true,
+      "parity": "+",
+      "spin": 2.5,
+      "twoTimesSpin": 5
+     }
+    ]
+   }
+  },
+  {
+   "counts": {
+    "emittedGammas": 4,
+    "feedingGammas": 0
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "P": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "isInclusive": true,
+      "limitType": "upper",
+      "type": "limit"
+     },
+     "unit": "keV",
+     "value": 1.5
+    }
+   },
+   "emittedGammas": [
+    142,
+    270,
+    274,
+    305
+   ],
+   "energy": {
+    "uncertainty": {
+     "type": "symmetric",
+     "value": 2.6
+    },
+    "unit": "keV",
+    "value": 8254.3
+   },
+   "halflifeSeconds": 3.041585080907195e-19,
+   "id": 44052,
+   "isStable": false,
+   "levelIndex": 59,
+   "spinParity": {
+    "stringRepresentation": "(5/2)-,(7/2)-",
+    "values": [
+     {
+      "isTentativeSpin": true,
+      "parity": "-",
+      "spin": 2.5,
+      "twoTimesSpin": 5
+     },
+     {
+      "isTentativeSpin": true,
+      "parity": "-",
+      "spin": 3.5,
+      "twoTimesSpin": 7
+     }
+    ]
+   }
+  },
+  {
+   "counts": {
+    "emittedGammas": 2,
+    "feedingGammas": 1
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "A": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "limitType": "upper",
+      "type": "limit"
+     },
+     "unit": "keV",
+     "value": 1.0
+    }
+   },
+   "emittedGammas": [
+    102,
+    136
+   ],
+   "energy": {
+    "uncertainty": {
+     "type": "symmetric",
+     "value": 2.0
+    },
+    "unit": "keV",
+    "value": 8288.0
+   },
+   "feedingGammas": [
+    22
+   ],
+   "halflifeSeconds": 4.562377621360792e-19,
+   "id": 44053,
+   "isStable": false,
+   "levelIndex": 60,
+   "spinParity": {
+    "stringRepresentation": "13/2-",
+    "values": [
+     {
+      "parity": "-",
+      "spin": 6.5,
+      "twoTimesSpin": 13
+     }
+    ]
+   }
+  },
+  {
+   "counts": {
+    "emittedGammas": 3,
+    "feedingGammas": 0
+   },
+   "datasetId": 2317,
+   "datasetSummary": {
+    "a": 19,
+    "cutoffDate": "1994-10-31",
+    "database": "ENSDF",
+    "datasetName": "ADOPTED LEVELS, GAMMAS",
+    "documentType": "adopted",
+    "elementSymbol": "F",
+    "id": 2317,
+    "n": 10,
+    "nuclideId": 307,
+    "z": 9
+   },
+   "decayBranchingRatios": {
+    "A": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    },
+    "P": {
+     "uncertainty": {
+      "limitType": "lower",
+      "type": "limit"
+     },
+     "unit": "%",
+     "value": 0.0
+    }
+   },
+   "decayWidths": {
+    "totalWidth": {
+     "uncertainty": {
+      "type": "approximation"
+     },
+     "unit": "keV",
+     "value": 300.0
+    }
+   },
+   "emittedGammas": [
+    172,
+    282,
+    327
+   ],
+   "energy": {
+    "uncertainty": {
+     "type": "none"
+    },
+    "unit": "keV",
+    "value": 8650.0
+   },
+   "halflifeSeconds": 1.5207925404535975e-21,
+   "id": 44059,
+   "isStable": false,
+   "levelIndex": 66,
+   "spinParity": {
+    "stringRepresentation": "1/2+",
+    "values": [
+     {
+      "parity": "+",
+      "spin": 0.5,
+      "twoTimesSpin": 1
+     }
+    ]
+   }
+  }
+ ]
+}

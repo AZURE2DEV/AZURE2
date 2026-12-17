@@ -15,8 +15,9 @@
 # The models are written here, in the work directory, from n16o.azr (no .azr of their own in the tree).
 #   (a) at 3 and 10 keV (above the floor) both folded runs give the bare cross section within 1e-5 (a kernel far
 #       narrower than the structure of sigma: the fold is the identity there);
-#   (b) at 25 meV and 1 eV (data/thermal.dat) both are refused (exit 1) with the message naming the point and the
-#       floor, and write no AZUREOut file;
+#   (b) at 25 meV and 1 eV (data/thermal.dat) the spread is refused (exit 1) with the message naming the point and the
+#       floor, and writes no AZUREOut file; the Doppler alone is computed since 2026-12-15 (b'), equal to the exact
+#       free gas of a constant cross section;
 #   (c) the bare project at 25 meV and 1 eV runs (exit 0) with a non-zero cross section (the refusal is of the fold,
 #       not of the energies).
 # Without the refusal (b) fails: exit 0 and a folded cross section of 0.
@@ -94,7 +95,7 @@ for m in spread doppler; do
 done
 
 # (b)
-for m in spread doppler; do
+for m in spread; do
   run "${m}_thermal" "$m.azr" thermal.dat
   log="$WORK/${m}_thermal/run.log"
   if [ "$rc" = 1 ] && grep -q "^ERROR: segment #1, the point at E_lab = 2.53e-08 MeV: the energies its target, beam or detector effect reaches (up to E_cm = .* MeV) lie at or below the floor of the folded points' grids, E_cm = 0.001 MeV" "$log" &&
@@ -105,6 +106,34 @@ for m in spread doppler; do
     bad "$m at 25 meV: exit $rc, $(grep -c . "$WORK/${m}_thermal/$OUT" 2>/dev/null || echo no) output lines; ${errors:0:200}"
   fi
 done
+
+# (b') since 2026-12-15 free-gas Doppler alone at a neutron point below the floor is computed (its window takes a
+#      floor relative to the point, tests/doppler_low_energy): for a constant cross section the exact free gas is
+#      sigma_D/sigma = (1 + 1/(2 y^2)) erf(y) + exp(-y^2)/(y sqrt(pi)), y^2 = E_lab M/(m kT) (n + 16O elastic is
+#      constant to 1e-6 over the window): 1.032 at 25 meV, 1.0008 at 1 eV, to 2e-4
+run bare_thermal bare.azr thermal.dat
+run doppler_thermal doppler.azr thermal.dat
+if [ "$rc" = 0 ] && [ -s "$WORK/doppler_thermal/$OUT" ] && [ -s "$WORK/bare_thermal/$OUT" ]; then
+  line="$(paste <(awk 'NF >= 4 { print $4 }' "$WORK/bare_thermal/$OUT") <(sigma doppler_thermal) \
+          <(printf '2.53e-8\n1.0e-6\n') | python3 -I -c '
+import math, sys
+kT, ratio = 8.617333262e-11 * 300.0, 15.99491462 / 1.00866491595
+worst, n = 0.0, 0
+for line in sys.stdin:
+    bare, dop, e = map(float, line.split())
+    y = math.sqrt(e * ratio / kT)
+    want = (1 + 1 / (2 * y * y)) * math.erf(y) + math.exp(-y * y) / (y * math.sqrt(math.pi))
+    worst = max(worst, abs(dop / bare / want - 1)); n += 1
+print(n, "%.2e" % worst)')"
+  read -r n w <<< "$line"
+  if [ "$n" = 2 ] && awk -v w="$w" 'BEGIN { exit !(w ~ /^ *[-+]?\.?[0-9]/ && w + 0 <= 2e-4) }'; then
+    ok "doppler at 25 meV and 1 eV: computed, = the free gas of a constant cross section (max rel $w)"
+  else
+    bad "doppler at 25 meV and 1 eV: $n points, max rel $w against the free gas of a constant cross section"
+  fi
+else
+  bad "doppler at 25 meV and 1 eV: exit $rc, $(grep -m1 ERROR "$WORK/doppler_thermal/run.log" | cut -c1-200)"
+fi
 
 # (c)
 run bare_thermal bare.azr thermal.dat

@@ -265,6 +265,50 @@ data twoj_plus_upos: dsdo_cm(2->5; upos L=2; Ic=0.5; delta=0)
 data twoj_plus_int: sigma(2->5)
 data twoj_plus_prim: dsdo_cm(2->5)
 data twoj_plus_iupos: sigma(2->5; upos L=2; Ic=0.5; delta=0)
+== tests/capture_tensor_ap/models/dt_line.azr
+extrapolation x1: spin(1->3; op=b:y)
+extrapolation x2: spin(1->3; op=b:T20)
+extrapolation x3: spin(1->3; op=b:T21)
+extrapolation x4: spin(1->3; op=b:T22)
+extrapolation x5: spin(1->3; op=b:yy)
+extrapolation x6: spin(1->3; op=b:y)
+extrapolation x7: spin(1->3; op=b:T20)
+extrapolation x8: spin(1->3; op=b:T21)
+extrapolation x9: spin(1->3; op=b:T22)
+extrapolation x10: spin(1->3; op=b:yy)
+== tests/capture_tensor_ap/models/dt_line_fit.azr
+data y: spin(1->3; op=b:y)
+data T20: spin(1->3; op=b:T20)
+data T21: spin(1->3; op=b:T21)
+data T22: spin(1->3; op=b:T22)
+data yy: spin(1->3; op=b:yy)
+== tests/capture_tensor_ap/models/dt_quartet.azr
+extrapolation x1: spin(1->3; op=b:y)
+extrapolation x2: spin(1->3; op=b:T20)
+extrapolation x3: spin(1->3; op=b:T21)
+extrapolation x4: spin(1->3; op=b:T22)
+extrapolation x5: spin(1->3; op=b:yy)
+extrapolation x6: spin(1->3; op=b:y)
+extrapolation x7: spin(1->3; op=b:T20)
+extrapolation x8: spin(1->3; op=b:T21)
+extrapolation x9: spin(1->3; op=b:T22)
+extrapolation x10: spin(1->3; op=b:yy)
+== tests/capture_tensor_ap/models/spin1.azr
+extrapolation x1: spin(1->2; op=b:y)
+extrapolation x2: spin(1->2; op=b:iT11)
+extrapolation x3: spin(1->2; op=b:T20)
+extrapolation x4: spin(1->2; op=b:T21)
+extrapolation x5: spin(1->2; op=b:T22)
+extrapolation x6: spin(1->2; op=b:yy)
+extrapolation x7: spin(1->2; op=b:xx)
+extrapolation x8: spin(1->2; op=b:zz)
+extrapolation x9: spin(1->2; op=b:xz)
+== tests/capture_tensor_ap/models/spin1_fit.azr
+data y: spin(1->2; op=b:y)
+data T20: spin(1->2; op=b:T20)
+data T21: spin(1->2; op=b:T21)
+data T22: spin(1->2; op=b:T22)
+data yy: spin(1->2; op=b:yy)
 == tests/channel_space/channel_space.azr
 data elastic_90: dsdo_cm(1->1)
 data elastic_150: dsdo_cm(1->1)
@@ -329,6 +373,19 @@ exit 1
 data deineko_130: ay(5->5)
 data deineko_160: ay(5->5)
 extrapolation x2: dsdo_cm(5->5)
+== tests/doppler_low_energy/models/cap.azr
+extrapolation x: sigma(1->2)
+== tests/doppler_low_energy/models/cap_bare.azr
+extrapolation x: sigma(1->2)
+== tests/doppler_low_energy/models/el.azr
+extrapolation x: sigma(1->1)
+== tests/doppler_low_energy/models/spread.azr
+extrapolation: set-up failed
+exit 1
+== tests/doppler_low_energy/models/step.azr
+extrapolation x: sigma(1->2)
+== tests/doppler_low_energy/models/trans.azr
+extrapolation x: transmission(n=0.0001, sigma(1->1))
 == tests/ec_e1m1_phase/models/p_1.azr
 data dsdo: dsdo_cm(1->3)
 == tests/ec_e1m1_phase/models/p_2.azr
@@ -661,6 +718,23 @@ extrapolation leg_rsl: angdist(2->5; k=6)
 extrapolation leg_2l2: angdist(2->5; k=6)
 extrapolation leg_4pi: angdist(2->5; k=6)
 extrapolation dsdo_nodes: dsdo_cm(2->5)
+== tests/line_window_group/models/bad_pair.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_feed_m.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_feed_p.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_group.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/bg_level.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/feed_fit.azr
+data: set-up failed
+exit 1
+== tests/line_window_group/models/one_group.azr
+extrapolation x1: sigma(1->3)
+== tests/line_window_group/models/one_level.azr
+extrapolation x1: sigma(1->3)
 == tests/mcmc_physical_norm/13N_fast.azr
 data: set-up failed
 exit 1
@@ -956,6 +1030,16 @@ data pa_ang: dsdo_cm(1->1)
 extrapolation x1: dsdo_cm(1->1)
 == tests/relativistic/models/pa_hs_rel.azr
 extrapolation x1: dsdo_cm(1->1)
+== tests/rmc_total/models/cap.azr
+extrapolation x: sigma(1->2)
+== tests/rmc_total/models/el.azr
+extrapolation x: sigma(1->1)
+== tests/rmc_total/models/tot.azr
+extrapolation x: sigma_total(1->1)
+== tests/rmc_total/models/trans.azr
+extrapolation x: transmission(n=0.0002, sigma_total(1->1))
+== tests/rmc_total/models/yield.azr
+extrapolation x: yield(n=0.0002, sigma(1->2), sigma_total(1->1))
 == tests/scattering_length/be7p.azr
 extrapolation x1: phase(1->1; J=2; l=0; s=2)
 extrapolation x2: phase(1->1; J=1; l=0; s=1)

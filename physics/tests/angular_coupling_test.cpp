@@ -15,6 +15,7 @@
 // A wrong factorial, a wrong sign in a Racah sum, a transposed 6j argument or a wrong phase of the recoupling fails
 // at least one of these by more than 1e-3.
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -269,13 +270,17 @@ int main() {
   }
 
   std::printf("clebsch_gordan_integer\n");
+  // clebsch_gordan_integer sums its factorials in long double (lgammal): 1e-13 holds where long double has more digits
+  // than double (x86-64 Linux, MinGW); where it is double (Apple silicon, MSVC) the sum is good to 2e-13 at j <= 12
+  // (macos-15 runner, 2026-12-14), so the bound there is 1e-12.
+  const double kIntegerCgTol = std::numeric_limits<long double>::digits > 53 ? 1e-13 : 1e-12;
   for (int j1 = 0; j1 <= 12; j1++)
     for (int j2 = 0; j2 <= 12; j2++)
       for (int J = 0; J <= 26; J++)
         for (int m1 = -j1; m1 <= j1; m1++)
           for (int m2 = -j2; m2 <= j2; m2++)
             close("integer CG", clebsch_gordan_integer(j1, m1, j2, m2, J, m1 + m2),
-                  clebsch_gordan(2 * j1, 2 * m1, 2 * j2, 2 * m2, 2 * J, 2 * (m1 + m2)), 1e-13);
+                  clebsch_gordan(2 * j1, 2 * m1, 2 * j2, 2 * m2, 2 * J, 2 * (m1 + m2)), kIntegerCgTol);
   for (int J = 3; J <= 11; J += 2)
     for (int Jp = J; Jp <= 11; Jp += 2) {
       double sum = 0.0;

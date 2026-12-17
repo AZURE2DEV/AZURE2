@@ -76,7 +76,7 @@ def fetch(web, source="auto", nuclide="14n"):
 
 
 def key(lv):
-    return (lv.z, lv.n, lv.symbol, lv.index, lv.energy, lv.energy_unc, lv.jp, lv.half_life,
+    return (lv.z, lv.n, lv.symbol, lv.index, lv.energy, lv.energy_unc, lv.jp, lv.half_life, lv.half_life_limit,
             float(f"{lv.half_life_sec:.6g}"))
 
 
