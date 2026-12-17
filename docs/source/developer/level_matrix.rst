@@ -173,6 +173,21 @@ Reich-Moore capture is computed with constant boundary conditions only:
 ``--use-rmc`` is given with ``--no-brune``, and the program refuses it
 otherwise.
 
+In the analytic gradient (``--use-gradient``, the residual rows of
+``--use-lm``) the term gives each photon width
+:math:`\partial A^{-1}_{\lambda\lambda}/\partial\gamma_{\lambda\gamma} =
+-2i\gamma_{\lambda\gamma}`, contracted with the diagonal of the level-matrix
+cotangent on every route of the adjoint (``level_matrix_adjoint`` with
+``rmc_photon``; the scalar pass and the rank-two rows through
+``rmc_diagonal``).  The capture cross section is the absorption less the
+particle exits, with :math:`T = -iu` on every exit
+(``GenMatrixFunc::CalculateBareCrossSection``), so its cotangents sit on the T
+of every particle exit (``TMatrixCotangent::rmc``,
+``AMatrixFunc::RmcCaptureTBar``); every other observable reads its own exit as
+without ``--use-rmc``.  A differential, analysing-power or screened capture
+point with ``--use-rmc``, and the scattering length, still take finite
+differences (test ``rmc_gradient``).
+
 **Implementation detail:** Only active levels are stored in the matrix.
 An index map (``level_active_index_``) translates original level indices to
 compact, zero-based indices for dense matrix storage. ``FillLevelMatrix``

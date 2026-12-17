@@ -344,7 +344,9 @@ Available Options
    * - ``--use-rmc``
      - Use the RMC capture formalism for neutron capture (equivalent to the
        GUI option).  Needs ``--no-brune`` (or ``use_brune=0`` in the
-       project): with Brune on, the run is refused.
+       project): with Brune on, the run is refused.  The analytic gradient
+       takes it (``--use-gradient``, ``--use-lm``); a differential, analysing-power
+       or screened capture point still takes finite differences.
    * - ``--gsl-coul``
      - Removed (2026-11-16): the run is refused (exit 2) with the reason.
        It chose GSL's Coulomb functions, whose :math:`P` and :math:`S` are

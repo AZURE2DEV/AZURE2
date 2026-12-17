@@ -3,7 +3,8 @@
 // S(E_l), S'(E_l) and S''(E_l) are exact).  No project file, nothing of the engine.
 //  - level_matrix_adjoint: for a random complex cotangent Mbar, d/dE_l and d/dgamma_lc of
 //    L = sum_rc Re(conj(Mbar_rc) M_rc) with M from fill_level_matrix, for the standard, the Brune and the Park
-//    matrix; and Brune with two levels 4e-7 MeV apart (the Taylor forms of LevelPairShift);
+//    matrix; and Brune with two levels 4e-7 MeV apart (the Taylor forms of LevelPairShift); the standard matrix with a
+//    Reich-Moore photon channel (-i g^2 on the diagonal, rmc_photon), and rmc_diagonal of bilinear terms;
 //  - inverse_adjoint: d/dRe M_rc and d/dIm M_rc of L = sum Re(conj(Abar) A), A = M^-1 (LevelMatrixSolver);
 //  - the chain of one bilinear form, L = Re(conj(beta) g_a^T A g_b): add_explicit_widths, add_rank_one_cotangent and
 //    level_matrix_adjoint against differences of fill_level_matrix + LevelMatrixSolver + width_bilinear, in the three
@@ -236,6 +237,52 @@ int main() {
     LevelMatrixAdjointScratch scratch;
     level_matrix_adjoint(b.adjoint(kBrune, b.lo.data(), true), Mbar, kEin, scratch, bar);
     check("Brune, two coincident levels (Taylor forms)", worst(L, p, bar, 1.0e-7), 1.0e-6);
+  }
+
+  {
+    // Reich-Moore (rmc): channel 2 a photon channel (kernel 0) whose widths enter the diagonal as -i g^2, and only
+    // the diagonal.  Without rmc_photon the adjoint misses that term (the check discriminates).
+    const Params p = start();
+    auto rm = [](Block b) {
+      b.rad[2] = 'E';
+      b.lo[2] = 0.0;
+      return b;
+    };
+    auto L = [&](const Params &q) {
+      const Block b = rm(block(q, kStandard));
+      LevelMatrixTables t = b.forward(kStandard);
+      t.rmc = true;
+      matrix_c M;
+      fill_level_matrix(t, kEin, M);
+      double s = 0.0;
+      for (int r = 0; r < n; r++)
+        for (int c = 0; c < n; c++) s += std::real(std::conj(Mbar[r][c]) * M[r][c]);
+      return s;
+    };
+    const Block b = rm(block(p, kStandard));
+    const char photon[nc] = {0, 0, 1};
+    LevelMatrixAdjointScratch scratch;
+    LevelCotangents bar(n, nc), without(n, nc);
+    LevelMatrixAdjointTables t = b.adjoint(kStandard, b.lo.data(), true);
+    level_matrix_adjoint(t, Mbar, kEin, scratch, without);
+    t.rmc_photon = photon;
+    level_matrix_adjoint(t, Mbar, kEin, scratch, bar);
+    check("standard, Reich-Moore photon channel: every E_l and gamma_lc", worst(L, p, bar, h), 1.0e-9);
+    const double miss = worst(L, p, without, h);
+    check("standard, Reich-Moore photon channel without rmc_photon is wrong (the check discriminates)",
+          miss > 1.0e-2 ? 0.0 : 1.0, 0.5);
+    // rmc_diagonal of bilinear terms = conj of the diagonal of their rank-one Mbar (add_rank_one_cotangent)
+    std::vector<std::vector<complex>> u(nc, std::vector<complex>(n));
+    for (int c = 0; c < nc; c++)
+      for (int l = 0; l < n; l++) u[c][l] = noise(40 + c * n + l);
+    const std::vector<BilinearTerm> terms = {{1, 3, noise(70)}, {2, 2, noise(71)}};
+    matrix_c rank(n, std::vector<complex>(n, 0.0));
+    for (const BilinearTerm &tm : terms) add_rank_one_cotangent(tm.beta, u[tm.ch - 1].data(), u[tm.chp - 1].data(), n, rank);
+    std::vector<complex> diag;
+    rmc_diagonal(terms, [&](int c) { return u[c - 1].data(); }, n, diag);
+    double d = 0.0, sc = 0.0;
+    for (int l = 0; l < n; l++) d = std::max(d, std::abs(diag[l] - std::conj(rank[l][l]))), sc = std::max(sc, std::abs(diag[l]));
+    check("rmc_diagonal = conj(diag Mbar) of the rank-one terms", d / sc, 1.0e-15);
   }
 
   std::printf("inverse_adjoint against differences of LevelMatrixSolver's inverse\n");

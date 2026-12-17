@@ -42,10 +42,13 @@ constexpr long long kRowBlockDoubles = 4 << 20;
 bool DenseAdjointRequested(const Config &config) { return config.environment.denseAdjoint; }
 
 void AddCotangent(TMatrixCotangent &dst, const TMatrixCotangent &src) {
-  if (dst.t.empty() && dst.ec.empty()) {
+  if (dst.t.empty() && dst.ec.empty() && dst.rmc.empty()) {
     dst = src;
     return;
   }
+  for (size_t ir = 0; ir < src.rmc.size() && ir < dst.rmc.size(); ir++)  // Reich-Moore capture (PointTBar)
+    for (size_t k = 0; k < src.rmc[ir].size() && k < dst.rmc[ir].size(); k++)
+      for (size_t m = 0; m < src.rmc[ir][k].size() && m < dst.rmc[ir][k].size(); m++) dst.rmc[ir][k][m] += src.rmc[ir][k][m];
   for (size_t k = 0; k < src.t.size() && k < dst.t.size(); k++)
     for (size_t m = 0; m < src.t[k].size() && m < dst.t[k].size(); m++) dst.t[k][m] += src.t[k][m];
   for (size_t k = 0; k < src.ec.size() && k < dst.ec.size(); k++)

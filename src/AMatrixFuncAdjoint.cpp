@@ -62,6 +62,13 @@ void AMatrixFunc::TBarAdjoint(Site *energyPoint, const TMatrixCotangent &bar, Gr
   const complex I(0.0, 1.0);
   for (const auto &s : bar.screen) accum.AddScreening(s.first, s.second);
   Site *point = energyPoint;
+  if (!bar.rmc.empty()) {  // Reich-Moore capture: no external capture, so always the bilinear terms
+    std::vector<std::vector<BilinearTerm>> terms;
+    this->CollectBilinearTerms(point, bar, terms);
+    for (int j = 1; j <= (int)terms.size(); j++)
+      if (!terms[j - 1].empty()) this->BilinearAdjoint(point, j, terms[j - 1], accum, shiftDeriv);
+    return;
+  }
   // Brune formalism: the boundary/shift terms change the M-construction kernel
   // (handled in the structural gamma step via cached shift values) and add
   // explicit E_lambda dependence through S(E_lambda) (handled in the structural
@@ -357,6 +364,7 @@ void AMatrixFunc::LevelMatrixAdjoint(Site *energyPoint, int jNum, const matrix_c
     }
   }
   if (brune && shiftDeriv) t.brune_shift_d1 = &(*shiftDeriv)[jNum - 1];
+  if (!lambda && !levelOf) t.rmc_photon = this->RmcPhotons(jNum);
   azure2::physics::level_matrix_adjoint(t, Mbar, inEnergy, lma_scratch_, LevelSink(accum, jNum, levelOf));
 }
 
@@ -393,8 +401,32 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
   Site *point = energyPoint;
   int aa = compound()->GetPairNumFromKey(point->GetEntranceKey());
   int exitPairNum = compound()->GetPairNumFromKey(point->GetExitKey());
-  // The exit of the point's exit pair (CalculateTMatrix has refused a point without one).
   const azure2::EntrancePathways &P = compound()->Pathways().Entrance(aa);
+  auto addTerm = [&](int jNum, int chNum, int chpNum, complex beta) {
+    std::vector<BilinearTerm> &list = terms[jNum - 1];
+    for (BilinearTerm &t : list)
+      if (t.ch == chNum && t.chp == chpNum) {
+        t.beta += beta;
+        return;
+      }
+    list.push_back(BilinearTerm{chNum, chpNum, beta});
+  };
+  if (!bar.rmc.empty()) {
+    // Reich-Moore capture: T = -i u on every exit (rmc_t_matrix_element), so ubar = conj(-i) tbar = i tbar.
+    terms.assign(compound()->NumJGroups(), std::vector<BilinearTerm>());
+    for (int ir = 1; ir <= (int)P.exits.size() && ir <= (int)bar.rmc.size(); ir++)
+      for (int k = 1; k <= P.exits[ir - 1].num_groups; k++)
+        for (int m = 1; m <= P.Group(P.exits[ir - 1], k).num_internal; m++) {
+          const complex tb = bar.rmc[ir - 1][k - 1][m - 1];
+          if (tb == complex(0.0, 0.0)) continue;
+          const azure2::InternalRow &r = P.Internal(P.Group(P.exits[ir - 1], k), m);
+          const complex pen2 = azure2::physics::penetrability_factor(point->GetSqrtPenetrability(r.group, r.ch),
+                                                                     this->ExitSqrtPenetrability(point, r.group, r.chp));
+          addTerm(r.group, r.ch, r.chp, azure2::physics::bilinear_cotangent(pen2, complex(0.0, 1.0) * tb));
+        }
+    return true;
+  }
+  // The exit of the point's exit pair (CalculateTMatrix has refused a point without one).
   const int ir = P.ExitOf(exitPairNum);
   if (!ir) return false;
   const azure2::ExitRow &theDecay = P.exits[ir - 1];
@@ -422,15 +454,7 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
           azure2::physics::penetrability_factor(point->GetSqrtPenetrability(jNum, chNum),
                                                 this->ExitSqrtPenetrability(point, jNum, chpNum)),
           uBar);
-      std::vector<BilinearTerm> &list = terms[jNum - 1];
-      bool merged = false;
-      for (BilinearTerm &t : list)
-        if (t.ch == chNum && t.chp == chpNum) {
-          t.beta += beta;
-          merged = true;
-          break;
-        }
-      if (!merged) list.push_back(BilinearTerm{chNum, chpNum, beta});
+      addTerm(jNum, chNum, chpNum, beta);
     }
   }
   return true;
@@ -494,6 +518,12 @@ void AMatrixFunc::BilinearAdjoint(Site *energyPoint, int jNum, const std::vector
       azure2::physics::add_explicit_widths(t, uEn.data(), uEx.data(), n, sink);
       azure2::physics::deferred_bilinear_adjoint(t, uEn.data(), uEx.data(), G.data(), lam.data(), inEnergy, n, nch,
                                                  K.data(), N.data(), ga, gb, sink);
+    }
+    if (const char *photon = this->RmcPhotons(jNum)) {
+      azure2::physics::rmc_diagonal(terms, [&](int c) { return this->GetRawChannelSolve(jNum, c).data(); }, n, rmc_diag_);
+      for (int l = 0; l < n; l++)
+        for (int d = 0; d < nch; d++)
+          if (photon[d]) sink.width(l, d, azure2::physics::rmc_width_cotangent(rmc_diag_[l], G[(size_t)l * nch + d]));
     }
     return;
   }
@@ -694,7 +724,25 @@ bool AMatrixFunc::LevelAdjoint(Site *energyPoint, int j, const std::vector<Bilin
   for (int s = 0; s < nu; s++) u[s] = &this->GetRawChannelSolve(j, used[s] + 1);
   azure2::physics::width_solve_products(arrays.G.data(), u, n, nch, la_gu_);  // [s][d] = g_d . u_s
   azure2::physics::level_parameter_adjoint(ld.entries, terms, slot, u, la_gu_, lam.data(), E, n, nch, la_ku_, add);
+  if (const char *photon = this->RmcPhotons(j)) {
+    azure2::physics::rmc_diagonal(terms, [&](int c) { return this->GetRawChannelSolve(j, c).data(); }, n, rmc_diag_);
+    for (int l = 0; l < n; l++)
+      for (int d = 0; d < nch; d++)
+        if (photon[d] && mask.g[j - 1][l][d])
+          add(l, d, azure2::physics::rmc_width_cotangent(rmc_diag_[l], arrays.G[(size_t)l * nch + d]));
+  }
   return true;
+}
+
+const char *AMatrixFunc::RmcPhotons(int j) {
+  if (!(configure().paramMask & Config::USE_RMC_FORMALISM)) return nullptr;
+  const JGroup *jg = compound()->GetJGroup(j);
+  rmc_photon_.assign(jg->NumChannels(), 0);
+  for (int d = 0; d < jg->NumChannels(); d++) {
+    const char t = jg->GetChannel(d + 1)->GetRadType();
+    rmc_photon_[d] = (t == 'E' || t == 'M');
+  }
+  return rmc_photon_.data();
 }
 
 bool AMatrixFunc::LevelBasis(Site *energyPoint, int j, const BilinearTerm &term, const FreeMask &mask,
