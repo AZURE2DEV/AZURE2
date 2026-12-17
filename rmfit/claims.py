@@ -545,7 +545,7 @@ def rules(c: dict) -> List[Tuple[str, str]]:
             cg = -_num(c.get("control_delta"))
         if v == "level":
             if gi is None or go is None:
-                out.append(("FAIL", "level verdict without the split of the gain inside / outside +-3 Gamma (item 3)"))
+                out.append(("FAIL", "level verdict without the split of the gain inside / outside the level's window (item 3)"))
             elif go > gi:
                 out.append(("FAIL", f"gain mostly outside the level ({go:+.6g} outside vs {gi:+.6g} inside): a re-polish, not a level"))
             if c.get("against") == "control":
@@ -709,12 +709,19 @@ def level_round_claims(w: ClaimWriter, camp: str, r: dict):
     rs = lambda p: {"op": "round_stat", "campaign": camp, "round": rid, "path": p}   # noqa: E731
     lt = dict(verdict=LEVEL_VERDICT.get(outcome, "not a level"), rmfit_outcome=outcome, against="control",
               control_cid=st.get("control_cid"), tol=1e-9)
-    if lg:
+    # the gate's window: the data window when the round measured it (the evaluator 2026-12-16), else E_R +- 3 Gamma
+    wd = (lg or {}).get("wide") or None
+    if lg and wd:
+        lt.update(gain_in=wd.get("inside"), gain_out=wd.get("outside"), m=lg.get("m"), ex_lo=wd.get("lo"), ex_hi=wd.get("hi"),
+                  window="data", half_kev=1e3 * float(wd.get("half")), gain_in_3gamma=lg.get("inside"),
+                  local_verdict=wd.get("verdict"), derive_gain_out=rs("local_gain.wide.outside"))
+    elif lg:
         lt.update(gain_in=lg.get("inside"), gain_out=lg.get("outside"), m=lg.get("m"), ex_lo=lg.get("lo"), ex_hi=lg.get("hi"),
                   local_verdict=lg.get("verdict"), derive_gain_out=rs("local_gain.outside"))
-    w.add(f"round{rid}.level_test", "level_test", lg.get("inside") if lg else None,
-          scope=f"{where}: plain data chi2 gain over the equal-budget control inside / outside E_R +- m Gamma",
-          source=src, derive=rs("local_gain.inside") if lg else None, **lt)
+    w.add(f"round{rid}.level_test", "level_test", (wd or lg).get("inside") if lg else None,
+          scope=f"{where}: plain data chi2 gain over the equal-budget control inside / outside "
+                + ("the data window E_R +- max(3 Gamma, 50 keV, 3 x point spacing)" if wd else "E_R +- m Gamma"),
+          source=src, derive=(rs("local_gain.wide.inside") if wd else rs("local_gain.inside")) if lg else None, **lt)
     pair = _json_or_none(st.get("pair"))
     if pair:
         a = dict(pair.get("a") or {"objective": st.get("control_single") if st.get("control_single") is not None else st.get("control")})

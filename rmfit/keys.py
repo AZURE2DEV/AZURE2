@@ -13,6 +13,12 @@ variants by position.  It moves them by :class:`ParamKey`:
 - a norm or shift is ``('norm'|'shift', seg)`` with the *base model's* segment key; the sqrt(E)
   shift coefficient is ``('shift_sqrt', seg)`` and shift-function parameter a_j is
   ``('shift_fn', seg, term=j)`` (2026-10-22),
+- a norm or shift of a shared format-3 record (a ``normalization`` or ``energy_scale`` that several data sets name) is
+  keyed by the record's name, ``('norm', record='D')``, ``('shift_fn', record='F', term=0)``, printed ``norm[D]``,
+  ``shift_fn[F a0]``.  Its ``seg`` still holds the segment the engine reports it on (the record's first ACTIVE data
+  set, so ``segments.by_key(k.seg)`` works inside one model) but is not part of the key's identity: switching that
+  data set off moved the parameter to the next member and renamed the old seg key, so a vector carried by key lost
+  the fitted value (``shift_fn[seg220 a0]`` -> ``[seg90 a0]`` -> ``[seg132 a0]``, 2026-12-14).
 
 where ``level`` is ``"<J^pi>#<ordinal>"``, the ordinal counting the *active*
 levels of that J^pi in file order (which is exactly the engine's numbering,
@@ -30,7 +36,7 @@ single-nucleus model keeps the plain label, byte for byte.  :func:`level_label` 
 The canonical sign pattern modded out by the model's exact sign symmetries
 lives here too, because it is a function of the keys.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Tuple, Dict, List, Optional, Sequence
 
 import numpy as np
@@ -59,6 +65,19 @@ class ParamKey:
     term: Optional[int] = None      # 'shift_fn': j of the shift-function parameter a_j
     effect: Optional[int] = None    # 'density' / 'doppler' / 'screening': the <targetInt> effect holding it (place among the active lines;
                                     # a densitygroup's first line), as in AZURE2's density_<effect>
+    record: str = ""                # a shared format-3 normalization / energy_scale record's name: then the identity,
+                                    # and ``seg`` only where the engine reports it (module docstring)
+
+    def _identity(self):
+        return tuple(None if (f.name == "seg" and self.record) else getattr(self, f.name) for f in fields(self))
+
+    def __eq__(self, other):
+        if other.__class__ is not self.__class__:
+            return NotImplemented
+        return self._identity() == other._identity()
+
+    def __hash__(self):
+        return hash(self._identity())
 
     @property
     def jpi(self) -> Optional[str]:
@@ -83,15 +102,16 @@ class ParamKey:
             return f"w[{self.level}]"
         if self.kind == "abundance":
             return f"a[{self.nucleus[0]}_{self.nucleus[1]}]"
+        where = self.record if self.record else f"seg{self.seg}"
         if self.kind == "shift_fn":
-            return f"shift_fn[{self.member + ':' if self.member else ''}seg{self.seg} a{self.term}]"
+            return f"shift_fn[{self.member + ':' if self.member else ''}{where} a{self.term}]"
         if self.kind == "density":
             return f"density[t{self.effect}]"
         if self.kind == "doppler":
             return f"doppler[t{self.effect}]"
         if self.kind == "screening":
             return f"screening[t{self.effect}]"
-        return f"{self.kind}[{self.member + ':' if self.member else ''}seg{self.seg}]"
+        return f"{self.kind}[{self.member + ':' if self.member else ''}{where}]"
 
 
 def level_group(label: str) -> str:
@@ -133,6 +153,35 @@ def level_label(J, parity, level, jgroup=None, tags: Optional[Dict[int, str]] = 
     return f"{jpi_string(J, parity)}#{int(level)}{tag}"
 
 
+def norm_key(groups, lead) -> "ParamKey":
+    """The key of the norm that data set ``lead`` (a group's leader: ``NormGroups.owner``) carries: the shared record's
+    when ``groups`` labels it (pyazr 3: the ``normalization`` record's name), else the segment's own."""
+    rec = str(groups.label.get(int(lead), "") or "") if (PYAZR3 and groups is not None) else ""
+    return ParamKey("norm", seg=int(lead), record=rec)
+
+
+def record_norm_keys(keys, groups) -> list:
+    """``keys`` with every segment-keyed norm of a data set that names a shared record (``groups.label``) keyed by the
+    record, as :func:`build_keys` keys it on the whole project.  A shard file states the group's norm on its leader
+    alone (the parent rescales the followers), so a shard worker reports ``norm[seg<leader>]``; Sharded relabels its
+    workers' keys with this so that its keys, Single's and a save worker's on the base agree."""
+    if not PYAZR3 or groups is None or not groups.label:     # a record with one active data set has no follower,
+        return list(keys)                                      # so a NormGroups of it is False: test the labels
+    return [norm_key(groups, k.seg) if (k.kind == "norm" and not k.record and not k.member and k.seg is not None
+                                        and groups.label.get(int(k.seg))) else k for k in keys]
+
+
+def shared_record(p, ds_name: Dict[int, str]) -> str:
+    """The name of the shared format-3 record that holds nuisance parameter ``p``, or ``""``.  The engine names a data
+    set's own norm and shift ``<data set>.norm``, ``<data set>.shift.offset``, and a record's parameter
+    ``<record>.<field>`` (``D.value``, ``G.offset``, ``G.a0``), on the record's first active data set."""
+    own = ds_name.get(int(p.segment_key))
+    name = str(getattr(p, "name", "") or "")
+    if own is None or "." not in name or name.startswith(own + "."):
+        return ""
+    return name.rsplit(".", 1)[0]
+
+
 def build_keys(m, seg_map: Optional[Dict[int, int]] = None) -> List[ParamKey]:
     """Keys of ``m.params_rwa`` in order.
 
@@ -142,6 +191,7 @@ def build_keys(m, seg_map: Optional[Dict[int, int]] = None) -> List[ParamKey]:
     """
     pairkey = {p.number: p.key for p in m.pairs}
     tags = jgroup_nucleus_tags(m)
+    ds_name = {int(d.key): str(d.name) for d in m.active_datasets} if PYAZR3 else {}
     n = len(m.parameters.x0) if PYAZR3 else len(m.params_rwa)
     keys: List[Optional[ParamKey]] = [None] * n
     for p in m.parameters:
@@ -158,7 +208,8 @@ def build_keys(m, seg_map: Optional[Dict[int, int]] = None) -> List[ParamKey]:
             sk = int(p.segment_key)
             if seg_map is not None:
                 sk = int(seg_map[sk])
-            k = ParamKey(p.kind, seg=sk, term=(int(p.fn_term) if p.kind == "shift_fn" else None))
+            k = ParamKey(p.kind, seg=sk, term=(int(p.fn_term) if p.kind == "shift_fn" else None),
+                         record=shared_record(p, ds_name))
         elif p.kind == "abundance":
             # one per compound nucleus of a project with an <abundances> block (AZURE2 >= feature/multi-compound-nucleus)
             k = ParamKey("abundance", nucleus=(int(p.nucleus_Z), int(p.nucleus_A)))
@@ -212,18 +263,34 @@ def build_keys(m, seg_map: Optional[Dict[int, int]] = None) -> List[ParamKey]:
     return keys  # type: ignore[return-value]
 
 
+_SEG_KINDS = ("norm", "shift", "shift_sqrt", "shift_fn")
+
+
 def index_map(src: Sequence[ParamKey], dst: Sequence[ParamKey]) -> np.ndarray:
     """For every key of ``src`` its position in ``dst`` (-1 if absent).
 
     Many-to-one is allowed: two shard pieces of one split segment both carry
     that segment's norm key and both map to the single global column.
+
+    A key without an exact match falls back to its counterpart of the other form on the same segment: a record key
+    (``norm[N]`` on seg 1) and a segment key (``norm[seg1]``) of one kind, member and term.  Ledgers, checkpoints and
+    vectors written before 2026-12-17 key shared records by segment; with the fallback they still land on the record
+    as long as its first active data set has not changed since.
     """
-    where = {}
+    where, by_seg = {}, {}
     for j, k in enumerate(dst):
         if k in where:
             raise ValueError(f"duplicate key in destination: {k}")
         where[k] = j
-    return np.array([where.get(k, -1) for k in src], dtype=int)
+        if k.seg is not None and k.kind in _SEG_KINDS:
+            by_seg.setdefault((k.kind, k.member, int(k.seg), k.term, bool(k.record)), j)
+
+    def find(k):
+        j = where.get(k)
+        if j is None and k.seg is not None and k.kind in _SEG_KINDS:
+            j = by_seg.get((k.kind, k.member, int(k.seg), k.term, not k.record))
+        return -1 if j is None else j
+    return np.array([find(k) for k in src], dtype=int)
 
 
 def take(x_src, src_keys, dst_keys, x_dst_default):

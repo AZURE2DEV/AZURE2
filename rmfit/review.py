@@ -306,6 +306,25 @@ def table_from_output(azr_path: str, output_dir: Optional[str] = None) -> PointT
     return tab
 
 
+POINTS_FILE = "review_points.npz"
+
+
+def save_table(tab: PointTable, path: str, **meta) -> Optional[str]:
+    """The point table as an npz (fields of PointTable + resid, chi2, and ``meta`` as strings) for later readers
+    (rmfit.levels' data scan compares data peaks with the fitted curve, 2026-12-16).  Never raises."""
+    try:
+        d = {k: np.asarray(getattr(tab, k)) for k in ("key", "name", "ecm", "ex", "ang", "fit", "data", "err", "norm")}
+        with np.errstate(divide="ignore", invalid="ignore"):
+            d["resid"] = (d["fit"] - d["norm"] * d["data"]) / (d["norm"] * d["err"])
+        d["chi2"] = d["resid"] ** 2
+        for k, v in meta.items():
+            d["meta_" + k] = np.asarray(str(v))
+        np.savez(path, **d)
+        return path
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def table_from_evaluator(ev, x) -> PointTable:
     """The point table of a single session at ``x`` (``ev.data()`` raw data, ``ev.cross(x)`` the bare calculation,
     norms from the vector or the segment)."""
@@ -1293,6 +1312,7 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
     rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction, aaa=aaa).run(os.path.join(out_dir, "figures") if figures else None, figures)
     path = os.path.join(out_dir, "REVIEW.md")
     counts = rv.write(path, header_lines=[f"model `{azr_path}`", f"levels from `{lsrc}` ({len(levels)})", ""])
+    save_table(tab, os.path.join(out_dir, POINTS_FILE), model=azr_path, source=odir, written=time.strftime("%Y-%m-%d %H:%M"))
     from . import claims as _claims      # claims.jsonl beside REVIEW.md, derived from the AZURE2 output (2026-12-05)
     cpath = _claims.safe_emit(_claims.emit_review, os.path.join(out_dir, _claims.FILENAME), path, tab, rv.per_point_rows, counts,
                               azr=azr_path, output_dir=odir)
@@ -1370,6 +1390,8 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
             rv.sections.append(("Target-integration grid check", [f"(failed: {err})"]))
     path = path or os.path.join(c.dir, "REVIEW.md")
     counts = rv.write(path, header_lines=header)
+    save_table(tab, os.path.join(os.path.dirname(os.path.abspath(path)), POINTS_FILE), model=base_azr, candidate=cid,
+               objective=obj, written=time.strftime("%Y-%m-%d %H:%M"))
     c.log(f"review: {path} " + ", ".join(f"{k} {v}" for k, v in counts.items()))
     # claims.jsonl beside REVIEW.md (2026-12-05): per-point numbers read back from the report, the ledger objective, and the
     # re-score as a reopen claim (the fresh session must reproduce the verified objective)

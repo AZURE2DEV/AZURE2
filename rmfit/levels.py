@@ -31,6 +31,14 @@ the comparison with the ENSDF table stays open until it is recorded with ``--tun
 done>"`` (a newer TUNL document re-opens it).  TUNL publishes PDFs and HTML only, so the session reads the pages; where
 TUNL and ENSDF differ (energy, J^pi, width, a level ENSDF lacks), the newer evaluation is the one to follow, and a
 difference is recorded in the readme.
+The data themselves are scanned too (2026-12-16, ``rmfit.datapeaks``; ``--no-data`` to skip; the evaluator: "It is obvious
+that there is a resonance ... missing from the fit.  Why isn't it being included?" -> "Add a direct missing-resonance
+check to the level list"): every data set of the project, inactive ones and rows outside the fit windows included, is
+searched for peaks and dips; a structure with no model level of comparable width near it is a DATA ONLY row (or BROAD
+ONLY, when only a much broader level covers it: a level that is "present" but not doing the job), seen in >= 2 curves
+or at >= 5 sigma, and needs a disposition like a MISSING one.  The row gives the data's Ex and width: seed the level
+test there, with every J^pi.  Its own dispositions: ``not a resonance`` (a threshold cusp, a contaminant, a
+fluctuation: say which) and ``beyond the fitted range`` (say why that range is not fitted).
 The gate (``gate_reason``): a campaign may not be polished while LEVELS.md is missing or has open rows.  Until the gate
 is announced to the sessions whose queue jobs import rmfit it is on only with RMFIT_LEVELS_GATE=1.
 """
@@ -41,7 +49,8 @@ import sys
 import time
 from typing import List, Optional, Sequence, Tuple
 
-CLOSED = ("added", "outside the data", "not expected in the data", "evaluator: leave out")
+CLOSED = ("added", "outside the data", "not expected in the data", "evaluator: leave out", "not a resonance",
+          "beyond the fitted range")
 OPEN = ("to test",)
 MATCH_KEV = 30.0            # as the drive's CANDIDATES state
 HBAR_LN2_KEV_S = 4.5624e-19
@@ -278,15 +287,85 @@ def tunl_open(entries: Optional[Sequence[dict]]) -> List[dict]:
     return [t for t in (entries or []) if t.get("newest") and not t.get("checked")]
 
 
+def open_data(drows: Sequence[dict]) -> List[dict]:
+    """DATA ONLY / BROAD ONLY rows strong enough to count (>= 2 curves or >= 5 sigma) without a closing disposition."""
+    from .datapeaks import open_data_rows
+    return open_data_rows(drows, CLOSED)
+
+
+def _data_section(data: dict) -> List[str]:
+    drows = data.get("rows") or []
+    bad = [r for r in drows if r["status"] != "explained"]
+    L = ["## Structure in the data without a model level (direct check)", "",
+         "Every data set of the project (inactive ones and the rows outside the fit windows too) searched for local peaks "
+         f"and dips whose prominence exceeds {data.get('nsig', 3):g} combined errors "
+         "(`rmfit.datapeaks`), converted to Ex with the entrance pair (no fitted energy shift) and clustered across curves.  "
+         "DATA ONLY: no model level within max(30 keV, the feature's width).  BROAD ONLY: the only model levels there are "
+         "much broader than the feature (more than 5x and 100 keV) or farther than that distance: present, but not making "
+         "it.  A row seen in >= 2 curves (distinct angle and energy) or at >= 5 sigma with >= 2 points counts as open; "
+         "weaker rows are listed (w) and do not.  Ex and width are the DATA's: seed a level test there with every J^pi, "
+         "not at an ENSDF energy nearby.  fitted = seen on rows the fit uses (no: only in inactive sets or outside the "
+         "windows).  FIT MISSES: a model level is near, but the FITTED curve (the review's point table) has no peak or dip "
+         "of the feature's kind within max(15 keV, Gamma/2) in one fitted curve at >= 5 sigma or in two, and in at least a third of them -- the level "
+         "is present and not doing the job (open like DATA ONLY).  Not seen here: shoulders, interference without a local "
+         "extremum, angular-distribution structure, and a missing member of a pair closer than its width.", ""]
+    ft = data.get("fit_table")
+    if ft:
+        meta = ", ".join(f"{k} {v}" for k, v in (ft.get("meta") or {}).items() if k in ("candidate", "objective", "written"))
+        L += [f"Fitted curve compared: `{ft['path']}`" + (f" ({meta})" if meta else "") + f"; {ft['nmissed']} of "
+              f"{ft['nfeatures']} features of the fitted points are not made by the fit.  A table older than the incumbent "
+              "is stale: re-run `rmfit <campaign> review`, then `levels`.", ""]
+    elif data.get("fit_note"):
+        L += [data["fit_note"] + ".", ""]
+    if data.get("note"):
+        L += [data["note"], ""]
+    L.append(f"{data.get('ndetections', 0)} features in {data.get('nsets', 0)} data sets, {len(drows)} clusters: "
+             f"{len(drows) - len(bad)} explained by a model level, {len(bad)} not ({len(open_data(drows))} open).")
+    if data.get("skipped"):
+        L.append(f"Not read ({len(data['skipped'])}): " + "; ".join(data["skipped"][:8]) + (" ..." if len(data["skipped"]) > 8 else ""))
+    L.append("")
+    if bad:
+        L += ["| Ex (MeV) | Gamma (keV) | status | curves / files | max sigma | fitted | nearest model level | known levels | sets (strongest first) | disposition | why / who / date |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+        for r in bad:
+            disp = r.get("disposition") or ("**OPEN**" if r.get("strong") else "(w)")
+            why = "; ".join(x for x in (r.get("why", ""), r.get("who", ""), r.get("date", "")) if x)
+            extra = "; ".join(x for x in (r.get("known", ""), r.get("threshold", "")) if x)
+            gtxt = (f"{r['gamma_kev']:.3g} ({r['gamma_lo']:.2g}-{r['gamma_hi']:.3g}, {r['merged']} merged)" if r.get("merged")
+                    else f"{r['gamma_kev']:.3g}")
+            L.append(f"| {r['data_energy']:.4f} | {gtxt} | {r['status']} ({'/'.join(r['kinds'])}) | "
+                     f"{r['ncurves']} / {r['nfiles']} | {r['nsig']:.1f} | {'yes' if r['fitted'] else 'no'} | "
+                     f"{'; '.join(x for x in (r.get('model', ''), r.get('fit', '')) if x)} | "
+                     f"{extra} | {', '.join(r['sets'][:3])} | {disp} | {why} |")
+        L += ["", "Set a disposition with `rmfit <campaign> levels --set <Ex> \"<disposition>\" --data --why \"...\" --who <name>`.", ""]
+    return L
+
+
+def apply_data_dispositions(drows: List[dict], old: Optional[dict], tol_kev: float = 3.0) -> List[dict]:
+    """Carry dispositions of an earlier scan over by the data Ex (within ``tol_kev``)."""
+    prev = [r for r in ((old or {}).get("data") or {}).get("rows") or [] if r.get("disposition")]
+    for r in drows:
+        p = min(prev, key=lambda q: abs(q["data_energy"] - r["data_energy"]), default=None)
+        if p is not None and abs(p["data_energy"] - r["data_energy"]) <= tol_kev * 1e-3 and r["status"] != "explained":
+            r.update(disposition=p["disposition"], why=p.get("why", ""), who=p.get("who", ""), date=p.get("date", ""))
+        else:
+            r.setdefault("disposition", "")
+    return drows
+
+
 def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict], extra: Sequence[dict], model: str,
-                note: str = "", mirror: Optional[dict] = None, tunl: Optional[Sequence[dict]] = None) -> None:
+                note: str = "", mirror: Optional[dict] = None, tunl: Optional[Sequence[dict]] = None,
+                data: Optional[dict] = None) -> None:
     mrows = (mirror or {}).get("rows") or []
-    nopen = len(open_rows(list(rows) + list(mrows)))
+    drows = (data or {}).get("rows") or []
+    ndopen = len(open_data(drows))
+    nopen = len(open_rows(list(rows) + list(mrows))) + ndopen
     nmiss = sum(r["status"] == "MISSING" for r in rows)
     L = [f"# Known levels of {cn} against the model", "",
          f"Model `{model}`; ENSDF adopted levels of {cn} in Ex {ex[0]:.3f}-{ex[1]:.3f} MeV; written by `rmfit levels` {time.strftime('%Y-%m-%d %H:%M')}.",
          f"{len(rows)} known levels: {len(rows) - nmiss} in the model, {nmiss} MISSING"
          + (f"; mirror {mirror['cn']}: {sum(r['status'] == 'MIRROR ONLY' for r in mrows)} MIRROR ONLY" if mirror and mirror.get("cn") else "")
+         + (f"; data: {ndopen} structure(s) without a model level" if data is not None else "")
          + f"; **{nopen} open** (no disposition)"
          + (f"; TUNL comparison **open** ({', '.join(t['nuclide'] for t in tunl_open(tunl))})" if tunl_open(tunl) else "") + ".",
          ""]
@@ -304,6 +383,8 @@ def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict
         L.append(f"| {r['energy']:.4f} | {r['jp'] or '?'} | {w} | {r['status']} | {ml} | {disp} | {why} |")
     L += ["", f"Dispositions: {', '.join(CLOSED)} close a row; `to test` keeps it open.  Set one with",
           "`rmfit <campaign> levels --set <Ex> \"<disposition>\" --why \"...\" --who <name>` (or `python3 -m rmfit.levels <model> --set ...`).", ""]
+    if data is not None:
+        L += _data_section(data)
     if mirror and mirror.get("cn"):
         L += [f"## Mirror levels: ENSDF {mirror['cn']}", "",
               f"Mirror levels whose expected {cn} energy (mirror Ex {mirror['shift'] * 1e3:+.0f} keV, the median shift of the "
@@ -408,7 +489,8 @@ def known_levels(cn: str, ex: Tuple[float, float]) -> List[dict]:
 def run(model_path: str, out_dir: str, cn: Optional[str] = None, ex: Optional[Sequence[float]] = None,
         known: Optional[List[dict]] = None, match_kev: float = MATCH_KEV, mirror: bool = True,
         mirror_known: Optional[List[dict]] = None, mirror_kev: float = MIRROR_KEV, tunl: bool = True,
-        tunl_info: Optional[dict] = None) -> dict:
+        tunl_info: Optional[dict] = None, data: bool = True, data_nsig: Optional[float] = None,
+        fit_table: Optional[str] = None) -> dict:
     """Build LEVELS.md / levels.json in ``out_dir``.  ``known`` replaces the ENSDF fetch (tests, a literature list);
     ``mirror_known`` the mirror's (with ``known`` given and no ``mirror_known`` the mirror part is skipped).
     ``tunl_info`` ({nuclide: rmfit.tunl.check() result}) replaces the TUNL lookup (tests); ``tunl=False`` skips it."""
@@ -456,11 +538,28 @@ def run(model_path: str, out_dir: str, cn: Optional[str] = None, ex: Optional[Se
         except Exception as err:  # noqa: BLE001  (ENSDF unreachable: the table is still written)
             mir["note"] = f"Mirror {mcn}: ENSDF fetch failed ({type(err).__name__}: {err}); not compared."
     tl = tunl_entries([cn] + ([mir["cn"]] if mir.get("cn") else []), old, tunl_info) if tunl else None
+    dat = None
+    if data:
+        from . import datapeaks as _dp
+        try:
+            if fit_table is None:                          # the review's point table of the fit, if one was saved
+                from .review import POINTS_FILE
+                for cand in (os.path.join(out_dir, POINTS_FILE), os.path.join(out_dir, "review", POINTS_FILE),
+                             os.path.join(os.path.dirname(os.path.abspath(model_path)), "review", POINTS_FILE)):
+                    if os.path.exists(cand):
+                        fit_table = cand
+                        break
+            dat = _dp.scan(model_path, rows, match_kev, _dp.NSIG if data_nsig is None else float(data_nsig), fit_table)
+            dat["rows"] = apply_data_dispositions(dat["rows"], old)
+            dat["note"] = ""
+        except Exception as err:  # noqa: BLE001  (the table is still written; the failure is shown)
+            dat = dict(rows=[], note=f"**Data scan failed** ({type(err).__name__}: {err}): not checked.", nsig=data_nsig)
     res = dict(cn=cn, ex=list(ex), ex_given=given, model=os.path.abspath(model_path), source=source, rows=rows, extra=extra,
-               mirror=dict((k, v) for k, v in mir.items() if k != "rows"), mirror_rows=mir["rows"], tunl=tl,
+               mirror=dict((k, v) for k, v in mir.items() if k != "rows"), mirror_rows=mir["rows"], tunl=tl, data=dat,
                written=time.strftime("%Y-%m-%d %H:%M"))
     json.dump(res, open(jpath, "w"), indent=1)
-    write_table(os.path.join(out_dir, "LEVELS.md"), cn, ex, rows, extra, os.path.basename(model_path), note, mirror=mir, tunl=tl)
+    write_table(os.path.join(out_dir, "LEVELS.md"), cn, ex, rows, extra, os.path.basename(model_path), note, mirror=mir, tunl=tl,
+                data=dat)
     return res
 
 
@@ -500,7 +599,7 @@ def set_tunl_checked(out_dir: str, note: str, who: str = "", nuclide: Optional[s
         t["checked"] = dict(note=note, who=who, date=time.strftime("%Y-%m-%d"))
     json.dump(res, open(jpath, "w"), indent=1)
     write_table(os.path.join(out_dir, "LEVELS.md"), res["cn"], tuple(res["ex"]), res["rows"], res["extra"],
-                os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"))
+                os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"), data=res.get("data"))
     return hit
 
 
@@ -508,13 +607,27 @@ def _mirror_of_res(res: dict) -> dict:
     return dict(res.get("mirror") or {}, rows=res.get("mirror_rows") or [])
 
 
-def set_disposition(out_dir: str, energy: float, disposition: str, why: str = "", who: str = "") -> dict:
+def set_disposition(out_dir: str, energy: float, disposition: str, why: str = "", who: str = "", data: bool = False) -> dict:
+    """Record a disposition for a MISSING / MIRROR ONLY row, or with ``data`` for a row of the data scan (by its data Ex,
+    within 1.5 keV).  The returned row has ``energy`` and ``jp`` for printing."""
     jpath = os.path.join(out_dir, "levels.json")
     if not os.path.exists(jpath):
         raise SystemExit(f"rmfit levels --set: no levels.json in {out_dir}; run `levels` first")
     if disposition not in CLOSED + OPEN:
         raise SystemExit(f"rmfit levels --set: disposition must be one of {CLOSED + OPEN}")
     res = json.load(open(jpath))
+    if data:
+        drows = ((res.get("data") or {}).get("rows")) or []
+        dh = [r for r in drows if abs(r["data_energy"] - float(energy)) <= 1.5e-3 and r["status"] != "explained"]
+        if len(dh) != 1:
+            raise SystemExit(f"rmfit levels --set --data: {len(dh)} unexplained data rows within 1.5 keV of Ex {energy}")
+        if disposition != "to test" and disposition != "added" and not why:
+            raise SystemExit("rmfit levels --set: give the reason (--why)")
+        dh[0].update(disposition=disposition, why=why, who=who, date=time.strftime("%Y-%m-%d"))
+        json.dump(res, open(jpath, "w"), indent=1)
+        write_table(os.path.join(out_dir, "LEVELS.md"), res["cn"], tuple(res["ex"]), res["rows"], res["extra"],
+                    os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"), data=res.get("data"))
+        return dict(dh[0], energy=dh[0]["data_energy"], jp=f"data {dh[0]['status']}")
     hit = [r for r in res["rows"] if abs(r["energy"] - float(energy)) <= 1.5e-3]
     hit += [r for r in res.get("mirror_rows") or [] if abs(r["mirror_energy"] - float(energy)) <= 1.5e-3]
     if len(hit) != 1:
@@ -527,7 +640,7 @@ def set_disposition(out_dir: str, energy: float, disposition: str, why: str = ""
     hit[0].update(disposition=disposition, why=why, who=who, date=time.strftime("%Y-%m-%d"))
     json.dump(res, open(jpath, "w"), indent=1)
     write_table(os.path.join(out_dir, "LEVELS.md"), res["cn"], tuple(res["ex"]), res["rows"], res["extra"],
-                os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"))
+                os.path.basename(res["model"]), mirror=_mirror_of_res(res), tunl=res.get("tunl"), data=res.get("data"))
     return hit[0]
 
 
@@ -555,6 +668,12 @@ def gate_reason(campaign_dir: str, cfg: Optional[dict] = None) -> Optional[str]:
         return (f"LEVELS.md has {what} missing from the model without a disposition ("
                 + ", ".join(_row_label(r) for r in op[:6]) + (" ..." if len(op) > 6 else "")
                 + "): add them, queue them as tests and run those first, or set a disposition (`rmfit <campaign> levels --set ...`)")
+    od = open_data(((res.get("data") or {}).get("rows")) or [])
+    if od:
+        return (f"LEVELS.md: {len(od)} structure(s) in the data have no model level making them ("
+                + ", ".join(f"{r['data_energy']:.4f} {r['status']}" for r in od[:6]) + (" ..." if len(od) > 6 else "")
+                + "): test a level at the data's Ex with every J^pi, or set a disposition (`rmfit <campaign> levels --set <Ex> "
+                "\"<disposition>\" --data --why ...`)")
     tu = tunl_open(res.get("tunl"))
     if tu:
         return ("LEVELS.md: the newest TUNL evaluation of " + ", ".join(t["nuclide"] for t in tu) + " is not yet compared with "
@@ -580,6 +699,10 @@ def main(argv=None):
     p.add_argument("--tunl-checked", default=None, metavar="NOTE",
                    help="record that the newest TUNL evaluation was compared with the ENSDF table (what differs, what was done)")
     p.add_argument("--tunl-nuclide", default=None, help="with --tunl-checked: only this nuclide (default: all listed)")
+    p.add_argument("--no-data", action="store_true", help="do not scan the data for structure without a model level")
+    p.add_argument("--data-nsig", type=float, default=None, help="prominence (combined errors) of a data feature (default 3)")
+    p.add_argument("--data", action="store_true", help="with --set: the row is one of the data scan's (by its data Ex)")
+    p.add_argument("--fit-table", default=None, help="point table of the fit (rmfit review's review_points.npz; default: found beside the campaign or model)")
     a = p.parse_args(argv)
     out = a.out or os.path.dirname(os.path.abspath(a.model))
     if a.tunl_checked is not None:
@@ -587,13 +710,14 @@ def main(argv=None):
             print(f"TUNL {t['nuclide']} ({t['newest']['file']}): checked")
         return 0
     if a.set:
-        r = set_disposition(out, float(a.set[0]), a.set[1], a.why, a.who)
+        r = set_disposition(out, float(a.set[0]), a.set[1], a.why, a.who, data=a.data)
         print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
         return 0
     res = run(a.model, out, cn=a.cn, ex=a.ex, match_kev=a.match_kev, mirror=not a.no_mirror, mirror_kev=a.mirror_kev,
-              tunl=not a.no_tunl)
+              tunl=not a.no_tunl, data=not a.no_data, data_nsig=a.data_nsig, fit_table=a.fit_table)
     print(open(os.path.join(out, "LEVELS.md")).read())
-    return 0 if not (open_rows(list(res["rows"]) + list(res["mirror_rows"])) or tunl_open(res.get("tunl"))) else 3
+    return 0 if not (open_rows(list(res["rows"]) + list(res["mirror_rows"])) or tunl_open(res.get("tunl"))
+                     or open_data(((res.get("data") or {}).get("rows")) or [])) else 3
 
 
 if __name__ == "__main__":

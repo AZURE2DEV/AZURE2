@@ -119,6 +119,10 @@ def format_compare(cmp: dict, top: int = 12) -> str:
     return "\n".join(lines)
 
 
+WIDE_MIN_HALF_MEV = 0.050   # floor of the data window of window_delta's "wide" entry
+WIDE_MAX_SPACING_HALF_MEV = 0.200   # cap of its 3 x spacing term
+
+
 def window_delta(ev: Evaluator, x_with, x_without, e_r: float, gamma_mev: float,
                  multiples: Sequence[float] = (1, 2, 3), min_half_mev: float = 0.0) -> dict:
     """chi2 with and without a resonance inside E_R +- m Gamma (the evaluator 2026-10-12: "give the difference between
@@ -152,6 +156,39 @@ def window_delta(ev: Evaluator, x_with, x_without, e_r: float, gamma_mev: float,
         out["windows"].append(dict(m=float(m), half=half, lo=float(e_r) - half, hi=float(e_r) + half,
                                    n=int(sel.sum()), without=float(co[sel].sum()), **{"with": float(cw[sel].sum())},
                                    delta=d_in, outside=out["total_delta"] - d_in))
+    # 2026-12-16 (a benchmark fit: a narrow level fitted beside its four points, so +-3 Gamma of the fitted level
+    # left its own data outside and the level was called a re-polish twice): a window that the data, not the fitted
+    # width, sets -- +-max(3 Gamma, WIDE_MIN_HALF_MEV, 3 x the median point spacing of the data near E_R).  The level-add
+    # gate decides on it (local_gate; the evaluator 2026-12-16 "Yes, gate on the wider data window").
+    # Spacing: the COARSEST (max) median step of distinct Ex within +-200 keV among the data sets that carry the gain
+    # (>= 10 % of the total gain within +-200 keV), so the coarsest carrying set has its points inside; if none
+    # qualifies, among all sets with >= 3 distinct Ex there.  Same definition as the window rule of the
+    # fitting methods (data window, item 3).  The spacing term is capped at +-200 keV (the scope it is
+    # measured in), so one sparse set cannot open the window over the whole spectrum.
+    near = ok & (dist <= 0.2)
+    gain_near = float(co[near].sum() - cw[near].sum())
+    steps, carry = {}, []
+    for key, (a, b) in ev.row_ranges:
+        nm = name[a]
+        m_ = near[a:b]
+        e = np.unique(np.round(ex[a:b][m_], 6))
+        if e.size >= 3:
+            steps[nm] = max(steps.get(nm, 0.0), float(np.median(np.diff(e))))
+        g = float(co[a:b][m_].sum() - cw[a:b][m_].sum())
+        if gain_near > 0 and g >= 0.1 * gain_near and e.size >= 3:
+            carry.append(nm)
+    pool = [steps[n] for n in dict.fromkeys(carry)] or list(steps.values())
+    spacing = float(max(pool)) if pool else 0.0
+    half = max(3.0 * float(gamma_mev), WIDE_MIN_HALF_MEV, min(3.0 * spacing, WIDE_MAX_SPACING_HALF_MEV), float(min_half_mev))
+    wsel = ok & (dist <= half)
+    d_in = float(cw[wsel].sum() - co[wsel].sum())
+    pts = np.flatnonzero(wsel)
+    gains = co[pts] - cw[pts]
+    top = [dict(name=str(name[i]), ex=float(ex[i]), gain=float(gains[k]), without=float(co[i]), **{"with": float(cw[i])})
+           for k, i in ((k, pts[k]) for k in np.argsort(-gains)[:8]) if gains[k] > 0]
+    out["wide"] = dict(half=half, spacing=spacing, carrying=list(dict.fromkeys(carry)), lo=float(e_r) - half,
+                       hi=float(e_r) + half, n=int(wsel.sum()), without=float(co[wsel].sum()), **{"with": float(cw[wsel].sum())},
+                       delta=d_in, outside=out["total_delta"] - d_in, top_points=top)
     if sel is not None:
         by: Dict[str, list] = {}
         for i in np.flatnonzero(sel):
@@ -174,8 +211,16 @@ def local_gain(res: dict, m: float = 3.0) -> dict:
     outside = total - inside
     frac = (inside / total) if total > 0 else None
     verdict = "no-gain" if total <= 0 else ("local" if frac >= 0.5 else "nonlocal")
+    wide = None
+    if res.get("wide"):
+        ww = res["wide"]
+        wi = -float(ww["delta"])
+        wf = (wi / total) if total > 0 else None
+        wide = dict(half=ww["half"], spacing=ww["spacing"], carrying=ww.get("carrying", []), top_points=ww.get("top_points", []),
+                    lo=ww["lo"], hi=ww["hi"], n=ww["n"], inside=wi,
+                    outside=total - wi, frac=wf, verdict="no-gain" if total <= 0 else ("local" if wf >= 0.5 else "nonlocal"))
     return dict(m=float(w["m"]), lo=w["lo"], hi=w["hi"], n=w["n"], total=total, inside=inside, outside=outside,
-                frac=frac, verdict=verdict)
+                frac=frac, verdict=verdict, wide=wide)
 
 
 # Default of policy.min_local_gain_frac (the evaluator 2026-12-08, "go ahead and gate adds on the local split", after a drive
@@ -189,11 +234,26 @@ def local_gate(lg: Optional[dict], frac_min: float = MIN_LOCAL_GAIN_FRAC):
     None when the window table could not be made (then nothing is stopped: the add stands on the other criteria, and
     ``why`` says the split was not measured).  Stopped: a positive data-chi2 gain with less than ``frac_min`` of it
     inside E_R +- 3 Gamma (a re-polish, not a level), and no data-chi2 gain at all (the objective gained only through
-    the penalties).  ``frac_min`` <= 0: never stopped."""
+    the penalties).  ``frac_min`` <= 0: never stopped.
+
+    The window is the DATA window of :func:`window_delta` (``lg["wide"]``: +-max(3 Gamma, 50 keV, 3 x point spacing))
+    when it was measured -- the evaluator 2026-12-16, "Yes, gate on the wider data window", after a narrow level fitted 15 keV
+    beside its data was called a re-polish at +-3 Gamma (a benchmark fit) -- and +-3 Gamma for a split made
+    before it existed."""
     if frac_min is None or float(frac_min) <= 0:
         return False, "local gate off (policy min_local_gain_frac 0)"
     if lg is None:
         return False, "local split not measured: not gated"
+    if lg.get("wide"):
+        w = lg["wide"]
+        where = f"the data window +-{1e3 * w['half']:.0f} keV"
+        if w.get("frac") is None:
+            return True, (f"no data-chi2 gain (total {lg['total']:+.1f}; the objective gained only through the penalties)")
+        if w["frac"] < float(frac_min):
+            return True, (f"{100 * w['frac']:.0f}% of the gain ({w['inside']:+.1f} of {lg['total']:+.1f}) is inside {where}, "
+                          f"below min_local_gain_frac {float(frac_min):g}: a re-polish, not a level")
+        return False, (f"{100 * w['frac']:.0f}% of the gain inside {where}"
+                       + (f" ({100 * lg['frac']:.0f}% inside +-{lg['m']:g} Gamma)" if lg.get("frac") is not None else ""))
     if lg.get("frac") is None:
         return True, (f"no data-chi2 gain (total {lg['total']:+.1f}; the objective gained only through the penalties)")
     if lg["frac"] < float(frac_min):
@@ -206,7 +266,21 @@ def format_local_gain(lg: dict) -> str:
     return (f"LOCAL GAIN (plain data chi2, level vs equal-budget control): {lg['inside']:+.1f} inside E_R +-{lg['m']:g} Gamma "
             f"(Ex {lg['lo']:.3f}-{lg['hi']:.3f}, N {lg['n']}), {lg['outside']:+.1f} outside, total {lg['total']:+.1f}"
             + (f" -> {100 * lg['frac']:.0f}% inside" if lg["frac"] is not None else "") + f": {lg['verdict'].upper()}"
-            + ("  -- most of the gain is away from the level: a re-polish, not a level" if lg["verdict"] == "nonlocal" else ""))
+            + ("  -- most of the gain is away from the level: a re-polish, not a level" if lg["verdict"] == "nonlocal" else "")
+            + ("" if not lg.get("wide") else
+               f"\n  LOCAL GAIN, data window +-{1e3 * lg['wide']['half']:.0f} keV (max of 3 Gamma, 50 keV, 3 x point spacing "
+               f"{1e3 * lg['wide']['spacing']:.1f} keV of the coarsest set carrying the gain"
+               + (f" [{', '.join(lg['wide']['carrying'][:4])}]" if lg['wide'].get('carrying') else " [no set carries 10 %: all sets]")
+               + f"; Ex {lg['wide']['lo']:.3f}-{lg['wide']['hi']:.3f}, N {lg['wide']['n']}): "
+               f"{lg['wide']['inside']:+.1f} inside"
+               + (f" -> {100 * lg['wide']['frac']:.0f}%" if lg['wide']['frac'] is not None else "")
+               + f": {lg['wide']['verdict'].upper()} (the gate decides on this window, the evaluator 2026-12-16)"
+               + ("  -- NONLOCAL at +-3 Gamma but LOCAL in the data window: the fitted level sits beside its data; "
+                  "look at the points" if lg["verdict"] == "nonlocal" and lg["wide"]["verdict"] == "local"
+                  else ""))
+            + ("" if not (lg.get("wide") or {}).get("top_points") else
+               "\n  points carrying the gain in the data window (data set, Ex, chi2 without -> with): "
+               + "; ".join(f"{q['name'][:28]} {q['ex']:.4f} {q['without']:.1f}->{q['with']:.1f}" for q in lg["wide"]["top_points"])))
 
 
 def stop_kind(status: str, message: str = "") -> str:
