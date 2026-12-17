@@ -48,13 +48,16 @@ The spreading function is a Gaussian:
    \exp\left(-\frac{(E - E_0)^2}{2\sigma_b^2}\right)
 
 The folds are computed on nodes that start 1 keV (c.m.) above the entrance
-threshold (a time-of-flight resolution, ``udr``, reaches below it); nothing
-below that energy enters such a folded point.  A point whose target, beam or
-detector effect reaches no energy above 1 keV (a neutron point at thermal or eV
-energies with a beam spread or free-gas Doppler broadening) is refused at the set-up with a message naming the point: take the effect off that
-data set.  Builds before 2026-11-28 ran such a point to the end with a folded
+threshold (a time-of-flight resolution, ``udr``, reaches below it, and so does
+free-gas Doppler broadening at a neutron point below 1 keV, alone or with a
+``udr`` kernel, since 2026-12-15); nothing else below that energy enters such a
+folded point.  A point whose target, beam or detector effect reaches no energy
+above 1 keV (a neutron point at thermal or eV energies with a beam spread or a
+target layer) is refused at the set-up with a message naming the point: take the
+effect off that data set.  Builds before 2026-11-28 ran such a point to the end with a folded
 cross section of 0.  A point whose kernel only reaches below 1 keV in its tail
-is averaged over the part above.
+is averaged over the part above, except a free-gas Doppler window at a neutron
+point, which is not cut (since 2026-12-15).
 
 The prior of a fitted number
 ----------------------------
@@ -674,8 +677,18 @@ Notes:
 * Any particle entrance pair (``pType`` 0) may be broadened: neutrons, and
   charged beams on a gas target. A segment whose entrance pair is a photon or
   beta-decay pair is refused with an ERROR.
-* The temperature is fixed unless the line uses the fit form below, and the
-  grids do not reach below 1 keV (c.m.), as for every sub-point effect.
+* The temperature is fixed unless the line uses the fit form below. At a
+  neutron point below 1 keV (c.m.) the window reaches down to
+  :math:`10^{-6}` of the point's energy, with the mesh resolving it as a
+  time-of-flight window (a 238U resonance at 6.7 eV is 0.05 eV wide at 300 K):
+  resolved resonances at eV energies and thermal points are broadened
+  (``tests/doppler_low_energy``, against SAMMY's free-gas integral), and the
+  window of a point a few eV above 1 keV reaches under it. Before 2026-12-15
+  such a point was refused, and the window above was cut at 1 keV (capture
+  2 % low 0.2 eV above the floor next to a narrow 238U-like level). With a Gaussian beam spread or a
+  target layer as well, it still is.  The window spans :math:`\pm 5` standard deviations of the kernel in velocity
+  (:math:`\pm 2.4` eV for 238U at 1 keV and 300 K); where its edge falls on a narrow strong level the left-out tail
+  is a few :math:`10^{-4}` of the broadened value (3.7e-4 2.4 eV from a level 365 times the local cross section).
 * The analytic gradient (``--use-gradient``) covers it, with or without a
   transform and a kernel.
 * An engine older than this feature refuses the whole ``<targetInt>`` block

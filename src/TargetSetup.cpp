@@ -623,7 +623,10 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
       spec = MakeSubGridSpec(gridConfig, startEnergy, endEnergy, targetEffect, conversion);
       spec.supportThickness = targetThickness;
       spec.thm = support.thm;
-      spec.timeOfFlight = support.udr != nullptr;
+      // the fine zero width of a time-of-flight window also for a neutron Doppler window that reaches under the floor
+      // (0.05 eV wide for 238U at 6.7 eV and 300 K, against the 1 eV of MeshZeroWidth): only such a window (relative
+      // floor, EffectSupport) ends below it; before 2026-12-15 it was refused or cut at the floor
+      spec.timeOfFlight = support.udr != nullptr || endEnergy < minSubEnergy;
       SetShiftLayout(spec, Draft().GetSegments(), segment, State(segment), *point, minSubEnergy,
                      (int)(point - term.GetPoints(*this).begin()), segment.TermFrameRule(term.term, entrance, exit));
       // Every folded point is a support of the shared mesh; a pair without an E_x frame has no place on it.

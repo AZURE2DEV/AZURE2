@@ -123,6 +123,10 @@ struct SupportPoint {
   double binLow = 0.0, binHigh = 0.0;  ///< reconstructed-energy window, NaN without one
   const UdrKernel *udr = nullptr;
   double udrMass = 0.0;
+  /// Set by EffectSupport (not by the caller) for a neutral, non-THM point whose effect has no resolution kernel but a
+  /// time-of-flight one: the free-gas Doppler window takes a floor relative to the point, as under a time-of-flight
+  /// kernel (KernelDoppler.cpp), so a window at eV energies, or one reaching under 1 keV from above, is not cut there.
+  bool belowFloorNeutral = false;
 };
 
 /// One parameter of a kernel: its format-3 name, its dimension (Units.h) and engine unit, whether a fit may vary it.
