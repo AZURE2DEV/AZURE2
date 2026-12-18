@@ -8,9 +8,10 @@
   separation energies.
 - :mod:`pyazr.sources.exfor_coulomb`, :mod:`pyazr.sources.exfor_sfactor` -- the rules by which an EXFOR ratio to
   Rutherford or Mott and an EXFOR S factor become format-3 data sets (``ExforData.to_dataset``).
+- :mod:`pyazr.sources.ensdf_api` -- the NNDC ENSDF API's level records in LiveChart's spellings (``fetch_levels``).
 
 The functions of ``nds`` are also the top-level names ``pyazr.fetch_exfor``, ``pyazr.fetch_levels``, ...
 """
-from . import exfor_coulomb, exfor_sfactor, masses, nds
+from . import ensdf_api, exfor_coulomb, exfor_sfactor, masses, nds
 
-__all__ = ["nds", "masses", "exfor_coulomb", "exfor_sfactor"]
+__all__ = ["nds", "masses", "exfor_coulomb", "exfor_sfactor", "ensdf_api"]

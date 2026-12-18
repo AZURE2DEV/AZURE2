@@ -44,13 +44,16 @@ jobs:
             os: ubuntu-22.04
             pyazr_engine: 'ON'
           - name: macos
-            # Intel runner, kept from the Qt builds (Homebrew's qt@5 bottles
-            # were x86_64 only); without Qt an arm64 runner is possible but
-            # untested. macos-15-intel is a standard runner, free on public
-            # repositories. (macos-13 was
-            # retired, and a label with no runners behind it queues forever
-            # rather than failing.)
-            os: macos-15-intel
+            # Apple silicon (arm64).  Until 2026-12-14 this was macos-15-intel,
+            # kept from the Qt builds (Homebrew's qt@5 bottles were x86_64
+            # only).  Homebrew now treats Intel macOS as Tier 3 with no
+            # bottles, so coreutils, gnu-sed, ... were built from source there
+            # (up to 70 min, and a failed "make check" of one of them stopped
+            # the job), and the tests then ran into the job's time limit on
+            # most runs.  The GUI job moved for the same reason (gui.yml).
+            # (macos-13 was retired, and a label with no runners behind it
+            # queues forever rather than failing.)
+            os: macos-15
             pyazr_engine: 'ON'
           - name: windows
             os: windows-latest
@@ -464,8 +467,8 @@ jobs:
           set -e
           mkdir -p dist
           cp build/src/AZURE2 build/src/azure2-coulomb-table dist/
-          tar -C dist -czf AZURE2-macos-x86_64.tar.gz AZURE2 azure2-coulomb-table
-          mv AZURE2-macos-x86_64.tar.gz dist/
+          tar -C dist -czf AZURE2-macos-arm64.tar.gz AZURE2 azure2-coulomb-table
+          mv AZURE2-macos-arm64.tar.gz dist/
           ls -lh dist
 
       # A single self-contained file that runs on any reasonably current distro
@@ -558,7 +561,7 @@ jobs:
   # each new dev commit:
   #
   #   https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-windows-x86_64.zip
-  #   https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-macos-x86_64.tar.gz
+  #   https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-macos-arm64.tar.gz
   #   https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-x86_64.AppImage
   #
   # Linux was added when the run artifacts went to 7-day retention: before, the
@@ -668,13 +671,19 @@ jobs:
           # the three downloads are then builds of the same commit.
           MACTAR=$(ls dist-macos/*.tar.gz 2>/dev/null | head -1 || true)
           if [ -n "$MACTAR" ]; then
-            cp "$MACTAR" AZURE2-macos-x86_64.tar.gz
-            gh release upload "$TAG" AZURE2-macos-x86_64.tar.gz --clobber
+            cp "$MACTAR" AZURE2-macos-arm64.tar.gz
+            gh release upload "$TAG" AZURE2-macos-arm64.tar.gz --clobber
             UPDATED="$UPDATED macOS"
-            if gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx 'AZURE2-macos.dmg'; then
-              gh release delete-asset "$TAG" AZURE2-macos.dmg --yes
-              echo "Removed the old AZURE2-macos.dmg (Qt build of the previous code)."
-            fi
+            # Files of macOS builds this job no longer makes: the .dmg of the Qt
+            # build, and the Intel tarball (the macOS leg is arm64 since
+            # 2026-12-14).  Left in place they would be builds of an old commit
+            # beside the current ones.
+            for OLD in AZURE2-macos.dmg AZURE2-macos-x86_64.tar.gz; do
+              if gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx "$OLD"; then
+                gh release delete-asset "$TAG" "$OLD" --yes
+                echo "Removed the old $OLD (a build of an earlier commit)."
+              fi
+            done
           else
             echo "No macOS tarball in this run; leaving the previous one in place."
           fi

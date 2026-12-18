@@ -92,9 +92,11 @@ constexpr int Slots(int orders) { return kFirst - 1 + 5 * orders; }
  *     projectile's; elastic: the Coulomb amplitude on the diagonal), r[7] = n_a amplitudes,
  *     r[8] = n_l exit orbital momenta, from r[9] the complex C(a, l') = sum_{J,l} i sqrt(2l+1) (s l v 0|J v)
  *     (s' l' v' mu|J v) T identical, (re, im) at 9 + 2 (a n_l + l'): M_a = sum_l' C(a, l') Y_l'^mu - f_C(s) delta.
- *   kCapture (Seyler and Weller 1979, CaptureAyTerm): r[3] = K, from r[4] the K coefficients d_k = sum a_k Re(T1 T2*)
- *     of the denominator (with P_k), then the K coefficients n_k = sum b_k Re(i T1 T2*) of the numerator (with P_k^1):
- *     A_y = sum_k n_k P_k^1 / sum_k d_k P_k.
+ *   kCapture (Seyler and Weller 1979, CaptureAyTerm): r[3] = K, r[4] = 2x (the beam's spin), from r[5] five times K
+ *     coefficients: d_k = sum a_k Re(T1 T2*) of the denominator (with P_k), n_k = sum b_k Re(i T1 T2*) (with P_k^1),
+ *     and the rank-2 sums of c_k, d_k, e_k with Re(T1 T2*) (with P_k, P_k^1, P_k^2; zero below spin 1).  The reader's
+ *     spin observable gives the weights (SpinObservable.h, CaptureSpinWeightsOf): A_y = (x+1)/(3x) sum n_k P_k^1 /
+ *     sum d_k P_k, T_20 = sum c P_k / sum d P_k, ...
  */
 namespace ay_record {
 constexpr int kWeight = 0;
@@ -102,7 +104,7 @@ constexpr int kForm = 1;
 constexpr int kParticle = 0, kCapture = 1;
 constexpr int kElastic = 2;  ///< 1: the cross section's record is kElastic's (and the Coulomb amplitude is on M's diagonal)
 constexpr int kSpins = 3, kNumAmplitudes = 7, kNumLp = 8, kCoefficients = 9;
-constexpr int kNumOrders = 3, kOrders = 4;
+constexpr int kNumOrders = 3, kBeamSpin = 4, kOrders = 5, kCaptureSums = 5;
 }  // namespace ay_record
 
 /// What a record must hold room for: the reactions' Legendre orders (one more than the largest) and the largest

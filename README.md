@@ -61,7 +61,7 @@ self-contained; the macOS one loads GSL and the OpenMP runtime from Homebrew.
 | Platform | Download | How to run it |
 |---|---|---|
 | **Windows** (x86_64) | [`AZURE2-windows-x86_64.zip`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-windows-x86_64.zip) | Unzip anywhere, run `AZURE2.exe`. |
-| **macOS** (Intel) | [`AZURE2-macos-x86_64.tar.gz`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-macos-x86_64.tar.gz) | `brew install gsl libomp`, unpack, run `./AZURE2` in a terminal. |
+| **macOS** (Apple silicon) | [`AZURE2-macos-arm64.tar.gz`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-macos-arm64.tar.gz) | `brew install gsl libomp`, unpack, run `./AZURE2` in a terminal. On an Intel Mac, build from source. |
 | **Linux** (x86_64) | [`AZURE2-x86_64.AppImage`](https://github.com/AZURE2DEV/AZURE2/releases/download/continuous-windows/AZURE2-x86_64.AppImage) | `chmod +x AZURE2-x86_64.AppImage` and run it. |
 
 These are rolling builds of the latest `dev` commit, replaced on every push, so

@@ -99,7 +99,10 @@ void GenMatrixFunc::CalculateBareCrossSection(Site *point, azure2::Results &resu
       // level matrix, U is unitary, so sum_c' |T_cc'|^2 over all exit channels is 2 Re T_cc (T = 1 - U for a neutral
       // pair), and sigma_tot = (pi/k^2) g sum_J (2J+1) sum_c 2 Re T_cc over the entrance channels -- one T-matrix (the
       // elastic one) instead of one per exit pair.  Photon channels carry no width in the level matrix and external
-      // capture is outside it, so capture is not included (add it as a SUM component).
+      // capture is outside it, so capture is not included (add it as a SUM component) -- except with --use-rmc
+      // (Reich-Moore), whose photon channels enter the level matrix as i gamma^2: U is then sub-unitary over the
+      // particle channels, and 2 Re T_cc = |T|^2 summed over them plus the eliminated (capture) loss, so the total
+      // includes the Reich-Moore capture, as SAMMY's.
       double total = 0.;
       for (int k = 1; k <= theDecay.num_groups; k++) {
         const azure2::SpinGroupRow &g = P.Group(theDecay, k);
@@ -531,15 +534,21 @@ Site::AnalyzingPowerCoefficients GenMatrixFunc::AnalyzingPowerCoefficientsOf(con
       orders = std::max(orders, P.capture_ay[theDecay.first_capture_ay + i].kOrder + 1);
     a.denominator.assign(orders, 0.0);
     a.numerator.assign(orders, 0.0);
+    a.tensor20.assign(orders, 0.0), a.tensor21.assign(orders, 0.0), a.tensor22.assign(orders, 0.0);
+    a.twoBeamSpin = (int)std::lround(2.0 * in->GetJ(1));
     for (int i = 0; i < theDecay.num_capture_ay; i++) {
       const azure2::CaptureAyTerm *term = &P.capture_ay[theDecay.first_capture_ay + i];
       complex T1 = term->isEC1 ? this->GetECTMatrixElement(term->kGroup1, term->path1)
                                : this->GetTMatrixElement(term->kGroup1, term->path1);
       complex T2 = term->isEC2 ? this->GetECTMatrixElement(term->kGroup2, term->path2)
                                : this->GetTMatrixElement(term->kGroup2, term->path2);
-      // a_k Re(T T'*) and b_k Re(i T T'*)
+      // a_k Re(T T'*) and b_k Re(i T T'*); the rank-2 c_k, d_k, e_k with Re(T T'*)
       azure2::physics::add_capture_ay_term(term->ak, term->bk, T1, T2, a.denominator[term->kOrder],
                                            a.numerator[term->kOrder]);
+      const double re = std::real(T1 * std::conj(T2));
+      a.tensor20[term->kOrder] += term->ck * re;
+      a.tensor21[term->kOrder] += term->dk * re;
+      a.tensor22[term->kOrder] += term->ek * re;
     }
     return a;
   }

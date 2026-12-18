@@ -360,7 +360,12 @@ std::vector<FieldDef> QuantityFields() {
                    "the photon multipole the cross section is filtered to (M8)")),
           Rare(ByQ("line_window", "Final-state line window", PositiveWithUnit("energy"),
                    "capture into a broad unbound final state: the half-width W of the gamma-line window of the analysis; the "
-                   "cross section is integrated over the final state's line shape for E_f within E_R +- W")),
+                   "cross section (or the sums of an analysing power of capture) is integrated over the final state's line "
+                   "shape for E_f within E_R +- W")),
+          Rare(ByQ("line_shape", "Final-state line shape", Words({"level", "group"}),
+                   "with line_window: 'level' (the default) the line shape of the final level alone; 'group' that of the "
+                   "level matrix of the final level's J^pi group (background poles included), each level of the group fed "
+                   "by the photon widths of its own capture pair (a level without one is not fed); Brune parametrization")),
           Rare(ByQ("shape", "Shape constant g", WithUnit("inverse_energy"),
                    "g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C")),
           Rare(ByQ("secondary_gamma", "Secondary gamma", Structured(f.secondaryGamma), "UPOS: L, Ic, delta")),

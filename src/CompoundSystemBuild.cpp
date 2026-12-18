@@ -487,13 +487,14 @@ void CheckLineWindowsOf(const CompoundSystem &compound, const Config &configure,
     if (!spec.active || !(window > 0.0)) continue;
     const Observable o = spec.reaction.observable;
     const bool crossSection = o == Observable::CrossSection || o == Observable::CrossSectionE1 || o == Observable::CrossSectionE2 ||
-                              o == Observable::DifferentialLab || o == Observable::DifferentialCM;
+                              o == Observable::DifferentialLab || o == Observable::DifferentialCM ||
+                              o == Observable::AnalyzingPower;
     std::string why;
     if (spec.reaction.combination != azure2::experiment::ReactionSpec::Combination::None)
       why = "a sum or a ratio is not integrated over a line shape";
     else
       why = azure2::LineWindowProblem(spec.reaction.entranceKey, spec.reaction.exitKey, !crossSection || spec.reaction.thm,
-                                      &compound, configure);
+                                      spec.reaction.lineGroup, &compound, configure);
     std::ostringstream out;
     if (!why.empty()) {
       out << "ERROR: " << what << " #" << spec.key << " (entrance " << spec.reaction.entranceKey << ", exit "
@@ -502,7 +503,9 @@ void CheckLineWindowsOf(const CompoundSystem &compound, const Config &configure,
     }
     if (!(configure.paramMask & Config::USE_API))
       configure.outStream << "NOTE: " << what << " #" << spec.key << ": capture into a broad unbound final state, integrated "
-                          << "over its line shape for E_f within E_R +- " << window << " keV (line_window)." << std::endl;
+                          << "over its line shape for E_f within E_R +- " << window << " keV (line_window"
+                          << (spec.reaction.lineGroup ? "; line_shape group: the final J^pi group's level matrix)." : ").")
+                          << std::endl;
   }
 }
 

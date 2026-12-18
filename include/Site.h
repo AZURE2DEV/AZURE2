@@ -113,6 +113,8 @@ class Site {
   const azure2::physics::SpinObservable *GetSpinObservable() const { return settings_->spinObservable; };
   //! Half-width (keV) of the final-state line window of a capture into a broad unbound final state; 0: none.
   double GetLineWindow() const { return settings_->lineWindow; };
+  //! The line shape of that window from the level matrix of the final J^pi group (line_shape group)?
+  bool IsLineGroup() const { return settings_->lineGroup; };
   //! The unit's whole record and its length: the line-shape integration sums the records of its nodes.
   double *Record(azure2::Results &r) const { return Rec(r); }
   std::size_t RecordLength() const { return azure2::Results::RecordSize(num_ang_slots_, num_natural_slots_); }
@@ -522,6 +524,9 @@ class Site {
     int amplitudes = 0, orders = 0;
     vector_c coefficients;          ///< particle: C(a, l') at a orders + l'
     vector_r denominator, numerator;  ///< capture: d_k, n_k
+    /// capture, a beam of spin 1 or more: the sums of c_k, d_k, e_k (with Re T T'*), and twice the beam's spin
+    vector_r tensor20, tensor21, tensor22;
+    int twoBeamSpin = 1;
   };
   void SetAnalyzingPowerCoefficients(azure2::Results &r, const AnalyzingPowerCoefficients &a) const;
   /// A value without an angular dependence (B_0 alone) in the record of an angle-free site, laid out as its kind's.

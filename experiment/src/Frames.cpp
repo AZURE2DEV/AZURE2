@@ -169,12 +169,18 @@ bool RelativisticLabToCM(const Partition &in, const Partition &out, double ti, d
     x = cos(thl) > 0 ? 1.0 : -1.0;
     if (g > 1.0) x = (fabs(nrCMAngle) < 90.0) ? 1.0 : -1.0;
   } else {
-    const double t2 = pow(tan(thl), 2.0), gt2 = gam * gam * t2;
-    const double disc = 1.0 + gt2 * (1.0 - g * g);
+    // tan theta_l = sin theta* / (gamma (cos theta* + g)), squared and multiplied by cos^2 theta_l: a quadratic in
+    // x = cos theta* with roots x = (+-c D - g gamma^2 s^2) / A, for which x + g = c (g c +- D) / A.  A root is valid
+    // if x + g has the sign of c, i.e. if g c +- D > 0.  Written without tan theta_l and with the validity test on
+    // g c +- D: near 90 deg lab the root is x = -g + O(cos theta_l), and the earlier form (tan^2 theta_l ~ 1e32, test
+    // on the computed x + g) made the sign of x + g rounding noise: both roots refused, "beyond the kinematic maximum
+    // 180 deg", for about 40 % of (gamma, g) at exactly 90 deg, and the macOS arm64 build hit it.
+    const double c = cos(thl), s = sin(thl), gs2 = gam * gam * s * s, A = gs2 + c * c;
+    const double disc = c * c + gs2 * (1.0 - g * g);
     if (disc < 0.0) return beyond();
-    const double r1 = (-gt2 * g + sqrt(disc)) / (1.0 + gt2), r2 = (-gt2 * g - sqrt(disc)) / (1.0 + gt2);
-    // a root is valid if cos theta* + g has the sign of cos theta_l
-    const bool v1 = (r1 + g) * cos(thl) > 0.0 && fabs(r1) <= 1.0, v2 = (r2 + g) * cos(thl) > 0.0 && fabs(r2) <= 1.0;
+    const double D = sqrt(disc);
+    const double r1 = (c * D - g * gs2) / A, r2 = (-c * D - g * gs2) / A;
+    const bool v1 = g * c + D > 0.0 && fabs(r1) <= 1.0, v2 = g * c - D > 0.0 && fabs(r2) <= 1.0;
     const double nrX = cos(nrCMAngle * pi / 180.);
     if (v1 && v2) x = (fabs(r1 - nrX) <= fabs(r2 - nrX)) ? r1 : r2;
     else if (v1) x = r1;

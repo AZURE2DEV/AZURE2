@@ -133,6 +133,7 @@ add_executable(derivatives_gsl_test derivatives_gsl_test.cpp)
 target_link_libraries(derivatives_gsl_test PRIVATE azure2_physics ${GSL_LIBRARIES})
 target_include_directories(derivatives_gsl_test PRIVATE ${GSL_INCLUDE_DIRS})
 add_test(NAME physics_derivatives_gsl COMMAND derivatives_gsl_test)
+set_tests_properties(physics_derivatives_gsl PROPERTIES SKIP_RETURN_CODE 77)  # macOS arm64: see the test
 
 # The results of an evaluation belong to its caller (include/Results.h, docs/upgrade/data_model.md S3): working copies
 # of T2, one copied from another, evaluated at different parameters one after the other and at the same time, each

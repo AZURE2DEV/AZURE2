@@ -119,23 +119,32 @@ inline std::complex<double> coulomb_interference_cotangent(double bar, std::comp
   return bar * B;
 }
 
-/// One (t, t') pair of a capture analysing power into the sums at one angle: den += a_k Re(T1 conj T2) P_k,
-/// num += b_k Re(i T1 conj T2) P_k^1 (add_capture_ay_term with the angular functions); A_y = num / den.
-inline void add_capture_ay_sums(double ak, double bk, double legendre, double assoc_legendre, std::complex<double> T1,
-                                std::complex<double> T2, double &den, double &num) {
+/*!
+ * One (t, t') pair of a capture spin observable (SpinObservable.h, CaptureSpinWeights) at one angle: its share of the
+ * denominator, a = a_k P_k, and of the numerator on Re(T1 conj T2) and on Re(i T1 conj T2),
+ *   g = t20 c_k P_k + t21 d_k P_k^1 + t22 e_k P_k^2,   h = vector b_k P_k^1,
+ * so that O = constant + num / den with den = sum a Re(T1 T2*) and num = sum [g Re(T1 T2*) + h Re(i T1 T2*)].
+ */
+struct CaptureSpinShares {
+  double a = 0.0, g = 0.0, h = 0.0;
+};
+
+/// den += a Re(T1 conj T2), num += g Re(T1 conj T2) + h Re(i T1 conj T2).
+inline void add_capture_spin_sums(const CaptureSpinShares &s, std::complex<double> T1, std::complex<double> T2,
+                                  double &den, double &num) {
   const std::complex<double> prod = T1 * std::conj(T2);
-  if (ak != 0.0) den += ak * std::real(prod) * legendre;
-  if (bk != 0.0) num += bk * (-std::imag(prod)) * assoc_legendre;
+  den += s.a * std::real(prod);
+  num += s.g * std::real(prod) - s.h * std::imag(prod);
 }
 
-/// The cotangents of the two elements of one pair for A_y = num / den (bar = 1):
-///   d1 = (-i b_k P_k^1 T2 - A_y a_k P_k T2) / den,   d2 = (+i b_k P_k^1 T1 - A_y a_k P_k T1) / den.
-inline void capture_ay_cotangents(double ak, double bk, double legendre, double assoc_legendre, double ay, double den,
-                                  std::complex<double> T1, std::complex<double> T2, std::complex<double> &d1,
-                                  std::complex<double> &d2) {
-  const std::complex<double> I2(0.0, 1.0);
-  d1 = (-I2 * bk * assoc_legendre * T2 - ay * ak * legendre * T2) / den;
-  d2 = (I2 * bk * assoc_legendre * T1 - ay * ak * legendre * T1) / den;
+/// The cotangents of the two elements of one pair for O = constant + num / den (bar = 1; `ratio` = num / den):
+///   d1 = (g T2 - i h T2 - ratio a T2) / den,   d2 = (g T1 + i h T1 - ratio a T1) / den
+/// (d Re(T1 T2*)/dT1* = T2/2, d Re(i T1 T2*)/dT1* = -i T2/2; the cotangent convention supplies the 2).
+inline void capture_spin_cotangents(const CaptureSpinShares &s, double ratio, double den, std::complex<double> T1,
+                                    std::complex<double> T2, std::complex<double> &d1, std::complex<double> &d2) {
+  const std::complex<double> I(0.0, 1.0);
+  d1 = (s.g - I * s.h - ratio * s.a) * T2 / den;
+  d2 = (s.g + I * s.h - ratio * s.a) * T1 / den;
 }
 
 }  // namespace physics

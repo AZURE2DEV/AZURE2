@@ -1,0 +1,122 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none #Compond Nucleus Check
+none #Boundary Condition Check
+none #Data Check
+none #Lo-Matrix and Penetrability Check
+none #Legendre Polynomial Check
+none #Coulomb Amplitudes Check
+none #Reaction Pathway Check
+none #Angular Distributions Check
+format=3
+</config>
+<levels>
+1.5  1  16.9355  1  1  1  3  0  1  1  1  84837.1  1  1  0.5  1  0  2.014101777844  3.01604928132  1  1  16.8543  16.8543  0  0  0.0  0  5.0  0  0  0
+1.5  1  16.9355  1  1  2  1  4  1  1  1  87230.4  0.5  1  0  1  0  1.0086649159  4.00260325413  0  2  16.8543  -0.735  0  0  0.0  0  3.0  0  0  0
+1.5  1  16.9355  1  1  3  3  2  1  1  1  1.0  1  1  1.5  -1  0.05  0  5.0120572  0  2  16.8543  0  0  0  0.0  10  0  0  0  0
+
+1.5  -1  0.05  1  1  2  1  2  2  1  1  648000.0  0.5  1  0  1  0  1.0086649159  4.00260325413  0  2  16.8543  -0.735  0  0  0.0  0  3.0  0  0  0
+
+</levels>
+<data>
+</data>
+<extrapolations>
+# <segmentsTest> line 1
+extrapolation x1
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:y
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 2
+extrapolation x2
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:T20
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 3
+extrapolation x3
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:T21
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 4
+extrapolation x4
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:T22
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 5
+extrapolation x5
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:yy
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 6
+extrapolation x6
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:y
+    line_window    1500 keV
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 7
+extrapolation x7
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:T20
+    line_window    1500 keV
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 8
+extrapolation x8
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:T21
+    line_window    1500 keV
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 9
+extrapolation x9
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:T22
+    line_window    1500 keV
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+
+# <segmentsTest> line 10
+extrapolation x10
+    reaction       3H(d,g)5He[0.05]
+    quantity       spin_observable
+    unit           1
+    operator       b:yy
+    line_window    1500 keV
+    energies       list 0.100068 0.200135 0.500338 1.000677 MeV lab
+    angles         list 0 30 60 90 120 150 180 deg cm
+</extrapolations>
+<targets>
+</targets>

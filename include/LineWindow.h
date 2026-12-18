@@ -40,6 +40,18 @@ struct Results;
  * energy and line centre; the weights carry the current parameters.  The line is centred on the final level's
  * observed energy from the current parameters in the Brune parametrizations (a fitted final-level energy moves it),
  * on the energy of the set-up in the formal one.
+ *
+ * line_shape group (Brune only): the final state is the scattering state of the level matrix of the final level's
+ * whole J^pi group at E_f (background poles included), and each level mu of the group is fed with the photon widths of
+ * a capture pair of its own (the exit pair feeds the final level; a level without a pair is not fed).  With w = A g~
+ * (A the group's Brune level matrix at E_f, g~ the levels' amplitudes in the open channel) and d = arg(1 + i P g~^T w),
+ * the resonant phase of the group, the level mu enters with
+ *   A_mu(E_f) = sqrt(2 mu/(pi hbar^2 k_f)) sqrt(k_f a) sqrt(P) n_mu Re(e^{-i d} w_mu) / s,
+ *   n_mu = sqrt(1 + sum_c g~_mu,c^2 dS_c/dE) at E_mu (1/N_f^1/2 of the state for the final level where it carries it),
+ * so that a narrow level fed alone has a line of unit area (its photon widths keep the meaning of a capture into it
+ * as a final state of its own), and the exterior is cos(d - phi) F + sin(d - phi) G.  For one level this is the line
+ * shape above up to the energy dependence of the closed channels' shift, which the group's matrix keeps and the
+ * one-level formula takes at E_R.  The analytic gradient declines a group line shape (finite differences).
  */
 
 /// One node of the final-energy quadrature as the T-matrix builders read it (AMatrixFunc / RMatrixFunc::
@@ -50,6 +62,9 @@ struct LineNode {
   double photonEnergy = 0.0;
   double amp = 0.0;
   std::vector<std::vector<complex>> ec;
+  /// line_shape group: (capture pair, amplitude A_mu(E_f) of the level it feeds); amp is then 1 and the exit's internal
+  /// element sums over them (AMatrixFunc::LineFedBilinear).  Empty for the one-level line shape.
+  std::vector<std::pair<int, double>> feed;
 };
 
 /// One quadrature node, fixed per point energy and line centre: E_f, its weight (dE_f included),
@@ -58,6 +73,7 @@ struct LineNode {
 struct LineNodeData {
   double ef = 0.0, weight = 0.0, sqrtDens = 0.0, Fa = 0.0, Ga = 0.0, P = 0.0, S = 0.0;
   std::vector<std::vector<std::pair<complex, complex>>> parts;
+  std::vector<double> groupS, groupP;  ///< line_shape group: S_c and P_c of every channel of the final J^pi group at E_f
 };
 
 /// The nodes of one site at one line centre, with the terms of 1/N_f at that centre (LineWindow.cpp).  Immutable
@@ -77,11 +93,14 @@ struct LineNodeStore {
 };
 
 /// Why this site's line window cannot be computed ("" if it can): the exit must be a capture pair whose final level
-/// lies above exactly one particle threshold, outside the RMC formalism, for a cross section (not angular
-/// coefficients, a phase or a polarization observable).
+/// lies above exactly one particle threshold, outside the RMC formalism, for a cross section or an analysing power
+/// (A_y or a spin observable of the beam; not angular coefficients or a phase).  With line_shape group also: the
+/// Brune parametrization on the A-matrix route, and every other capture pair into the final level's nucleus and J^pi
+/// one level of its group, without external capture (the final state's exterior is taken once, through the exit).
 std::string LineWindowProblem(const Site &site, const CompoundSystem *compound, const Config &configure);
-/// The same for a data set's reaction before its points exist (`otherObservable`: not a cross section).
-std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable, const CompoundSystem *compound,
+/// The same for a data set's reaction before its points exist (`otherObservable`: not a cross section; `group`:
+/// line_shape group).
+std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable, bool group, const CompoundSystem *compound,
                               const Config &configure);
 
 /// The capture observable of `site` integrated over the final state's line shape, E_f in E_R +- W, with the level

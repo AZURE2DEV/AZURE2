@@ -13,7 +13,7 @@ bool Segment::SpinObservableAllowed(const CompoundSystem *compound, int number, 
   const azure2::physics::SpinObservable *observable = GetSpinObservable();
   if (!observable) return true;
   // A general spin observable: particle pairs on both sides, and every particle its operator names with the spin
-  // the operator needs (physics/SpinObservable.h, Check).
+  // the operator needs (physics/SpinObservable.h, Check); or capture, with an operator on the beam up to rank 2.
   const char *what = isTest ? "test segment #" : "segment #";
   const PPair *entrancePair = compound->GetPair(compound->GetPairNumFromKey(GetEntranceKey()));
   const PPair *exitPair =
@@ -21,8 +21,12 @@ bool Segment::SpinObservableAllowed(const CompoundSystem *compound, int number, 
   std::string why;
   if (!exitPair)
     why = "needs one entrance and one exit pair";
-  else if (entrancePair->GetPType() != 0 || exitPair->GetPType() != 0)
-    why = "needs particle pairs on both sides (for capture only A_y, quantity analyzing_power, is computed)";
+  else if (entrancePair->GetPType() == 0 && exitPair->GetPType() == 10) {
+    // capture: an analysing power of the beam up to rank 2 (Seyler and Weller; CaptureSpinWeightsOf)
+    azure2::physics::CaptureSpinWeights weights;
+    azure2::physics::CaptureSpinWeightsOf(observable, entrancePair->GetJ(1), weights, why);
+  } else if (entrancePair->GetPType() != 0 || exitPair->GetPType() != 0)
+    why = "needs particle pairs on both sides, or a particle entrance and a photon exit (capture)";
   else
     observable->Check(entrancePair->GetJ(1), entrancePair->GetJ(2), exitPair->GetJ(1), exitPair->GetJ(2), why);
   if (why.empty()) return true;
