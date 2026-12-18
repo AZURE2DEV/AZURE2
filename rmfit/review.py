@@ -586,11 +586,115 @@ def _share_count(chi2_sorted_desc, share):
 CLOSE_GAP_FRACTION = 0.10
 
 
+EXCESS_WINDOW_MEV = 0.2     # Ex window of the excess map (the hand-made maps of two campaigns used 0.2 MeV)
+EXCESS_TOP = 5              # windows that get a finding
+EXCESS_MIN_SHARE = 0.05     # ... when they hold at least this share of the positive excess (and more than 3 sigma of chi2 noise)
+
+
+def zero_open_channels(azr_path: str) -> list:
+    """(J^pi, Ex, pair, L, Gamma_W eV) of every active OPEN particle channel at width exactly 0 with Gamma_W >= the audit's
+    ZERO_OPEN_EV (rmfit.audit zero-open, CLAUDE.md method item 1), for the excess map's column.  Asked for 2026-12-17 by a
+    campaign where seven levels inside the inelastic data had both inelastic channels fixed at 0 and the audit had not
+    been rerun after levels were added.  [] when the model cannot be read."""
+    try:
+        from .backend import AzrModel
+        from .audit import ZERO_OPEN_EV
+        from .structure import channel_wigner_ev
+        m = AzrModel.from_file(azr_path)
+    except Exception:
+        return []
+    out = []
+    for lv in m.levels:
+        if not lv.active:
+            continue
+        for c in lv.channels:
+            if not c.active or float(c.gamma) != 0.0 or bool(getattr(c, "is_photon", False)):
+                continue
+            try:
+                gw = channel_wigner_ev(c, float(lv.energy))
+            except Exception:
+                gw = None
+            if gw and gw >= ZERO_OPEN_EV:
+                out.append((str(lv.jpi), float(lv.energy), int(c.pair), c.L, float(gw), float(c.S)))
+    return out
+
+
+def _fmt_zero(zero) -> str:
+    if not zero:
+        return "none"
+    return "; ".join(f"{z[0]} {z[1]:.3f} p{z[2]} L{z[3]}" + (f" S{z[5]:g}" if len(z) > 5 else "") for z in zero[:5]) + (f"; +{len(zero) - 5} more" if len(zero) > 5 else "")
+
+
+def read_tested(path: str):
+    """Structure tests recorded since a fit, for the excess map: one per line, ``ex_lo ex_hi [note ...]`` (MeV, the
+    range of Ex the test's candidates covered); ``#`` starts a comment.  Kept by the campaign (any reaction, rmfit or
+    not), e.g. ``13.4 13.6 2026-12-18 add 1-,2+,3-,4+ broad seeds vs control``."""
+    out = []
+    for ln in open(path):
+        ln = ln.split("#", 1)[0].strip()
+        if not ln or ln.split()[0] == "zero-ok":
+            continue
+        f = ln.split()
+        out.append((float(f[0]), float(f[1]), " ".join(f[2:]) or "tested"))
+    return out
+
+
+_ZERO_OK_TOK = re.compile(r"^(\d+)((?::[SL]\d+(?:\.\d+)?)*)$")
+
+
+def read_zero_ok(path: str) -> dict:
+    """{selector: reason} from the test record's ``zero-ok <sel> [<sel> ...] <reason>`` lines: channels whose open
+    channels at width 0 stay at 0 for a written reason (method item 1, "or record why not").  A selector is a pair
+    (``6``), optionally narrowed by channel spin and/or orbital l (``6:S1``, ``6:S1:L2``), e.g.
+    ``zero-ok 6:S1 7 8 no proton data in this stage; first-spin p0 freed (2026-12-17)``.  A bare pair covers all of
+    its channels -- a first-spin channel at 0 hid under one on 2026-12-17, hence the qualifiers.  The excess map
+    shows accepted channels by reason and leaves them out of its findings.  Keys: (pair, S or None, L or None)."""
+    out = {}
+    for ln in open(path):
+        ln = ln.split("#", 1)[0].strip()
+        f = ln.split()
+        if not f or f[0] != "zero-ok":
+            continue
+        sels = []
+        for tok in f[1:]:
+            m = _ZERO_OK_TOK.match(tok)
+            if not m:
+                break
+            S = L = None
+            for q in filter(None, m.group(2).split(":")):
+                if q[0] == "S":
+                    S = float(q[1:])
+                else:
+                    L = int(float(q[1:]))
+            sels.append((int(m.group(1)), S, L))
+        reason = " ".join(f[1 + len(sels):]) or "accepted"
+        for k in sels:
+            out[k] = reason
+    return out
+
+
+def zero_ok_match(zero_ok: dict, z) -> bool:
+    """Is the zero-width open channel ``z`` (zero_open_channels row) accepted by a ``zero-ok`` selector?"""
+    for (p_, S, L) in zero_ok:
+        if p_ != z[2]:
+            continue
+        if S is not None and (len(z) < 6 or abs(float(z[5]) - S) > 1e-6):
+            continue
+        if L is not None and int(z[3]) != L:
+            continue
+        return True
+    return False
+
+
 class Review:
     """Run the detectors on a point table; ``findings`` (``spec.Finding``) and markdown ``sections``."""
 
     def __init__(self, tab: PointTable, levels: Sequence[Level], segments=None, azr_text: str = "",
-                 top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True):
+                 top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True, tested=None, zero_open=None,
+                 zero_ok=None):
+        self.tested = list(tested or [])
+        self.zero_open = list(zero_open or [])
+        self.zero_ok = dict(zero_ok or {})       # {pair: reason} accepted at 0 (read_zero_ok)   # (J^pi, Ex, pair, L, Gamma_W eV) of OPEN channels at width 0 (zero_open_channels)   # (ex_lo, ex_hi, note) of structure tests since this fit (read_tested)
         self.close_fraction = CLOSE_GAP_FRACTION if close_fraction is None else float(close_fraction)
         self.aaa = bool(aaa)            # model-free AAA poles vs the model's levels (rmfit.aaa; seconds per MeV of data)
         self.aaa_result = None
@@ -631,6 +735,7 @@ class Review:
 
     def run(self, figures_dir: Optional[str] = None, nfig: int = 6):
         self.per_point()
+        self.excess_windows()
         self.top_points()
         self.norms()
         self.norm_trends()
@@ -691,6 +796,88 @@ class Review:
                 self.add("MEDIUM", "systematic-misfit",
                          f"{d['name']}: only {100*d['f2']:.0f} % of {d['n']} points within 2 sigma, median |r| {d['med']:.1f} -- a shape or "
                          f"scale problem across the set, not isolated points", f"chi2/N {d['per_pt']:.1f}; half of the chi2 in {d['k50']} points ({d['where']})")
+
+    # ---- 1b. excess chi2 by Ex window -------------------------------------------------------------------------
+    def excess_windows(self, width: float = EXCESS_WINDOW_MEV, n_top: int = EXCESS_TOP):
+        """Excess chi2 (chi2 - N) by Ex window: where the fit is poorest, which data sets carry it, which model levels sit
+        there, and whether a structure test is recorded for the window since this fit (``tested``).  CLAUDE.md "put the
+        effort where the chi2 is"; added 2026-12-17 after a fit went nine days of single-hypothesis tests while windows
+        of 3-5 k excess had no level-add test.  MEDIUM findings (the drive asks only on HIGH)."""
+        t = self.tab
+        ok = np.isfinite(t.ex)
+        if ok.sum() < 2:
+            return
+        lo0 = math.floor(float(t.ex[ok].min()) / width) * width
+        idx = np.floor((t.ex[ok] - lo0) / width + 1e-9).astype(int)
+        c2 = t.chi2[ok]; names = t.name[ok]
+        rows = []
+        for b in np.unique(idx):
+            m = idx == b
+            n = int(m.sum()); x = float(c2[m].sum()) - n
+            lo = lo0 + b * width; hi = lo + width
+            by = sorted(((float(c2[m & (names == nm)].sum()) - int((m & (names == nm)).sum()), nm, int((m & (names == nm)).sum()))
+                         for nm in set(names[m])), reverse=True)
+            k50 = _share_count(np.sort(c2[m])[::-1], 0.5)
+            lev = [l for l in self.levels if lo - 0.5 * (l.gamma_mev or 0.0) <= l.energy <= hi + 0.5 * (l.gamma_mev or 0.0)
+                   and (l.gamma_mev is None or l.gamma_mev < 1.0 or lo <= l.energy <= hi)]
+            tst = [nt for (a, z, nt) in self.tested if a < hi and z > lo]
+            zer = [z for z in self.zero_open if lo - 0.1 <= z[1] <= hi + 0.1 and not zero_ok_match(self.zero_ok, z)]
+            rows.append(dict(lo=lo, hi=hi, n=n, excess=x, by=by, k50=k50, levels=lev, tested=tst, zero=zer))
+        tot = sum(max(r["excess"], 0.0) for r in rows)
+        rows.sort(key=lambda r: -r["excess"])
+        self.excess_rows = rows
+        L = [f"Excess chi2 (chi2 - N) in {width * 1e3:.0f} keV Ex windows; positive excess {tot:.0f} in all.  The worst windows "
+             f"are where structure tests (level adds with broad seeds, every J^pi; CLAUDE.md method items 3 and 6) pay first.  "
+             f"'tested' lists the structure tests recorded for the window since this fit "
+             f"({'from ' + str(len(self.tested)) + ' records' if self.tested else 'none given: rmfit review --tested FILE'})." +
+             ("  Open channels of pairs accepted at width 0 (zero-ok lines) are left out: " +
+              "; ".join(f"pair {k[0]}" + (f" S{k[1]:g}" if k[1] is not None else "") + (f" L{k[2]}" if k[2] is not None else "") +
+                        f": {why}" for k, why in sorted(self.zero_ok.items(), key=lambda kv: (kv[0][0], kv[0][1] or -1, kv[0][2] or -1)))
+              + "." if self.zero_ok else ""), "",
+             "| Ex window (MeV) | excess chi2 | share | N | pts for 50 % | carried by (excess, points) | model levels in window | "
+             "open channels at width 0 (within 0.1 MeV) | tested |",
+             "|---|---:|---:|---:|---:|---|---|---|---|"]
+        for r in rows[:max(n_top, 10)]:
+            if r["excess"] <= 0:
+                break
+            car = "; ".join(f"{nm} {x:.0f} ({k})" for x, nm, k in r["by"][:3] if x > 0)
+            lv = ", ".join(l.label for l in r["levels"][:4]) + (" ..." if len(r["levels"]) > 4 else "") or "none"
+            L.append(f"| {r['lo']:.2f}-{r['hi']:.2f} | {r['excess']:.0f} | {100 * r['excess'] / max(tot, 1e-9):.0f} % | {r['n']} | "
+                     f"{r['k50']} | {car} | {lv} | {_fmt_zero(r['zero']) if self.zero_open else 'n/a'} | {'; '.join(r['tested'][:2]) or '**none**'} |")
+        self.sections.append(("Excess chi2 by Ex window", L))
+        n_struct = 0
+        for r in rows[:3 * n_top]:
+            if n_struct >= n_top:
+                break
+            if r["excess"] <= max(EXCESS_MIN_SHARE * tot, 3.0 * math.sqrt(2.0 * max(r["n"], 1))):
+                continue
+            car = "; ".join(f"{nm} {x:.0f} on {k} pts" for x, nm, k in r["by"][:2] if x > 0)
+            if r["k50"] <= max(2, int(0.02 * r["n"])):
+                # a window carried by one or two points is an outlier or a sharp edge, not missing structure (the first
+                # campaign it ran on: 2,652 excess in a 200 keV window, half of it in 1 of 90 points): look at the points before any level test
+                m = np.isfinite(t.ex) & (t.ex >= r["lo"]) & (t.ex < r["hi"])
+                worst = np.flatnonzero(m)[np.argsort(-t.chi2[m])[:r["k50"]]]
+                pts = "; ".join(f"{t.name[i]} Ex {t.ex[i]:.4f}" + (f" {t.ang[i]:.0f} deg" if np.isfinite(t.ang[i]) else "") +
+                                f" r={t.resid[i]:+.1f}" for i in worst)
+                self.add("LOW", "excess-window-points",
+                         f"Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all), half of it in "
+                         f"{r['k50']} of {r['n']} points -- an outlier or a sharp edge: check these points before a level test",
+                         pts + "; exclusion is the evaluator's call")
+                continue
+            n_struct += 1
+            if r["tested"]:
+                self.add("INFO", "excess-window",
+                         f"Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all); tested",
+                         f"{car}; {'; '.join(r['tested'][:2])}")
+            else:
+                self.add("MEDIUM", "excess-window",
+                         f"Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all) and no structure "
+                         f"test recorded since this fit -- queue a level-add round here (broad seeds, every J^pi, equal-budget control) "
+                         f"before other single-hypothesis tests",
+                         f"{car}; half of the window's chi2 in {r['k50']} of {r['n']} points; model levels: "
+                         f"{', '.join(l.label for l in r['levels'][:3]) or 'none'}" +
+                         (f"; OPEN CHANNELS AT WIDTH 0 here: {_fmt_zero(r['zero'])} -- method item 1: free them with a small seed "
+                          f"or record why not" if r["zero"] else ""))
 
     # ---- 2. top points
     def top_points(self):
@@ -1289,7 +1476,8 @@ class Review:
 # -- entry points ---------------------------------------------------------------------------------------------
 
 def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Optional[str] = None,
-                  figures: int = 6, top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True) -> dict:
+                  figures: int = 6, top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True,
+                  tested: Optional[str] = None) -> dict:
     """Engine-free review of a finished CLI run: ``AZUREOut_*.out`` + ``chiSquared.out`` + ``parameters.out``.
     Writes ``<out_dir>/REVIEW.md`` and ``<out_dir>/figures/review_*.png`` (default ``<azr dir>/review/``)."""
     from .model import base_segments
@@ -1309,7 +1497,9 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
     segs = base_segments(azr_path)
     out_dir = out_dir or os.path.join(os.path.dirname(azr_path), "review")
     os.makedirs(out_dir, exist_ok=True)
-    rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction, aaa=aaa).run(os.path.join(out_dir, "figures") if figures else None, figures)
+    rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction, aaa=aaa,
+                tested=read_tested(tested) if tested else None, zero_open=zero_open_channels(azr_path),
+                zero_ok=read_zero_ok(tested) if tested else None).run(os.path.join(out_dir, "figures") if figures else None, figures)
     path = os.path.join(out_dir, "REVIEW.md")
     counts = rv.write(path, header_lines=[f"model `{azr_path}`", f"levels from `{lsrc}` ({len(levels)})", ""])
     save_table(tab, os.path.join(out_dir, POINTS_FILE), model=azr_path, source=odir, written=time.strftime("%Y-%m-%d %H:%M"))
@@ -1419,8 +1609,12 @@ def main(argv=None):
     p.add_argument("--close-fraction", type=float, default=None,
                    help=f"flag same-J^pi pairs with a gap below this fraction of the narrower width (default {CLOSE_GAP_FRACTION}; 0 = off)")
     p.add_argument("--no-aaa", action="store_true", help="skip the model-free AAA pole section (rmfit.aaa)")
+    p.add_argument("--tested", help="file of structure tests since this fit, one per line 'ex_lo ex_hi [note]' (MeV): "
+                                    "the excess map marks those windows tested; 'zero-ok <pair> ... <reason>' lines accept "
+                                    "those pairs' open channels at width 0")
     a = p.parse_args(argv)
-    r = review_output(a.azr, a.output, a.out, figures=a.figures, top=a.top, close_fraction=a.close_fraction, aaa=not a.no_aaa)
+    r = review_output(a.azr, a.output, a.out, figures=a.figures, top=a.top, close_fraction=a.close_fraction, aaa=not a.no_aaa,
+                      tested=a.tested)
     for f in r["findings"]:
         print(f.line())
     print("wrote", r["path"], r["counts"])
