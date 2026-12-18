@@ -176,6 +176,23 @@ void DopplerMemoSame() {
               " after the mesh's), its weights and dw/dT those computed on the slice",
           sameCut && anyCut && m.Misses() == missesBefore);
   }
+  {
+    // a mesh's energies are round in binary (low bits 0): its windows still spread over the shards
+    std::vector<double> round;
+    for (double x : energy) round.push_back(std::ldexp(std::nearbyint(std::ldexp(x, 40)), -40));
+    round.erase(std::unique(round.begin(), round.end()), round.end());
+    KernelNodes roundNodes;
+    roundNodes.n = static_cast<int>(round.size());
+    roundNodes.energy = round.data();
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 1; r <= roundNodes.n; r += 2) weights(q, point, roundNodes, round[r - 1], false, dw);
+    Check("windows at energies round in binary spread over the shards (" + std::to_string(m.ShardsInUse()) + " of " +
+              std::to_string(DopplerMemo::kShards) + " for " + std::to_string(m.Entries()) + " entries)",
+          m.ShardsInUse() >= static_cast<std::size_t>(DopplerMemo::kShards) / 2);
+  }
   // a changed temperature, a changed node and a full memo: computed again, never found
   const double e = energy[200];
   W dw0, dw1;

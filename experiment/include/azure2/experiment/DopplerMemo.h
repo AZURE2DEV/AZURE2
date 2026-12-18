@@ -57,6 +57,8 @@ class DopplerMemo {
   std::size_t Hits() const { return hits_; }
   std::size_t Misses() const { return misses_; }
   std::size_t Entries();
+  /// The shards that hold an entry.
+  std::size_t ShardsInUse();
   /// The most numbers kept (node energies, shares, flags), kShards tables sharing it.
   void SetCapacity(std::size_t numbers) { capacity_ = numbers; }
 

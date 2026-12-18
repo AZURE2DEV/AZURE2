@@ -44,6 +44,13 @@ std::uint64_t DopplerMemo::Hash(const Key &key, std::uint64_t (&bits)[5]) {
   // not the run: a window cut short and the whole one are found in the same place
   std::uint64_t h = 0;
   for (std::uint64_t b : bits) h = Mix(h, b);
+  // MurmurHash3's finalizer: the energies of a mesh are round in binary (their low bits 0), and Mix carries high bits
+  // down only two places a step, so without it every window fell in one shard (hash % kShards), a 64th of the memo
+  h ^= h >> 33;
+  h *= 0xff51afd7ed558ccdULL;
+  h ^= h >> 33;
+  h *= 0xc4ceb9fe1a85ec53ULL;
+  h ^= h >> 33;
   return h;
 }
 
@@ -136,6 +143,15 @@ void DopplerMemo::Store(const Key &key, const Run &run) {
   e.flags = t.flags.size();
   t.flags.insert(t.flags.end(), run.reaches.begin(), run.reaches.end());
   t.entries.emplace(hash, e);
+}
+
+std::size_t DopplerMemo::ShardsInUse() {
+  std::size_t n = 0;
+  for (Shard &s : shards_) {
+    std::lock_guard<std::mutex> lock(s.mutex);
+    n += !s.generation[0].entries.empty() || !s.generation[1].entries.empty();
+  }
+  return n;
 }
 
 std::size_t DopplerMemo::Entries() {
