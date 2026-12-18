@@ -50,6 +50,9 @@ class LevelCandidate:
     source: str = ""
     note: str = ""
     energy_fixed: bool = True
+    # total width (keV) the candidate states (ENSDF, levelscan); add_level_variant seeds a level that names no channels
+    # broad from it when broad_seed_kev is set and the width reaches it (trial method 6, 2026-12-15)
+    width_kev: Optional[float] = None
 
     def to_json(self):
         return dataclasses.asdict(self)
@@ -250,7 +253,8 @@ def channel_threshold(c) -> float:
 
 def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
                       output_dir: Optional[str] = None, seed_fraction: float = 0.05,
-                      seed_omitted: Optional[bool] = None) -> dict:
+                      seed_omitted: Optional[bool] = None, broad_seed_kev: Optional[float] = None,
+                      broad_theta2: float = 0.3) -> dict:
     """Write ``path`` = ``base_azr`` with the candidate appended as a level of
     ``jpi``.  Channels named in the candidate get their gamma; the group's
     other channels are inert.  If ``jpi`` has no level yet, the lowest
@@ -270,7 +274,17 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
     never carry inelastic strength and its accept/reject verdict is reached with those
     channels frozen (in one window, 5 of 7 added levels had an inelastic channel fixed at zero).  The
     extra channels count in k_new, i.e. they raise tau: the conservative reading.
+
+    ``broad_seed_kev`` (2026-12-15, trial method 6 "broad seeds for broad levels"; None or 0 = off here; the drive passes
+    100 keV since its defaults_rev 6): a candidate that names no matching channel and states
+    ``width_kev >= broad_seed_kev`` is seeded BROAD: the lowest allowed wave of every particle pair of the group open at
+    its energy, the stated width shared equally among them, each capped at ``broad_theta2`` of its Wigner limit.  Without
+    it such a level starts at 1 keV on two channels and a broad structure is not reached from there (a benchmark fit with
+    two levels about 5 MeV wide deleted: they gained 7,843 and 30,594 when seeded with the reference fit's own
+    multi-channel widths and a +-1 MeV local release; the template screen's single-channel GN step credited them with
+    278 and 149).
     """
+    broad = bool(broad_seed_kev) and float(cand.width_kev or 0.0) >= float(broad_seed_kev)
     if seed_omitted is None:
         seed_omitted = os.environ.get("RMFIT_SEED_OMITTED", "0").strip().lower() not in ("", "0", "false", "no")
     mdl = AzrModel.from_file(base_azr)
@@ -282,9 +296,11 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
     existing = [lv for lv in mdl.find(jpi=jpi) if getattr(lv, "active", True)]
     if existing:
         allowed = [(c.pair, c.L, c.S) for c in existing[0].channels]
-        thr = {}
+        thr, photon_pairs = {}, set()
         for c in existing[0].channels:                # a photon channel is never closed (seeded as before)
             t = -1e9 if bool(getattr(c, "is_photon", False)) else channel_threshold(c)
+            if bool(getattr(c, "is_photon", False)):
+                photon_pairs.add(c.pair)
             thr[c.pair] = min(thr.get(c.pair, 1e9), t)
         chans = []
         for spec in cand.channels:
@@ -293,12 +309,28 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
             if match:
                 chans.append(dict(pair=key[0], L=key[1], S=key[2], gamma=float(spec.get("gamma", spec.get("gamma_eV", spec.get("gamma_ev", 0.0)))), fixed=False))
         if not chans:
-            # seed the lowest allowed wave of the group's first two pairs OPEN at the candidate energy
-            open_pairs = [p for p in sorted(thr) if thr[p] < float(cand.energy)][:2]
-            for pair in open_pairs:
-                ch = sorted([a for a in allowed if a[0] == pair], key=lambda a: a[1])
-                if ch:
-                    chans.append(dict(pair=ch[0][0], L=ch[0][1], S=ch[0][2], gamma=1000.0, fixed=False))
+            if broad:
+                # broad seed: the lowest allowed wave of EVERY particle pair of the group open at the candidate energy,
+                # sharing the stated width, each at most broad_theta2 of its Wigner limit (photon pairs not seeded)
+                open_pairs = [p for p in sorted(thr) if thr[p] < float(cand.energy) and p not in photon_pairs]
+                picks = []
+                for pair in open_pairs:
+                    ch = sorted([a for a in allowed if a[0] == pair], key=lambda a: a[1])
+                    if ch:
+                        obj = next(c for c in existing[0].channels if (c.pair, c.L, c.S) == ch[0])
+                        picks.append((ch[0], channel_wigner_ev(obj, float(cand.energy), L=ch[0][1])))
+                picks = [(a, gw) for a, gw in picks if gw is None or gw > 0.0]
+                for a, gw in picks:
+                    share = 1e3 * float(cand.width_kev) / len(picks)
+                    g = share if not gw else min(share, float(broad_theta2) * gw)
+                    chans.append(dict(pair=a[0], L=a[1], S=a[2], gamma=g, fixed=False))
+            else:
+                # seed the lowest allowed wave of the group's first two pairs OPEN at the candidate energy
+                open_pairs = [p for p in sorted(thr) if thr[p] < float(cand.energy)][:2]
+                for pair in open_pairs:
+                    ch = sorted([a for a in allowed if a[0] == pair], key=lambda a: a[1])
+                    if ch:
+                        chans.append(dict(pair=ch[0][0], L=ch[0][1], S=ch[0][2], gamma=1000.0, fixed=False))
             if not chans:
                 raise ValueError(f"no channel of the {jpi} group is open at {cand.energy} MeV (thresholds "
                                  + ", ".join(f"pair {p} {thr[p]:.3f}" for p in sorted(thr) if thr[p] > -1e8) + ")")
@@ -311,8 +343,12 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
                 continue                                  # closed at the candidate energy: never seed it
             for L, S in lowest_L(J, par, c.J1, c.parity1, c.J2, c.parity2)[:1]:
                 g = next((float(s.get("gamma", s.get("gamma_eV", s.get("gamma_ev", 0.0)))) for s in cand.channels
-                          if int(s["pair"]) == pair and int(s["L"]) == L), 1000.0)
-                chans.append(dict(pair=pair, L=L, S=S, gamma=g, fixed=False))
+                          if int(s["pair"]) == pair and int(s["L"]) == L), None)
+                if g is None and broad and not bool(getattr(c, "is_photon", False)):
+                    gw = channel_wigner_ev(c, float(cand.energy), L=L)
+                    share = 0.5e3 * float(cand.width_kev)            # the stated width shared by pairs 1 and 2
+                    g = share if not gw else min(share, float(broad_theta2) * gw)
+                chans.append(dict(pair=pair, L=L, S=S, gamma=1000.0 if g is None else g, fixed=False))
         if not chans:
             raise ValueError(f"no channel of pairs 1-2 can carry {jpi} at {cand.energy} MeV (closed or no allowed wave)")
     seeded = []
@@ -324,7 +360,7 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
         mdl.set_output_dir(output_dir)
     mdl.write(path)
     return dict(path=path, jpi=jpi, energy=cand.energy, channels=chans,
-                level=f"{jpi}#{len(existing) + 1}", seeded_omitted=seeded)
+                level=f"{jpi}#{len(existing) + 1}", seeded_omitted=seeded, broad_seed=broad)
 
 
 def deactivate_level_variant(base_azr: str, path: str, jpi: str, energy: float,
@@ -498,14 +534,21 @@ def scan_jpi_on_window(base_azr: str, workdir: str, cand: LevelCandidate, flags:
                        jpis: Optional[Sequence[str]] = None, half_width: float = 0.5,
                        policy: BoundsPolicy = BoundsPolicy(), x_base=None, base_keys=None,
                        max_nfev=60, log=print, nshards: int = 1, polish_top: int = 2,
-                       objective=None) -> List[ScanResult]:
+                       objective=None, broad_seed_kev: Optional[float] = None,
+                       broad_scales: Optional[Sequence[float]] = None) -> List[ScanResult]:
     """For every J^pi: window model around the candidate energy, level added
     with pinned energy; every sign pattern of its seeded channels is screened
     with one damped Gauss-Newton step on the level's columns (+ norms) and
     the best ``polish_top`` patterns are polished sign-locked.  Returns the
     best result per J^pi, ordered by objective.  ``x_base``/``base_keys``
     carry the incumbent's parameters into each variant by key.
-    ``jpis`` None/empty = the model's own groups (resolve_jpis, 2026-11-04)."""
+    ``jpis`` None/empty = the model's own groups (resolve_jpis, 2026-11-04).
+
+    ``broad_scales`` (2026-12-15; None = off, the default): when the level got a BROAD seed (``broad_seed_kev``), every
+    sign pattern is screened at each of these fractions of the seeded widths as well (amplitudes x sqrt(fraction)), and
+    the best (pattern, fraction) pairs go on.  In a benchmark fit, a generic broad seed of one deleted level started 4M-93M
+    above the incumbent (its entrance-channel share far above the reference's 50 keV) and never recovered in 300
+    evaluations, while the same seed recovered the other deleted level (+51,757)."""
     jpis = resolve_jpis(base_azr, jpis, log=log)
     os.makedirs(workdir, exist_ok=True)
     base_dir = os.path.dirname(os.path.abspath(base_azr))
@@ -537,7 +580,8 @@ def scan_jpi_on_window(base_azr: str, workdir: str, cand: LevelCandidate, flags:
         tag = jpi.replace("/", "_")
         path = os.path.join(workdir, f"window_{tag}.azr")
         try:
-            info = add_level_variant(win, path, cand, jpi, output_dir=os.path.join(workdir, f"output_{tag}"))
+            info = add_level_variant(win, path, cand, jpi, output_dir=os.path.join(workdir, f"output_{tag}"),
+                                     broad_seed_kev=broad_seed_kev)
         except Exception as err:
             results.append(ScanResult(jpi, "", np.inf, np.inf, None, "crashed", f"variant: {err}"))
             log(f"  {jpi}: not testable here ({str(err)[:160]})")
@@ -558,23 +602,30 @@ def scan_jpi_on_window(base_azr: str, workdir: str, cand: LevelCandidate, flags:
                 patterns = [[1] * n] if n == 1 else [[1] + [1 if (m >> i) & 1 else -1 for i in range(n - 1)]
                                                     for m in range(min(2 ** (n - 1), 16))]
                 cols = np.where(free_mask(ev, levels=[lvl], with_norms=True))[0]
+                scales = [1.0]
+                if info.get("broad_seed") and broad_scales:
+                    scales = [float(f) for f in broad_scales if float(f) > 0] or [1.0]
                 screened = []
                 for pat in patterns[:16]:
-                    xs = x.copy()
-                    for j, s_ in zip(own, pat):
-                        xs[j] = abs(xs[j]) * s_
-                    lock = {ev.keys[j]: s_ for j, s_ in zip(own, pat)}
-                    b = default_bounds(ev, xs, policy, sign_lock=lock)
-                    try:
-                        x1, o1, o_raw = gn_step(ev, b.clip(xs), cols, bounds=b)
-                    except EvalError:
-                        continue
-                    screened.append((min(o1, o_raw), pat, x1 if o1 <= o_raw else b.clip(xs)))
+                    for f_ in scales:
+                        xs = x.copy()
+                        for j, s_ in zip(own, pat):
+                            xs[j] = abs(xs[j]) * s_ * np.sqrt(f_)
+                        lock = {ev.keys[j]: s_ for j, s_ in zip(own, pat)}
+                        b = default_bounds(ev, xs, policy, sign_lock=lock)
+                        try:
+                            x1, o1, o_raw = gn_step(ev, b.clip(xs), cols, bounds=b)
+                        except EvalError:
+                            continue
+                        screened.append((min(o1, o_raw), pat, x1 if o1 <= o_raw else b.clip(xs), f_))
                 screened.sort(key=lambda t: t[0])
-                log(f"  {jpi}: {len(screened)} sign patterns screened; best "
-                    + ", ".join("".join("+" if s_ > 0 else "-" for s_ in p) + f":{o:.0f}" for o, p, _ in screened[:4]))
+                _sc = (lambda f_: "" if len(scales) == 1 else f"x{f_:g}")
+                log(f"  {jpi}: {len(screened)} sign patterns screened"
+                    + (f" (seed widths x {', '.join(f'{f:g}' for f in scales)})" if len(scales) > 1 else "") + "; best "
+                    + ", ".join("".join("+" if s_ > 0 else "-" for s_ in p) + _sc(f_) + f":{o:.0f}"
+                                for o, p, _, f_ in screened[:4]))
                 best = None
-                for o, pat, xstart in screened[:polish_top]:
+                for o, pat, xstart, _f in screened[:polish_top]:
                     lock = {ev.keys[j]: s_ for j, s_ in zip(own, pat)}
                     b = default_bounds(ev, xstart, policy, sign_lock=lock)
                     fr = polish(ev, xstart, free=free_mask(ev, levels=[lvl], with_norms=True), bounds=b,
@@ -583,10 +634,12 @@ def scan_jpi_on_window(base_azr: str, workdir: str, cand: LevelCandidate, flags:
                         continue
                     if best is None or fr.objective < best.objective:
                         best = ScanResult(jpi, "".join("+" if s_ > 0 else "-" for s_ in pat), fr.objective,
-                                          fr.objective - obj0, fr.x, fr.status, keys=list(ev.keys))
+                                          fr.objective - obj0, fr.x, fr.status, keys=list(ev.keys),
+                                          note=(f"seed widths x{_f:g}" if len(scales) > 1 else ""))
                 if best is None:
                     best = ScanResult(jpi, "", np.inf, np.inf, None, "crashed")
-                log(f"  {jpi}: best pattern {best.signs} objective {best.objective:.3f} (delta {best.delta:+.1f}, {best.status})")
+                log(f"  {jpi}: best pattern {best.signs}" + (f" ({best.note})" if best.note else "")
+                    + f" objective {best.objective:.3f} (delta {best.delta:+.1f}, {best.status})")
                 results.append(best)
         except Exception as err:
             results.append(ScanResult(jpi, "", np.inf, np.inf, None, "crashed", repr(err)[:200]))
