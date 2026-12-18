@@ -35,7 +35,17 @@ phys::ChannelValues ParticleChannelValues(const PPair &pair, int l, int twoJ, do
 
 phys::ChannelFunctions EngineChannelFunctions(const CompoundSystem &compound, const SystemOfCompoundMap &map,
                                                 const Config &configure) {
-  return EngineChannelFunctions(compound, map, !!(configure.paramMask & Config::USE_RMC_FORMALISM));
+  phys::ChannelFunctions cf = EngineChannelFunctions(compound, map, !!(configure.paramMask & Config::USE_RMC_FORMALISM));
+  if (configure.useShift) return cf;
+  // use_shift=0: S_c - B_c = 0 at every energy (SAMMY, ENDF Reich-Moore): S and dS/dE of every channel are 0, so the
+  // boundary conditions are 0 and the transformations reduce to Gamma = 2 P gamma^2 at E_lambda (P unchanged: the
+  // penetrability, or the ANC factor below threshold).  Photon and beta channels have neither.
+  return [cf](std::size_t b, std::size_t k, double E) {
+    phys::ChannelValues v = cf(b, k, E);
+    v.S = 0.0;
+    v.dS_dE = 0.0;
+    return v;
+  };
 }
 
 phys::ChannelFunctions EngineChannelFunctions(const CompoundSystem &compound, const SystemOfCompoundMap &map, bool rmc) {

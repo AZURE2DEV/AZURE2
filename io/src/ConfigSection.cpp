@@ -237,6 +237,10 @@ const std::vector<ConfigKey> &ConfigKeys() {
       Told(Option("use_rmc", "--use-rmc", "", false, "physics",
                   "the Reich-Moore approximation for capture (neutron capture only); needs use_brune off"),
            "Use RMC capture formalism (neutron capture only)", "Runtime options", "0", kOften),
+      Told(Option("use_shift", "", "--no-shift", true, "convention",
+                  "the shift function S_c(E) of the particle channels in the level matrix; off: S_c - B_c = 0 at "
+                  "every energy (SAMMY, ENDF Reich-Moore files), so L_c = i P_c; needs use_brune off"),
+           "Shift function in the level matrix", "Runtime options", "1", kRare),
       Told(Option("use_coulomb_table", "--coulomb-table", "--no-coulomb-table", true, "numerics",
                   "P, S and the hard-sphere phase of charged channels from the universal Coulomb table, exact outside "
                   "it"),
@@ -274,6 +278,9 @@ const std::vector<ConfigOptionContradiction> &ConfigOptionContradictions() {
       {"use_park", true, "use_brune", false, "Park's observed amplitudes are defined with Brune's shift functions"},
       {"use_rmc", true, "use_brune", true,
        "the Reich-Moore capture is computed with constant boundary conditions only (Brune is on by default)"},
+      {"use_shift", false, "use_brune", true,
+       "S_c - B_c = 0 is a convention of the formal level matrix (constant boundary conditions; Brune is on by "
+       "default)"},
       {"ec_convection_current", false, "use_long_wavelength", true,
        "the convection current is a part of the exact EL operator only; with the long-wavelength approximation the "
        "key changes nothing"}};

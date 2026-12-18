@@ -382,6 +382,14 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   if (std::shared_ptr<const GammaDecaySet> read = GammaDecaySet::Read(*this, configure, section.rows)) gammaDecays_ = read; else return -1;
   if (std::shared_ptr<const IsospinSet> read = IsospinSet::Read(*this, configure)) isospin_ = read; else return -1;
   state.SetIsospinValues(isospin_->FileValues());
+  // use_shift=0 (S - B = 0) changes the level matrix and the transformations; the gamma_decay records' Brune widths
+  // and the isospin ties' formal B_c = -l keep their own shift functions, so the two are refused, not mixed.
+  if (!configure.useShift && (!gammaDecays_->Empty() || !isospin_->Groups().empty())) {
+    configure.outStream << "ERROR: use_shift=0 (S - B = 0) is not implemented with "
+                        << (gammaDecays_->Empty() ? "isospin ties" : "gamma_decay records")
+                        << "; remove them or keep the shift function (use_shift=1)." << std::endl;
+    return -1;
+  }
   // The input values: the <levels> rows', a gamma_decay record's level with the partial widths of the record.
   inputs = LevelInputs(numLevels, numChannels);
   for (int j = 1; j <= this->NumJGroups(); j++)
@@ -613,7 +621,7 @@ void CompoundSystem::CalcBoundaryConditions(const Config &configure, const Level
       }
       // Builds before 2026-11-07 took B_c at the first listed level: formal parameters they wrote for a group listed
       // out of energy order (param.sav, param.par, --no-transform input) belong to another B_c.
-      if (formal && !energies.empty()) {
+      if (formal && configure.useShift && !energies.empty()) {
         const double lowest = *std::min_element(energies.begin(), energies.end());
         if (lowest < energies[0])
           configure.outStream << "Note: J = " << theJGroup->GetJ() << (theJGroup->GetPi() > 0 ? "+" : "-")

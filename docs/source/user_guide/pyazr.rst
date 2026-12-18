@@ -78,7 +78,7 @@ values in effect, ``session.option_sources`` where each came from (``"default"``
 ``Project.set_config(use_brune=False)`` writes ``use_brune=0``.
 Keywords that cannot hold together are refused as the
 program refuses the flags (``AZURE2Error``, ``E_CONFIG_OPTIONS_CONTRADICT``, with what is allowed and the fix):
-``use_rmc=True`` needs ``use_brune=False``, ``use_park=True`` with ``use_brune=False`` is refused, and
+``use_rmc=True`` and ``use_shift=False`` need ``use_brune=False``, ``use_park=True`` with ``use_brune=False`` is refused, and
 ``ec_convection_current=False`` needs ``use_long_wavelength=False``.
 ``pyazr.kinds()["options"]`` lists them all with
 type, default, ``<config>`` key, flag and meaning; ``pyazr.kinds()["config"]`` lists every entry of ``<config>``
