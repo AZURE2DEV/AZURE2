@@ -222,6 +222,30 @@ data deineko_160: ay(5->5)
 extrapolation x2: dsdo_cm(5->5)
 == tests/beta_delayed_alpha/16N.azr
 data bda: sigma(2->1)
+== tests/breit_wigner/models/formal.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
+== tests/breit_wigner/models/mlbw.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
+== tests/breit_wigner/models/mlbw_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
+== tests/breit_wigner/models/slbw.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
 == tests/capture_ay_coupling/models/deuteron.azr
 extrapolation: set-up failed
 exit 1
