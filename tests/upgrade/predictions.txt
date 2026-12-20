@@ -808,6 +808,18 @@ extrapolation cap: sigma(1->2)
 == tests/norm_groups/norm_groups.azr
 data xs_40_s08: dsdo_cm(1->1)
 data xs_90_s09: dsdo_cm(1->1)
+== tests/phase_radius/models/none_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/same_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/two_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/two_shift1.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
 == tests/potential_background/models/bound_level_a40.azr
 extrapolation ph_l0_j1: phase(1->1; J=0.5; l=0; s=0.5)
 extrapolation ph_l1_j1: phase(1->1; J=0.5; l=1; s=0.5)
