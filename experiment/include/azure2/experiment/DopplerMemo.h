@@ -86,7 +86,10 @@ class DopplerMemo {
   /// Where the run of `key` starts inside entry `e` of `t`, or -1 if it is not a run of the entry's nodes.
   static int Inside(const Table &t, const Entry &e, const Key &key);
   Shard shards_[kShards];
-  std::size_t capacity_ = std::size_t(1) << 24;
+  /// 2^26 numbers (0.5 GB of doubles, about 0.6-1.4 GB more resident than 2^24 on the 238U+n inputs): the knee of a scan
+  /// of 2^24..2^27 on seven samples x 400 points, where 2^24 kept too few windows between two uses (589 s; 2^26 292 s,
+  /// 2^27 332 s), with identical results at every capacity.
+  std::size_t capacity_ = std::size_t(1) << 26;
   std::atomic<std::size_t> hits_{0}, misses_{0};
 };
 
