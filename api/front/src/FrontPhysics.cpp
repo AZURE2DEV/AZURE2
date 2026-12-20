@@ -89,7 +89,9 @@ const char *KindWord(unsigned char kind) {
   return "width";
 }
 
-std::string PairKind(int ptype) { return ptype == 0 ? "particle" : ptype == 10 ? "photon" : "beta"; }
+std::string PairKind(int ptype) {
+  return ptype == 0 ? "particle" : ptype == 10 ? "photon" : ptype == 20 ? "beta" : "fission";
+}
 
 }  // namespace
 

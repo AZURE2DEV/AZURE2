@@ -398,11 +398,14 @@ const std::vector<PairField> &PairFields() {
        [](const CompoundSystem &, const WorkingCopy &, const PPair &, int p) -> py::object { return py::int_(p); }},
       {"key", "", "the pair's key in <levels> (engine messages and isospin.out name pairs by key)",
        [](const CompoundSystem &, const WorkingCopy &, const PPair &q, int) -> py::object { return py::int_(q.GetPairKey()); }},
-      {"pair_kind", "", "particle, photon (gamma + the final level) or beta (a beta decay)",
+      {"pair_kind", "", "particle, photon (gamma + the final level), beta (a beta decay) or fission",
        [](const CompoundSystem &, const WorkingCopy &, const PPair &q, int) -> py::object {
-         return py::str(q.GetPType() == 0 ? "particle" : q.GetPType() == 10 ? "photon" : "beta");
+         return py::str(q.GetPType() == 0    ? "particle"
+                        : q.GetPType() == 10 ? "photon"
+                        : q.GetPType() == 20 ? "beta"
+                                             : "fission");
        }},
-      {"ptype", "", "the pair type as <levels> writes it: 0 particle, 10 photon, 20 beta",
+      {"ptype", "", "the pair type as <levels> writes it: 0 particle, 10 photon, 20 beta, 30 fission",
        [](const CompoundSystem &, const WorkingCopy &, const PPair &q, int) -> py::object { return py::int_(q.GetPType()); }},
       {"is_entrance", "", "an entrance pair of the calculation: of an active data set (of an active extrapolation in a "
                           "session of the extrapolations), set when the session is built",

@@ -193,7 +193,7 @@ void BuildIsospin(Context &c, const LevelTables &tables) {
       const PairInfo *info = c.Pair(e.pairKey);
       if (info && info->kind != 0) {
         c.Error(codes::kIsospinPair, r, "pair",
-                "pair " + std::to_string(e.pairKey) + " (" + PairLabel(*info) + ") is a " + (info->kind == 10 ? "photon" : "beta") +
+                "pair " + std::to_string(e.pairKey) + " (" + PairLabel(*info) + ") is a " + PairKindWord(info->kind) +
                     " pair; the isospin relations are between the channels of particle pairs");
         continue;
       }

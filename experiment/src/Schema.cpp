@@ -662,6 +662,35 @@ RecordKind ChannelRadiusKind() {
   return k;
 }
 
+RecordKind ExternalRKind() {
+  RecordKind k;
+  k.kind = "external_r";
+  k.sections = {"externalR"};
+  k.title = "External R-function";
+  k.doc = "A smooth real function added to the diagonal R-matrix element of some channels of one particle pair, the "
+          "levels outside the evaluated range (ENDF-102 eq. D.77, LRF=7 KBK with LBK=2; SAMMY's R-external): R_ext(E) = "
+          "r_con + r_lin E + r_q E^2 - s_lin (e_up - e_down) - (s_con + s_lin E) ln[(e_up - E)/(E - e_down)], E the energy "
+          "in `unit` and `frame` (lab: the light particle's lab energy on the heavy one at rest), the coefficients in "
+          "the matching units.  Outside (e_down, e_up) a nonzero s_con or s_lin gives NaN.  The channels are chosen as "
+          "by channel_radius (l, then s and J; the most specific record).  Formal basis only (use_brune=0, transform=0).";
+  const std::string per = " (per unit of E, `unit`)";
+  k.fields = {Req("pair", "Pair", Spec(ValueType::Pair), "the particle pair of <levels> by its label (section 3.5)"),
+              Rare(Opt("pair_key", "Pair key", IntAtLeast(1), "the <levels> pair key, only where the label names two pairs")),
+              Req("l", "Orbital angular momentum", IntAtLeast(0), "the l of the channels"),
+              Opt("s", "Channel spin", Spec(ValueType::Spin), "only the channels with this channel spin; absent: every s"),
+              Opt("J", "Total J", Spec(ValueType::Spin), "only the channels of this total angular momentum; absent: every J"),
+              Req("frame", "Frame", Words({"lab", "cm"}), "the frame of E: lab (ENDF) or cm (the channel's c.m. energy)"),
+              Req("unit", "Energy unit", Words({"eV", "keV", "MeV"}), "the unit of E, e_down and e_up (ENDF: eV)"),
+              Req("e_down", "E_down", Num(), "the lower singularity of the logarithm (in `unit`)"),
+              Req("e_up", "E_up", Num(), "the upper singularity of the logarithm (in `unit`), above e_down"),
+              Defaulted(Opt("r_con", "R_con", Num(), "the constant term (dimensionless)"), "0"),
+              Defaulted(Opt("r_lin", "R_lin", Num(), "the linear term" + per), "0"),
+              Defaulted(Opt("r_q", "R_q", Num(), "the quadratic term (per unit of E squared)"), "0"),
+              Defaulted(Opt("s_con", "s_con", Num(), "the constant strength of the logarithm (dimensionless)"), "0"),
+              Defaulted(Opt("s_lin", "s_lin", Num(), "the linear strength of the logarithm" + per), "0")};
+  return k;
+}
+
 // The six record kinds of <isospin> (Isospin.h; docs/upgrade/dev_features.md section 5).
 const char *const kIsospinDoc =
     "  Isospin-labelled levels across compound nuclei (Hale's charge-independent R-matrix): a level whose <levels> lines "
@@ -878,6 +907,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sec
       {"potentials", {"potential"}},
       {"gammaDecays", {"gamma_decay"}},
       {"channelRadii", {"channel_radius"}},
+      {"externalR", {"external_r"}},
       {"isospin", {"isospin_reference", "isospin_shift", "isospin_level", "isospin_mix", "isospin_factor", "isospin_pair"}},
   };
   return sections;
@@ -916,7 +946,7 @@ const std::vector<RecordKind> &Schema::Kinds() {
                                                 AngleScaleKind(),
                                                 ExtrapolationKind(), TargetKind(),        BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
-                                                GammaDecayKind(),    ChannelRadiusKind(), IsospinReferenceKind(),
+                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(),   IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
                                                 IsospinFactorKind(), IsospinPairKind()};
   return kinds;

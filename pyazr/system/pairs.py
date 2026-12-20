@@ -30,7 +30,7 @@ class Pair(_Record):
 
     @property
     def is_photon(self) -> bool:
-        """True for a pair that is not a particle pair (a photon or a beta-decay pair)."""
+        """True for a pair that is not a particle pair (a photon, beta-decay or fission pair)."""
         return self.ptype != 0
 
     @property

@@ -585,9 +585,9 @@ std::vector<PairChoice> Pairs(const Project &project) {
     c.key = p.key;
     c.label = ex::PairLabel(p);
     c.kind = p.kind;
-    // the compound nucleus: a photon pair's heavy particle; a beta pair's daughter (the beta's charge -1 or +1 taken
+    // the compound nucleus: a photon or fission pair's heavy particle; a beta pair's daughter (the beta's charge -1 or +1 taken
     // from the parent); else the sum of the two
-    c.nucleus = p.kind == 10   ? ex::NuclideLabel(p.heavyZ, p.heavyA)
+    c.nucleus = (p.kind == 10 || p.kind == 30) ? ex::NuclideLabel(p.heavyZ, p.heavyA)
                 : p.kind == 20 ? ex::NuclideLabel(p.heavyZ - p.lightZ, p.heavyA)
                                : ex::NuclideLabel(p.lightZ + p.heavyZ, p.lightA + p.heavyA);
     c.threshold = p.threshold;

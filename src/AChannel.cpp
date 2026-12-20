@@ -29,6 +29,8 @@ AChannel::AChannel(const azure2::io::LevelRow &nucLine, int pairNum) {
       radtype_ = 'F';
     else
       radtype_ = 'G';
+  } else if (nucLine.pType() == 30) {
+    radtype_ = 'X';  // a fission channel (its l a label): P = 1, S - B = 0, no phase
   }
 }
 

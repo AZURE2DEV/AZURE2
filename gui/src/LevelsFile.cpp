@@ -98,6 +98,8 @@ bool LevelsTab::readLevels(const std::vector<azure2::front::LevelRow> &rows, QSt
     QChar radType = 'P';
     if (pairType == 20)
       radType = channelL == 0 ? 'F' : 'G';
+    else if (pairType == 30)
+      radType = 'X';  // a fission channel (its l a label)
     else if (pairType == 10) {
       const int parityChange = (int)Number(t, kPi2) * (int)levelPi;
       const bool odd = (channelL / 2) % 2 != 0;

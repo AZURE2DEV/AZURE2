@@ -31,6 +31,8 @@ Sections
      - ``gamma_decay``
    * - ``<channelRadii>``
      - ``channel_radius``
+   * - ``<externalR>``
+     - ``external_r``
    * - ``<isospin>``
      - ``isospin_reference``, ``isospin_shift``, ``isospin_level``, ``isospin_mix``, ``isospin_factor``, ``isospin_pair``
 
@@ -836,6 +838,76 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<J>``
      - optional
      - only the channels of this total angular momentum; absent: every J
+
+external_r
+~~~~~~~~~~
+
+External R-function, in ``<externalR>``.  A smooth real function added to the diagonal R-matrix element of some channels of one particle pair, the levels outside the evaluated range (ENDF-102 eq. D.77, LRF=7 KBK with LBK=2; SAMMY's R-external): R_ext(E) = r_con + r_lin E + r_q E^2 - s_lin (e_up - e_down) - (s_con + s_lin E) ln[(e_up - E)/(E - e_down)], E the energy in \`unit\` and \`frame\` (lab: the light particle's lab energy on the heavy one at rest), the coefficients in the matching units.  Outside (e_down, e_up) a nonzero s_con or s_lin gives NaN.  The channels are chosen as by channel_radius (l, then s and J; the most specific record).  Formal basis only (use_brune=0, transform=0).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``pair``
+     - ``<particle>+<nucleus>[<E_x>]``
+     - required
+     - the particle pair of <levels> by its label (section 3.5)
+   * - ``pair_key``
+     - ``<integer >= 1>``
+     - optional
+     - the <levels> pair key, only where the label names two pairs
+   * - ``l``
+     - ``<integer >= 0>``
+     - required
+     - the l of the channels
+   * - ``s``
+     - ``<J>``
+     - optional
+     - only the channels with this channel spin; absent: every s
+   * - ``J``
+     - ``<J>``
+     - optional
+     - only the channels of this total angular momentum; absent: every J
+   * - ``frame``
+     - ``lab|cm``
+     - required
+     - the frame of E: lab (ENDF) or cm (the channel's c.m. energy)
+   * - ``unit``
+     - ``eV|keV|MeV``
+     - required
+     - the unit of E, e_down and e_up (ENDF: eV)
+   * - ``e_down``
+     - ``<number>``
+     - required
+     - the lower singularity of the logarithm (in \`unit\`)
+   * - ``e_up``
+     - ``<number>``
+     - required
+     - the upper singularity of the logarithm (in \`unit\`), above e_down
+   * - ``r_con``
+     - ``<number>``
+     - optional (default ``0``)
+     - the constant term (dimensionless)
+   * - ``r_lin``
+     - ``<number>``
+     - optional (default ``0``)
+     - the linear term (per unit of E, \`unit\`)
+   * - ``r_q``
+     - ``<number>``
+     - optional (default ``0``)
+     - the quadratic term (per unit of E squared)
+   * - ``s_con``
+     - ``<number>``
+     - optional (default ``0``)
+     - the constant strength of the logarithm (dimensionless)
+   * - ``s_lin``
+     - ``<number>``
+     - optional (default ``0``)
+     - the linear strength of the logarithm (per unit of E, \`unit\`)
 
 isospin_reference
 ~~~~~~~~~~~~~~~~~
@@ -2467,6 +2539,18 @@ Diagnostic codes
    * - ``E_CHANNEL_RADIUS_THM``
      - error
      - a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)
+   * - ``E_EXTERNAL_R_TWICE``
+     - error
+     - two external_r records for one selection of channels (pair, l, s, J)
+   * - ``E_EXTERNAL_R_PAIR_KIND``
+     - error
+     - an external_r record on a photon, beta or fission pair (R_ext belongs to a particle channel)
+   * - ``E_EXTERNAL_R_RANGE``
+     - error
+     - an external_r record with e_up <= e_down
+   * - ``E_EXTERNAL_R_THM``
+     - error
+     - an external_r record on the entrance pair of a THM data set (not implemented)
    * - ``E_ISOSPIN_RECORD``
      - error
      - a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number

@@ -53,7 +53,7 @@ class LevelRow {
   int j3() const { return j3_; }      ///< not used
   int pi3() const { return pi3_; }    ///< not used
   double e3() const { return e3_; }   ///< not used
-  int pType() const { return pType_; }  ///< 0 particle pair, 10 photon, 20 beta
+  int pType() const { return pType_; }  ///< 0 particle pair, 10 photon, 20 beta, 30 fission
   double chRad() const { return chRad_; }
   double g1() const { return g1_; }
   double g2() const { return g2_; }
