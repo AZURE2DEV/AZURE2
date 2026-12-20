@@ -188,6 +188,12 @@ class Config {
   /// Reich-Moore resonance files (no shift factor): the shift and its derivative are 0 and B_c = 0, so L_c = i P_c
   /// and Gamma = 2 P gamma^2.  Formal level matrix only (use_brune=0).
   bool useShift;
+  /// The Breit-Wigner cross sections of ENDF's resolved-resonance formats in place of the level matrix (off by default):
+  /// useMLBW (use_mlbw=1, --use-mlbw) the multilevel form of LRF=2, useSLBW (use_slbw=1, --use-slbw) the single-level
+  /// form of LRF=1 (ENDF-102 Appendix D.1.1-D.1.2; src/BreitWigner.cpp, docs/source/theory/conventions.rst).  Formal
+  /// levels and amplitudes (use_brune=0, transform=0); neutral pairs and angle-integrated cross sections only.
+  bool useMLBW;
+  bool useSLBW;
   /// The table file; empty = environment.coulombTableDefault.
   std::string coulombTablePath;
   /// External-capture integrals from per-term energy tables (ECTable) instead of a

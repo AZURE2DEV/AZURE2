@@ -241,6 +241,15 @@ const std::vector<ConfigKey> &ConfigKeys() {
                   "the shift function S_c(E) of the particle channels in the level matrix; off: S_c - B_c = 0 at "
                   "every energy (SAMMY, ENDF Reich-Moore files), so L_c = i P_c; needs use_brune off"),
            "Shift function in the level matrix", "Runtime options", "1", kRare),
+      Told(Option("use_mlbw", "--use-mlbw", "", false, "physics",
+                  "the multilevel Breit-Wigner cross sections of ENDF LRF=2 (ENDF-102 D.1.2) in place of the level "
+                  "matrix: Gamma = 2 P gamma^2 at E, E' of eq. D.9, interference in elastic only; neutral pairs, "
+                  "angle-integrated cross sections; needs use_brune off and transform off"),
+           "Multilevel Breit-Wigner (ENDF LRF=2)", "Runtime options", "0", kRare),
+      Told(Option("use_slbw", "--use-slbw", "", false, "physics",
+                  "the single-level Breit-Wigner cross sections of ENDF LRF=1 (ENDF-102 D.1.1), as use_mlbw without "
+                  "the level-level interference; needs use_brune off and transform off"),
+           "Single-level Breit-Wigner (ENDF LRF=1)", "Runtime options", "0", kRare),
       Told(Option("use_coulomb_table", "--coulomb-table", "--no-coulomb-table", true, "numerics",
                   "P, S and the hard-sphere phase of charged channels from the universal Coulomb table, exact outside "
                   "it"),
@@ -281,6 +290,17 @@ const std::vector<ConfigOptionContradiction> &ConfigOptionContradictions() {
       {"use_shift", false, "use_brune", true,
        "S_c - B_c = 0 is a convention of the formal level matrix (constant boundary conditions; Brune is on by "
        "default)"},
+      {"use_mlbw", true, "use_brune", true,
+       "the Breit-Wigner widths are Gamma = 2 P gamma^2 of formal amplitudes (Brune is on by default)"},
+      {"use_slbw", true, "use_brune", true,
+       "the Breit-Wigner widths are Gamma = 2 P gamma^2 of formal amplitudes (Brune is on by default)"},
+      {"use_mlbw", true, "transform", true,
+       "the Breit-Wigner parameters are formal energies and amplitudes, not transformed (transform is on by default)"},
+      {"use_slbw", true, "transform", true,
+       "the Breit-Wigner parameters are formal energies and amplitudes, not transformed (transform is on by default)"},
+      {"use_mlbw", true, "use_rmc", true, "the Breit-Wigner capture is single-level, not Reich-Moore's"},
+      {"use_slbw", true, "use_rmc", true, "the Breit-Wigner capture is single-level, not Reich-Moore's"},
+      {"use_mlbw", true, "use_slbw", true, "a project is multilevel or single-level Breit-Wigner, not both"},
       {"ec_convection_current", false, "use_long_wavelength", true,
        "the convection current is a part of the exact EL operator only; with the long-wavelength approximation the "
        "key changes nothing"}};

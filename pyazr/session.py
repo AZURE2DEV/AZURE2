@@ -83,7 +83,7 @@ class Session(
     @session_options.records_given
     def __init__(self, file, *, cwd=None, extrapolations=False, use_brune=True,
                  ignore_externals=True, transform=True,
-                 use_long_wavelength=True, use_rmc=False, use_shift=True,
+                 use_long_wavelength=True, use_rmc=False, use_shift=True, use_mlbw=False, use_slbw=False,
                  use_park=False, use_coulomb_table=True, coulomb_table=None,
                  replace_grids=True, use_ec_table=True, ec_convection_current=True, parameter_file=None,
                  fold_depth_steps=None):
@@ -141,6 +141,10 @@ class Session(
         use_shift : the shift function in the level matrix (the default).  ``False`` (CLI ``--no-shift``): S_c - B_c = 0
             at every energy, so L = iP and Gamma = 2 P gamma**2, the convention of SAMMY and ENDF resonance files.
             Needs ``use_brune=False``.
+        use_mlbw, use_slbw : the cross sections of ENDF's multilevel (LRF=2) or single-level (LRF=1) Breit-Wigner form in
+            place of the level matrix (CLI ``--use-mlbw``, ``--use-slbw``; ENDF-102 Appendix D.1.1-D.1.2): Gamma = 2 P
+            gamma**2 at E, the level energy shifted as eq. D.9.  Neutral pairs, angle-integrated cross sections; needs
+            ``use_brune=False`` and ``transform=False``; gradients by finite differences.
         use_park : use Park's level-dependent boundary conditions (Phys. Rev.
             C 104, 064612), the CLI's ``--use-park``.  The rwa vector then
             holds the *observed* reduced width amplitudes,

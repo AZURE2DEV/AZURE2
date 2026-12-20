@@ -195,6 +195,8 @@ key (= pyazr keyword)      flags (on / off)                                     
 ``ec_convection_current``  ``--ec-convection-current`` / ``--no-ec-convection-current``  1
 ``use_rmc``                ``--use-rmc``                                                 0
 ``use_shift``              ``--no-shift`` (off)                                          1
+``use_mlbw``               ``--use-mlbw``                                                0
+``use_slbw``               ``--use-slbw``                                                0
 ``use_coulomb_table``      ``--coulomb-table`` / ``--no-coulomb-table``                  1
 ``use_ec_table``           ``--ec-table`` / ``--no-ec-table``                            1
 ``replace_grids``          ``--grid-replacement`` / ``--no-grid-replacement``            1
@@ -232,7 +234,9 @@ allowed and the fix): ``use_park=1`` with ``use_brune=0`` (so ``--use-park
 ``use_rmc=1`` needs ``use_brune=0``), ``ec_convection_current=0`` with
 ``use_long_wavelength=1`` (``--no-ec-convection-current`` needs
 ``--no-long-wavelength``), ``use_shift=0`` with ``use_brune=1``
-(``--no-shift`` needs ``--no-brune``).  A pyazr session refuses the same keywords the
+(``--no-shift`` needs ``--no-brune``), ``use_mlbw=1`` or ``use_slbw=1`` with ``use_brune=1``,
+``transform=1`` or ``use_rmc=1``, and the two together (``--use-mlbw`` needs
+``--no-brune --no-transform``).  A pyazr session refuses the same keywords the
 same way.  pyazr sets a key with
 ``Project.set_config(use_brune=False)``; the converter, ``Project.new`` and
 ``save_fit`` write no key they did not find.
@@ -357,6 +361,20 @@ Available Options
        only (needs ``--no-brune``); refused with external capture,
        ``gamma_decay`` records and isospin ties. The default keeps the shift,
        with :math:`B_c = S_c` at the group's lowest level.
+   * - ``--use-mlbw``
+     - The multilevel Breit-Wigner cross sections of ENDF's LRF=2 format in
+       place of the level matrix (``use_mlbw=1``; ENDF-102 Appendix D.1.2;
+       :doc:`../theory/conventions`, "Breit-Wigner calculation mode"): the
+       levels are resonances with :math:`\Gamma_c(E) = 2P_c(E)\gamma_c^2`
+       (photon and fission widths constant), the level energy shifted as
+       ENDF's eq. D.9 (not with ``--no-shift``), the levels of one channel
+       interfering in elastic scattering only. Neutral pairs and
+       angle-integrated or total cross sections only; needs ``--no-brune``
+       and ``--no-transform``. Gradients are finite differences.
+   * - ``--use-slbw``
+     - The single-level Breit-Wigner cross sections of ENDF's LRF=1 format
+       (``use_slbw=1``; ENDF-102 Appendix D.1.1): as ``--use-mlbw`` without
+       the level-level interference in elastic scattering.
    * - ``--gsl-coul``
      - Removed (2026-11-16): the run is refused (exit 2) with the reason.
        It chose GSL's Coulomb functions, whose :math:`P` and :math:`S` are

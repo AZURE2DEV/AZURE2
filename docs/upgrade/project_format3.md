@@ -710,6 +710,8 @@ what is computed or how:
 | `ec_convection_current` | `--ec-convection-current` / `--no-ec-...` | on / on | physics (exact EL only) |
 | `use_rmc` | `--use-rmc` / none | off / off | physics: Reich-Moore capture (neutron capture) |
 | `use_shift` | none / `--no-shift` | on / on | convention: off sets S_c - B_c = 0 (SAMMY, ENDF); formal only |
+| `use_mlbw` | `--use-mlbw` / none | off / off | physics: ENDF's multilevel Breit-Wigner (LRF=2) in place of the level matrix |
+| `use_slbw` | `--use-slbw` / none | off / off | physics: ENDF's single-level Breit-Wigner (LRF=1) |
 | `use_coulomb_table` | `--coulomb-table` / `--no-coulomb-table` | on / on | numerics, cost: the Coulomb table |
 | `use_ec_table` | `--ec-table` / `--no-ec-table` | on / on | numerics, cost: EC from energy tables |
 | `replace_grids` | `--grid-replacement` / `--no-grid-replacement` | on / on | numerics: grids re-laid as levels move |
@@ -763,7 +765,7 @@ letting the second flag silently clear the first. `--use-park` alone and `--no-b
 project's key implies nothing.
 
 **Contradictions** (`E_CONFIG_OPTIONS_CONTRADICT`, one table, `io::ConfigOptionContradictions()`): `use_park=1` with
-`use_brune=0`; `use_rmc=1` with `use_brune=1`; `use_shift=0` with `use_brune=1`; `ec_convection_current=0` with `use_long_wavelength=1` (the convection
+`use_brune=0`; `use_rmc=1` with `use_brune=1`; `use_shift=0` with `use_brune=1`; `use_mlbw=1` or `use_slbw=1` with `use_brune=1`, `transform=1` or `use_rmc=1`, and the two together; `ec_convection_current=0` with `use_long_wavelength=1` (the convection
 current exists only in the exact form). A contradicting pair is refused whatever the source of the two values (a flag,
 a keyword, a key, the default; two defaults never contradict): `--validate` and the reader take the file's keys and the
 defaults; the run and a session check again after the flags and keywords are applied. The refusal is one line in three

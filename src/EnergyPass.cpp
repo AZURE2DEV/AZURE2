@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "AMatrixFunc.h"
+#include "BreitWigner.h"
 #include "CompoundSystem.h"
 #include "CalculationPlan.h"
 #include "Config.h"
@@ -49,6 +50,14 @@ void SolveAtOneEnergy(const CompoundSystem *compound, const LevelState &state, c
                       Results &results, Site *const *units, int n, const int *tGroups, int *progress) {
   if (progress) *progress = 0;
   if (n <= 0) return;
+  // The Breit-Wigner mode (BreitWigner.h): each unit from the levels and its channel rows, no level matrix.
+  if (configure.useMLBW || configure.useSLBW) {
+    for (int k = 0; k < n; k++) {
+      if (progress) *progress = k;
+      BreitWignerCrossSection(compound, state, configure, units[k], results);
+    }
+    return;
+  }
   // The readers of the T-matrix (every kind but kHoes) and of the level matrix's elements (kHoes, the HOES formula).
   int first = -1, firstHoes = -1;
   for (int k = 0; k < n; k++) {

@@ -56,7 +56,8 @@ run base "$T1/T1.azr"
 
 # 1. key = flag, both values of every option.  A row: key value flags-for-that-value moves-T1 (1: the run must differ
 # from T1 alone; R: T1 is refused with that value, by the key and the flag alike -- use_shift=0 with T1's external
-# capture; tests/no_shift runs it on a model without).  Options that need a partner (use_rmc and use_shift=0 need Brune off, ec_convection_current=0 the exact
+# capture; tests/no_shift runs it on a model without; use_mlbw/use_slbw=1, which also need transform=0, likewise:
+# tests/breit_wigner runs them).  Options that need a partner (use_rmc and use_shift=0 need Brune off, ec_convection_current=0 the exact
 # EL form) carry it in both runs.
 n=0
 while read -r key value flags moves partner; do
@@ -64,6 +65,7 @@ while read -r key value flags moves partner; do
   n=$((n + 1))
   partner_key=""; partner_flag=""
   if [ "$partner" != "-" ]; then partner_key="${partner%%:*}"; partner_flag="${partner#*:}"; fi
+  partner_key="${partner_key//,/ }"; partner_flag="${partner_flag//,/ }"   # two partners: k=v,k=v:--a,--b
   with_keys "$WORK/k$n.azr" "$key=$value" $partner_key || { bad "$key=$value: the key was not added"; continue; }
   run "k$n" "$WORK/k$n.azr"
   krc=$rc
@@ -110,10 +112,14 @@ use_ec_table 1 --ec-table 0 -
 use_ec_table 0 --no-ec-table 1 -
 use_shift 1 - 0 -
 use_shift 0 --no-shift R use_brune=0:--no-brune
+use_mlbw 0 - 0 -
+use_mlbw 1 --use-mlbw R use_brune=0,transform=0:--no-brune,--no-transform
+use_slbw 0 - 0 -
+use_slbw 1 --use-slbw R use_brune=0,transform=0:--no-brune,--no-transform
 replace_grids 1 --grid-replacement 0 -
 replace_grids 0 --no-grid-replacement 0 -
 ROWS
-[ "$n" = 22 ] && ok "22 cases: every option, both values" || bad "$n cases, expected 22"
+[ "$n" = 26 ] && ok "26 cases: every option, both values" || bad "$n cases, expected 26"
 
 # 2. a flag wins over the key
 with_keys "$WORK/brune0.azr" "use_brune=0"
@@ -198,13 +204,13 @@ else
   bad "--describe: $(printf '%s' "$d" | grep -A12 'options of the calculation')"
 fi
 d0="$(cd "$WORK/base" && "$AZURE2_BIN" --describe T1.azr 2>&1)"
-if [ "$(printf '%s\n' "$d0" | grep -A11 -F "options of the calculation (value, source):" | grep -c ' (default)$')" = 11 ]; then
-  ok "--describe of T1 alone: the options block, all eleven at their default"
+if [ "$(printf '%s\n' "$d0" | grep -A13 -F "options of the calculation (value, source):" | grep -c ' (default)$')" = 13 ]; then
+  ok "--describe of T1 alone: the options block, all thirteen at their default"
 else
-  bad "--describe of T1 alone: no options block with the eleven defaults"
+  bad "--describe of T1 alone: no options block with the thirteen defaults"
 fi
 dj="$(cd "$WORK/k2" && "$AZURE2_BIN" --describe T1.azr --json 2>/dev/null)"
-printf '%s' "$dj" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d["options"]; sys.exit(0 if o["use_brune"]=={"value": False, "source": "project"} and len(o)==11 else 1)' \
+printf '%s' "$dj" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d["options"]; sys.exit(0 if o["use_brune"]=={"value": False, "source": "project"} and len(o)==13 else 1)' \
   && ok "--describe --json: options with value and source" || bad "--describe --json: no options member"
 
 echo
