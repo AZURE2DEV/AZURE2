@@ -1413,7 +1413,9 @@ class Sharded(Evaluator):
                        predicted=[float(t) for t in loads], predicted_max=pred)
             rounds.append(rec)
             same = self._plan_of([type("S", (), {"pieces": b})() for b in bins if b]) == self._plan_of()
-            if same or not pred < (1.0 - gain) * Jmax:
+            # a negative minimum gain forces the repack (tests): the same packing is then rebuilt too, else the
+            # outcome of a forced repack hangs on timing noise of 0.01 s shards (gate 2003042, 2026-12-18)
+            if (same and gain >= 0) or not pred < (1.0 - gain) * Jmax:
                 rec["repacked"] = False
                 msgs.append(f"round {rnd + 1}: slowest shard {Jmax:.3g} s, plan predicts {pred:.3g} s"
                             + (" with the same packing" if same else "") + " -- kept")
