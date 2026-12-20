@@ -193,7 +193,7 @@ void Site::ChannelKeys(WorkingCopy *data, const CompoundSystem *compound, std::v
       double localEnergy = inEnergy - thePair->GetSepE() - thePair->GetExE();
       if (fabs(localEnergy) <= ScatteringLength::kThresholdTolerance) continue;
       keys.push_back({theChannel->GetPairNum(), theChannel->GetL(), thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                      theChannel->GetRadius(), localEnergy});
+                      theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy});
     }
   }
 }
@@ -289,12 +289,13 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
   const int nucleus = entrancePair->GetNucleus();
   std::vector<std::pair<ChannelTable::Key, ChannelTable::Row>> ownRows;
   // ownRows: the distinct rows this point used, from the tables or computed; rows->used receives them once.
-  auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double e) -> ChannelTable::Row {
-    const ChannelTable::Key key{pairNum, l, two_j, radius, e};
+  auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double phaseRadius,
+                        double e) -> ChannelTable::Row {
+    const ChannelTable::Key key{pairNum, l, two_j, radius, phaseRadius, e};
     for (const auto &kr : ownRows)
       if (kr.first == key) return kr.second;
     const ChannelTable::Row *r = rows ? rows->Find(key) : nullptr;
-    ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, e, configure));
+    ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, phaseRadius, e, configure));
     return ownRows.back().second;
   };
   for (int j = 1; j <= compound->NumJGroups(); j++) {
@@ -323,7 +324,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
             // P, S, exp(-i phi), exp(i(sigma_l - sigma_0)) of (pair, l, E_c): from the stage's channel table, or
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
             const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                                                     theChannel->GetRadius(), localEnergy);
+                                                     theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy);
             complex loElement((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
             this->AddLoElement(j, ch, loElement);
             this->AddSqrtPenetrability(j, ch, sqrt(row.P));

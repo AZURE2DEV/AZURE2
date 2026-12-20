@@ -288,7 +288,7 @@ std::shared_ptr<const LineNodeSet> MakeLineNodes(const Site &site, const Compoun
           row.P = n.P, row.S = n.S;
         else if (p->GetPType() == 0 && chan->GetRadType() == 'P')
           row = ChannelTable::Compute(p, chan->GetL(), p->SpinOrbitTwoJ(jg->GetJ()), chan->GetRadius(),
-                                      lf.thr + n.ef - p->GetSepE() - p->GetExE(), configure);
+                                      chan->GetPhaseRadius(), lf.thr + n.ef - p->GetSepE() - p->GetExE(), configure);
         n.groupS.push_back(row.S);
         n.groupP.push_back(row.P);
       }

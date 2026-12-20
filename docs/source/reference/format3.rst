@@ -798,7 +798,7 @@ Radiative decay of a level, in ``<gammaDecays>``.  A level's radiative partial w
 channel_radius
 ~~~~~~~~~~~~~~
 
-Channel radius, in ``<channelRadii>``.  A radius of their own for some channels of one particle pair, in place of the pair's radius of <levels>: every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition and Wigner limit.  A channel no record names keeps its pair's radius.
+Channel radius, in ``<channelRadii>``.  A radius of their own for some channels of one particle pair, in place of the pair's radius of <levels>: every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition and Wigner limit; with phase_radius the hard-sphere phase alone is taken at that radius (ENDF's APE != APT, SAMMY's effective radius).  A channel no record names keeps its pair's radius.
 
 .. list-table::
    :header-rows: 1
@@ -824,6 +824,10 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<number> <length unit>``
      - required
      - the channel radius a_c of these channels
+   * - ``phase_radius``
+     - ``<number> <length unit>``
+     - optional
+     - the radius of their hard-sphere phase alone; absent: radius
    * - ``s``
      - ``<J>``
      - optional
