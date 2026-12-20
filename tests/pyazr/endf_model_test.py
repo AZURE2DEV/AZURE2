@@ -197,7 +197,7 @@ cases = [
     ("KRM=3", written(r, "krm3.endf", sub=(0.0, 0.0, 1, 3, len(r.groups), 0)), "KRM=3"),
     ("KRL=1", written(r, "krl1.endf", sub=(0.0, 0.0, 1, 4, len(r.groups), 1)), "KRL=1"),
     ("IFG=2", written(r, "ifg2.endf", sub=(0.0, 0.0, 2, 4, len(r.groups), 0)), "IFG=2"),
-    ("LRF=3", written(r, "lrf3.endf", range_cont=(1e4, 2e7, 1, 3, 0, 1)), "LRF=3"),
+    ("LRF=2", written(r, "lrf2.endf", range_cont=(1e4, 2e7, 1, 2, 0, 1)), "LRF=2"),
     ("NRO=1", written(r, "nro1.endf", range_cont=(1e4, 2e7, 1, 7, 1, 1)), "NRO=1"),
     ("KBK > 0", written(dataclasses.replace(r, groups=(dataclasses.replace(g0, kbk=1),) + r.groups[1:]),
                         "kbk.endf"), "KBK=1"),
