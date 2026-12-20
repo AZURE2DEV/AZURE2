@@ -9,7 +9,8 @@ whose width is eliminated, pp. 71-74, Appendix D.1.7 pp. 354-356).
   write every AJ positive, p. 61), and for each l a spin group without levels for every (J, s) the file does not
   list ("the hard-sphere contribution from the second channel spin must be added separately", p. 100).  The
   radiation width GG is the eliminated width of a photon pair, the first pair as in KRM=3.
-- :func:`to_project_reich_moore`: such a record (or an LRF=7, KRM=3 file's) as a new format-3 project in the formal
+- :func:`to_project_reich_moore`: such a record (or an LRF=7, KRM=3 file's, or an LRF=1/2 record of
+  :mod:`pyazr.endf.breit_wigner`, written in AZURE2's Breit-Wigner mode instead) as a new format-3 project in the formal
   basis with AZURE2's Reich-Moore option (``use_rmc=1``, ``use_brune=0``, ``use_shift=0``, ``transform=0``): the
   file's S - B = 0 (SHF=0, p. 72), level energies E_x = S + ER m_B/(m_A + m_B), reduced-width amplitudes on the c.m.
   scale, the eliminated width on one photon pair (Gamma_gamma = 2 gamma^2, P = 1), each channel's penetrability
@@ -342,7 +343,11 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
                                   "channel different radii", "one radius pair (APT, APE) per channel",
                                   "correct the radii in the file")
     project = Project(EMPTY_PROJECT, path)
-    project.set_config(use_rmc=1, use_brune=0, use_shift=0, transform=0)
+    breit_wigner = lrf7.lrf in (1, 2)  # an LRF=1/2 record (pyazr.endf.breit_wigner): AZURE2's Breit-Wigner mode
+    if breit_wigner:
+        project.set_config(**{"use_mlbw" if lrf7.lrf == 2 else "use_slbw": 1}, use_brune=0, transform=0)
+    else:
+        project.set_config(use_rmc=1, use_brune=0, use_shift=0, transform=0)
     # the compound nucleus: the heavy partner of the photon pair (its ground state) and of a fission pair
     two_i = round(2 * ent.spin_b) + round(2 * ent.spin_a)
     j_final = 0.5 if two_i % 2 else 1.0
@@ -380,8 +385,9 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
     gam = lrf7.pairs[0]
     photon = project.add_pair(kind="photon", heavy=compound, separation_energy=0.0)
     pair_rows.append(dict(key=photon, mt=gam.mt, q_eV=gam.q, separation_MeV=0.0, excitation_MeV=0.0))
-    notes.append(f"the eliminated capture width is the photon pair {photon} (capture to a {j_final:g}+ level at the "
-                 "separation energy; only Gamma_gamma = 2 gamma^2 enters, P = 1)")
+    kind = "capture" if breit_wigner else "eliminated capture"
+    notes.append(f"the {kind} width is the photon pair {photon} (capture "
+                 f"to a {j_final:g}+ level at the separation energy; only Gamma_gamma = 2 gamma^2 enters, P = 1)")
     # channel_radius records where APT or APE is not the pair's radius
     for k, key in key_of.items():
         if lrf7.pairs[k - 1].is_fission:
@@ -480,13 +486,18 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
         notes.append(f"{len(moved)} level(s) at the energy of a level of the same J^pi in another spin group moved by "
                      f"{COINCIDENT_STEP_MEV * EV_PER_MEV:g} eV so that AZURE2 keeps them as two levels: "
                      + "; ".join(moved))
-    if lrf7.ifg == 0:
+    if lrf7.ifg == 0 and not breit_wigner:
         notes.append(f"IFG=0 widths to amplitudes with SAMMY's rule (P at |ER m_B/(m_A + m_B) + Q|, the signed level "
                      f"energy); ENDF-102's literal rule (P at |ER| m_B/(m_A + m_B) + Q, p. 73) would differ for "
                      f"{rule_changed} width(s)")
     if lrf7.ifg == 1:
         notes.append("IFG=1: the eliminated width of the photon channel read as an amplitude (Gamma_gamma = 2 GAM^2)")
-    notes.append("formal parameters, S - B = 0 (SHF=0): use_rmc=1, use_brune=0, use_shift=0, transform=0")
+    if breit_wigner:
+        notes.append(f"widths to amplitudes gamma = sqrt(Gamma / 2P) with P at |ER| m_B/(m_A + m_B) (+ Q of the "
+                     f"competitive pair; eq. D.7); {'use_mlbw' if lrf7.lrf == 2 else 'use_slbw'}=1, use_brune=0, "
+                     "transform=0, use_shift=1 (E' of eq. D.9)")
+    else:
+        notes.append("formal parameters, S - B = 0 (SHF=0): use_rmc=1, use_brune=0, use_shift=0, transform=0")
     notes.append("the particles' g-factors are not in an ENDF file: 0 written")
     project.save()
     return project, Conversion(path, s_ent, sep_source, tuple(mass_checks), tuple(pair_rows), tuple(levels),

@@ -1,4 +1,5 @@
-"""MF=2/MT=151 in the R-Matrix Limited format (LRF=7) and the Reich-Moore format (LRF=3): read into a plain record,
+"""MF=2/MT=151 in the R-Matrix Limited format (LRF=7), the Reich-Moore format (LRF=3) and the Breit-Wigner formats
+(LRF=1, 2): read into a plain record,
 written back (ENDF-102, 2023 edition, cited by printed page).
 
 The section (pp. 64-65): HEAD ``ZA, AWR, 0, 0, NIS, 0``; per isotope a CONT ``ZAI, ABN, 0, LFW, NER, 0``; per energy
@@ -13,7 +14,8 @@ laboratory energy of the incident particle (p. 66), GAM the reduced-width amplit
 the same scale (eqs. D.39, D.44, pp. 355-356), radii in 1e-12 cm (p. 73).  The conversions to AZURE2's frame and
 units are :mod:`pyazr.endf.model`'s; nothing here converts.
 
-An LRF=3 subsection is read into the same record as an LRF=7 one with KRM=3 (:mod:`pyazr.endf.reich_moore`).
+An LRF=3 subsection is read into the same record as an LRF=7 one with KRM=3 (:mod:`pyazr.endf.reich_moore`), an
+LRF=1 or 2 one too, for AZURE2's Breit-Wigner mode (:mod:`pyazr.endf.breit_wigner`).
 What AZURE2 cannot read (docs/upgrade/endf.md section 3.2) is refused here, each with its three parts (what,
 allowed, fix) as :class:`pyazr.FormatRefused`.
 """
@@ -179,8 +181,12 @@ class LRF7:
                             fix="pyazr.endf.read(path).summary() shows the pairs")
 
     def __str__(self):
-        fmt = "LRF=3 (Reich-Moore, read as KRM=3" if self.lrf == 3 else \
-            f"LRF=7 (R-Matrix Limited, {names.RML_FORMULAS.get(self.krm, f'KRM={self.krm}')}"
+        if self.lrf == 3:
+            fmt = "LRF=3 (Reich-Moore, read as KRM=3"
+        elif self.lrf in (1, 2):
+            fmt = f"LRF={self.lrf} ({names.RESOLVED_FORMATS[self.lrf]}, for AZURE2's Breit-Wigner mode"
+        else:
+            fmt = f"LRF=7 (R-Matrix Limited, {names.RML_FORMULAS.get(self.krm, f'KRM={self.krm}')}"
         out = [f"{fmt}), IFG={self.ifg}, "
                f"KRL={self.krl}, ZA={self.za:g}, EL={self.el:g} eV, EH={self.eh:g} eV"
                + (f"  [{self.source}]" if self.source else "")]
@@ -201,7 +207,12 @@ class LRF7:
 
     def rows(self, number_form="widest"):
         """MF=2/MT=151 as rows of 66 columns (HEAD, isotope, range, the LRF=7 subsection; pp. 64-65, 71-74), one
-        isotope and one energy range (NIS = NER = 1, LFW = 0, NRO = 0)."""
+        isotope and one energy range (NIS = NER = 1, LFW = 0, NRO = 0).  A Breit-Wigner record (``lrf`` 1 or 2) is
+        refused: its cross sections are not those of the R-matrix LRF=7 would make of it."""
+        if self.lrf in (1, 2):
+            raise FormatRefused(what=f"{self.source or 'the record'}: an LRF={self.lrf} (Breit-Wigner) record written "
+                                "as LRF=7", allowed="Reich-Moore and R-Matrix Limited records (LRF=3, 7)",
+                                fix="write the Breit-Wigner file's MF=2 as it is (Material.section(2, 151))")
         w = RecordWriter(number_form)
         w.cont(self.za, self.awr, 0, 0, 1, 0)
         w.cont(self.zai, self.abn, 0, 0, 1, 0)
@@ -231,9 +242,10 @@ def _refuse(source, what, allowed, fix):
 
 
 def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
-    """MF=2/MT=151 of ``material``: the LRF=7 or LRF=3 subsection of isotope ``isotope`` and energy range
-    ``energy_range`` (0-based) as an :class:`LRF7` (LRF=3 as KRM=3, IFG=0: :func:`pyazr.endf.reich_moore.read_lrf3`).
-    Refused (:class:`pyazr.FormatRefused`), each with what, allowed and fix: no MF=2, a range that is not LRF=7 or 3
+    """MF=2/MT=151 of ``material``: the LRF=7, 3, 2 or 1 subsection of isotope ``isotope`` and energy range
+    ``energy_range`` (0-based) as an :class:`LRF7` (LRF=3 as KRM=3, IFG=0: :func:`pyazr.endf.reich_moore.read_lrf3`;
+    LRF=1, 2 likewise, for the Breit-Wigner mode: :func:`pyazr.endf.breit_wigner.read_lrf12`).
+    Refused (:class:`pyazr.FormatRefused`), each with what, allowed and fix: no MF=2, a range that is not LRF=7, 3, 2, 1
     or has NRO=1, KRM other than 3 and 4, KRL=1, IFG other than 0 and 1, a fission pair outside KRM=3 or with PNT=1,
     KPS > 0, KBK > 0 outside KRM=3 or with LBK other than 2;
     with KRM=4 a photon pair, APE != APT, two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with KRM=3 a
@@ -259,13 +271,13 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                 break
             if rng.l1 == 1 and rng.l2 == 7 and rng.n1 == 0:
                 _skip_lrf7(c)
-            elif rng.l1 == 1 and rng.l2 == 3 and rng.n1 == 0:
+            elif rng.l1 == 1 and rng.l2 in (1, 2, 3) and rng.n1 == 0:  # LRF=1, 2 and 3 have one layout (pp. 66-67)
                 from .reich_moore import skip_lrf3
                 skip_lrf3(c)
             else:
                 raise _refuse(source, f"isotope {i}, range {r} is LRU={rng.l1} LRF={rng.l2}; the ranges before the "
-                              "one asked must be LRF=7 or 3 with NRO=0 to be passed over",
-                              "isotope and range of an LRF=7 or LRF=3 file",
+                              "one asked must be LRF=7, 3, 2 or 1 with NRO=0 to be passed over",
+                              "isotope and range of an LRF=7, 3, 2 or 1 file",
                               "ask for the first range (energy_range=0)")
         if chosen:
             break
@@ -273,10 +285,11 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
             raise _refuse(source, f"isotope {isotope} has {iso.n1} range(s); energy_range={energy_range} asked",
                           f"energy_range = 0 ... {iso.n1 - 1}", "Material.summary() lists the ranges")
     iso, rng = chosen
-    if rng.l1 != 1 or rng.l2 not in (3, 7):
+    if rng.l1 != 1 or rng.l2 not in (1, 2, 3, 7):
         raise _refuse(source, f"the range is LRU={rng.l1}, LRF={rng.l2} "
                       f"({names.RESOLVED_FORMATS.get(rng.l2, '?') if rng.l1 == 1 else 'not resolved'})",
-                      "LRU=1 with LRF=7 (R-Matrix Limited, pp. 71-74) or LRF=3 (Reich-Moore, pp. 67-68)",
+                      "LRU=1 with LRF=7 (R-Matrix Limited, pp. 71-74), LRF=3 (Reich-Moore, pp. 67-68) or LRF=1, 2 "
+                      "(Breit-Wigner, pp. 66-67)",
                       "AZURE2 reads R-matrix parameters only; Material.curves() gives the file's cross sections")
     if rng.n1 != 0:
         raise _refuse(source, "NRO=1: an energy-dependent scattering radius (p. 63)", "NRO=0",
@@ -284,6 +297,9 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
     if rng.l2 == 3:
         from .reich_moore import read_lrf3
         return read_lrf3(c, source, head, iso, rng, formula_mass)
+    if rng.l2 in (1, 2):
+        from .breit_wigner import read_lrf12
+        return read_lrf12(c, source, head, iso, rng, formula_mass)
     sub = c.cont()
     ifg, krm, njs, krl = sub.l1, sub.l2, sub.n1, sub.n2
     if krm not in (3, 4):
