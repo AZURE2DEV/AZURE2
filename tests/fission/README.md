@@ -22,7 +22,7 @@ signs; 26 energies from 1 eV to 10 keV lab.
   f0, f1 and one photon channel per level, each with P = 1, L = i) and takes capture as the sum of |U_n,gamma|^2 (no
   cancellation in 1 - sum |U|^2), 5e-8. Measured: 1.1e-8, 1.3e-8, 1.3e-8.
 - (b) `use_brune=1` (`fission_brune.azr`) and `transform=1` (`fission_transform.azr`) refused with the reason.
-- (c) dsigma/dOmega into the fission pair (`fission_diff.azr`) refused (`E_REACTION_NOT_ALLOWED`).
+- (c) dsigma/dOmega into the fission pair (`fission_diff.azr.in`, copied to `.azr` at test time: a project refused on reading cannot sit in `tests/` as `.azr`, physics_pathway_table loads them all) refused (`E_REACTION_NOT_ALLOWED`).
 - (d) `verify.py --flip-label 1` (the sign of fission channel 1 of level 2 flipped) fails on the sigma_f of (a): the
   truth sees the interference of the two fission channels.
 - (e) `verify.py --cap-without-fission` (capture as the deficit of the neutron exit alone) fails on (a).

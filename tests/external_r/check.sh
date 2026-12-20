@@ -39,7 +39,9 @@ bad() { echo "  FAIL  $1"; fail=$((fail + 1)); }
 run() {
   local m=$1
   mkdir -p "$WORK/$m/output" "$WORK/$m/checks"
-  cp "$HERE/models/$m.azr" "$WORK/$m/"
+  # a project refused when it is read is kept as models/<m>.azr.in: physics_pathway_table loads every *.azr in tests/
+  local src="$HERE/models/$m.azr"; [ -f "$src" ] || src="$src.in"
+  cp "$src" "$WORK/$m/$m.azr"
   (cd "$WORK/$m" && run_limited 300 "$AZURE2_BIN" extrapolate --no-gui "$m.azr" > run.log 2>&1)
 }
 el() { echo "$WORK/$1/output/AZUREOut_aa=1_R=1.extrap"; }
