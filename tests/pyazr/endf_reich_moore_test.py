@@ -17,7 +17,13 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     is recomputed here.
 (d) Two levels of one J^pi at the same ER in two spin groups (other l) are written as two levels (the second moved by
     COINCIDENT_STEP_MEV; AZURE2 would read lines at the identical energy as one level), with a note.
-(e) Refusals: an LRF=3 fission width, NAPS=2, NRO=1, SHF=1 on a KRM=3 particle channel.
+(e) Refusals: NAPS=2, NRO=1, SHF=1 on a KRM=3 particle channel, a background R-matrix with LBK=3 (88Sr edited).
+(f) Fission (pair type 30): ENDF/B-VIII.1 241Pu (LRF=3, GFA and GFB) converted with one fission pair and two signed
+    fission channels per J^pi; total, elastic, capture and fission at 40 energies >= 1 eV against FUDGE, 1e-4.  The
+    same record with the GFB sign of every second level flipped is NOT FUDGE (> 1e-4): the levels interfere in each fission
+    channel (flipping one channel in every level is a phase convention and changes nothing).
+(g) External R-function: ENDF/B-VIII.1 88Sr (LRF=7, KRM=3, LBK=2 in each of its seven spin groups) converted with
+    one external_r record per background; the record writes the section back with its backgrounds; total, elastic and capture against FUDGE, 1e-4.  Without the backgrounds it is NOT FUDGE.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_reich_moore_test.py
 """
 import dataclasses
@@ -50,7 +56,8 @@ failures = []
 TOL = 1e-4
 # name: (file stem, target, compound nucleus)
 FILES = {"30Si": ("n-014_Si_030", "30Si", "31Si"), "29Si": ("n-014_Si_029", "29Si", "30Si"),
-         "73As": ("n-033_As_073", "73As", "74As"), "86Kr": ("n-036_Kr_086", "86Kr", "87Kr")}
+         "73As": ("n-033_As_073", "73As", "74As"), "86Kr": ("n-036_Kr_086", "86Kr", "87Kr"),
+         "241Pu": ("n-094_Pu_241", "241Pu", "242Pu"), "88Sr": ("n-038_Sr_088", "88Sr", "89Sr")}
 
 
 def check(name, ok, detail=""):
@@ -91,28 +98,32 @@ def reference(stem):
     return np.loadtxt(os.path.join(DATA, stem + "_fudge.csv"), delimiter=",", skiprows=1)
 
 
-def cross_sections(name, rec, tag, energies_eV):
-    """(Conversion, {total, elastic, capture: array in b}) of the record converted and computed at lab energies."""
+def cross_sections(name, rec, tag, energies_eV, quantities=("total", "elastic", "capture")):
+    """(Conversion, {quantity: array in b}) of the record converted and computed at lab energies."""
     stem, tgt, cn = FILES[name]
     path = os.path.join(TMP, f"{stem}{tag}.azr")
     proj, conv = E.to_project(rec, path)
     grid = "list " + " ".join(f"{x * 1e-6:.12g}" for x in energies_eV) + " MeV lab"
-    for q, rx, quantity in (("total", f"{tgt}(n,n){tgt}", "sigma_total"), ("elastic", f"{tgt}(n,n){tgt}", "sigma"),
-                            ("capture", f"{tgt}(n,g){cn}", "sigma")):
-        proj.add("extrapolation", q, reaction=rx, quantity=quantity, unit="b", energies=grid)
+    reactions = {"total": (f"{tgt}(n,n){tgt}", "sigma_total"), "elastic": (f"{tgt}(n,n){tgt}", "sigma"),
+                 "capture": (f"{tgt}(n,g){cn}", "sigma"), "fission": (f"{tgt}(n,f){cn}", "sigma")}
+    for q in quantities:
+        proj.add("extrapolation", q, reaction=reactions[q][0], quantity=reactions[q][1], unit="b", energies=grid)
     proj.save()
     for d in ("output", "checks"):
         os.makedirs(os.path.join(TMP, d), exist_ok=True)
     s = pyazr.Session(path, extrapolations=True)
     ev = s.evaluate()
-    return conv, s, {q: np.asarray(ev.data[k].model) for k, q in enumerate(("total", "elastic", "capture"))}
+    return conv, s, {q: np.asarray(ev.data[k].model) for k, q in enumerate(quantities)}
 
 
 def compare(name, rec, tag=""):
-    ref = reference(FILES[name][0])
-    conv, s, xs = cross_sections(name, rec, tag, ref[:, 0])
+    stem = FILES[name][0]
+    ref = reference(stem)
+    columns = open(os.path.join(DATA, stem + "_fudge.csv")).readline().strip().split(",")
+    quantities = tuple(c[:-2] for c in columns[1:])
+    conv, s, xs = cross_sections(name, rec, tag, ref[:, 0], quantities)
     worst = {}
-    for k, q in enumerate(("total", "elastic", "capture"), start=1):
+    for k, q in enumerate(quantities, start=1):
         worst[q] = float(np.max(np.abs(xs[q] / ref[:, k] - 1.0)))
     return conv, s, worst
 
@@ -214,7 +225,6 @@ def edited(k, col, value, tag):
 
 
 for what, path, parts in (
-        ("LRF=3 fission width", edited(5, 4, "1.000000-3", "_gfa"), ("fission",)),
         ("NAPS=2", edited(2, 5, "2", "_naps"), ("NAPS=2",)),
         ("NRO=1", edited(2, 4, "1", "_nro"), ("NRO",))):
     ok, text = raises(lambda: E.read(path).resonances(), pyazr.FormatRefused, *parts)
@@ -229,6 +239,48 @@ flat = "".join(fields)
 si2 = si[:pairs_line + 1] + [flat[66 * i:66 * i + 66] for i in range(4)] + si[pairs_line + 5:]
 ok, text = raises(lambda: E.read(wrap("n-014_Si_030", si2, "_shf")).resonances(), pyazr.FormatRefused, "SHF=1")
 check("refused: SHF=1 on a KRM=3 particle channel", ok, text)
+sr = mf2_rows("n-038_Sr_088")
+at = next(k for k, r in enumerate(sr) if r[22:44] == "          2          2")  # CONT [0, 0, LCH=2, LBK=2, 0, 0]
+sr3 = sr[:at] + [sr[at][:33] + "3".rjust(11) + sr[at][44:]] + sr[at + 1:]
+ok, text = raises(lambda: E.read(wrap("n-038_Sr_088", sr3, "_lbk3")).resonances(), pyazr.FormatRefused, "LBK=3")
+check("refused: a background R-matrix with LBK=3", ok, text)
+
+# ------------------------------------------------------------------------------------------------- (f) fission
+print("(f) fission: ENDF/B-VIII.1 241Pu (LRF=3, GFA and GFB) against FUDGE")
+rec = E.read(wrap("n-094_Pu_241")).resonances()
+conv, s, worst = compare("241Pu", rec, tag="_f")
+kinds = [p.pair_kind for p in s.pairs]
+fis = [c for g in rec.groups for c in g.channels if rec.pairs[c.pair - 1].is_fission]
+check(f"241Pu: a fission pair (pairs {kinds}), {len(fis)} fission channels in the record",
+      kinds.count("fission") == 1 and len(fis) >= 2, kinds)
+check(f"241Pu: max rel. diff " + ", ".join(f"{q} {v:.1e}" for q, v in worst.items()) + f" (<= {TOL:g})",
+      max(worst.values()) <= TOL and "fission" in worst, worst)
+flipped = dataclasses.replace(rec, groups=tuple(dataclasses.replace(g, levels=tuple(
+    Level(lv.energy, tuple(-v if (c.pair == 3 and c.l == 1 and n % 2) else v for c, v in zip(g.channels, lv.gam)))
+    for n, lv in enumerate(g.levels))) for g in rec.groups))
+_, _, worst = compare("241Pu", flipped, tag="_flip")
+check(f"241Pu with the GFB sign of every second level flipped: max rel. diff {max(worst.values()):.1e} > {TOL:g}",
+      max(worst.values()) > TOL, worst)
+
+# -------------------------------------------------------------------------------------- (g) external R-function
+print("(g) external R-function: ENDF/B-VIII.1 88Sr (LRF=7, KBK=1, LBK=2) against FUDGE")
+rec = E.read(wrap("n-038_Sr_088")).resonances()
+conv, s, worst = compare("88Sr", rec, tag="_g")
+text = open(os.path.join(TMP, "n-038_Sr_088_g.azr")).read()
+check(f"88Sr: {sum(len(g.backgrounds) for g in rec.groups)} backgrounds read, "
+      f"{text.count('external_r rext_')} external_r records written",
+      0 < sum(len(g.backgrounds) for g in rec.groups) == text.count("external_r rext_"), text[:0])
+check(f"88Sr: max rel. diff " + ", ".join(f"{q} {v:.1e}" for q, v in worst.items()) + f" (<= {TOL:g})",
+      max(worst.values()) <= TOL, worst)
+numbers = lambda row: [E.read_float(row[k:k + 11]) if row[k:k + 11].strip() else 0.0 for k in range(0, 66, 11)]
+written, source_rows = rec.rows(), mf2_rows("n-038_Sr_088")
+check(f"88Sr: the record writes its MF=2 back, backgrounds included ({len(written)} rows, numbers equal)",
+      len(written) == len(source_rows) and all(numbers(a) == numbers(b) for a, b in zip(written, source_rows)),
+      len(written))
+bare = dataclasses.replace(rec, groups=tuple(dataclasses.replace(g, kbk=0, backgrounds=()) for g in rec.groups))
+_, _, worst = compare("88Sr", bare, tag="_bare")
+check(f"88Sr without its backgrounds: max rel. diff {max(worst.values()):.1e} > {TOL:g}", max(worst.values()) > TOL,
+      worst)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")

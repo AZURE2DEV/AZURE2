@@ -28,6 +28,8 @@ from .records import RecordWriter
 
 #: A particle whose mass is below this (neutron masses) is a photon: MA = 0 for a gamma pair (p. 73).
 PHOTON_MASS = 1e-6
+#: The MT numbers of a fission pair (p. 72: "MT = 18 for fission"; the partial fission reactions too).
+FISSION_MTS = (18, 19, 20, 21, 38)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -49,8 +51,12 @@ class ParticlePair:
     pb: float
 
     @property
+    def is_fission(self):
+        return self.mt in FISSION_MTS
+
+    @property
     def is_photon(self):
-        return self.ma < PHOTON_MASS or self.mt == 102
+        return not self.is_fission and (self.ma < PHOTON_MASS or self.mt == 102)
 
     @staticmethod
     def _parity(spin, parity):
@@ -102,15 +108,31 @@ class Level:
 
 
 @dataclasses.dataclass(frozen=True)
+class Background:
+    """One background R-matrix record of a spin group (pp. 74-76, eq. D.77), LBK=2 (SAMMY's form, the only one read):
+    the channel ``lch`` (1-based, of the group's channels), ``ed``, ``eu`` (eV, lab energy of the incident particle)
+    and R0, R1, R2, S0, S1 of R_ext(E) = R0 + R1 E + R2 E^2 - S1 (EU - ED) - (S0 + S1 E) ln[(EU - E)/(E - ED)]."""
+    lch: int
+    ed: float
+    eu: float
+    r0: float
+    r1: float
+    r2: float
+    s0: float
+    s1: float
+
+
+@dataclasses.dataclass(frozen=True)
 class SpinGroup:
-    """One J^pi spin group (p. 74): ``J``, ``parity``, its channels and levels (``kbk``, ``kps`` are 0: other values
-    are refused when read)."""
+    """One J^pi spin group (p. 74): ``J``, ``parity``, its channels and levels, ``kbk`` the number of its
+    ``backgrounds`` (:class:`Background`, LBK=2), ``kps`` 0 (tabulated phase shifts are refused when read)."""
     J: float
     parity: int
     channels: tuple
     levels: tuple
     kbk: int = 0
     kps: int = 0
+    backgrounds: tuple = ()
 
     @property
     def jpi(self):
@@ -198,6 +220,9 @@ class LRF7:
                 rv.extend(row + [0.0] * (per_level - len(row)))
             nx = len(rv) // 6 if g.levels else 1
             w.list(0.0, 0.0, 0, len(g.levels), nx, rv if g.levels else [0.0] * 6)
+            for b in g.backgrounds:  # LBK=2 (p. 75)
+                w.cont(0.0, 0.0, b.lch, 2, 0, 0)
+                w.list(b.ed, b.eu, 0, 0, 0, [b.r0, b.r1, b.r2, b.s0, b.s1])
         return w.rows
 
 
@@ -209,7 +234,8 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
     """MF=2/MT=151 of ``material``: the LRF=7 or LRF=3 subsection of isotope ``isotope`` and energy range
     ``energy_range`` (0-based) as an :class:`LRF7` (LRF=3 as KRM=3, IFG=0: :func:`pyazr.endf.reich_moore.read_lrf3`).
     Refused (:class:`pyazr.FormatRefused`), each with what, allowed and fix: no MF=2, a range that is not LRF=7 or 3
-    or has NRO=1, KRM other than 3 and 4, KRL=1, IFG other than 0 and 1, a fission pair or width, KBK > 0 or KPS > 0;
+    or has NRO=1, KRM other than 3 and 4, KRL=1, IFG other than 0 and 1, a fission pair outside KRM=3 or with PNT=1,
+    KPS > 0, KBK > 0 outside KRM=3 or with LBK other than 2;
     with KRM=4 a photon pair, APE != APT, two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with KRM=3 a
     first pair that is not gamma + compound nucleus, a second photon pair, SHF=1 or PNT=-1 on a particle channel.
     An IFG=0 record keeps its widths (eV); :func:`pyazr.endf.to_project` converts them (p. 73).  ``formula_mass``:
@@ -291,9 +317,10 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                           "matrix with P = 1 (p. 74, p. 356)", "particle pairs only (AZURE2's photon channels stay "
                           "out of the level matrix: radiative widths are not part of the total width)",
                           "remove the photon pair from MF=2; capture belongs in MF=3/MT=102")
-        if p.mt in (18, 19, 20, 21, 38):
-            raise _refuse(source, f"pair {k} is a fission pair (MT={p.mt})", "particle pairs of two nuclei",
-                          "AZURE2 has no fission channel")
+        if p.is_fission and (krm != 3 or p.pnt not in (-1, 0)):
+            raise _refuse(source, f"pair {k} is a fission pair (MT={p.mt}) with KRM={krm}, PNT={p.pnt}",
+                          "a fission pair of a KRM=3 file with PNT=-1 or 0: P = 1, S - B = 0, no phase (pp. 72-73)",
+                          "a fission channel with a computed penetrability has no meaning (the pair has no masses)")
     groups = []
     for _ in range(njs):
         clist = c.list()
@@ -301,9 +328,9 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
         J = abs(aj)
         parity = (1 if aj > 0 else -1) if aj != 0 else (1 if pj >= 0 else -1)
         jpi = SpinGroup(J, parity, (), ()).jpi
-        if kbk or kps:
-            raise _refuse(source, f"spin group {jpi} has KBK={kbk}, KPS={kps}: a background R-matrix or tabulated "
-                          "phase shifts (pp. 74-77)", "KBK=0, KPS=0",
+        if kps or (kbk and krm != 3):
+            raise _refuse(source, f"spin group {jpi} has KBK={kbk}, KPS={kps}, KRM={krm}: tabulated phase shifts, or "
+                          "a background R-matrix outside KRM=3 (pp. 74-77)", "KPS=0; KBK > 0 with KRM=3 only (p. 74)",
                           "represent the background by distant levels in the evaluation")
         channels = []
         for k in range(nch):
@@ -314,7 +341,7 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                               f"a pair 1 ... {len(pairs)}", "correct PPI in the file")
             p = pairs[ch.pair - 1]
             if krm == 3:
-                if ch.pair != 1 and (p.shf != 0 or p.pnt == -1):
+                if ch.pair != 1 and not p.is_fission and (p.shf != 0 or p.pnt == -1):
                     raise _refuse(source, f"spin group {jpi}, channel {k + 1}: pair {ch.pair} has SHF={p.shf}, "
                                   f"PNT={p.pnt} with KRM=3", "SHF=0 and PNT=1 (or 0) on particle channels: S - B = 0 "
                                   "and the penetrability computed (p. 72), as AZURE2's use_shift=0 takes them",
@@ -335,7 +362,8 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
         per = 6 * (nch // 6 + 1) if nrs else 0
         levels = tuple(Level(llist.values[per * i], tuple(llist.values[per * i + 1:per * i + 1 + nch]))
                        for i in range(nrs))
-        groups.append(SpinGroup(J, parity, tuple(channels), levels, kbk, kps))
+        backgrounds = tuple(_read_background(c, source, jpi, nch) for _ in range(kbk))
+        groups.append(SpinGroup(J, parity, tuple(channels), levels, kbk, kps, backgrounds))
     radii = {}
     for g in groups if krm == 4 else ():
         for ch in g.channels:
@@ -346,13 +374,41 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                 source)
 
 
+def _read_background(c, source, jpi, nch, keep=True):
+    """One background R-matrix record of spin group ``jpi`` (pp. 74-76): CONT [0, 0, LCH, LBK, 0, 0] and its body.
+    LBK=2 is read into a :class:`Background`; LBK=1 (a tabulated complex R, two TAB1) and LBK=3 (Froehner's form, with
+    an imaginary part SAMMY drops) are refused, unless ``keep`` is false (the range is passed over)."""
+    head = c.cont()
+    lch, lbk = head.l1, head.l2
+    if lbk == 1:
+        c.tab1(), c.tab1()
+    elif lbk in (2, 3):
+        body = c.list()
+    if not keep:
+        return None
+    if lbk != 2:
+        raise _refuse(source, f"spin group {jpi}: a background R-matrix with LBK={lbk} (p. 75)",
+                      "LBK=2, the external R-function of eq. D.77 (AZURE2's external_r record)",
+                      "LBK=1 (tabulated) and LBK=3 (Froehner, with an imaginary term) are not read")
+    if not 1 <= lch <= nch:
+        raise _refuse(source, f"spin group {jpi}: a background on channel LCH={lch}", f"LCH = 1 ... {nch}",
+                      "correct LCH in the file")
+    v = list(body.values) + [0.0] * 5
+    return Background(lch, body.c1, body.c2, *v[:5])
+
+
 def _skip_lrf7(c):
     """Reads past one LRF=7 subsection (pp. 73-74) without keeping it."""
     sub = c.cont()
     c.list()
     for _ in range(sub.n1):
+        group = c.list()
         c.list()
-        c.list()
+        if group.l2:
+            raise _refuse(c.path, "a range passed over has tabulated phase shifts (KPS > 0)", "KPS=0",
+                          "ask for that range")
+        for _ in range(group.l1):
+            _read_background(c, "", "", 0, keep=False)
 
 
 def lab_factor(pair):
