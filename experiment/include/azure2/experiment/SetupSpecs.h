@@ -95,6 +95,17 @@ struct ComponentSpec {
   double scaling = 1.0;  ///< the term's factor (1 when none is given)
 };
 
+/// The scattering corrections of a self-shielded yield (a `kind sample` target's fields scattering, thickness, radius;
+/// SampleScattering.h): None = Y0 alone, as before; Single = Y0 + Y1; Multiple = Y0 + Y1 + Y2, infinite slab.
+struct SampleScatteringSpec {
+  enum class Mode { None, Single, Multiple };
+  Mode mode = Mode::None;
+  double thickness = 0.0;  ///< Z, cm (> 0 with radius)
+  double radius = 0.0;     ///< R, cm; 0: an infinite slab (F = 1)
+  /// F = 1 + Z/R of the escape probability (III D.13); 1 without a radius.
+  double RadiusFactor() const { return radius > 0.0 ? 1.0 + thickness / radius : 1.0; }
+};
+
 /// The fields an extrapolation and a data set share: the reaction, the observable and the model-side options.
 struct ReactionSpec {
   int entranceKey = 0;  ///< pair key of <levels>
@@ -120,6 +131,7 @@ struct ReactionSpec {
   bool total = false;        ///< the total cross section of the entrance pair (optical theorem)
   double transmission = 0.0; ///< > 0: transmission exp(-n sigma) of a sample n atoms/b thick
   double yieldThickness = 0.0;  ///< > 0: self-shielded yield of a sample n atoms/b thick
+  SampleScatteringSpec scattering;  ///< with yieldThickness: the single- and multiple-scattering terms
   /// Not None: the value is dsigma/dOmega (c.m.) over this Coulomb cross section at the same c.m. energy and angle,
   /// each folded by the point's apparatus (quantities ratio_to_rutherford, ratio_to_mott; observable DifferentialLab
   /// or DifferentialCM, elastic).  The value is the same in both frames: it is not converted at load.

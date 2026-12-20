@@ -298,3 +298,10 @@ foreach(local_test refused_trial_point effective_variance_reference)
     set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
   endif()
 endforeach()
+
+# The pieces of the single- and multiple-scattering yield (SampleScattering.h, SAMMY III.D): E_3, the interaction
+# probability, the slab kernel, the energy ratio and the lab elastic distribution, against mpmath values from
+# sample_scattering_reference.py and closed-form identities.
+add_executable(sample_scattering_reference_test sample_scattering_reference_test.cpp)
+target_link_libraries(sample_scattering_reference_test PRIVATE AZURE2Core)
+add_test(NAME sample_scattering_reference COMMAND sample_scattering_reference_test)

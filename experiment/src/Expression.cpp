@@ -155,11 +155,15 @@ inline void TermWeight(const TransformTerm &t, const Inputs &in, std::size_t i, 
   weight = (t.abundance >= 0) ? scale * in.params[t.abundance] : scale;
 }
 
-/// F of the term values v (TransformedValue in src/ModelPass.cpp's `transform`).
-inline double ApplyF(const TransformSpec &t, const double *w, const double *v, double n) {
+/// F of the term values v (TransformedValue in src/ModelPass.cpp's `transform`), plus a yield's scattering terms at
+/// row r where the stage has them (SubPointFold::scattered).
+inline double ApplyF(const TransformSpec &t, const double *w, const double *v, double n, const SubPointFold *fold = nullptr,
+                     std::size_t i = 0, std::size_t r = 0) {
   double sum = 0.0, total = 0.0;
   for (std::size_t q = 0; q < t.terms.size(); q++) (t.terms[q].total ? total : sum) += w[q] * v[q];
-  return (t.kind == TransformSpec::Kind::Yield) ? node::YieldY0(n, sum, total) : node::Transmission(n, sum);
+  if (t.kind != TransformSpec::Kind::Yield) return node::Transmission(n, sum);
+  const double y0 = node::YieldY0(n, sum, total);
+  return fold ? y0 + fold->scattered(i, r, n, total) : y0;
 }
 
 /// Row r of a sparse map applied to x (s = 0; s += w x, in the row's order).
@@ -183,9 +187,10 @@ double Tree::TransformValue(const TransformSpec &t, const Inputs &in, std::size_
 
   const SubPointFold *fold = (t.fold >= 0) ? in.folds[t.fold] : nullptr;
   const TransformStage st = fold ? fold->stage(i) : TransformStage{};
+  const SubPointFold *scatter = st.scatter ? fold : nullptr;
   if (!st.subPoints) {
     for (std::size_t q = 0; q < nt; q++) v[q] = in.leaves[t.terms[q].input][i];
-    return ApplyF(t, w.data(), v.data(), n);
+    return ApplyF(t, w.data(), v.data(), n, scatter, i, 0);
   }
   const std::size_t nsp = st.nsp;
   for (std::size_t q = 0; q < nt; q++)
@@ -199,19 +204,19 @@ double Tree::TransformValue(const TransformSpec &t, const Inputs &in, std::size_
     };
     if (!st.fold) {
       rowValues(0);
-      return ApplyF(t, w.data(), v.data(), n);
+      return ApplyF(t, w.data(), v.data(), n, scatter, i, 0);
     }
     f.resize(rows);
     for (std::size_t r = 0; r < rows; r++) {
       rowValues(r);
-      f[r] = ApplyF(t, w.data(), v.data(), n);
+      f[r] = ApplyF(t, w.data(), v.data(), n, scatter, i, r);
     }
     return fold->fold(i, f.data(), rows);
   }
   f.resize(nsp);
   for (std::size_t j = 0; j < nsp; j++) {
     for (std::size_t q = 0; q < nt; q++) v[q] = in.subLeaves[t.terms[q].input].at(i)[j];
-    f[j] = ApplyF(t, w.data(), v.data(), n);
+    f[j] = ApplyF(t, w.data(), v.data(), n, scatter, i, j);
   }
   return fold->fold(i, f.data(), nsp);
 }
@@ -246,6 +251,7 @@ bool Tree::TransformBackward(const TransformSpec &t, const Inputs &in, std::size
 
   const SubPointFold *fold = (t.fold >= 0) ? in.folds[t.fold] : nullptr;
   const TransformStage st = fold ? fold->stage(i) : TransformStage{};
+  if (st.scatter) return false;  // the scattering terms have no adjoint: finite differences
   if (!st.subPoints) {
     for (std::size_t q = 0; q < nt; q++) v[q] = in.leaves[t.terms[q].input][i];
     backProp(1.0, [&](std::size_t q, double cq) {

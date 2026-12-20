@@ -528,6 +528,19 @@ RecordKind TargetKind() {
               Rare(OptionalWhen("isotope_sum", "Isotope sum", Structured(f.isotopeSum), Condition::Present("isotope"),
                                 "constraint on the sum of the abundances")),
               Rare(Opt("doppler", "Doppler", Structured(f.doppler), "free-gas Doppler broadening")),
+              Rare(Defaulted(OptionalWhen("scattering", "Scattering terms", Words({"none", "single", "multiple"}),
+                                          Condition::Is("kind", {"sample"}),
+                                          "the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D, "
+                                          "infinite slab): single adds Y1, multiple Y1 + Y2"),
+                             "none")),
+              Rare(RequiredIf(OptionalWhen("thickness", "Sample thickness", PositiveWithUnit("length"),
+                                           Condition::Is("scattering", {"multiple"}),
+                                           "Z of the escape probability's 1 + Z/R (with radius; left out: an infinite slab)"),
+                              Condition::Present("radius"))),
+              Rare(RequiredIf(OptionalWhen("radius", "Sample radius", PositiveWithUnit("length"),
+                                           Condition::Is("scattering", {"multiple"}),
+                                           "R of the escape probability's 1 + Z/R (with thickness)"),
+                              Condition::Present("thickness"))),
               Rare(Opt("screening", "Electron screening", Nuis("energy"), "the screening potential U_e"))};
   return k;
 }

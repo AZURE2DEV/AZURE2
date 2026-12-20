@@ -803,15 +803,127 @@ different sub-point grids). The optical-theorem total leaves capture
 out (photon channels have no width in the level matrix), which matters only
 where capture is not small against the total; for a transmission add the
 capture pairs as **Sum** components if it does -- except with the
-Reich-Moore formalism (``use_rmc``), whose total includes the capture. The multiple-scattering terms
-of a capture yield (SAMMY's :math:`Y_1`, :math:`Y_2`, ...), which need the
-sample geometry, are not included: correct the data for multiple scattering.
+Reich-Moore formalism (``use_rmc``), whose total includes the capture. The
+scattering terms of a capture yield (SAMMY's :math:`Y_1`, :math:`Y_2`) are the
+format-3 field ``scattering`` of the sample (Single and Multiple Scattering,
+below); without it the yield is :math:`Y_0` alone.
 
 The keywords apply to test segments as well (a calculated transmission or
 yield curve), work in pyazr, and have an analytic gradient. A sample
 segment's decomposition file (``AZUREOut_sample_seg=<key>.out``) notes that
 its total column is the transmission while the nucleus columns stay cross
 sections.
+
+Single and Multiple Scattering (``scattering``)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A neutron scattered elastically in the sample can still be captured there.
+The ``scattering`` field of a ``kind sample`` target adds these terms to a
+``neutron_yield`` on it, after SAMMY's analytic method for an infinite slab
+(SAMMY manual, Sec. III.D.2-3; the Fortran ``src/ssm``):
+
+.. code-block:: text
+
+   target S
+       kind sample
+       active 58Ni
+       areal_density 0.0382 atoms/b fixed
+       doppler free_gas 300 K fixed
+       scattering multiple
+       thickness 0.58 cm
+       radius 2.1 cm
+
+``scattering none`` (the default) is :math:`Y_0` alone, the yield of the
+section above, unchanged; ``single`` is :math:`Y_0 + Y_1`; ``multiple`` is
+:math:`Y_0 + Y_1 + Y_2`. A neutron of lab energy :math:`E` scattered into lab
+cosine :math:`\mu` by a nucleus of mass ratio :math:`A = M/m` has the energy
+(Eq. III D.5)
+
+.. math::
+
+   E' = E\,\varepsilon(\mu), \qquad
+   \varepsilon(\mu) = \left[\frac{\mu + \sqrt{A^2 - 1 + \mu^2}}{1 + A}\right]^2,
+
+and the elastic angular distribution is the model's own: the c.m. Legendre
+coefficients :math:`B_L(E)` of the entrance pair's elastic scattering, taken
+to the lab as SAMMY's ``Xsect`` does,
+
+.. math::
+
+   \frac{d\sigma}{d\Omega}_\mathrm{lab}(E, \mu) = \sum_L B_L(E)\,P_L(\cos\alpha)
+   \frac{d\cos\alpha}{d\mu}, \qquad
+   \cos\alpha = \frac{\mu\sqrt{A^2 - \sin^2\theta} - \sin^2\theta}{A}.
+
+One scattering, then the reaction (Eqs. III D.7, III D.8; :math:`s = \sigma_t(E)`,
+:math:`s' = \sigma_t(E')`, :math:`\sigma_c` the yield's reaction cross
+section, :math:`n` the areal density):
+
+.. math::
+
+   Y_1(E) = 2\pi\int_{-1}^{1} d\mu\, \frac{d\sigma}{d\Omega}_\mathrm{lab}(E, \mu)\,
+   \frac{\sigma_c(E')}{\sigma_t(E')}\, G(\mu),
+
+.. math::
+
+   G(\mu) = \frac{1 - e^{-ns}}{s} + \frac{e^{-ns} - e^{-ns'/\mu}}{s - s'/\mu} \quad (\mu > 0), \qquad
+   G(\mu) = \frac{1 - e^{-ns}}{s} - \frac{1 - e^{-n(s - s'/\mu)}}{s - s'/\mu} \quad (\mu < 0).
+
+(The manual prints a "+" in the backward form; the depth integral
+:math:`\int_0^n e^{-su}(1 - e^{s'u/\mu})\,du` gives the "-".) Two or more
+scatterings (Eqs. III D.13-III D.16): the probability that a neutron of energy
+:math:`E'` interacts again before it leaves the sample is
+:math:`b = 1 - p_\mathrm{esc}`,
+
+.. math::
+
+   p_\mathrm{esc} = \frac{1/2 - E_3(n\sigma_t)}{n\sigma_t}\,
+   \frac{1/2 + n\sigma_t}{1/2 + n\sigma_t/F}, \qquad F = 1 + Z/R,
+
+with :math:`Z` the ``thickness`` and :math:`R` the ``radius`` of the sample
+(both or neither; without them :math:`F = 1`, an infinite slab; SAMMY's
+finite-sample modes take for :math:`R` the smaller of the sample's and the
+beam's radius, and its infinite slab uses :math:`F = 1` whatever the sample's
+size), and the yield
+of a neutron after its first scattering solves
+
+.. math::
+
+   y(E) = 2\pi\int_{-1}^{1} d\mu\, \frac{d\sigma}{d\Omega}_\mathrm{lab}(E, \mu)\,
+   b(E')\,\frac{\sigma_c(E') + y(E')}{\sigma_t(E')};
+
+:math:`Y_2` is :math:`Y_1` with :math:`\sigma_c(E')` replaced by :math:`y(E')`.
+As in SAMMY, :math:`y = 0` below :math:`\alpha^3 E_\mathrm{min}`,
+:math:`\alpha = ((A - 1)/(A + 1))^2`, :math:`E_\mathrm{min}` the lowest
+energy of the data set (its points and sub-points): the chain is cut after
+the third scattering.
+
+The cross sections at :math:`E'` are the model's, from a table built for every
+evaluation of the parameters: one level-matrix solution per node, nodes
+bisected until :math:`\sigma_c`, :math:`\sigma_t`, :math:`B_0` and
+:math:`B_1` are linear between them to :math:`2\times10^{-5}`, then
+interpolated linearly. The order is SAMMY's: cross section, free-gas Doppler
+(the table holds the broadened values), the self-shielding and scattering
+terms at every sub-point, the resolution or beam kernel, the normalization.
+On the test model (``tests/sample_scattering``: four levels of n + 28Si,
+:math:`Y_1` and :math:`Y_2` up to 0.8 :math:`Y_0`) the yield equals an
+independent quadrature on the exact cross sections to :math:`10^{-5}` of
+:math:`Y`, and on SAMMY's test case tr039 (58Ni, 125 levels, 0 K and 300 K)
+SAMMY's :math:`Y_0`, :math:`Y_1` and :math:`Y_2` to a few :math:`10^{-4}` of
+:math:`Y` (90 % of the energies) once SAMMY's own grid is refined; on the
+case's grid SAMMY's :math:`Y_1` is up to a few per cent off where narrow
+resonances below the data are not resolved (README of that test).
+
+Refused with an error: ``scattering`` on any target but a sample, on a
+transmission (use a second sample record for the yield), on a quantity other
+than ``neutron_yield``, with an entrance pair that is not a neutron on a
+nucleus, ``thickness`` or ``radius`` without ``multiple`` or without each
+other. A natural (mixture) sample is refused for any yield (above). Not
+implemented: the finite-size corrections of :math:`Y_1` (SAMMY's
+:math:`Q_f`, :math:`Q_b`, Eqs. III D.9-III D.12; the beam radius), so
+:math:`Y_1` is the infinite slab's whatever the radius. A fit with scattering
+terms takes its derivatives by finite differences (the analytic gradient
+bails for these data sets), and the table is rebuilt at every changed
+parameter.
 
 Fitted Sample Thickness
 ^^^^^^^^^^^^^^^^^^^^^^^

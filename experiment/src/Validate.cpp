@@ -406,6 +406,7 @@ void Validator::CheckFields(Work &w) {
           if (qf.field == f.key && qf.when.kind != Condition::Always) reason += " when " + Describe(qf.when);
       } else if (f.applies.kind != Condition::Always) {
         reason += " when " + Describe(f.applies);
+        if (f.required.kind != Condition::Always) reason += " and " + Describe(f.required);
       } else if (f.required.kind != Condition::Always) {
         reason += " when " + Describe(f.required);
       }

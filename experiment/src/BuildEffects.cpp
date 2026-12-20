@@ -528,6 +528,31 @@ SpecList<TargetEffectSpec> Effects(Context &c, const std::vector<Member> &member
   return out;
 }
 
+// The scattering terms of a sample's neutron_yield (fields scattering, thickness, radius; SampleScattering.h).
+void SampleScatteringOf(Context &c, const Member &m, const ValidatedRecord &target, const std::string &q,
+                        SampleScatteringSpec &s) {
+  const Value *mode = target.Get("scattering");
+  if (!mode || mode->word == "none") return;
+  if (q != "neutron_yield") {
+    c.Error(codes::kOutOfRange, target, "scattering",
+            "the scattering terms belong to a neutron_yield (Y0 + Y1 + Y2), not to a " + q + " of the same sample");
+    return;
+  }
+  // E' = E eps(mu) has one lab angle per c.m. angle only for A = M/m > 1; below A = 2 the scattered energies reach 0
+  if (const PairInfo *p = c.Pair(m.entranceKey))
+    if (p->kind != 0 || p->lightZ != 0 || p->lightA != 1 || p->heavyA < 2) {
+      c.Error(codes::kOutOfRange, target, "scattering",
+              "the scattering terms are those of a neutron beam on a nucleus of A >= 2 (SAMMY III.D)");
+      return;
+    }
+  s.mode = mode->word == "single" ? SampleScatteringSpec::Mode::Single : SampleScatteringSpec::Mode::Multiple;
+  const Value *z = target.Get("thickness"), *r = target.Get("radius");
+  if (z && r) {
+    s.thickness = ToUnit(z->number.value, z->unit, "cm");
+    s.radius = ToUnit(r->number.value, r->unit, "cm");
+  }
+}
+
 // Neutron-sample thicknesses (transmission, neutron_yield): the areal density of a target of kind sample, in atoms/b.
 void SampleThickness(Context &c, std::vector<Member> &members, bool isData) {
   std::map<std::string, int> users;
@@ -551,6 +576,7 @@ void SampleThickness(Context &c, std::vector<Member> &members, bool isData) {
     // the engine's sample thickness and its prior width are in atoms/b (Segment)
     ReactionSpec &r = isData ? c.out_.data.datasets.items[i].spec.reaction : c.out_.extrapolations.extrapolations.items[i].spec.reaction;
     (q == "transmission" ? r.transmission : r.yieldThickness) = ToUnit(n.value.value, n.unit, "atoms/b");
+    SampleScatteringOf(c, m, *target, q, r.scattering);
     if (!isData) continue;
     DatasetSpec &ds = c.out_.data.datasets.items[i].spec;
     ds.thicknessFit = n.mode == NuisanceMode::Fit || n.hasPrior;

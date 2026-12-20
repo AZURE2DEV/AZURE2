@@ -1594,6 +1594,64 @@
      ],
      "doc": "free-gas Doppler broadening"
     },
+    "scattering": {
+     "title": "Scattering terms",
+     "type": "enum",
+     "grammar": "none|single|multiple",
+     "applies_when": {
+      "if": "field_is",
+      "field": "kind",
+      "in": ["sample"],
+      "text": "kind is sample"
+     },
+     "required": false,
+     "rare": true,
+     "default": "none",
+     "values": ["none", "single", "multiple"],
+     "doc": "the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D, infinite slab): single adds Y1, multiple Y1 + Y2"
+    },
+    "thickness": {
+     "title": "Sample thickness",
+     "type": "number_with_unit",
+     "grammar": "<number> <length unit>",
+     "applies_when": {
+      "if": "field_is",
+      "field": "scattering",
+      "in": ["multiple"],
+      "text": "scattering is multiple"
+     },
+     "required_when": {
+      "if": "field_present",
+      "field": "radius",
+      "text": "radius is given"
+     },
+     "rare": true,
+     "dimension": "length",
+     "units": ["fm", "m", "cm", "mm"],
+     "positive": true,
+     "doc": "Z of the escape probability's 1 + Z/R (with radius; left out: an infinite slab)"
+    },
+    "radius": {
+     "title": "Sample radius",
+     "type": "number_with_unit",
+     "grammar": "<number> <length unit>",
+     "applies_when": {
+      "if": "field_is",
+      "field": "scattering",
+      "in": ["multiple"],
+      "text": "scattering is multiple"
+     },
+     "required_when": {
+      "if": "field_present",
+      "field": "thickness",
+      "text": "thickness is given"
+     },
+     "rare": true,
+     "dimension": "length",
+     "units": ["fm", "m", "cm", "mm"],
+     "positive": true,
+     "doc": "R of the escape probability's 1 + Z/R (with thickness)"
+    },
     "screening": {
      "title": "Electron screening",
      "type": "nuisance",
@@ -1853,7 +1911,7 @@
          "grammar": "<number> <length unit>",
          "optional": false,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true
         },
         {
@@ -2073,7 +2131,7 @@
      "grammar": "<number> <length unit>",
      "required": true,
      "dimension": "length",
-     "units": ["fm", "m"],
+     "units": ["fm", "m", "cm", "mm"],
      "positive": true,
      "doc": "R_C of the uniformly charged sphere of the Coulomb term (the old <potential> block: 3.5 fm)"
     },
@@ -2104,7 +2162,7 @@
          "grammar": "<number> <length unit>",
          "optional": false,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "R"
         },
@@ -2115,7 +2173,7 @@
          "grammar": "<number> <length unit>",
          "optional": false,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "a"
         }
@@ -2143,7 +2201,7 @@
          "grammar": "<number> <length unit>",
          "optional": false,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "r0"
         }
@@ -2180,7 +2238,7 @@
          "grammar": "<number> <length unit>",
          "optional": false,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "R_so"
         },
@@ -2191,7 +2249,7 @@
          "grammar": "<number> <length unit>",
          "optional": false,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "a_so"
         },
@@ -2265,7 +2323,7 @@
          "grammar": "<number> <length unit>",
          "optional": true,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "r0 of a Gaussian central term in this partial wave, in both halves (left out: the central width; refused with a Woods-Saxon term)"
         },
@@ -2276,7 +2334,7 @@
          "grammar": "<number> <length unit>",
          "optional": true,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "R of a Woods-Saxon central term in this partial wave, in both halves (left out: the central radius; refused with a Gaussian term)"
         },
@@ -2287,7 +2345,7 @@
          "grammar": "<number> <length unit>",
          "optional": true,
          "dimension": "length",
-         "units": ["fm", "m"],
+         "units": ["fm", "m", "cm", "mm"],
          "positive": true,
          "doc": "a of a Woods-Saxon central term in this partial wave (left out: the central diffuseness; refused with a Gaussian term)"
         },
@@ -2365,7 +2423,7 @@
      "rare": true,
      "default": "15 fm",
      "dimension": "length",
-     "units": ["fm", "m"],
+     "units": ["fm", "m", "cm", "mm"],
      "positive": true,
      "doc": "r_m: beyond it the solution is the point-Coulomb one; above every channel radius of the pair"
     },
@@ -2377,7 +2435,7 @@
      "rare": true,
      "default": "0.0275 fm",
      "dimension": "length",
-     "units": ["fm", "m"],
+     "units": ["fm", "m", "cm", "mm"],
      "positive": true,
      "doc": "the step of the inward integration, adjusted so that the channel radius is a node"
     }
@@ -2602,7 +2660,7 @@
      "grammar": "<number> <length unit>",
      "required": true,
      "dimension": "length",
-     "units": ["fm", "m"],
+     "units": ["fm", "m", "cm", "mm"],
      "positive": true,
      "doc": "the channel radius a_c of these channels"
     },
@@ -4424,6 +4482,16 @@
   "m": {
    "dimension": "length",
    "factor": 1e+15,
+   "engine_unit": "fm"
+  },
+  "cm": {
+   "dimension": "length",
+   "factor": 1e+13,
+   "engine_unit": "fm"
+  },
+  "mm": {
+   "dimension": "length",
+   "factor": 1e+12,
    "engine_unit": "fm"
   },
   "ns": {
