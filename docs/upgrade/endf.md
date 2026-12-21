@@ -24,7 +24,8 @@ neither the manual nor a run shows it.
   records, target effects, normalizations, the data and the hybrid potential have no ENDF place (they stay in the
   project; the MF=1 text names them). ENDF's tabulated phases (KPS>0) and the background R-matrix of LBK=1 and 3
   cannot be read into AZURE2: refused with what, allowed, fix. Fission channels (pair type 30) and the LBK=2 background
-  (`external_r`) are read since section 13.17; separate radii and SHF=0 since section 13.16.
+  (`external_r`) are read since section 13.17; separate radii and SHF=0 since section 13.16; KRM=3 with SHF=1
+  (`boundary_condition` records) since section 13.19.
 - **Measured: digits.** T1 and T2 written as LRF=7 text and read back into the engine: the classic ENDF number form
   (7 significant digits) moves chi^2 by -0.031 of 482 (T1) and -0.69 of 10905 (T2), and the model by up to 4e-4;
   the form with the letter E (6 digits) by +0.17 and +4.4; the widest form 11 columns hold (fixed point where it
@@ -194,7 +195,8 @@ Brune set with no formal equivalent (`M` not positive definite: the engine's own
 | KRM=4, IFG=1 or 0, KBK=0, KPS=0, SHF=1, APE=APT, one radius per pair | converts: ER, GAM to E_x and c.m. gamma; BND to the engine's B (door 2); a project in the Brune basis |
 | KRM=3 (eliminated capture), IFG=0 or 1, the first pair gamma + compound nucleus, SHF=0 | converts to a formal project with `use_rmc=1`, `use_brune=0`, `use_shift=0`, `transform=0`: one photon pair carries the eliminated widths (only their sum matters); APE != APT and per-channel radii as `channel_radius` records with `phase_radius` (section 13.16) |
 | LRF=3 (Reich-Moore), NRO=0, NAPS=0 or 1 | read as KRM=3, IFG=0 (FUDGE's channels) and converted as KRM=3 (section 13.16); GFA, GFB as two fission channels (section 13.17) |
-| KRM=3 with SHF=1 or PNT=-1 on a particle channel, a second photon pair, or a first pair that is not a photon pair | refused |
+| KRM=3 with SHF=1 on every particle pair | converts as KRM=3 with `use_shift=1` and the channels' BND as `boundary_condition` records (section 13.19) |
+| KRM=3 with PNT=-1 on a particle channel, SHF=0 on one particle pair and SHF=1 on another, a second photon pair, or a first pair that is not a photon pair | refused |
 | KRM=1, 2 (SLBW, MLBW inside LRF=7) | refused |
 | LRF=1, 2 (SLBW, MLBW), NRO=0, NAPS=0 or 1 | read as KRM=3, IFG=0 with `lrf` 1 or 2 and converted to a `use_mlbw=1` / `use_slbw=1` project (section 13.18) |
 | KBK>0: background R-matrix with LBK=2 on a channel of the incident pair, KRM=3 | converts to `external_r` records (section 13.17) |
@@ -1338,8 +1340,8 @@ lists them for users):
   52Cr: 6e-3 joined, 1e-5 apart).
 - A group label that contradicts l (103Rh, MAT 4525: AJ = 0, PJ = +1, l = 0 on a 1/2- target, SCH = -1): parity from
   l, |SCH|, reported. ZB = 0 written for a charged residual (SAMMY's files): Z from ZA, reported.
-- Refused: NRO=1, NAPS=2, KPS > 0, KBK > 0 with LBK 1 or 3 (fission and LBK=2: section 13.17), KRM=3 with SHF=1 or
-  PNT=-1 on a particle channel
+- Refused: NRO=1, NAPS=2, KPS > 0, KBK > 0 with LBK 1 or 3 (fission and LBK=2: section 13.17), KRM=3 with
+  PNT=-1 on a particle channel, and until section 13.19 KRM=3 with SHF=1
   (63Cu: SHF=1; FUDGE 6.13's R-Matrix Limited reconstruction sets L = iP whatever SHF says, its
   `getChannelConstantsBc`, so it is no reference there).
 
@@ -1350,7 +1352,7 @@ to 1e-6; 103Rh 8e-7, 35Cl 6e-6 and its (n,p) 3e-7). 140Ce 1.3e-4 (capture, 133 k
 translation resets the channels' radii to AP where MF=32 gives l-dependent radius uncertainties, dropping APL; with
 AP in the phase 1e-6); 40Ca total, elastic, capture 1.6e-5, (n,alpha) and (n,p) 1-2 % below 1e-5 b (FUDGE's
 Coulomb penetrability, the ENDF data base's known disagreement). Refused: 231Pa, 233U, 235U, 238U, 240Pu, 241Pu
-(LRF=3 fission widths), 239Pu (fission pair), 88Sr (KBK=1), 63Cu (SHF=1); all but 63Cu convert since section 13.17. `tests/pyazr/endf_reich_moore_test.py`: 30Si, 29Si, 73As, 86Kr at 40
+(LRF=3 fission widths), 239Pu (fission pair), 88Sr (KBK=1), 63Cu (SHF=1); all but 63Cu convert since section 13.17, 63Cu since section 13.19. `tests/pyazr/endf_reich_moore_test.py`: 30Si, 29Si, 73As, 86Kr at 40
 points each (3e-8, 1e-8, 1e-8, 4e-8), the 40Ca rule, coincident levels, refusals; each check fails on a broken
 conversion (photon width Gamma instead of Gamma/2, no lab -> c.m. on Gamma_gamma, E_x from the lab ER, no level for
 an empty group, eq. D.14 with AWRI, phase radius = penetrability radius, the manual's IFG=0 rule, no move of
@@ -1473,3 +1475,54 @@ GT; no ENDF/B-VIII.1 file has LRX=1 or is LRF=1, so neither is measured here.
 | 236U | 0 | 117 (1) | 400 | 5.2e-6 | 4.0e-6 | 5.5e-6 | 5.5e-6 |
 | 237Np | 0 | 760 (2) | 400 | 2.9e-7 | 3.5e-7 | 3.6e-7 | 3.7e-7 |
 | 241Am | 0 | 194 (4) | 400 | 3.0e-7 | 3.2e-7 | 3.3e-7 | 3.4e-7 |
+
+### 13.19 KRM=3 with SHF=1: fixed boundary values (as built, 2026-12-21)
+
+Approved by R. deBoer (2026-12-21, "fixed-boundary option for 63Cu"). ENDF/B-VIII.1 63Cu (MAT 2925; LRF=7, KRM=3) has
+SHF=1 on its neutron pair: the shift function is computed and the level matrix holds L_c = S_c(E) - B_c + i P_c with
+the channel's boundary condition BND (p. 72), which that file gives as -l (0 on its l = 0 channels, -1 on its l = 1
+channels), SAMMY's default. AZURE2's formal basis took B_c = S_c at the lowest level of the spin group and nothing
+else, and the exact change of boundary values the KRM=4 conversion uses (door 2) does not exist with an eliminated
+width: a change of B mixes the levels by a real orthogonal matrix, under which the diagonal matrix of the eliminated
+widths i Gamma_gamma/2 stays diagonal only if all of them are equal. So the engine computes with the file's B.
+
+- **Record** `boundary_condition` in `<boundaryConditions>` (`experiment/src/BoundaryConditions.cpp`,
+  `BoundaryConditionEntry.h`): `pair` (with `pair_key`), `l`, optional `s` and `J` (the channels chosen as by
+  `channel_radius`, the most specific record), `value` (B_c, a dimensionless number). Diagnostics
+  E_BOUNDARY_CONDITION_TWICE, _PAIR_KIND, _THM.
+- **Engine**: `CompoundSystem::ApplyBoundaryConditions` (`src/BoundaryConditions.cpp`, called by the set-up after the
+  isospin records are read) puts the value on the particle channels a record names (`AChannel::SetFixedBoundary`);
+  `CompoundSystem::CalcBoundaryConditions` writes it over S_c at the lowest level. Every reader of B_c in the formal
+  basis takes it from the channel (the channel row, `src/ChannelTables.cpp`; the pyazr block matrices; the output
+  transformation `brune_from_formal`), so nothing else changes; no line in `AMatrixFunc.cpp` or `WorkingCopy.cpp`.
+  B_c is a constant of the run: the analytic gradient is unchanged.
+- **Refused at set-up** (the value would be without effect, or the calculation wrong): `use_brune=1` (so Park and
+  `gamma_decay` records), `transform=1`, `use_shift=0`, `use_mlbw`/`use_slbw`, isospin records, a `<potentials>`
+  record, external capture (unless `use_rmc` has switched it off), a THM data set.
+- **Reader** (`pyazr/endf/resonances.py`, `reich_moore.py`): a KRM=3 record whose particle pairs all have SHF=1 is
+  written with `use_rmc=1`, `use_brune=0`, `transform=0`, `use_shift=1` and one `boundary_condition` record per
+  (pair, l) with the file's BND (per channel (l, s, J) where the channels of one l differ); a note where BND is not
+  -l (SAMMY takes -l by default; the file's value is used). Widths to amplitudes as for SHF=0 (gamma^2 = Gamma/2P at
+  the level). Refused: SHF=0 on one particle pair and SHF=1 on another (`use_shift` is one switch), PNT=-1 on a
+  particle pair, two BND for one channel. `from_session` (the LRF=7 KRM=4 writer) refuses a project with
+  `boundary_condition` records: it writes BND = S_c at the lowest level.
+- **Alternatives not taken**: a `<config>` switch "B = -l" (the file states a number per channel, and a switch would
+  change the meaning of every formal project); a `boundary` field on `channel_radius` (a radius would have to be
+  restated); the approximate change of basis; a per-channel `use_shift` (no VIII.1 file mixes SHF).
+
+Tests: `tests/fixed_boundary/check.sh` (the one-channel formal R-matrix written out, l = 0, 1, 2, B = -1, -0.5, -2,
+with and without an eliminated width: 4e-9 to 6e-9; the truths with B = S at the lowest level, with S - B = 0 and
+with B = -l for a channel whose record says -0.5 are 0.9 to 1.3 away; l = 0 neutrons with B = 0 identical to
+`use_shift=0`; refusals), `tests/pyazr/fixed_boundary_gradient_test.py` (Jacobian against central differences
+4.5e-7, the same as without records; chi2 gradient = 2 J^T r to 6e-13) and section (i) of
+`tests/pyazr/endf_reich_moore_test.py` (a hand-written LRF=7 KRM=3 SHF=1 file against the closed form, 3e-9; 30Si
+with SHF set to 1, refused until now, is read).
+
+Measured on ENDF/B-VIII.1 63Cu against SAMMY's 0 K cross sections from the ENDF file (the ENDF agentic-fit survey's
+`reference_sammy.csv`, 2069 energies from 1.03 eV to 99.6 keV), largest and 90th-percentile relative difference:
+total 4.2e-7 and 1.2e-7, elastic 4.2e-7 and 1.2e-7, capture 4.3e-7 and 1.3e-7 (largest at 12524 eV in each).
+The same project without its records (B = S at the lowest level) differs from SAMMY by up to 30 (total), 33
+(elastic), 24 (capture), 90th percentile 0.70 to 0.78; with `use_shift=0` and no records (the SHF=0 reading) by up
+to 30, 28, 52, 90th percentile 1.2 to 4.9.
+Of the 458 ENDF/B-VIII.1 neutron files of that survey, 63Cu is the only KRM=3 record with SHF=1 (17 LRF=7 KRM=3
+records read); no file mixes SHF=0 and SHF=1.

@@ -12,7 +12,8 @@ whose width is eliminated, pp. 71-74, Appendix D.1.7 pp. 354-356).
 - :func:`to_project_reich_moore`: such a record (or an LRF=7, KRM=3 file's, or an LRF=1/2 record of
   :mod:`pyazr.endf.breit_wigner`, written in AZURE2's Breit-Wigner mode instead) as a new format-3 project in the formal
   basis with AZURE2's Reich-Moore option (``use_rmc=1``, ``use_brune=0``, ``use_shift=0``, ``transform=0``): the
-  file's S - B = 0 (SHF=0, p. 72), level energies E_x = S + ER m_B/(m_A + m_B), reduced-width amplitudes on the c.m.
+  file's S - B = 0 (SHF=0, p. 72; with SHF=1 on the particle pairs ``use_shift=1`` and the channels' boundary
+  conditions BND as ``boundary_condition`` records), level energies E_x = S + ER m_B/(m_A + m_B), reduced-width amplitudes on the c.m.
   scale, the eliminated width on one photon pair (Gamma_gamma = 2 gamma^2, P = 1), each channel's penetrability
   radius (APT) and phase radius (APE) as ``channel_radius`` records where they differ from the pair's radius.
 
@@ -282,6 +283,52 @@ def _external_r(project, lrf7, key_of, src, notes):
                      "incident pair's channels, E the lab energy in eV (frame lab, unit eV)")
 
 
+def _shift_computed(lrf7):
+    """Whether the particle pairs of the KRM=3 record compute the shift function (SHF=1; the reader refuses a record
+    that mixes SHF=0 and SHF=1 pairs)."""
+    return any(lrf7.pairs[c.pair - 1].shf == 1 for g in lrf7.groups for c in g.channels
+               if c.pair != 1 and not lrf7.pairs[c.pair - 1].is_fission)
+
+
+def _boundary_conditions(project, lrf7, key_of, src, notes):
+    """The boundary values BND of the particle channels of an SHF=1 record (p. 72: L = S - B + iP) as
+    ``boundary_condition`` records: one per (pair, l) where every channel of that l has the same BND, else one per
+    channel (l, s, J).  AZURE2's default B = S_l at the lowest level of the spin group is not the file's."""
+    n, other = 0, []
+    for k, key in key_of.items():
+        if lrf7.pairs[k - 1].is_fission:
+            continue
+        by_channel = {}
+        for g in lrf7.groups:
+            for c in g.channels:
+                if c.pair != k:
+                    continue
+                if by_channel.setdefault((c.l, abs(c.s), g.J), c.boundary) != c.boundary:
+                    raise _refuse(src, f"pair {k}, l={c.l}, s={abs(c.s):g}, J={g.J:g}: two spin groups give the channel "
+                                  "different boundary conditions BND", "one BND per channel",
+                                  "correct the boundary conditions in the file")
+        label = next(p.label for p in project.pairs() if p.key == key)
+        twice = sum(1 for p in project.pairs() if p.label == label) > 1
+        for l in sorted({c[0] for c in by_channel}):
+            chans = {c: b for c, b in by_channel.items() if c[0] == l}
+            rows = [(None, None, next(iter(chans.values())))] if len(set(chans.values())) == 1 else \
+                [(s, J, b) for (_, s, J), b in sorted(chans.items())]
+            for s, J, b in rows:
+                fields = dict(pair=label, l=l, value=repr(float(b)))
+                if s is not None:
+                    fields["s"], fields["J"] = _spin(s), _spin(J)
+                if twice:
+                    fields["pair_key"] = key
+                project.add("boundary_condition", f"bnd_p{key}_l{l}_{n}", **fields)
+                n += 1
+                if b != -l:
+                    other.append(f"pair {k} l={l}: BND={b:g}")
+    notes.append(f"SHF=1: the shift function is computed, L = S - B + iP with the file's boundary conditions BND as "
+                 f"{n} boundary_condition record(s) (p. 72)")
+    if other:
+        notes.append("BND is not -l (SAMMY's default boundary; the file's value is used): " + "; ".join(sorted(set(other))))
+
+
 #: The step (MeV) by which a level is moved off the identical energy of a level of the same J^pi in another spin group:
 #: AZURE2 joins the lines of two such levels into one level (io::LevelGrouper).  On ENDF/B-VIII.1 207Pb (two 1+
 #: levels at ER = 4.98 MeV, l = 0 and l = 2) joining them changed the cross sections by 2e-4; moved, FUDGE is
@@ -350,7 +397,7 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
     if breit_wigner:
         project.set_config(**{"use_mlbw" if lrf7.lrf == 2 else "use_slbw": 1}, use_brune=0, transform=0)
     else:
-        project.set_config(use_rmc=1, use_brune=0, use_shift=0, transform=0)
+        project.set_config(use_rmc=1, use_brune=0, use_shift=1 if _shift_computed(lrf7) else 0, transform=0)
     # the compound nucleus: the heavy partner of the photon pair (its ground state) and of a fission pair
     two_i = round(2 * ent.spin_b) + round(2 * ent.spin_a)
     j_final = 0.5 if two_i % 2 else 1.0
@@ -485,6 +532,8 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
                                          tuple("amplitude" for _ in values), "formal" if not empty else "empty group",
                                          lv.energy > lrf7.eh))
     _external_r(project, lrf7, key_of, src, notes)
+    if not breit_wigner and _shift_computed(lrf7):
+        _boundary_conditions(project, lrf7, key_of, src, notes)
     if moved:
         notes.append(f"{len(moved)} level(s) at the energy of a level of the same J^pi in another spin group moved by "
                      f"{COINCIDENT_STEP_MEV * EV_PER_MEV:g} eV so that AZURE2 keeps them as two levels: "
@@ -499,6 +548,8 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
         notes.append(f"widths to amplitudes gamma = sqrt(Gamma / 2P) with P at |ER| m_B/(m_A + m_B) (+ Q of the "
                      f"competitive pair; eq. D.7); {'use_mlbw' if lrf7.lrf == 2 else 'use_slbw'}=1, use_brune=0, "
                      "transform=0, use_shift=1 (E' of eq. D.9)")
+    elif _shift_computed(lrf7):
+        notes.append("formal parameters, the shift computed (SHF=1): use_rmc=1, use_brune=0, use_shift=1, transform=0")
     else:
         notes.append("formal parameters, S - B = 0 (SHF=0): use_rmc=1, use_brune=0, use_shift=0, transform=0")
     notes.append("the particles' g-factors are not in an ENDF file: 0 written")
