@@ -528,6 +528,34 @@ SpecList<TargetEffectSpec> Effects(Context &c, const std::vector<Member> &member
   return out;
 }
 
+// The field areal_density_spread of a sample (ThicknessSpread.h) against its areal density n (atoms/b): false, with a
+// diagnostic, for a negative width, a Gaussian rms above n / 3 and a uniform half-width above n.
+bool SpreadOfSample(Context &c, const ValidatedRecord &target, double n, ThicknessSpread &spread) {
+  const Value *v = target.Get("areal_density_spread");
+  const Value *width = v ? v->Get(v->word == "uniform" ? "half_width" : "rms") : nullptr;
+  const Value *unit = v ? v->Get("unit") : nullptr;
+  if (!width || !unit) return true;
+  ThicknessSpread s;
+  s.shape = v->word == "uniform" ? ThicknessSpread::Shape::Uniform : ThicknessSpread::Shape::Gaussian;
+  s.relative = unit->word == "%";
+  s.value = s.relative ? width->number.value / 100.0 : ToUnit(width->number.value, FindUnit(unit->word), "atoms/b");
+  const bool uniform = s.shape == ThicknessSpread::Shape::Uniform;
+  const double limit = uniform ? 1.0 : kMaxGaussianSpread;
+  auto refuse = [&](const std::string &why) {
+    c.Error(codes::kOutOfRange, target, "areal_density_spread", why);
+    return false;
+  };
+  if (!(s.value >= 0.0)) return refuse("the spread of the areal density must be >= 0, not " + width->number.text);
+  if (s.Width(n) > limit * n)
+    return refuse(uniform ? "a uniform distribution of half-width " + width->number.text + " " + unit->word +
+                                " reaches below zero thickness: the half-width must not exceed the areal density"
+                          : "a Gaussian of rms " + width->number.text + " " + unit->word +
+                                " is more than 1/3 of the areal density: the part cut off at zero thickness is no "
+                                "longer small (the transform uses the Gaussian truncated at 0; limit rms <= n/3)");
+  spread = s;
+  return true;
+}
+
 // Neutron-sample thicknesses (transmission, neutron_yield): the areal density of a target of kind sample, in atoms/b.
 void SampleThickness(Context &c, std::vector<Member> &members, bool isData) {
   std::map<std::string, int> users;
@@ -536,9 +564,17 @@ void SampleThickness(Context &c, std::vector<Member> &members, bool isData) {
   for (std::size_t i = 0; i < members.size(); i++) {
     const Member &m = members[i];
     const std::string q = m.record->quantity ? m.record->quantity->name : "";
-    if (q != "transmission" && q != "neutron_yield") continue;
     const Value *t = m.record->Get("target");
     const ValidatedRecord *target = t ? c.Record(t->word, "target") : nullptr;
+    // the spread of a sample's thickness is averaged by a transmission's transform only: never ignored silently
+    if (m.active && target && target->Has("areal_density_spread") && q != "transmission")
+      c.Error(codes::kFieldNotApplicable, *target, "areal_density_spread",
+              "the spread of the sample's areal density is implemented for the quantity transmission only, and " +
+                  std::string(m.isData ? "data set '" : "extrapolation '") + m.record->name + "' on this target is a " +
+                  (q.empty() ? "calculation of another quantity" : q) +
+                  (q == "neutron_yield" ? " (the average of the self-shielded yield is not implemented)" : "") +
+                  ": remove the field, or give that record a target without it");
+    if (q != "transmission" && q != "neutron_yield") continue;
     const Value *d = target ? target->Get("areal_density") : nullptr;
     if (!d) continue;
     const Nuisance &n = d->nuisance;
@@ -551,6 +587,7 @@ void SampleThickness(Context &c, std::vector<Member> &members, bool isData) {
     // the engine's sample thickness and its prior width are in atoms/b (Segment)
     ReactionSpec &r = isData ? c.out_.data.datasets.items[i].spec.reaction : c.out_.extrapolations.extrapolations.items[i].spec.reaction;
     (q == "transmission" ? r.transmission : r.yieldThickness) = ToUnit(n.value.value, n.unit, "atoms/b");
+    if (q == "transmission") SpreadOfSample(c, *target, r.transmission, r.thicknessSpread);
     if (!isData) continue;
     DatasetSpec &ds = c.out_.data.datasets.items[i].spec;
     ds.thicknessFit = n.mode == NuisanceMode::Fit || n.hasPrior;

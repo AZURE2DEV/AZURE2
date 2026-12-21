@@ -125,6 +125,8 @@ int Tree::Ratio(int num, int den, int jNum, int jDen) {
 int Tree::Transform(const TransformSpec &spec) {
   if (spec.thickness < 0) throw std::invalid_argument("experiment::Tree: Transform needs a thickness parameter");
   if (spec.terms.empty()) throw std::invalid_argument("experiment::Tree: Transform without terms");
+  if (spec.spread.Active() && spec.kind != TransformSpec::Kind::Transmission)
+    throw std::invalid_argument("experiment::Tree: a spread of the sample thickness belongs to a transmission");
   numParams_ = std::max(numParams_, spec.thickness + 1);
   for (const TransformTerm &t : spec.terms) {
     if (t.input < 0) throw std::invalid_argument("experiment::Tree: Transform term without a leaf input");
@@ -159,7 +161,8 @@ inline void TermWeight(const TransformTerm &t, const Inputs &in, std::size_t i, 
 inline double ApplyF(const TransformSpec &t, const double *w, const double *v, double n) {
   double sum = 0.0, total = 0.0;
   for (std::size_t q = 0; q < t.terms.size(); q++) (t.terms[q].total ? total : sum) += w[q] * v[q];
-  return (t.kind == TransformSpec::Kind::Yield) ? node::YieldY0(n, sum, total) : node::Transmission(n, sum);
+  if (t.kind == TransformSpec::Kind::Yield) return node::YieldY0(n, sum, total);
+  return t.spread.Active() ? node::SpreadTransmission(t.spread, n, sum) : node::Transmission(n, sum);
 }
 
 /// Row r of a sparse map applied to x (s = 0; s += w x, in the row's order).
@@ -234,6 +237,8 @@ bool Tree::TransformBackward(const TransformSpec &t, const Inputs &in, std::size
     for (std::size_t q = 0; q < nt; q++) (t.terms[q].total ? total : sum) += w[q] * v[q];
     if (yield)
       node::YieldY0(n, sum, total, &dS, &dT, &dN);
+    else if (t.spread.Active())
+      node::SpreadTransmission(t.spread, n, sum, &dS, &dN);
     else
       node::Transmission(n, sum, &dS, &dN);
     if (cot.params) cot.params[t.thickness] += g * c * dN;

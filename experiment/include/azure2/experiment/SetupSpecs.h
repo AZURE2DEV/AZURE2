@@ -16,6 +16,7 @@
 #include "azure2/experiment/LegendreExpansion.h"
 #include "azure2/experiment/ModelQuantity.h"
 #include "azure2/experiment/ReferenceTable.h"
+#include "azure2/experiment/ThicknessSpread.h"
 
 namespace azure2 {
 namespace experiment {
@@ -120,6 +121,9 @@ struct ReactionSpec {
   bool total = false;        ///< the total cross section of the entrance pair (optical theorem)
   double transmission = 0.0; ///< > 0: transmission exp(-n sigma) of a sample n atoms/b thick
   double yieldThickness = 0.0;  ///< > 0: self-shielded yield of a sample n atoms/b thick
+  /// Transmission: the distribution of the sample's areal density over the beam spot (the target's field
+  /// areal_density_spread); the transform averages exp(-n' sigma) over it at each energy, before the resolution.
+  ThicknessSpread thicknessSpread;
   /// Not None: the value is dsigma/dOmega (c.m.) over this Coulomb cross section at the same c.m. energy and angle,
   /// each folded by the point's apparatus (quantities ratio_to_rutherford, ratio_to_mott; observable DifferentialLab
   /// or DifferentialCM, elastic).  The value is the same in both frames: it is not converted at load.
