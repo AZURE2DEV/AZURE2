@@ -100,10 +100,16 @@ struct ComponentSpec {
 struct SampleScatteringSpec {
   enum class Mode { None, Single, Multiple };
   Mode mode = Mode::None;
-  double thickness = 0.0;  ///< Z, cm (> 0 with radius)
-  double radius = 0.0;     ///< R, cm; 0: an infinite slab (F = 1)
-  /// F = 1 + Z/R of the escape probability (III D.13); 1 without a radius.
-  double RadiusFactor() const { return radius > 0.0 ? 1.0 + thickness / radius : 1.0; }
+  double thickness = 0.0;   ///< Z, cm (> 0 with radius)
+  double radius = 0.0;      ///< R, cm; 0: an infinite slab (F = 1)
+  bool disk = false;        ///< geometry disk: Y1 with the curved side's correction (III D.9-D.12)
+  double beamRadius = 0.0;  ///< the beam's radius, cm (disk; the sample's when not given)
+  /// F = 1 + Z/R of the escape probability (III D.13); 1 without a radius; a disk: R = min(sample, beam radius)
+  /// (SAMMY Ssm_Initialize: the radius of the beam's area on the sample).
+  double RadiusFactor() const {
+    const double r = disk && beamRadius < radius ? beamRadius : radius;
+    return r > 0.0 ? 1.0 + thickness / r : 1.0;
+  }
 };
 
 /// The fields an extrapolation and a data set share: the reaction, the observable and the model-side options.

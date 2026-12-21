@@ -820,7 +820,7 @@ Single and Multiple Scattering (``scattering``)
 A neutron scattered elastically in the sample can still be captured there.
 The ``scattering`` field of a ``kind sample`` target adds these terms to a
 ``neutron_yield`` on it, after SAMMY's analytic method for an infinite slab
-(SAMMY manual, Sec. III.D.2-3; the Fortran ``src/ssm``):
+or a disk (SAMMY manual, Sec. III.D.2-3; the Fortran ``src/ssm``):
 
 .. code-block:: text
 
@@ -880,10 +880,10 @@ scatterings (Eqs. III D.13-III D.16): the probability that a neutron of energy
    \frac{1/2 + n\sigma_t}{1/2 + n\sigma_t/F}, \qquad F = 1 + Z/R,
 
 with :math:`Z` the ``thickness`` and :math:`R` the ``radius`` of the sample
-(both or neither; without them :math:`F = 1`, an infinite slab; SAMMY's
-finite-sample modes take for :math:`R` the smaller of the sample's and the
-beam's radius, and its infinite slab uses :math:`F = 1` whatever the sample's
-size), and the yield
+(both or neither; without them :math:`F = 1`, an infinite slab; with
+``geometry disk``, :math:`R = R_0`, the smaller of the sample's and the beam's
+radius, as in SAMMY's finite-sample modes; SAMMY's infinite slab uses
+:math:`F = 1` whatever the sample's size), and the yield
 of a neutron after its first scattering solves
 
 .. math::
@@ -913,17 +913,83 @@ SAMMY's :math:`Y_0`, :math:`Y_1` and :math:`Y_2` to a few :math:`10^{-4}` of
 case's grid SAMMY's :math:`Y_1` is up to a few per cent off where narrow
 resonances below the data are not resolved (README of that test).
 
+**A finite disk** (``geometry disk``; the default ``geometry slab`` is the
+infinite slab above). A disk of thickness :math:`Z` and radius :math:`R_s`
+face-on to a beam of radius :math:`R_b`, uniform over the overlap of radius
+:math:`R_0 = \min(R_s, R_b)`: a neutron scattered at depth :math:`tZ` and
+radius :math:`\rho` toward the side leaves through the curved surface before
+it reaches a face, and so has less path in which to be captured. This is
+SAMMY's finite-size term (Eqs. III D.9-III D.12, :math:`Y_1 = Y_{1\infty f} +
+Y_{1\infty b} + Y_{1cf} + Y_{1cb}`): :math:`G` becomes :math:`G + Q`,
+
+.. math::
+
+   Q(\mu) = \frac{n}{\pi R_0^2}\int_{\rho < R_0} dS \int_0^1 dt\, e^{-nst}
+   \frac{1}{\pi}\int_0^\pi d\phi\, \left[e^{-ns'h/|\mu|} - e^{-ns'\min(h/|\mu|,\, \ell/(Z\sin\theta))}\right],
+
+with :math:`h = 1 - t` forward and :math:`t` backward (the distance to the
+exit face in units of :math:`Z`), :math:`\ell = -\rho\cos\phi +
+\sqrt{R_s^2 - \rho^2\sin^2\phi}` the horizontal distance to the rim. The
+engine takes the depth integral in closed form and the rest as one integral
+over the chord :math:`\ell`, whose distribution over the beam spot is exact
+(the area of the lens where the circle of radius :math:`\ell` about a beam
+point reaches outside the sample, :math:`P(\ell) = 1 - A_\mathrm{lens}(R_0,
+R_s, \ell)/\pi R_0^2`): with :math:`c = |\mu|/(Z\sin\theta)`,
+:math:`\kappa = ns'/(Z\sin\theta)`, :math:`\lambda = \kappa` forward and
+:math:`\kappa + nsc` backward, :math:`\varphi(x) = (e^x - 1)/x`,
+
+.. math::
+
+   Q(\mu) = -n\kappa\int_{R_s - R_0}^{1/c} d\ell\, P(\ell)\,
+   e^{-\lambda\ell}\,(1 - c\ell)\,\varphi\big(-ns(1 - c\ell)\big),
+
+by 12-point Gauss-Legendre panels of growing width (to :math:`10^{-9}` of
+:math:`G`). Cosines with :math:`|\mu| \ge Z/\sqrt{Z^2 + (R_s - R_0)^2}` reach
+no side from the beam spot and keep the slab's :math:`G` (SAMMY's
+``Costh1``). :math:`Y_2` uses the same :math:`G + Q` for the scattering that
+leads to it and :math:`F = 1 + Z/R_0` for the escape. Like ``transmission``,
+the input is
+
+.. code-block:: text
+
+       scattering single        # or multiple
+       geometry disk
+       thickness 0.58 cm
+       radius 2.1 cm
+       beam_radius 1.8 cm       # optional: the sample's radius
+
+A beam wider than the sample is the sample's radius (:math:`R_0 = R_s`), and
+without ``beam_radius`` the beam is as wide as the sample (SAMMY's
+``XBEAM = 0``). SAMMY tabulates the edge term on a grid of
+:math:`\ln n\sigma`, :math:`\ln n\sigma'` and :math:`\theta` (its SSM file)
+and adds an analytic approximation for the part near the rim (Appendices D
+and E of its multiple-scattering notes); the engine integrates it at every
+point instead. On the test model a disk of 0.5 cm by 2 cm under a 1.5 cm beam
+lowers :math:`Y_1` by 0.4-29 %, and the engine's :math:`Y_1` equals an
+independent three-dimensional quadrature of the definition above to
+:math:`10^{-5}` of :math:`Y`; a radius of :math:`10^9` cm or a thickness of
+:math:`10^{-10}` cm gives back the slab's :math:`Y_1`. On SAMMY's
+cylindrical test case (tr039 1cl and 2cl: 58Ni, 0.58 cm by 2.1 cm, beam
+1.8 cm) the disk's :math:`Y_1` and :math:`Y_2` equal SAMMY's to
+:math:`2\times10^{-5}` of :math:`Y` (90 % of the energies, 0 K and 300 K) once
+SAMMY's :math:`Q` table is refined (256 angles, 256 by 256 cross sections);
+with the case's own table (128; 32 by 32) SAMMY's edge term is about 1 %
+larger (README of ``tests/sample_scattering``). The edge integral costs time:
+single scattering on that case takes 7 times the slab's at 0 K, 1.5 times
+with free-gas Doppler.
+
 Refused with an error: ``scattering`` on any target but a sample, on a
 transmission (use a second sample record for the yield), on a quantity other
 than ``neutron_yield``, with an entrance pair that is not a neutron on a
-nucleus, ``thickness`` or ``radius`` without ``multiple`` or without each
-other. A natural (mixture) sample is refused for any yield (above). Not
-implemented: the finite-size corrections of :math:`Y_1` (SAMMY's
-:math:`Q_f`, :math:`Q_b`, Eqs. III D.9-III D.12; the beam radius), so
-:math:`Y_1` is the infinite slab's whatever the radius. A fit with scattering
-terms takes its derivatives by finite differences (the analytic gradient
-bails for these data sets), and the table is rebuilt at every changed
-parameter.
+nucleus, ``thickness`` or ``radius`` without each other, with
+``scattering single`` on a slab (where nothing would use them), or missing
+with ``geometry disk``, and ``beam_radius`` on a slab. A natural (mixture)
+sample is refused for any yield (above). Not implemented: other sample shapes
+(SAMMY's rectangular sample is not done in SAMMY either), a sample tilted
+against the beam, a beam that is not uniform over its radius. A fit with
+scattering terms takes its derivatives by finite differences (the analytic
+gradient bails for these data sets), and the table is rebuilt at every
+changed parameter.
 
 Fitted Sample Thickness
 ^^^^^^^^^^^^^^^^^^^^^^^

@@ -530,17 +530,28 @@ RecordKind TargetKind() {
               Rare(Opt("doppler", "Doppler", Structured(f.doppler), "free-gas Doppler broadening")),
               Rare(Defaulted(OptionalWhen("scattering", "Scattering terms", Words({"none", "single", "multiple"}),
                                           Condition::Is("kind", {"sample"}),
-                                          "the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D, "
-                                          "infinite slab): single adds Y1, multiple Y1 + Y2"),
+                                          "the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D): "
+                                          "single adds Y1, multiple Y1 + Y2"),
                              "none")),
+              Rare(Defaulted(OptionalWhen("geometry", "Sample geometry", Words({"slab", "disk"}),
+                                          Condition::Is("scattering", {"single", "multiple"}),
+                                          "slab: the infinite slab; disk: a disk face-on to the beam, Y1 with the "
+                                          "correction for the curved side (SAMMY III D.9-D.12; needs thickness and "
+                                          "radius)"),
+                             "slab")),
               Rare(RequiredIf(OptionalWhen("thickness", "Sample thickness", PositiveWithUnit("length"),
-                                           Condition::Is("scattering", {"multiple"}),
-                                           "Z of the escape probability's 1 + Z/R (with radius; left out: an infinite slab)"),
+                                           Condition::Is("scattering", {"single", "multiple"}),
+                                           "Z: the disk's thickness, or (slab, multiple) Z of the escape "
+                                           "probability's 1 + Z/R; with radius"),
                               Condition::Present("radius"))),
               Rare(RequiredIf(OptionalWhen("radius", "Sample radius", PositiveWithUnit("length"),
-                                           Condition::Is("scattering", {"multiple"}),
-                                           "R of the escape probability's 1 + Z/R (with thickness)"),
+                                           Condition::Is("scattering", {"single", "multiple"}),
+                                           "R: the disk's radius, or (slab, multiple) R of the escape probability's "
+                                           "1 + Z/R; with thickness"),
                               Condition::Present("thickness"))),
+              Rare(OptionalWhen("beam_radius", "Beam radius", PositiveWithUnit("length"), Condition::Is("geometry", {"disk"}),
+                                "the radius of a beam centred on the disk (left out: the sample's radius); a larger "
+                                "beam counts as the sample's")),
               Rare(Opt("screening", "Electron screening", Nuis("energy"), "the screening potential U_e"))};
   return k;
 }

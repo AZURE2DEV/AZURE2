@@ -267,6 +267,7 @@ void Thin(sc::Table &t) {
   }
   sc::Table out;
   out.A = t.A;
+  out.disk = t.disk;
   out.numL = K;
   for (std::size_t k : keep) {
     out.e.push_back(t.e[k]);
@@ -378,6 +379,9 @@ std::shared_ptr<const ScatterTable> BuildScatterTable(WorkingCopy &data, const S
   out->stamp = ScatterStamp(data, segment, compound, state);
   sc::Table &t = out->table;
   t.A = A;
+  t.disk.thickness = spec.disk ? spec.thickness : 0.0;
+  t.disk.sample = spec.radius;
+  t.disk.beam = spec.beamRadius;
   t.numL = setup.numL;
   const int nv = 2 + setup.numL;
   auto store = [&](double energy, const double *x) {

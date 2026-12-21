@@ -546,11 +546,26 @@ void SampleScatteringOf(Context &c, const Member &m, const ValidatedRecord &targ
       return;
     }
   s.mode = mode->word == "single" ? SampleScatteringSpec::Mode::Single : SampleScatteringSpec::Mode::Multiple;
+  const Value *geometry = target.Get("geometry");
+  s.disk = geometry && geometry->word == "disk";
   const Value *z = target.Get("thickness"), *r = target.Get("radius");
+  // the schema has thickness and radius both or neither; a disk needs them, a slab uses them only for Y2's 1 + Z/R
+  if (s.disk && !(z && r)) {
+    c.Error(codes::kFieldRequired, target, "thickness", "geometry disk needs the sample's thickness and radius");
+    return;
+  }
+  if (!s.disk && z && s.mode == SampleScatteringSpec::Mode::Single) {
+    c.Error(codes::kFieldNotApplicable, target, "thickness",
+            "thickness and radius belong to geometry disk or to scattering multiple (Y2's 1 + Z/R); an infinite slab "
+            "with single scattering does not use them");
+    return;
+  }
   if (z && r) {
     s.thickness = ToUnit(z->number.value, z->unit, "cm");
     s.radius = ToUnit(r->number.value, r->unit, "cm");
   }
+  const Value *rb = target.Get("beam_radius");
+  s.beamRadius = rb ? ToUnit(rb->number.value, rb->unit, "cm") : s.radius;
 }
 
 // Neutron-sample thicknesses (transmission, neutron_yield): the areal density of a target of kind sample, in atoms/b.

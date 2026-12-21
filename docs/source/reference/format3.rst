@@ -555,15 +555,23 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
    * - ``scattering``
      - ``none|single|multiple``
      - only when kind is sample; optional (default ``none``)
-     - the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D, infinite slab): single adds Y1, multiple Y1 + Y2
+     - the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D): single adds Y1, multiple Y1 + Y2
+   * - ``geometry``
+     - ``slab|disk``
+     - only when scattering is single or multiple; optional (default ``slab``)
+     - slab: the infinite slab; disk: a disk face-on to the beam, Y1 with the correction for the curved side (SAMMY III D.9-D.12; needs thickness and radius)
    * - ``thickness``
      - ``<number> <length unit>``
-     - only when scattering is multiple; required when radius is given
-     - Z of the escape probability's 1 + Z/R (with radius; left out: an infinite slab)
+     - only when scattering is single or multiple; required when radius is given
+     - Z: the disk's thickness, or (slab, multiple) Z of the escape probability's 1 + Z/R; with radius
    * - ``radius``
      - ``<number> <length unit>``
-     - only when scattering is multiple; required when thickness is given
-     - R of the escape probability's 1 + Z/R (with thickness)
+     - only when scattering is single or multiple; required when thickness is given
+     - R: the disk's radius, or (slab, multiple) R of the escape probability's 1 + Z/R; with thickness
+   * - ``beam_radius``
+     - ``<number> <length unit>``
+     - only when geometry is disk; optional
+     - the radius of a beam centred on the disk (left out: the sample's radius); a larger beam counts as the sample's
    * - ``screening``
      - ``<value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional
