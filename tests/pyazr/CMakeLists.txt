@@ -1118,6 +1118,14 @@ add_test(NAME pyazr_composite_gradient
 set_tests_properties(pyazr_composite_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77
                      TIMEOUT 900)
 
+# The gradient of the objective in a fitted isotopic abundance: the adjoint's, equal to 2 J^T r, not the central
+# difference of step 1e-6 that replaced it until 2026-12-21 (a trace abundance under a thick transmission sample).
+add_test(NAME pyazr_abundance_gradient
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/abundance_gradient_test.py)
+set_tests_properties(pyazr_abundance_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77
+                     TIMEOUT 600)
+
 # Session.ec_integrals at the energy the engine uses for the final state (ALevel::GetECEnergy) in every basis: the
 # formal basis gives the Brune basis's integrals on tests/13N (they were at the formal energy before 2026-11-10).
 add_test(NAME pyazr_ec_integrals_formal
