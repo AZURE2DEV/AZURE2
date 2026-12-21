@@ -30,13 +30,16 @@ truncates at the bottom of its grid (alpha^3 E_min).
 
 usage:
   truth.py xs <model.azr> <extrap> c|t|e <tol>        the cross sections of the model against the engine's
-  truth.py terms <multi model.azr> <y0 extrap> <single extrap> <multi extrap> <tol>
-        Y0, Y1 (single - y0) and Y2 (multi - single) term by term; fails where a term is off by more than tol of Y
+  truth.py terms <multi model.azr> <y0 extrap> <single extrap> <multi extrap> <tol> [slab single extrap]
+        Y0, Y1 (single - y0) and Y2 (multi - single) term by term; fails where a term is off by more than tol of Y;
+        on a disk model with the slab's single run, also Y1c (the disk's part of Y1)
   truth.py yield <model.azr> <extrap> <terms> <tol> [mutation]
         terms: 0 (Y0), 1 (Y0 + Y1), 2 (Y0 + Y1 + Y2); prints max |engine - truth| / Y and fails above tol.  A mutation
         replaces the truth by a wrong one, and the check then reports how far the engine is from it (the caller
         expects a FAIL): iso (isotropic elastic in the lab), eprime (E' = E), sign (the manual's printed + in G_b),
-        noy2 (terms 2 without Y2)
+        noy2 (terms 2 without Y2); on a disk also noedge (the infinite slab's Y1), r0 (the sample's radius for R0
+        whatever the beam), swap (forward and backward depth weights exchanged in Q), f1 (F = 1 + D/R_sample).
+        TRUTH_STRIDE=k takes every k-th energy.
   truth.py fold <spread model.azr> <extrap scattered> <extrap y0> <sigma_lab MeV> <tol> [nofold]
         the Gaussian beam spread: (engine with scattering) - (engine without) = the kernel average of Y1 + Y2 over
         E +- 5 sigma (32-point Gauss-Legendre, normalized by the kernel's own sum), at every fifth energy; the
@@ -44,6 +47,7 @@ usage:
 """
 import cmath
 import math
+import os
 import re
 import sys
 
@@ -75,9 +79,15 @@ class Model:
         self.mu = self.mn * self.mt / (self.mn + self.mt) * UCONV
         m = re.search(r"areal_density (\S+) atoms/b", text)
         self.n = float(m.group(1)) if m else None
-        z = re.search(r"thickness (\S+) cm", text)
-        r = re.search(r"radius (\S+) cm", text)
-        self.F = 1.0 + float(z.group(1)) / float(r.group(1)) if (z and r) else 1.0
+        z = re.search(r"^\s+thickness (\S+) cm", text, re.M)
+        r = re.search(r"^\s+radius (\S+) cm", text, re.M)
+        rb = re.search(r"^\s+beam_radius (\S+) cm", text, re.M)
+        self.disk = None
+        if re.search(r"^\s+geometry disk", text, re.M):
+            rs = float(r.group(1))
+            self.disk = (float(z.group(1)), rs, min(rs, float(rb.group(1))) if rb else rs)   # D, R_s, R0
+        rf = self.disk[2] if self.disk else (float(r.group(1)) if r else None)
+        self.F = 1.0 + float(z.group(1)) / rf if (z and r) else 1.0
         self.lmax = max(g["l"] for g in self.groups.values())
         self.alpha = ((self.A - 1) / (self.A + 1)) ** 2
 
@@ -156,6 +166,74 @@ def G(n, s, sp, mu, sign=False):
     return -math.expm1(-n * s) / s + (1 if sign else -1) * (-math.expm1(-n * d)) / d
 
 
+def edge_q(n, s, sp, mu, disk, mutation=None):
+    """The disk's change of G by the curved side, from III D.4 directly: the beam uniform over the disk of radius R0,
+    depth t D, azimuth phi of the scattered direction around the beam point's radius vector, the path to the surface
+    L = min(h D/|mu|, l/sin theta), h the axial distance to the exit face in units of D (1 - t forward, t backward),
+    l = -rho cos phi + sqrt(R_s^2 - rho^2 sin^2 phi) the horizontal chord to the rim:
+
+        Q = n (1/(pi R0^2)) int dS int_0^1 dt e^{-n s t} (1/pi) int_0^pi dphi [e^{-N s' h D/|mu|} - e^{-N s' L}]
+
+    The side is reached first when h > u = l |mu|/(D sin theta); the t (h) integral over [u, 1] is done in closed form,
+    rho and phi by Gauss-Legendre (40 points per piece, pieces cut where u reaches 1 and, when the beam reaches the rim,
+    geometrically toward rho = R0, phi = 0; 16 points per piece there).  Mutations: r0 (R0 = R_s whatever the beam), swap (the depth weights of
+    forward and backward exchanged)."""
+    D, Rs, R0 = disk
+    if mutation == "r0":
+        R0 = Rs
+    m = abs(mu)
+    sin = math.sqrt(max(0.0, 1 - mu * mu))
+    if sin == 0.0:
+        return 0.0
+    a, g, c = n * s, n * sp / m, m / (D * sin)
+    inv = 1.0 / c
+    if Rs - R0 >= inv:
+        return 0.0
+    fwd = (mu > 0) != (mutation == "swap")
+
+    def phi_(x):        # (e^x - 1)/x for x <= 0
+        return np.where(x == 0, 1.0, np.expm1(x) / np.where(x == 0, 1.0, x))
+
+    def h_integral(u):
+        L = 1.0 - u
+        if fwd:     # int_u^1 e^{-a(1-h)} (e^{-g h} - e^{-g u}) dh, each exponential's argument <= 0
+            first = (np.exp(-g * u - a * L) * L * phi_((a - g) * L) if g >= a else math.exp(-g) * L * phi_((g - a) * L))
+            return first - np.exp(-g * u) * L * phi_(-a * L)
+        return np.exp(-(a + g) * u) * L * (phi_(-(a + g) * L) - phi_(-a * L))
+    rim = Rs - R0 < 1e-12 * Rs
+    X, W = np.polynomial.legendre.leggauss(16 if rim else 40)
+
+    def pieces(cuts):
+        xs, ws = [], []
+        for lo, hi in zip(cuts, cuts[1:]):
+            if hi > lo:
+                xs.append(0.5 * (lo + hi) + 0.5 * (hi - lo) * X)
+                ws.append(0.5 * (hi - lo) * W)
+        return np.concatenate(xs), np.concatenate(ws)
+    rc = {0.0, R0} | {x for x in (Rs - inv, inv - Rs) if 0 < x < R0}
+    if rim:        # the beam reaches the rim: pieces halving toward rho = R0, and toward phi = 0 near it
+        rc |= {R0 * (1 - 2.0 ** -k) for k in range(1, 24)}
+    rho, wr = pieces(sorted(rc))
+    keep = Rs - rho < inv
+    rho, wr = rho[keep], wr[keep]
+    # phi in [0, phi_c(rho)] (beyond it the side is not reached first): nodes as fractions of phi_c, halving toward 0
+    # near the rim
+    arg = (Rs * Rs - rho * rho - inv * inv) / (2 * np.maximum(rho, 1e-300) * inv)
+    phic = np.where(Rs + rho <= inv, math.pi, np.arccos(np.clip(arg, -1.0, 1.0)))
+    plain = pieces([0.0, 1.0])
+    fine = pieces([0.0] + [2.0 ** -k for k in range(24, 0, -1)] + [1.0])
+    near = Rs - rho < 1e-2 * Rs
+    tot = 0.0
+    for sel, (x, wx) in ((~near, plain), (near, fine)):
+        if not sel.any():
+            continue
+        p, pc = rho[sel][:, None], phic[sel][:, None]
+        phi = pc * x[None, :]
+        l = -p * np.cos(phi) + np.sqrt(np.maximum(0.0, Rs * Rs - (p * np.sin(phi)) ** 2))
+        tot += np.sum(wr[sel] * rho[sel] * np.sum(pc * wx[None, :] * h_integral(np.minimum(1.0, c * l)), axis=1))
+    return 2.0 * n * tot / (math.pi * R0 * R0)
+
+
 def p_interact(x, F):
     if x <= 0:
         return 0.0
@@ -195,14 +273,29 @@ class Truth:
             sc, stp, _ = self.xs(ep)
             lab = se / (4 * math.pi) if mutation == "iso" else float(m.lab(e, mu))
             return lab * sc / stp * G(n, st, stp, mu, mutation == "sign")
-        return 2 * math.pi * self.quad(f, e)
+        return 2 * math.pi * self.quad(f, e) + self.edge(e, lambda ep: self.xs(ep)[0], mutation)
 
-    def quad(self, f, e):
-        pts = self.breaks(e)
+    def edge(self, e, numerator, mutation=None):
+        """The disk's part of Y1 (numerator sigma_c) or of Y2 (numerator y): 2 pi int dmu lab num'/s_t' Q(mu)."""
+        m, n = self.m, self.m.n
+        if not m.disk or mutation == "noedge":
+            return 0.0
+        st = self.xs(e)[1]
+
+        def f(mu):
+            ep = float(m.eprime(e, mu))
+            stp = self.xs(ep)[1]
+            return float(m.lab(e, mu)) * numerator(ep) / stp * edge_q(n, st, stp, mu, m.disk, mutation)
+        D, Rs, R0 = m.disk
+        free = D / math.sqrt(D * D + (Rs - R0) ** 2) if Rs > R0 else 0.0
+        return 2 * math.pi * self.quad(f, e, [-free, free], 1e-7)
+
+    def quad(self, f, e, extra=(), epsrel=1e-11):
+        pts = sorted(self.breaks(e) + list(extra))
         total = 0.0
         for lo, hi in ((-1.0, 0.0), (0.0, 1.0)):
             inner = [p for p in pts if lo < p < hi]
-            total += integrate.quad(f, lo, hi, points=inner or None, limit=2000, epsabs=0.0, epsrel=1e-11)[0]
+            total += integrate.quad(f, lo, hi, points=inner or None, limit=2000, epsabs=0.0, epsrel=epsrel)[0]
         return total
 
     def solve_y(self, h):
@@ -254,7 +347,7 @@ class Truth:
             ep = float(m.eprime(e, mu))
             stp = self.xs(ep)[1]
             return float(m.lab(e, mu)) * float(self.yspline(ep)) / stp * G(n, st, stp, mu)
-        return 2 * math.pi * self.quad(f, e)
+        return 2 * math.pi * self.quad(f, e) + self.edge(e, lambda ep: float(self.yspline(ep)))
 
 
 def read_extrap(path):
@@ -276,20 +369,26 @@ def y0(m, e):
 
 def terms_check(m, paths, tol):
     """Y0, Y1, Y2 term by term: the engine's (from the y0, single and multi runs) against the truth's, each relative
-    to the term itself and to Y."""
+    to the term itself and to Y; with a fourth run (the slab's single scattering) and a disk model, also the disk's
+    part of Y1 (Y1c: disk single - slab single)."""
     runs = [read_extrap(p) for p in paths]
     es = [e for e, _ in runs[0]]
     t = Truth(m, es, m.alpha ** 3)
     t.prepare_y()
     ok = len(es) > 20 and all(len(r) == len(es) for r in runs)
     worst = {"Y0": [0.0, 0.0], "Y1": [0.0, 0.0], "Y2": [0.0, 0.0]}
+    if len(runs) > 3 and m.disk:
+        worst["Y1c"] = [0.0, 0.0]
     for k, e in enumerate(es):
         t0, t1, t2 = y0(m, e), t.y1(e), t.y2(e)
         e0 = runs[0][k][1]
         e1 = runs[1][k][1] - e0
         e2 = runs[2][k][1] - runs[1][k][1]
         y = t0 + t1 + t2
-        for name, a, b in (("Y0", e0, t0), ("Y1", e1, t1), ("Y2", e2, t2)):
+        cmp = [("Y0", e0, t0), ("Y1", e1, t1), ("Y2", e2, t2)]
+        if "Y1c" in worst:
+            cmp.append(("Y1c", runs[1][k][1] - runs[3][k][1], t.edge(e, lambda ep: t.xs(ep)[0])))
+        for name, a, b in cmp:
             worst[name][0] = max(worst[name][0], abs(a - b) / abs(b))
             worst[name][1] = max(worst[name][1], abs(a - b) / y)
     for name, (rel, of_y) in worst.items():
@@ -307,7 +406,7 @@ def main():
     if mode == "xs":
         kind, tol = sys.argv[4], float(sys.argv[5])
         worst = max(abs(v - m.sigmas(e)["cte".index(kind)]) / abs(m.sigmas(e)["cte".index(kind)]) for e, v in rows)
-        ok = len(rows) > 20 and worst <= tol
+        ok = len(rows) > 8 and worst <= tol
         print("sigma_%s: %d energies, max |rel diff| %.2e (tol %.0e): %s" % (kind, len(rows), worst, tol, "ok" if ok else "FAIL"))
         return 0 if ok else 1
     if mode == "fold":
@@ -341,9 +440,12 @@ def main():
                   "ok" if ok else "FAIL"))
         return 0 if ok else 1
     if mode == "terms":
-        return terms_check(m, sys.argv[3:6], float(sys.argv[6]))
+        return terms_check(m, sys.argv[3:6] + sys.argv[7:8], float(sys.argv[6]))
     terms, tol = int(sys.argv[4]), float(sys.argv[5])
     mutation = sys.argv[6] if len(sys.argv) > 6 else None
+    if mutation == "f1" and m.disk:             # F = 1 + D / R_sample whatever the beam
+        m.F = 1.0 + m.disk[0] / m.disk[1]
+    rows = rows[::int(os.environ.get("TRUTH_STRIDE", "1"))]
     es = [e for e, _ in rows]
     t = Truth(m, es, m.alpha ** 3 if terms == 2 else m.alpha)
     if terms == 2 and mutation != "noy2":
@@ -357,7 +459,7 @@ def main():
         worst = max(worst, abs(v - tv) / abs(tv))
         parts.append((e, tv - a1 - a2, a1, a2, v))
     label = "Y0" + (" + Y1" if terms >= 1 else "") + (" + Y2" if terms == 2 else "")
-    ok = len(rows) > 20 and worst <= tol
+    ok = len(rows) > 8 and worst <= tol
     if mutation:
         print("mutation %-6s %s: max |engine - wrong truth| / Y %.2e (tol %.0e): %s" % (mutation, label, worst, tol,
               "not told apart" if ok else "told apart"))

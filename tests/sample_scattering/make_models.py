@@ -24,8 +24,14 @@ energies from 92 to 112 keV lab:
                            added at every sub-point, before the kernel)
   fit                      multi's yields (from a run of multi) as data, 1 % errors, the 1/2+ level's neutron
                            amplitude started 10 % off and free
+  disk_single              scattering single, geometry disk: thickness 0.5 cm, radius 2 cm, beam radius 1.5 cm
+  disk_single_full         the same with the beam as wide as the sample (no beam_radius)
+  disk_beam_wide           beam radius 3 cm on the 2 cm sample (= disk_single_full: the beam's area on the sample)
+  disk_multi               scattering multiple on disk_single's disk (F = 1 + 0.5/1.5)
+  disk_wide, disk_thin     radius 1e9 cm, thickness 1e-10 cm: the infinite slab's Y1 in the limit
   refuse_*                 projects the engine must refuse (scattering on a transmission, thickness without radius,
-                           thickness and radius with single, an unknown mode, scattering on a target of kind none)
+                           thickness and radius with single on a slab, an unknown mode, scattering on a target of
+                           kind none, a disk without its size, a beam radius on a slab)
 
     python3 make_models.py <workdir>
     python3 make_models.py fitdata <multi .extrap> <workdir>
@@ -114,6 +120,24 @@ def models(work):
     project(work, "multi", extrapolation(CAP, "neutron_yield", "1", "S"), target("S", MULTI))
     project(work, "spread0", extrapolation(CAP, "neutron_yield", "1", "S", "B"), target("S") + SPREAD)
     project(work, "spread", extrapolation(CAP, "neutron_yield", "1", "S", "B"), target("S", MULTI) + SPREAD)
+    # a disk face-on to the beam (geometry disk): beam 1.5 cm on a 2 cm sample, beam = sample, a beam wider than the
+    # sample, two or more scatterings, and the limits of a very wide and a very thin disk (the infinite slab)
+    disk = ["geometry disk", "thickness 0.5 cm", "radius 2 cm"]
+    project(work, "disk_single", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering single"] + disk + ["beam_radius 1.5 cm"]))
+    project(work, "disk_single_full", extrapolation(CAP, "neutron_yield", "1", "S"), target("S", ["scattering single"] + disk))
+    project(work, "disk_beam_wide", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering single"] + disk + ["beam_radius 3 cm"]))
+    project(work, "disk_multi", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering multiple"] + disk + ["beam_radius 1.5 cm"]))
+    project(work, "disk_wide", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering single", "geometry disk", "thickness 0.5 cm", "radius 1000000000 cm"]))
+    project(work, "disk_thin", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering single", "geometry disk", "thickness 0.0000000001 cm", "radius 2 cm"]))
+    project(work, "refuse_disk_size", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering single", "geometry disk"]))
+    project(work, "refuse_beam_slab", extrapolation(CAP, "neutron_yield", "1", "S"),
+            target("S", ["scattering multiple", "thickness 0.5 cm", "radius 2 cm", "beam_radius 1 cm"]))
     # refusals
     project(work, "refuse_trans", extrapolation("28Si(n,n)28Si", "transmission", "1", "S"),
             target("S", ["scattering single"]))
