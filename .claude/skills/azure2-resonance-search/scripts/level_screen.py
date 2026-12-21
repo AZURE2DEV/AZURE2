@@ -14,14 +14,22 @@ the script writes that fit into a copy first):
           the project has the J^pi), seeded at two energies (the site's centre -+ a quarter bin) and at each
           fraction theta^2 of --seed-theta2 of each open channel's Wigner width Gamma_W = 2 P_l gamma_W^2 at the seed
           (Session.dimensionless_widths of a probe with 1 eV widths; the rows stay widths in eV; channels closed at
-          the seed and photon channels 0, fixed).
+          the seed, photon channels and channels without a Wigner width (a beta pair) 0, fixed).  A fraction above 1
+          (the Wigner limit) is capped at 1 with a note; a project states no theta^2 cap of its own for a level it
+          does not have yet, so none is read.  The seed is SCORED before it is fitted: while its objective exceeds
+          base x (1 + --seed-max-rise), theta^2 is divided by --seed-shrink (at most --seed-shrinks times) instead
+          of spending the fit's evaluations on coming back down.
           Only the candidate's energy and free widths vary; every other parameter is held; the objective is over ALL
           data.  The control is the base itself (the candidate with zero widths).  Selection is by the gain inside
           the candidate's data window around its fitted energy E: +-max(3 Gamma, --min-window, 3 x the coarsest point
           spacing of the data sets that gain within 200 keV, that term capped at 200 keV); the total gain is
-          reported beside it.  Kept: window gain >= --min-gain and >= --min-fraction of the total.  A candidate
-          whose fit never descends below the base is a FAILED SEED (reported apart), not a rejected level; one with
-          no channel open at its seed has nothing to fit ("no open channel").
+          reported beside it.  Kept: window gain >= --min-gain and >= --min-fraction of the total.  A fit that ends
+          at or above the base, or never leaves its start, is repeated with theta^2 / --seed-shrink (at most
+          --seed-retries times, --max-nfev each; the best end point is the candidate's).  One that still ends at or
+          above the base is a FAILED SEED: a seed failure, not decided, reported apart and never a rejected level;
+          a candidate with no channel open at its seed has nothing to fit ("no open channel").  Each row keeps the
+          theta^2 used, the seeded widths per channel, the start objective, the shrinks and every seed tried
+          (seeds_tried); the table prints theta^2 and the seeded total width beside the fitted Gamma.
   joint   Every selected candidate (--from screen.json, or --add "J^pi:E_x,...") added at once, each with its
           screened widths, and every existing level within +---release MeV of one of them released (the parameters
           its project leaves free); against an equal-budget control: the base with the same release and no new
@@ -35,8 +43,12 @@ Every score (base, candidate, control) is the end point's objective in a fresh s
 data-covariance terms that scale with the model are frozen at a session's first evaluation, and a score against
 another point's reference is not comparable.  A free parameter that starts on one of its bounds is held for that fit
 (least squares reports convergence at once otherwise) and listed.  A seed within 3 keV of a level of the same J^pi
-moves 3 keV away from it (the widths would otherwise go to that level).  The general refit of all parameters between
-rounds, and the decision which levels to keep, are not part of this script (azure2-fit; the evaluator).
+moves 3 keV away from it (the widths would otherwise go to that level): the level energies of the project file
+given, of the fit written into its copy (--sav, --x-json) and of the session's current values all count.  A candidate
+of a J^pi the model does not have adds that group's channels: where the model with the group at zero widths already
+scores above the base, no seed can end below it (every seed tried starts above the base however small).  The general
+refit of all parameters between rounds, and the decision which levels to keep, are not part of this script
+(azure2-fit; the evaluator).
 
 Data paths: a project written by Session.save_fit names its data relative to its own directory, a Project.save copy
 as its source does; the script opens each accordingly.
@@ -201,20 +213,71 @@ def cmd_map(a, base, cwd):
             "norm_warnings": norms, "bins": bins}
 
 
+def clear_of_levels(e_seed, energies):
+    """The seed energy moved SEED_GAP away from every energy of `energies` it is closer to (at most a few moves)."""
+    for _ in range(len(energies) + 1):
+        near = [e for e in energies if abs(e_seed - e) < SEED_GAP * (1 - 1e-9)]
+        if not near:
+            break
+        e = min(near, key=lambda v: abs(e_seed - v))
+        e_seed = e + (SEED_GAP if e_seed >= e else -SEED_GAP)
+    return e_seed
+
+
+def seed_attempt(probe, cwd, workdir, tag, before, rows, gw, e_seed, theta2, a):
+    """One attempt of a candidate from the probe project: the open channels seeded at theta2 x their Wigner widths
+    `gw`, the seed SCORED before it is fitted and theta2 divided by --seed-shrink while its objective is above
+    base x (1 + --seed-max-rise) (at most --seed-shrinks times); then the candidate alone is fitted and the end
+    point re-scored.  Returns the attempt: theta2 used, start objective, shrinks, objective, moved, project."""
+    import pyazr
+    limit = a._base_objective + a.seed_max_rise * abs(a._base_objective)
+    seedable = any(not c["fixed"] and gw.get((c["pair"], c["l"], round(2 * c["s"]))) for c in rows)
+    out = {}
+    shrinks = 0
+    while True:
+        p = pyazr.Project.open(probe)
+        label = new_level(p, before).label
+        for c in rows:
+            w = gw.get((c["pair"], c["l"], round(2 * c["s"])))
+            if not c["fixed"] and w:
+                p.set_channel(label, c["pair"], c["l"], c["s"], width=theta2 * w)
+            elif not c["fixed"]:  # no Wigner width (a beta pair): nothing to seed in units of theta^2
+                p.set_channel(label, c["pair"], c["l"], c["s"], width=0.0, fixed=True)
+        path = p.save(os.path.join(workdir, f"screen_{tag}.azr"))
+        label = new_level(pyazr.Project.open(path), before).label
+        with open_session(path, cwd) as s:
+            f = s.objective()
+            x0 = f.x0
+            start = float(f(x0))
+            if seedable and not start <= limit and shrinks < a.seed_shrinks:  # (a NaN start shrinks too)
+                theta2, shrinks = theta2 / a.seed_shrink, shrinks + 1
+                continue
+            cols = level_columns(s, [label])
+            ecol = [p_.free_index for p_ in s.parameters if p_.level_label == label and p_.kind == "energy"]
+            extra = {c: (e_seed - a.energy_range, e_seed + a.energy_range) for c in ecol if c is not None}
+            x, end, nfev, held = subset_fit(f, x0, cols, a.max_nfev, extra)
+            fitted = os.path.join(workdir, f"screen_{tag}_fit.azr")
+            try:
+                obj, chi2 = save_and_rescore(s, x, fitted)
+            except RuntimeError as e:  # an end point the project file cannot state (widths out of reach)
+                obj, chi2, fitted, out = None, None, None, {"error": str(e)}
+        return dict(out, theta2=theta2, start_objective=start, shrinks=shrinks, objective=obj, chi2=chi2, nfev=nfev,
+                    held=held, moved=bool(end < start - 1e-9 * max(1.0, abs(start))), project=fitted)
+
+
 def screen_one(task):
     """One candidate (a worker of `screen`): returns its row."""
     base, cwd, workdir, k, site, jp, e_seed, theta2, a = task
     import pyazr
     J, parity = jpi(jp)
-    row = {"site": site, "jpi": jp, "seed_energy": e_seed, "seed_theta2": theta2}
+    row = {"site": site, "jpi": jp, "seed_energy": e_seed, "seed_theta2": theta2, "seed_theta2_requested": theta2}
     try:
         p = pyazr.Project.open(base)
         pairs = thresholds(p)
         before = {i for lv in p.levels() for i in lv.ids}
-        same = [lv.energy for lv in p.levels() if lv.active and lv.jpi == jp]
-        for e in same:
-            if abs(e_seed - e) < SEED_GAP:
-                e_seed = e + (SEED_GAP if e_seed >= e else -SEED_GAP)
+        e_seed = clear_of_levels(e_seed, a._level_energies.get(jp, []))
+        if e_seed != row["seed_energy"]:
+            row["seed_moved_from"] = row["seed_energy"]
         row["seed_energy"] = e_seed
         chans = p.allowed_channels(J, parity, l_max=a.l_max)
         rows = []
@@ -233,22 +296,20 @@ def screen_one(task):
             table = {c.name: c.wigner_width for c in level_channels(s, s.objective().x0, label)}
             gw = {(r.pair_key, r.L, round(2 * r.S)): table.get(r.name) for r in s.parameters.of_level(label)
                   if r.kind == "width"}
-        p = pyazr.Project.open(probe)
-        for c in rows:
-            w = gw.get((c["pair"], c["l"], round(2 * c["s"])))
-            if not c["fixed"] and w:
-                p.set_channel(label, c["pair"], c["l"], c["s"], width=theta2 * w)
-        path = p.save(os.path.join(workdir, f"screen_{k}.azr"))
-        label = new_level(pyazr.Project.open(path), before).label
-        with open_session(path, cwd) as s:
-            f = s.objective()
-            x0 = f.x0
-            cols = level_columns(s, [label])
-            ecol = [p_.free_index for p_ in s.parameters if p_.level_label == label and p_.kind == "energy"]
-            extra = {c: (e_seed - a.energy_range, e_seed + a.energy_range) for c in ecol if c is not None}
-            x, obj, nfev, held = subset_fit(f, x0, cols, a.max_nfev, extra)
-            fitted = os.path.join(workdir, f"screen_{k}_fit.azr")
-            obj, chi2 = save_and_rescore(s, x, fitted)
+        free = [(c, w) for c, w in ((c, gw.get((c["pair"], c["l"], round(2 * c["s"])))) for c in rows
+                                    if not c["fixed"]) if w]  # the seeded channels and their Wigner widths (eV)
+        tol = 1e-9 * max(1.0, abs(a._base_objective))
+        tries = []
+        for n in range(a.seed_retries + 1):  # a fit that ends at or above the base, or never moves: a smaller seed
+            t = seed_attempt(probe, cwd, workdir, f"{k}_r{n}" if n else str(k), before, rows, gw, e_seed, theta2, a)
+            tries.append(t)
+            if not free or (t["objective"] is not None and a._base_objective - t["objective"] > tol and t["moved"]):
+                break
+            theta2 = t["theta2"] / a.seed_shrink
+        if all(t["objective"] is None for t in tries):
+            raise ValueError(tries[-1]["error"])
+        best = min((t for t in tries if t["objective"] is not None), key=lambda t: t["objective"])
+        fitted, obj, t2 = best["project"], best["objective"], best["theta2"]
         q = pyazr.Project.open(fitted)
         lv = new_level(q, before)
         with open_session(fitted, workdir) as s:
@@ -259,13 +320,19 @@ def screen_one(task):
         inside = np.abs(ex - lv.energy) <= half
         total = a._base_objective - obj
         top = np.argsort(-gain_pts)[:5]
-        row.update(project=fitted, label=lv.label, energy=lv.energy, gamma_MeV=gamma, objective=obj, chi2=chi2,
-                   nfev=nfev, held=held, total_gain=total, window_halfwidth=half,
-                   window_gain=float(gain_pts[inside].sum()),
+        row.update(project=fitted, label=lv.label, energy=lv.energy, gamma_MeV=gamma, objective=obj,
+                   chi2=best["chi2"], nfev=sum(t["nfev"] for t in tries), held=best["held"], total_gain=total,
+                   window_halfwidth=half, window_gain=float(gain_pts[inside].sum()),
+                   seed_theta2=t2, start_objective=best["start_objective"], seed_shrinks=best["shrinks"],
+                   seed_gamma_MeV=sum(t2 * w for _, w in free) * 1e-6,
+                   seed_channels=[{"pair": c["pair"], "l": c["l"], "s": c["s"], "theta2": t2, "wigner_width_eV": w,
+                                   "width_eV": t2 * w} for c, w in free],
+                   seeds_tried=[{k_: v for k_, v in t.items() if k_ not in ("project", "held", "chi2")}
+                                for t in tries],
                    points=[{"set": str(name[i]), "E_x": float(ex[i]), "gain": float(gain_pts[i])} for i in top],
                    channels=[{"pair": c.pair, "l": c.l, "s": c.s, "width": c.width, "fixed": c.fixed}
                              for c in lv.channels])
-        row["status"] = ("no open channel" if not any(not c["fixed"] for c in rows) else "failed seed" if total <= 1e-9 * max(1.0, abs(a._base_objective)) else
+        row["status"] = ("no open channel" if not free else "failed seed" if total <= tol else
                          "selected" if row["window_gain"] >= a.min_gain and
                          row["window_gain"] >= a.min_fraction * total else "rejected")
     except (pyazr.Error, KeyError, ValueError, StopIteration) as e:
@@ -273,7 +340,22 @@ def screen_one(task):
     return row
 
 
+def seed_fractions(text):
+    """The theta^2 values of --seed-theta2, each capped at 1 (the Wigner limit) with a printed note."""
+    out = []
+    for w in (float(v) for v in text.split(",")):
+        if not w > 0:
+            raise ValueError(f"--seed-theta2 {w:g}: a seed fraction is positive")
+        if w > 1.0:
+            print(f"NOTE: --seed-theta2 {w:g} is above the Wigner limit; capped at theta^2 = 1")
+            w = 1.0
+        if w not in out:
+            out.append(w)
+    return out
+
+
 def cmd_screen(a, base, cwd):
+    import pyazr
     sites = []
     if a.at:
         sites = [float(e) for e in a.at.split(",")]
@@ -283,11 +365,20 @@ def cmd_screen(a, base, cwd):
         raise ValueError("screen needs --at or --from map.json")
     if not a.jpi:
         raise ValueError("screen needs --jpi (e.g. 1/2+,3/2-)")
+    if a.seed_shrink <= 1 or a.seed_shrinks < 0 or a.seed_retries < 0 or a.seed_max_rise < 0:
+        raise ValueError("--seed-shrink > 1; --seed-shrinks, --seed-retries and --seed-max-rise >= 0")
+    widths = seed_fractions(a.seed_theta2)
+    a._level_energies = {}  # by J^pi: the energies in the project FILE(s) and the fit's current ones
+    for path in {os.path.abspath(a.project), base}:
+        for lv in pyazr.Project.open(path).levels():
+            if lv.active:
+                a._level_energies.setdefault(lv.jpi, []).append(lv.energy)
     with open_session(base, cwd) as s:
         f = s.objective()
         a._base_objective = float(f(f.x0))
         _, _, a._base_terms, _ = point_terms(s, f.x0)
-    widths = [float(w) for w in a.seed_theta2.split(",")]
+        for c in s.dimensionless_widths(f.x0):
+            a._level_energies.setdefault(c.jpi, []).append(c.level_energy)
     tasks, k = [], 0
     for site in sites:
         for jp in a.jpi.split(","):
@@ -301,22 +392,34 @@ def cmd_screen(a, base, cwd):
             rows = pool.map(screen_one, tasks)
     else:
         rows = [screen_one(t) for t in tasks]
-    print(f"base objective {a._base_objective:.6g}; {len(rows)} candidates")
-    print(f"{'site':>8s} {'J^pi':>5s} {'seed':>9s} {'E':>9s} {'Gamma':>9s} {'window':>7s} {'win gain':>10s} "
-          f"{'total':>10s}  status")
+    print(f"base objective {a._base_objective:.6g}; {len(rows)} candidates; seed = theta^2 x Wigner width per open "
+          f"channel, 'seed G' their sum (MeV); 'tries' = fits/shrinks before the fit")
+    print(f"{'site':>8s} {'J^pi':>5s} {'seed E':>9s} {'theta^2':>8s} {'seed G':>9s} {'tries':>5s} {'E':>9s} "
+          f"{'Gamma':>9s} {'window':>7s} {'win gain':>10s} {'total':>10s}  status")
     for r in rows:
         if r["status"] == "error":
             print(f"{r['site']:8.4f} {r['jpi']:>5s} {r['seed_energy']:9.4f}  error: {r['error']}")
             continue
-        print(f"{r['site']:8.4f} {r['jpi']:>5s} {r['seed_energy']:9.4f} {r['energy']:9.4f} {r['gamma_MeV']:9.3g} "
+        tries = f"{len(r['seeds_tried'])}/{sum(t['shrinks'] for t in r['seeds_tried'])}"
+        print(f"{r['site']:8.4f} {r['jpi']:>5s} {r['seed_energy']:9.4f} {r['seed_theta2']:8.2g} "
+              f"{r['seed_gamma_MeV']:9.3g} {tries:>5s} {r['energy']:9.4f} {r['gamma_MeV']:9.3g} "
               f"{r['window_halfwidth']:7.3f} {r['window_gain']:10.4g} {r['total_gain']:10.4g}  {r['status']}")
+    for r in rows:
+        if "seed_moved_from" in r:
+            print(f"NOTE: {r['jpi']} seed {r['seed_moved_from']:.4f} moved to {r['seed_energy']:.4f} MeV: within "
+                  f"{SEED_GAP * 1e3:g} keV of a {r['jpi']} level (project file or current fit)")
+    n_failed = sum(r["status"] == "failed seed" for r in rows)
+    if n_failed:
+        print(f"{n_failed} failed seed(s): seed failure, NOT DECIDED (the fit ended at or above the base after "
+              f"{a.seed_retries} smaller seed(s)); not a rejection -- try other --seed-theta2 or a larger --max-nfev")
     best = {}
     for r in rows:  # the best seed of each (site, J^pi)
         key = (r["site"], r["jpi"])
         if r["status"] == "selected" and (key not in best or r["window_gain"] > best[key]["window_gain"]):
             best[key] = r
     return {"command": "screen", "base": base, "base_objective": a._base_objective, "candidates": rows,
-            "selected": sorted(best.values(), key=lambda r: -r["window_gain"])}
+            "selected": sorted(best.values(), key=lambda r: -r["window_gain"]),
+            "failed_seeds": [r for r in rows if r["status"] == "failed seed"]}
 
 
 def released(project, energies, release):
@@ -428,7 +531,15 @@ def main(argv=None):
     ap.add_argument("--jpi", help="screen: J^pi of the candidates, comma separated (e.g. 1/2+,3/2-)")
     ap.add_argument("--l-max", type=int, default=2, help="screen: highest l of a new J^pi group's channels")
     ap.add_argument("--seed-theta2", default="0.005,0.1", help="screen: seed widths, fractions theta^2 of each open "
-                    "channel's Wigner width")
+                    "channel's Wigner width (a value above 1 is capped at 1)")
+    ap.add_argument("--seed-max-rise", type=float, default=1.0, help="screen: a seed whose objective before the fit "
+                    "exceeds base x (1 + this) is shrunk first (default 1: more than twice the base)")
+    ap.add_argument("--seed-shrink", type=float, default=10.0, help="screen: factor by which theta^2 is divided at "
+                    "each shrink or retry (default 10)")
+    ap.add_argument("--seed-shrinks", type=int, default=3, help="screen: most shrinks before a fit (0: no pre-score "
+                    "shrink; default 3)")
+    ap.add_argument("--seed-retries", type=int, default=2, help="screen: most refits with a smaller seed after a "
+                    "fit that ended at or above the base or never moved (0: none; default 2)")
     ap.add_argument("--energy-range", type=float, default=0.25, help="screen: the candidate stays within this of its "
                     "seed (MeV)")
     ap.add_argument("--min-window", type=float, default=0.05, help="smallest half-width of the data window (MeV)")

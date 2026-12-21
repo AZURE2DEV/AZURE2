@@ -238,12 +238,20 @@ python3 $S/level_screen.py fit.azr prune --from joint.json --noise 300 --out pru
   an excess in such a set may be a scale problem, not a level.
 - **screen** adds one candidate per site × J^π × seed: two energies (centre ∓ a quarter bin) times each fraction
   θ² of `--seed-theta2` (0.005, 0.1) of every open channel's Wigner width Γ_W = 2P γ_W² at the seed. Closed and
-  photon channels are 0 and fixed; a J^π the model already has keeps that group's channels. Only the candidate's
+  photon channels are 0 and fixed; a J^π the model already has keeps that group's channels. A fixed width in eV is
+  the wrong seed: in a high-l channel it is far above the Wigner limit and the fit spends its budget coming back
+  down. So a fraction above 1 is capped, the seed is scored before it is fitted and shrunk while its objective is far
+  above the base (`--seed-max-rise`, `--seed-shrink`, `--seed-shrinks`), and a fit that still ends at or above the
+  base is repeated with a smaller seed (`--seed-retries`). The table prints θ² and the seeded width beside the
+  fitted Γ; the JSON row keeps every seed tried. A seed within 3 keV of a level of the same J^π, in the project
+  file or in the current fit, is moved off it. Only the candidate's
   parameters are fitted, its energy within ±`--energy-range` (0.25 MeV). Each fit is written, re-scored in a
   fresh session and judged on the gain inside its **data window**, ±max(3Γ, `--min-window` 50 keV, 3 × the coarsest
   point spacing of the gaining sets capped at 200 keV), the window of the level-test rule. Statuses: *selected*
   (window gain ≥ `--min-gain` 25 and ≥ `--min-fraction` 0.5 of the total), *rejected* (gain mostly a re-polish
-  outside the window), *failed seed* (never descended: no evidence either way), *no open channel*.
+  outside the window), *failed seed* (ended at or above the base with every seed tried: a seed failure, not
+  decided, never a rejection; for a J^π the model lacks, check first what the empty group alone does to the
+  objective), *no open channel*.
 - **joint** adds the best selected candidate per site and J^π with its screened channels and refits them together
   with every existing level within `--release` (0.25 MeV), for `--max-nfev` (100) evaluations. A control gets the
   same release and budget with no new level; the gain is reported over the control, never over the incumbent.

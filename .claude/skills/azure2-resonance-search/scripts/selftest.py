@@ -18,9 +18,16 @@ The truth of T3 has a 2- level at E_x = 19.0006 MeV (p + 7Li and n + 7Be, l = 0)
      1+ decoy selects the 2- first, within 5 keV, with most of its gain inside its data window; joint gains more
      than 80000 over its control; prune keeps the 2- and finds the 1+ worth less than 1 % of it; a screen of a quiet
      site (18.35 MeV) on the full model selects nothing.
-  6. make_broad_only.py zeroes the two levels narrower than 200 keV; blur_compare.py and blur_figure.py run on the
+  6. level_screen.py's seeds, on a 4- candidate (l = 2 and 4 in p + 7Li) at 18.325 MeV in the full model:
+     --seed-theta2 5 is capped at 1 with a note; the seed at theta^2 = 1 scores more than 100 x the base and is
+     shrunk before its fit, which then starts within base x 2 (without the shrink it starts at the oversized seed);
+     with the shrink off and 3 evaluations the first fit ends above the base and the retry at theta^2 / 1000 ends
+     below it; with 2 evaluations both end above the base: "failed seed", listed apart, not rejected, both seeds
+     in the row.  A project file whose 2- level stands at 19.30 MeV with the fit (--x-json) at 19.0006 MeV: the
+     seeds 1 keV from the file's energy and 1 keV from the fit's both move 3 keV off.
+  7. make_broad_only.py zeroes the two levels narrower than 200 keV; blur_compare.py and blur_figure.py run on the
      full and broad tables; eval_peaks.py runs.
-Prints PASS / FAIL lines; exit 0 all passed, 1 a failure, 77 the engine or the program is missing.  About 65 s at
+Prints PASS / FAIL lines; exit 0 all passed, 1 a failure, 77 the engine or the program is missing.  About 110 s at
 one thread.  Run: python3 selftest.py   (PYTHONPATH: the checkout; PYAZR_ENGINE_DIR; AZURE2_BIN: the program)
 """
 import json
@@ -168,6 +175,55 @@ def main():
         quiet = json.load(open(os.path.join(t3, "quiet.json"))) if code == 0 else {"selected": [None]}
         check("level_screen screen of a quiet site on the full model selects nothing", not quiet["selected"],
               out[-300:])
+
+        def seeds(name, *args, project="best.azr", at="18.35", jp="4-"):
+            """A screen of `jp` at `at` with a seed of theta^2 = 5 asked: (the row of the lower seed energy of the
+            first site, all rows, the result, the output)."""
+            code, out = run("level_screen.py", project, "screen", "--at", at, "--jpi", jp, "--l-max", "4",
+                            "--seed-theta2", "5", *args, "--workdir", name, "--out", name + ".json", cwd=t3)
+            res = json.load(open(os.path.join(t3, name + ".json"))) if code == 0 else {"candidates": [{}]}
+            return res["candidates"][0], res["candidates"], res, out
+
+        row, rows, res, out = seeds("seed_a", "--max-nfev", "4")
+        base = res.get("base_objective", 0.0)
+        check("level_screen caps a seed of theta^2 = 5 at the Wigner limit, with a note",
+              "capped at theta^2 = 1" in out and all(r.get("seed_theta2_requested") == 1.0 for r in rows), out[-300:])
+        raw, _, _, out2 = seeds("seed_b", "--max-nfev", "4", "--seed-shrinks", "0", "--seed-retries", "0")
+        ok = raw.get("start_objective", 0) > 100 * base and raw.get("seed_theta2") == 1.0 and \
+            row.get("seed_shrinks", 0) >= 1 and row.get("seed_theta2", 1) <= 0.1 and \
+            base < row.get("start_objective", 0) <= 2 * base and \
+            abs(row["seed_gamma_MeV"] / raw["seed_gamma_MeV"] - row["seed_theta2"]) < 1e-9 and \
+            row["status"] in ("rejected", "selected")
+        check("level_screen scores the seed first: at theta^2 = 1 it starts at "
+              f"{raw.get('start_objective', 0):.0f} (base {base:.0f}); shrunk {row.get('seed_shrinks')} times to "
+              f"theta^2 = {row.get('seed_theta2')}, it starts at {row.get('start_objective', 0):.0f}", ok,
+              (out + out2)[-300:])
+        retry = ("--seed-shrinks", "0", "--seed-shrink", "1000", "--seed-retries", "1")
+        row, _, res, out = seeds("seed_c", "--max-nfev", "3", *retry)
+        tried = row.get("seeds_tried", [])
+        ok = len(tried) == 2 and tried[0]["objective"] > base > tried[1]["objective"] and \
+            abs(tried[1]["theta2"] - 1e-3) < 1e-12 and row["seed_theta2"] == tried[1]["theta2"] and \
+            row["status"] != "failed seed" and not res["failed_seeds"]
+        check("level_screen retries a fit that ended above the base with a smaller seed"
+              + (f" ({tried[0]['objective']:.2f} at theta^2 = 1, {tried[1]['objective']:.2f} at 0.001)" if ok else ""),
+              ok, out[-300:])
+        row, _, res, out = seeds("seed_d", "--max-nfev", "2", *retry)
+        tried = row.get("seeds_tried", [])
+        ok = len(tried) == 2 and min(t["objective"] for t in tried) > base and row["status"] == "failed seed" and \
+            row["total_gain"] < 0 and any(r["seed_energy"] == row["seed_energy"] for r in res["failed_seeds"]) and \
+            not res["selected"] and "NOT DECIDED" in out
+        check("level_screen reports a candidate that ends above the base with every seed as a failed seed, "
+              "not as rejected", ok, out[-300:])
+        with pyazr.Session(os.path.join(t3, "best.azr")) as s:
+            json.dump({"x": list(s.objective().x0)}, open(os.path.join(t3, "best_x.json"), "w"))
+        p = pyazr.Project.open(os.path.join(t3, "best.azr"))
+        p.set_level(label, energy=19.30)
+        p.save(os.path.join(t3, "file_energy.azr"))
+        _, rows, _, out = seeds("seed_e", "--max-nfev", "2", "--x-json", "best_x.json", project="file_energy.azr",
+                                at="19.326,19.0266", jp="2-")
+        got = [round(r.get("seed_energy", 0), 4) for r in rows]
+        check(f"level_screen moves a seed off a level of the project file and off a fitted one (seeds {got})",
+              got == [19.303, 19.351, 19.0036, 19.0516] and "moved to 19.3030" in out, out[-300:])
 
         code, out = run("make_broad_only.py", "best.azr", par, "broad.azr", "--gmax", "200", cwd=t3)
         check("make_broad_only zeroes the two levels narrower than 200 keV", code == 0 and out.startswith("2 levels"),
