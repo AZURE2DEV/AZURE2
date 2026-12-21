@@ -691,6 +691,22 @@ RecordKind ExternalRKind() {
   return k;
 }
 
+RecordKind BoundaryConditionKind() {
+  RecordKind k;
+  k.kind = "boundary_condition";
+  k.sections = {"boundaryConditions"};
+  k.title = "Boundary condition";
+  k.doc = "A fixed boundary value B_c for some channels of one particle pair in the formal level matrix, L_c = S_c(E) - "
+          "B_c + i P_c, in place of the default B_c = S_c at the lowest level of the J^pi group (ENDF LRF=7 BND with "
+          "SHF=1; SAMMY's and Lane and Thomas's B_c = -l).  The channels are chosen as by channel_radius (l, then s and "
+          "J; the most specific record); a channel no record names keeps the default.  Formal basis with formal "
+          "amplitudes and the shift function only (use_brune=0, transform=0, use_shift=1).";
+  k.fields = ExternalRKind().fields;  // pair, pair_key, l, s, J: the selection of channels, as external_r's
+  k.fields.resize(5);
+  k.fields.push_back(Req("value", "B_c", Num(), "the boundary value B_c of these channels (dimensionless; -l is the usual choice)"));
+  return k;
+}
+
 // The six record kinds of <isospin> (Isospin.h; docs/upgrade/dev_features.md section 5).
 const char *const kIsospinDoc =
     "  Isospin-labelled levels across compound nuclei (Hale's charge-independent R-matrix): a level whose <levels> lines "
@@ -908,6 +924,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sec
       {"gammaDecays", {"gamma_decay"}},
       {"channelRadii", {"channel_radius"}},
       {"externalR", {"external_r"}},
+      {"boundaryConditions", {"boundary_condition"}},
       {"isospin", {"isospin_reference", "isospin_shift", "isospin_level", "isospin_mix", "isospin_factor", "isospin_pair"}},
   };
   return sections;
@@ -946,7 +963,7 @@ const std::vector<RecordKind> &Schema::Kinds() {
                                                 AngleScaleKind(),
                                                 ExtrapolationKind(), TargetKind(),        BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
-                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(),   IsospinReferenceKind(),
+                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(), BoundaryConditionKind(), IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
                                                 IsospinFactorKind(), IsospinPairKind()};
   return kinds;

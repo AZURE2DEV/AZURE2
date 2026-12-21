@@ -4,6 +4,7 @@
 #include "Config.h"
 #include "ProjectSetup.h"
 #include "RunDiagnostics.h"
+#include "azure2/experiment/ProjectReader.h"
 #include "azure2/io/LevelRows.h"
 
 #include <fstream>
@@ -73,6 +74,13 @@ bool checkExternalCapture(Config &configure, const std::vector<std::pair<int, in
     // convention of the level matrix, which external capture's final states are not part of)
     configure.outStream << "ERROR: use_shift=0 (S - B = 0) is not implemented with external capture; set the "
                         << "external-capture flags of the levels to 0 or keep the shift function (use_shift=1)."
+                        << std::endl;
+    return false;
+  }
+  if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && configure.project && !configure.project->built.boundaryConditions.empty()) {
+    // the final states' normalizations take the lowest level of a group at the boundary, B_c = S_c(E_1)
+    configure.outStream << "ERROR: <boundaryConditions>: a fixed boundary value is not implemented with external "
+                        << "capture; set the external-capture flags of the levels to 0 or remove the records."
                         << std::endl;
     return false;
   }

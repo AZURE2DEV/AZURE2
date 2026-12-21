@@ -36,6 +36,7 @@ add_library(azure2_experiment STATIC
   src/ChannelRadii.cpp
   src/BuildFission.cpp
   src/ExternalR.cpp
+  src/BoundaryConditions.cpp
   src/Isospin.cpp
   src/BuildUnits.cpp
   src/Expression.cpp

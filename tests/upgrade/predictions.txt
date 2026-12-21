@@ -594,6 +594,23 @@ exit 1
 == tests/fission/models/fission_transform.azr
 project: <levels> cannot be set up
 exit 1
+== tests/fixed_boundary/models/el_fixed.azr
+extrapolation el: sigma(1->1)
+== tests/fixed_boundary/models/rm_default.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/fixed_boundary/models/rm_fixed.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/fixed_boundary/models/s_default.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/fixed_boundary/models/s_fixed.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/fixed_boundary/models/s_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
 == tests/formal_ec_final_state/models/A_orig.azr
 extrapolation x1: sigma(1->2)
 extrapolation x2: dsdo_cm(1->1)
