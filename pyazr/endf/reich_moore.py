@@ -81,7 +81,8 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
     ReichMooreCalc).  Refused: NRO=1 (by the caller), NAPS other than 0 and 1, a J that no channel spin of l reaches.
     Where the l-lists give different AWRI, the last is the target's mass (as FUDGE).
     ``unlisted_waves`` (:data:`UNLISTED_WAVES`): "nlsc" adds spin groups without levels (hard-sphere scattering at
-    AP) for every l up to NLSC inclusive that the file does not list, as SAMMY does; "listed" adds none (FUDGE)."""
+    AP) for every l up to NLSC inclusive that the file does not list, as SAMMY does (none where the file's AP is 0:
+    SAMMY's phase radius of an unlisted l is AP as written); "listed" adds none (FUDGE)."""
     if formula_mass not in FORMULA_MASSES:
         raise ValueError(f"formula_mass is one of {FORMULA_MASSES}, not {formula_mass!r}")
     if unlisted_waves not in UNLISTED_WAVES:
@@ -92,6 +93,7 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
                       "phase at AP) or NAPS=1 (AP everywhere), p. 63", "NAPS=2 belongs to NRO=1; correct the file")
     spi_rec = c.cont()
     spi, ap, nls, nlsc = spi_rec.c1, spi_rec.c2, spi_rec.n1, spi_rec.n2
+    ap_file = ap
     notes = []
     by_l = collections.OrderedDict()   # l -> {(J, s): [(ER, GN, GG, GFA, GFB)]}
     fission = [False, False]           # the file has a GFA, a GFB
@@ -133,6 +135,10 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
         notes.append("AP = 0: the l = 0 radius APL taken as AP (as FUDGE)")
     if unlisted_waves == "nlsc" and by_l:  # SAMMY: spin groups for l = 0 ... max(NLSC, largest l), inclusive
         extra = [l for l in range(max(nlsc, max(by_l)) + 1) if l not in by_l]
+        if extra and ap_file == 0.0:  # SAMMY: an unlisted l has the phase radius AP as written; 0 scatters nothing
+            notes.append(f"NLSC = {nlsc} with AP = 0: no spin groups for the unlisted l = {', '.join(map(str, extra))} "
+                         "(SAMMY gives them the phase radius AP = 0: no hard-sphere scattering)")
+            extra = []
         for l in extra:
             by_l[l] = collections.OrderedDict()
         if extra:

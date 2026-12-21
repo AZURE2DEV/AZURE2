@@ -1325,7 +1325,8 @@ lists them for users):
 - Unlisted l (DeBoer 2026-12-21: "follow SAMMY's convention for the extra hard-sphere waves"): spin groups without
   levels at AP for every l = 0 ... max(NLSC, largest listed l) the file does not list, as SAMMY (`File2.cpp`: MaxL =
   N2 of the SPI record = NLSC; `ReichMooreCalc.cpp` `convertToRmat`; `getSpinGroupsForNeutron` loops l <= MaxL).
-  `unlisted_waves="listed"` keeps the listed l only (FUDGE). LRF=1 and 2 are unchanged (SAMMY's `convertBW` stops at
+  An unlisted l has no APL, so its phase radius is AP as written (`RadiusInformation::getRadiusPhase`): with AP = 0
+  (197Au) it scatters nothing and no group is written. `unlisted_waves="listed"` keeps the listed l only (FUDGE). LRF=1 and 2 are unchanged (SAMMY's `convertBW` stops at
   the largest listed l). Test: `tests/pyazr/endf_reich_moore_test.py` (j).
 - Radii: APE = APL(l) (AP where 0), APT = APE (NAPS=1) or eq. D.14 (NAPS=0) with the target mass in u, as FUDGE's
   `reconstructResonances` (`targetMass_amu`) and SAMMY compute it; the manual prints AWRI (`formula_mass="awri"`):

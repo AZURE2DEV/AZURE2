@@ -40,7 +40,8 @@ Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  pyth
 (j) LRF=3, hard-sphere waves the file does not list: by default every l up to NLSC inclusive gets spin groups without
     levels at AP (SAMMY builds spin groups for l = 0 ... NLSC; FUDGE has the listed l only, so (a) reads with
     unlisted_waves="listed").  A hand-written file with NLSC = 3 and l = 0, 1 listed against the closed form plus
-    4 pi/k^2 (2l+1) sin^2 phi_l(AP), l = 2 and 3; capture unchanged; 86Kr gets l = 3.
+    4 pi/k^2 (2l+1) sin^2 phi_l(AP), l = 2 and 3; capture unchanged; 86Kr gets l = 3.  With AP = 0 in the file (the
+    radii in APL, as 197Au) no wave is added: SAMMY gives an unlisted l the phase radius AP as written.
 """
 import dataclasses
 import os
@@ -321,11 +322,12 @@ AWRI, AP_FM, APL_FM = 55.454, 5.0, 7.0
 L0, L1 = (3.0e4, 0.5, 400.0, 1.0), (8.0e4, 1.5, 2000.0, 0.5)   # ER (eV, lab), J, GN, GG (eV); l = 0 and l = 1
 
 
-def apl_file(naps, tag, nlsc=0):
+def apl_file(naps, tag, nlsc=0, ap=None, apl0=0.0):
+    ap = AP_FM if ap is None else ap
     w = Writer("classic")
     w.cont(26056.0, AWRI, 0, 0, 1, 0).cont(26056.0, 1.0, 0, 0, 1, 0).cont(1e-5, 3.0e5, 1, 3, 0, naps)
-    w.cont(0.0, AP_FM / 10, 0, 0, 2, nlsc)
-    w.list(AWRI, 0.0, 0, 0, 1, [L0[0], L0[1], L0[2], L0[3], 0.0, 0.0])
+    w.cont(0.0, ap / 10, 0, 0, 2, nlsc)
+    w.list(AWRI, apl0 / 10, 0, 0, 1, [L0[0], L0[1], L0[2], L0[3], 0.0, 0.0])
     w.list(AWRI, APL_FM / 10, 1, 0, 1, [L1[0], L1[1], L1[2], L1[3], 0.0, 0.0])
     return material(os.path.join(TMP, f"apl{tag}.endf"), {(2, 151): w}, mat=2631, za=26056.0, awr=AWRI, awi=1.0,
                     nsub=10, lrp=1)
@@ -507,6 +509,11 @@ check(f"what the unlisted waves add to total and elastic is that term to {max(ad
 check(f"neutron l of the record: {ls} by default, {ls_l} with unlisted_waves='listed'; the note names NLSC",
       ls == [0, 1, 2, 3] and ls_l == [0, 1] and any("NLSC = 3" in n and "l = 2, 3" in n for n in conv_n.notes),
       (ls, ls_l, conv_n.notes))
+rec_0 = E.read(apl_file(1, "_nlsc3_ap0", nlsc=3, ap=0.0, apl0=AP_FM)).resonances()
+ls = sorted({c.l for g in rec_0.groups for c in g.channels if c.pair == 2})
+check(f"the same file with AP = 0 and the radii in APL (197Au's form): neutron l {ls}, no unlisted wave (SAMMY's "
+      "phase radius for them is AP = 0), and the note", ls == [0, 1] and any("AP = 0: no spin groups" in n
+                                                                               for n in rec_0.notes), rec_0.notes)
 rec_kr = E.read(wrap("n-036_Kr_086")).resonances()
 ls = sorted({c.l for g in rec_kr.groups for c in g.channels if c.pair == 2})
 check(f"86Kr of ENDF/B-VIII.1 (NLS = NLSC = 3) by default: neutron l {ls} (l = 3 added)", ls == [0, 1, 2, 3], ls)
