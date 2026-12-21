@@ -31,3 +31,23 @@ eV levels (the step is 2 % of the width), 7e-5 and 3e-6 for the keV levels, the 
 What the numbers rest on: (b) and (d) compare with the one-nucleus path of the same program, (c) with an integral
 written in the test; (d) and (e) show the size of the quadrature difference between the union rows and a nucleus's own
 nodes (6e-6 here).
+
+## That the test can fail
+
+- On the build before the change: 19 checks fail (the mixture is refused).
+- The Doppler width of every nucleus computed with the ²³⁸U mass (`DopplerU` in `experiment/src/KernelDoppler.cpp`):
+  (c) fails alone, 0.49 with the ¹²C mass. (b) and (d) pass, as they must: their references are one-nucleus runs of
+  the same program. (c) is the check that does not rest on the program's own Doppler kernel.
+- No frame map between the nuclei (every term's rows at the base term's c.m. energies, `TermGridFold.cpp`): 7 checks
+  fail ((b) 0.6 of T, (c), the three of (d), both swapped cases of (e)).
+
+## Checked once by hand, not in the test
+
+- A fixed energy shift of 1.5 eV on the Doppler + Gaussian data set gives the T of the same data set with its
+  energies moved by 1.5 eV, to every printed digit.
+- A fitted shift: the program's derivative of χ² in the shift (a central difference with the kernel moved on the
+  fixed nodes, step 1 eV) equals the difference of two runs with fixed shifts ±1 eV to 2e-7 (4e-8 for one nucleus
+  before the change).
+- pyazr: `Session.evaluate` on a ²³⁸U + ²³⁵U Doppler sample equals the command line to 4e-11; the objective's
+  gradient for the level energies against central differences of the objective: 3e-7 to 4e-3 depending on the level
+  and the step (not monotonic in the step: the mesh follows the level).
