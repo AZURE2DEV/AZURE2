@@ -797,15 +797,41 @@ kernel.
 Both need a neutral entrance pair and an angle-integrated cross section (data
 type 0, or 3 for total capture); neither is allowed on a **Ratio**, and a line
 cannot carry both. Not implemented yet, and refused with an error rather than
-computed wrongly: ``yield`` on a sample segment (the total of a mixture), a
-sample transmission under a sub-point target effect (the nuclides' terms sit on
-different sub-point grids). The optical-theorem total leaves capture
+computed wrongly: ``yield`` on a sample segment (the total of a mixture).
+The optical-theorem total leaves capture
 out (photon channels have no width in the level matrix), which matters only
 where capture is not small against the total; for a transmission add the
 capture pairs as **Sum** components if it does -- except with the
 Reich-Moore formalism (``use_rmc``), whose total includes the capture. The multiple-scattering terms
 of a capture yield (SAMMY's :math:`Y_1`, :math:`Y_2`, ...), which need the
 sample geometry, are not included: correct the data for multiple scattering.
+
+A sample of several nuclides under a sub-point effect (free-gas Doppler
+broadening, a beam spread, a time-of-flight or energy resolution) is computed
+nuclide by nuclide (since 2026-12-21; refused before). Each nuclide's cross
+section is taken on the sub-point grid of its own compound nucleus and
+Doppler-broadened with its own mass (the Doppler width is
+:math:`\propto 1/\sqrt{M}`: 4.5 times wider for carbon than for uranium at
+one temperature and energy); the transform is applied to the sum at common
+laboratory energies,
+
+.. math::
+
+   T(E) = \exp\Bigl(-n \sum_i w_i\, \sigma^{D}_{\mathrm{tot},i}(E)\Bigr),
+
+and the resolution kernel then averages :math:`T`. With a resolution kernel the
+common energies are the union of the nuclides' sub-points inside the kernel's
+window, so a narrow resonance of an impurity is resolved as on its own grid;
+between sub-points every cross section is linear, as for one nuclide. Without a
+resolution kernel the value equals the product of the transmissions of
+one-nuclide samples :math:`n w_i` thick to the printed digits; with one, it
+agrees with a fold of that product to the quadrature of the grid
+(``tests/sample_mixture_doppler``: 3e-5 under a Gaussian with 400 quadrature
+points; a nuclide of abundance 0 changes :math:`T` by 6e-6 through the added
+sub-points). The cost grows with the number of nuclides squared (each
+nuclide's broadening is evaluated at every common energy): the two-nuclide test
+takes 1.2 times the two one-nuclide runs together. Nuclides that share an
+entrance pair's grid are computed as before, bit for bit.
 
 The keywords apply to test segments as well (a calculated transmission or
 yield curve), work in pyazr, and have an analytic gradient. A sample

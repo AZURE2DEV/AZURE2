@@ -2,6 +2,26 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-21 — `feat/sample-mixture-doppler`: a sample of several nuclei under Doppler broadening and a resolution
+
+Asked for by a transmission analysis whose samples hold impurities (a second isotope at 20 %); the PI's approval
+2026-12-21. From dev eb073633.
+
+- **What:** a transmission on a `sample` target with several `isotope` lines (reaction `A(n,n)A + B(n,n)B`) under a
+  sub-point effect, refused until now ("its terms do not share the base point's sub-point grid"), is computed:
+  each nucleus on its own sub-point grid and broadened with its own mass, the transform at common lab energies, then
+  the resolution kernel (`energy_grid.md` section 14). `experiment::TransformStage::leafMaps` (a map per leaf),
+  `src/TermGridFold.cpp` (the rows and the maps), `FoldValuesOn` / `FoldWeightsOn` / `FoldBroadeningRows` /
+  `FoldNodesOf` in `src/PointFold.cpp`; `WorkingCopy::CheckTransformedSegments` shrinks to the two refusals left.
+  One-nucleus projects take the old branch (outputs byte-identical to eb073633: `tests/sample_mixture_doppler` (g),
+  `tests/transmission_yield` (m)). No new key.
+- **Checks:** `tests/sample_mixture_doppler` (against one-nucleus runs, a free-gas integral with the right and the
+  wrong mass, folds done in the test, limits, the gradient); `tests/transmission_yield` (c2) in place of its
+  refusal of a natural sum under a spread.
+- **Open:** the cost (each leaf's Doppler map at every row of the union; `FoldUdr` is a second per point with or
+  without a mixture); a yield on a sample of several nuclei is still refused; no pyazr test of its own (pyazr reaches
+  the same model pass); the gradient check's difference step is too wide for eV levels' energies (one nucleus too).
+
 ## 2026-12-15 — `feature/line-window-group`: the line shape of the final J^pi group (`line_shape group`)
 
 Asked for by the 3H(d,g)5He work (the D+T session: the JET LaBr3 spectrum of Rebai et al. 2024 cannot decide the

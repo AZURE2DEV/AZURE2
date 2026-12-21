@@ -22,6 +22,7 @@
 #include "PointFold.h"
 #include "Predictions.h"
 #include "TargetEffect.h"
+#include "TermGridFold.h"
 
 namespace {
 
@@ -106,8 +107,8 @@ const char *TermRole(const Prediction &p, const Segment &segment, int term) {
  * every term's sub-point values broadened on the common grid, the broadened values transformed, the kernel applied
  * without its own Doppler step), and FoldValues on a local vector, never on the sub-points.
  * For the backward pass of a fitted temperature, the map's derivative d/dT goes beside it, its cotangent into
- * parameter slot `temperatureSlot`.  WorkingCopy::CheckTransformedSegments makes sure every term shares the base point's
- * sub-point grid.
+ * parameter slot `temperatureSlot`.  For terms that all read the base point's sub-point grid; terms on grids of their
+ * own (another compound nucleus) take the kernel of TermGridFold.h.
  */
 class BaseKernel : public azure2::experiment::SubPointFold {
  public:
@@ -221,7 +222,10 @@ struct PointInputs {
     in.factors = {factorArray.data(), nf};
     in.params = paramValue.data();
     if (p.tree.Transforms().empty()) return;
-    kernel = std::make_unique<BaseKernel>(data, basePoint, configure, static_cast<int>(np));
+    // terms on sub-point grids of their own (a sample of several compound nuclei): a map per leaf (TermGridFold.h)
+    if (Segment::HasSubPointIntegration(data, basePoint))
+      kernel = azure2::MakeTermGridFold(data, basePoint, point.data(), nl, configure, static_cast<int>(np));
+    if (!kernel) kernel = std::make_unique<BaseKernel>(data, basePoint, configure, static_cast<int>(np));
     folds[0] = kernel.get();
     in.folds = {folds, 1};
     if (!Segment::HasSubPointIntegration(data, basePoint)) return;
@@ -242,7 +246,7 @@ struct PointInputs {
   std::vector<double> subValues;
   std::vector<std::size_t> subOffsets;
   std::vector<azure2::experiment::SubPointArray> subArray;
-  std::unique_ptr<BaseKernel> kernel;
+  std::unique_ptr<azure2::experiment::SubPointFold> kernel;
   const azure2::experiment::SubPointFold *folds[1] = {nullptr};
   azure2::experiment::Inputs in;
 };
@@ -332,7 +336,8 @@ bool ModelPointBackward(WorkingCopy &data, const Segment &segment, int pointInde
   out.leaves.assign(nl, ModelCotangents::Leaf());
   out.params.assign(np + 1, 0.0);
   out.subPoints = !inputs.subArray.empty();
-  out.dopplerOrder = out.subPoints && inputs.kernel->stage(0).premap.rowStart != nullptr;
+  const azure2::experiment::TransformStage stage = out.subPoints ? inputs.kernel->stage(0) : azure2::experiment::TransformStage{};
+  out.dopplerOrder = stage.premap.rowStart != nullptr || stage.leafMaps != nullptr;
   out.refs = &p.params;
   // the sub-point cotangents laid out as the inputs' sub-point values (one run per leaf), then handed out per leaf
   std::vector<double> subCotangents(inputs.subValues.size(), 0.0);
