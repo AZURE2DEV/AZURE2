@@ -2,6 +2,29 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-21 — `feat/shared-doppler-temperature`: one Doppler temperature for several targets
+
+Asked for by the same transmission analysis (seven samples, each a target, one room temperature 300 +- 5 K); the
+PI's approval 2026-12-21. From `feat/sample-thickness-spread` ca18283d.
+
+- **What:** a record kind `temperature <name>` in `<targets>` (`value <nuisance K>`) and `doppler free_gas <name>`
+  on a target, the pattern of `normalization` and `norm` (`energy_grid.md` section 16, `project_format3.md` §3.7).
+  The targets naming a record have ONE parameter `<name>.value` (kind `doppler`), one prior, one row in the
+  parameter files; a target may keep its own temperature. `TargetEffectSpec::dopplerGroup` ->
+  `TargetEffect::GetDopplerGroup`; `WorkingCopy::SetUpTargetEffects` groups the Doppler parameter by it where it
+  grouped by `<targetInt>` line. Nothing of the evaluation, the adjoint, the priors or the fitters changed. A fixed
+  record is no parameter: bit for bit the number on each target. A target naming a record may be folded several
+  ways (two effects, one group), which an own free temperature may not (`E_FOLD_CONFLICT`, unchanged).
+- **Checks:** `tests/shared_doppler_temperature` (fixed = own, byte for byte; one row and one prior, 4 against 12;
+  the gradient against differences and against the sum of the own derivatives; a recovered 330 K; the refusals;
+  record-free projects byte-identical to ca18283d), `pyazr_shared_temperature` (the Jacobian column = the sum of
+  the own columns = central differences with the grids held; save_fit's write-back), `experiment_build`,
+  `experiment_schema` (`section_examples.azr` has a record and two targets naming it), `api_front`.
+- **Open:** the Qt program and the browser editor take the kind and the part's `or_refers_to` from the schema, as
+  for `norm`; neither was built or run with it. No shared screening or areal-density scale. `save_fit(verify=True)`
+  refuses the test's formal Reich-Moore project with or without the record ("level ... re-reads to different
+  parameters"): not looked into, `pyazr_shared_temperature` writes with `verify=False` and reopens the file itself.
+
 ## 2026-12-21 — `feat/sample-thickness-spread`: the spread of a sample's areal density in a transmission
 
 Asked for by the same transmission analysis (the samples' thickness varies by 0.74 % to 5.4 % of n, ORNL/TM-5256

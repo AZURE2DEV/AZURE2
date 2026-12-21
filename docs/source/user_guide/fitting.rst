@@ -166,7 +166,10 @@ Doppler Temperature Parameters
 Shown only when an experimental-effect line has a fitted free-gas Doppler
 temperature (``doppler T vary sigma [Tmax]``, see :doc:`experimental_effects`).
 One row per such line, named ``doppler_<n>`` as in ``param.sav``, :math:`n` the
-line's place among the active lines; a plain ``doppler T`` line has none.
+line's place among the active lines; a plain ``doppler T`` line has none. In a
+format-3 project the row is ``<target>.doppler``, or ``<record>.value`` for the
+one temperature of the targets that name a ``temperature`` record
+(:doc:`experimental_effects`).
 **Value** is the temperature in K, **Error** the sigma of its prior in K (0 =
 none) and **Use as Nuisance** whether it is fitted: the line's **Effective
 Temperature T**, **Prior Sigma** and **Fit T**, synced both ways with the

@@ -393,6 +393,8 @@ prior and
 ``layout_max`` the layout temperature its grids span). Unlike a density its gradient entry and Jacobian column are
 analytic, through the Doppler weights. ``ev.terms["Doppler priors"]`` is its prior, a term of the objective.  The
 field is edited as any record field (``project.set("D0", doppler="free_gas 300 K fit grid_max 900")``).
+Targets that name a ``temperature`` record (``doppler free_gas <record>``) share one such parameter,
+``<record>.value`` (the same kind; ``Parameter.effect`` is the first of their effects), with one prior row.
 
 A fitted sample thickness (``areal_density n atoms/b fit [prior n sigma]`` on a ``target`` record of kind ``sample``,
 named by ``transmission`` or ``neutron_yield`` data sets, :doc:`segments`) is a parameter ``<target>.areal_density``
