@@ -299,7 +299,8 @@ struct ApparatusParameterSpec {
 struct TargetEffectSpec {
   std::string source;  ///< the text it was read from, quoted in messages
   /// The target's name, which names the effect's fit parameters (<target>.areal_density, <target>.doppler,
-  /// <target>.screening); "" for old lines (density_<effect>, doppler_<effect>, screening_<effect>)
+  /// <target>.screening; a shared temperature: <temperature record>.value, dopplerGroup); "" for old lines
+  /// (density_<effect>, doppler_<effect>, screening_<effect>)
   std::string targetName;
   bool active = false;
   std::vector<int> datasetKeys;  ///< DatasetSpec::key / ExtrapolationSpec::key of the data sets it applies to
@@ -355,6 +356,9 @@ struct TargetEffectSpec {
   std::string dopplerVaryText, dopplerSigmaText, dopplerMaxText;  ///< as written: 0|1, K, K ("" = none)
   std::string dopplerReadError;     ///< old-line reader: why the Doppler block could not be read
   PriorCentre dopplerCentre;        ///< K; not written: the start dopplerTemperature
+  /// The shared temperature record the target names (format 3, 'doppler free_gas <record>'): the effects of one
+  /// group have ONE temperature parameter <record>.value, the record's numbers in each of them; "" = its own
+  std::string dopplerGroup;
   bool udr = false;
   std::string udrFile;
   double udrFlightPath = 0.0;    ///< m

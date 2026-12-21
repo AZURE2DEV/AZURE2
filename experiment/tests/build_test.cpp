@@ -500,6 +500,54 @@ int main() {
     std::ofstream("build_test_xerr.dat") << "0.3 0 1.0 0.1 2.0\n0.5 0 1.0 0.1 -3.0\n";  // a negative sigma
     ExpectOne("E_ENERGY_ERROR", BuildText(Data(col + "    energy_error   column\n"), false, true));
   }
+  // a shared Doppler temperature (a temperature record named by 'doppler free_gas <record>'): the record's numbers in
+  // the effect of every target naming it, one group, one parameter <record>.value written in the record; a target
+  // with its own temperature beside them; the refusals
+  {
+    auto layer = [](const std::string &name, const std::string &doppler) {
+      return "target " + name + "\n    kind layer\n    active 15N\n    areal_density 1e18 atoms/cm2 fixed\n"
+             "    stopping formula \"a0\" a0=1e-20 MeV*cm2/atom\n    straggling none\n    doppler free_gas " + doppler + "\n";
+    };
+    auto on = [](const std::string &name, const std::string &target) {
+      return Rename(Set(kDataset, "norm", "    norm 1 fixed") + "    target " + target + "\n    quadrature points 20\n", name);
+    };
+    const std::string data = Data(on("d1", "ta") + on("d2", "tb") + on("d3", "tc"));
+    const std::string record = "temperature TS\n    value 310 K fit prior 300 5 grid_max 600\n";
+    const BuiltProject b = BuildText(data + "<targets>\n" + record + layer("ta", "TS") + layer("tb", "TS") +
+                                     layer("tc", "310 K fit prior 300 5") + "</targets>\n");
+    for (const Diagnostic &d : b.diagnostics) std::printf("        %s: %s\n", d.code.c_str(), d.message.c_str());
+    const auto &fx = b.data.targetEffects.items;
+    const bool three = b.Ok() && fx.size() == 3;
+    check("temperature TS named by two targets: its numbers in both effects, one group; the third target its own",
+          three && fx[0].spec.dopplerGroup == "TS" && fx[1].spec.dopplerGroup == "TS" && fx[2].spec.dopplerGroup.empty() &&
+              fx[0].spec.doppler && fx[1].spec.dopplerFit && fx[0].spec.dopplerTemperature == 310.0 &&
+              fx[1].spec.dopplerTemperature == 310.0 && fx[0].spec.dopplerSigmaText == "5" && fx[1].spec.dopplerMaxText == "600" &&
+              fx[0].spec.dopplerCentre.Or(0.0) == 300.0 && fx[2].spec.dopplerFit && fx[2].spec.dopplerMaxText.empty());
+    check("its parameter TS.value is written in the record's value; tc.doppler in the target's field; no ta.doppler",
+          b.parameterSources.count("TS.value") && b.parameterSources.at("TS.value").record == "TS" &&
+              b.parameterSources.at("TS.value").field == "value" && b.parameterSources.count("tc.doppler") &&
+              !b.parameterSources.count("ta.doppler") && !b.parameterSources.count("tb.doppler"));
+    const BuiltProject fixed = BuildText(data + "<targets>\ntemperature TS\n    value 300 K fixed\n" + layer("ta", "TS") +
+                                         layer("tb", "TS") + layer("tc", "300 K fixed") + "</targets>\n");
+    check("a fixed record: the temperature in the effects, no parameter and no group to fit",
+          fixed.Ok() && fixed.data.targetEffects.items.size() == 3 && fixed.data.targetEffects.items[0].spec.doppler &&
+              fixed.data.targetEffects.items[0].spec.dopplerTemperature == 300.0 &&
+              !fixed.data.targetEffects.items[0].spec.dopplerFit && !fixed.parameterSources.count("TS.value"));
+    // a target naming the record may be folded two ways (two effects, one group); its own free temperature may not
+    const std::string twoFolds = Data(on("d1", "ta") + Rename(on("d2", "ta") + "    beam b1\n", "d2"));
+    const BuiltProject two = BuildText(twoFolds + "<targets>\n" + record + layer("ta", "TS") + "beam b1\n    spread 1 keV lab\n</targets>\n");
+    check("a target naming the record through two folds: two effects of one group",
+          two.Ok() && two.data.targetEffects.items.size() == 2 && two.data.targetEffects.items[0].spec.dopplerGroup == "TS" &&
+              two.data.targetEffects.items[1].spec.dopplerGroup == "TS");
+    ExpectOne("E_FOLD_CONFLICT", BuildText(twoFolds + "<targets>\n" + layer("ta", "310 K fit prior 300 5") +
+                                           "beam b1\n    spread 1 keV lab\n</targets>\n"));
+    ExpectOne("E_OUT_OF_RANGE", BuildText(data + "<targets>\ntemperature TS\n    value 0 K fixed\n" + layer("ta", "TS") +
+                                          layer("tb", "TS") + layer("tc", "TS") + "</targets>\n"));
+    ExpectOne("E_OUT_OF_RANGE", BuildText(data + "<targets>\ntemperature TS\n    value 310 K fit grid_max 200\n" +
+                                          layer("ta", "TS") + layer("tb", "TS") + layer("tc", "TS") + "</targets>\n"));
+    check("a name no temperature record has: refused by validation",
+          !BuildText(data + "<targets>\n" + record + layer("ta", "TS") + layer("tb", "TX") + layer("tc", "TS") + "</targets>\n").Ok());
+  }
   // an angle offset (angle_scale, angle_shift; AngleOffset.h): the spec, the parameter's source, and E_ANGLE_SHIFT
   {
     const std::string cm = Set(Set(Set(kDataset, "quantity", "    quantity dsigma_domega"), "columns",
