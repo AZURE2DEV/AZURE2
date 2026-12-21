@@ -4,7 +4,7 @@ whose width is eliminated, pp. 71-74, Appendix D.1.7 pp. 354-356).
 
 - :func:`read_lrf3`: an LRF=3 subsection as an :class:`~pyazr.endf.resonances.LRF7` record with KRM=3 and IFG=0,
   the way FUDGE's ENDF -> GNDS translation turns it into an R-matrix (the reference the conversion is tested
-  against; the radius APL of a NAPS=1 file is read as SAMMY does): one neutron channel per (l, J, s), the channel spin from the sign of AJ (p. 66: AJ < 0 the lower,
+  against; where SAMMY reads a file differently, ``convention`` chooses, :data:`CONVENTIONS`): one neutron channel per (l, J, s), the channel spin from the sign of AJ (p. 66: AJ < 0 the lower,
   AJ > 0 the higher of I -/+ 1/2; AJ = 0 gives s = l), a J the sign cannot reach taken with s = I - 1/2 (older files
   write every AJ positive, p. 61), and for each l a spin group without levels for every (J, s) the file does not
   list ("the hard-sphere contribution from the second channel spin must be added separately", p. 100).  The
@@ -42,9 +42,11 @@ EMPTY_GROUP_LEVEL = 10.0
 #: SAMMY compute it; the default) or "awri" (AWRI itself, as ENDF-102 eq. D.14 writes it).  On ENDF/B-VIII.1 86Kr the
 #: two differ by 1.7e-3 in the cross sections; FUDGE's reconstruction is reproduced with "u" (4e-8).
 FORMULA_MASSES = ("u", "awri")
-#: Which l get hard-sphere spin groups in an LRF=3 file: "nlsc" (l = 0 ... max(NLSC, largest listed l), SAMMY) or
-#: "listed" (the l the file lists, FUDGE).
-UNLISTED_WAVES = ("nlsc", "listed")
+#: Whose reading of an LRF=3 file where the two codes differ: "sammy" (the default) or "fudge".
+#:   the target mass: the HEAD record's AWR (SAMMY) or the AWRI of the last l-list (FUDGE);
+#:   NAPS=1 with APL != AP: APL in penetrability and phase (SAMMY) or AP in the penetrability (FUDGE);
+#:   l the file does not list: hard-sphere spin groups at AP for l up to NLSC inclusive (SAMMY) or none (FUDGE).
+CONVENTIONS = ("sammy", "fudge")
 
 
 def formula_radius(mass):
@@ -69,7 +71,7 @@ def _allowed_j(l, s):
 
 
 # ------------------------------------------------------------------------------------------------- reading LRF=3
-def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"):
+def read_lrf3(c, source, head, iso, rng, formula_mass="u", convention="sammy"):
     """The LRF=3 subsection at cursor ``c`` (after the range CONT ``rng``, pp. 67-68) as an LRF7 record (KRM=3,
     IFG=0).  ``head``, ``iso``: the HEAD and isotope CONTs.  Radii (pp. 63, 67): the phase radius APE is APL of
     the channel's l (AP where APL = 0); the penetrability radius APT is that same radius for NAPS=1 (a nonzero APL is
@@ -79,14 +81,17 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
     signed fission channels of a fission pair (MT=18, PNT=-1: P = 1), the third pair, in every spin group with levels
     where the file has such a width (channel labels l = 0 for GFA, 1 for GFB; ENDF-102 eq. D.26, SAMMY's
     ReichMooreCalc).  Refused: NRO=1 (by the caller), NAPS other than 0 and 1, a J that no channel spin of l reaches.
-    Where the l-lists give different AWRI, the last is the target's mass (as FUDGE).
-    ``unlisted_waves`` (:data:`UNLISTED_WAVES`): "nlsc" adds spin groups without levels (hard-sphere scattering at
-    AP) for every l up to NLSC inclusive that the file does not list, as SAMMY does (none where the file's AP is 0:
-    SAMMY's phase radius of an unlisted l is AP as written); "listed" adds none (FUDGE)."""
+    ``convention`` (:data:`CONVENTIONS`) sets the four readings in which SAMMY and FUDGE differ:
+    the target mass (SAMMY: the HEAD record's AWR; FUDGE: the AWRI of the last l-list); the penetrability radius of
+    a NAPS=1 file with APL != AP (SAMMY: APL; FUDGE: AP); the l the file does not list (SAMMY: spin groups without
+    levels, hard-sphere scattering at AP, for every l up to NLSC inclusive, none where the file's AP is 0; FUDGE:
+    none); the channel spin of a file without a negative AJ (SAMMY: the lower for every level; FUDGE: the higher
+    for AJ > 0).  The last changes no angle-integrated cross section."""
     if formula_mass not in FORMULA_MASSES:
         raise ValueError(f"formula_mass is one of {FORMULA_MASSES}, not {formula_mass!r}")
-    if unlisted_waves not in UNLISTED_WAVES:
-        raise ValueError(f"unlisted_waves is one of {UNLISTED_WAVES}, not {unlisted_waves!r}")
+    if convention not in CONVENTIONS:
+        raise ValueError(f"convention is one of {CONVENTIONS}, not {convention!r}")
+    sammy = convention == "sammy"
     naps = rng.n2
     if naps not in (0, 1):
         raise _refuse(source, f"LRF=3 with NRO=0 and NAPS={naps}", "NAPS=0 (P and S at the radius of eq. D.14, the "
@@ -98,15 +103,22 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
     by_l = collections.OrderedDict()   # l -> {(J, s): [(ER, GN, GG, GFA, GFB)]}
     fission = [False, False]           # the file has a GFA, a GFB
     apl, awris = {}, []
+    lists = []
     for _ in range(nls):
         lst = c.list()
         awri, apl_l, l, nrs = lst.c1, lst.c2, lst.l1, lst.n2
         awris.append(awri)
         if apl_l:
             apl[l] = apl_l
+        lists.append((l, [lst.values[6 * k:6 * k + 6] for k in range(nrs)]))
+    # SAMMY (ReichMooreCalc.cpp): a file without a negative AJ has every level on the lower channel spin
+    all_low = sammy and not any(row[1] < 0 for _, rows in lists for row in rows)
+    if all_low and spi != 0.0 and any(rows for _, rows in lists):
+        notes.append("no AJ < 0 in the file: every level on the lower channel spin I - 1/2 where it reaches J (as "
+                     "SAMMY; FUDGE reads AJ > 0 as the higher)")
+    for l, rows in lists:
         groups = by_l.setdefault(l, collections.OrderedDict())
-        for k in range(nrs):
-            er, aj, gn, gg, gfa, gfb = lst.values[6 * k:6 * k + 6]
+        for er, aj, gn, gg, gfa, gfb in rows:
             fission[0], fission[1] = fission[0] or gfa != 0.0, fission[1] or gfb != 0.0
             J = abs(aj)
             if aj == 0.0:  # p. 66: only one channel spin, s = l
@@ -114,6 +126,10 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
                 if abs(spi - s) != 0.5:
                     raise _refuse(source, f"l={l}: a level with AJ=0 needs s = l = I +/- 1/2 (I = {spi:g})",
                                   "AJ = 0 only where s = l is a channel spin", "correct AJ in the file")
+            elif all_low:
+                s = abs(spi - 0.5)
+                if not any(abs(J - j) < 1e-9 for j in _allowed_j(l, s)):
+                    s = spi + 0.5
             else:
                 s = abs(spi + math.copysign(0.5, aj))
             if not any(abs(J - j) < 1e-9 for j in _allowed_j(l, s)):
@@ -126,14 +142,17 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
                     notes.append(note)
                 s = s_low
             groups.setdefault((J, s), []).append((er, gn, gg, gfa, gfb))
-    awri = awris[-1] if awris else head.c2
-    if len(set(awris)) > 1:
+    awri = head.c2 if sammy or not awris else awris[-1]
+    if sammy and any(abs(a / awri - 1.0) > 1e-9 for a in awris):
+        notes.append(f"target mass: the HEAD record's AWR {awri:.7g} (as SAMMY); the l-lists give AWRI "
+                     f"{', '.join(f'{a:.7g}' for a in sorted(set(awris)))} (FUDGE takes the last)")
+    elif not sammy and len(set(awris)) > 1:
         notes.append(f"the l-lists give AWRI {', '.join(f'{a:.7g}' for a in awris)}: the last, {awri:.7g}, taken "
                      "(as FUDGE)")
     if ap == 0.0 and 0 in apl:
         ap = apl[0]
         notes.append("AP = 0: the l = 0 radius APL taken as AP (as FUDGE)")
-    if unlisted_waves == "nlsc" and by_l:  # SAMMY: spin groups for l = 0 ... max(NLSC, largest l), inclusive
+    if sammy and by_l:  # SAMMY: spin groups for l = 0 ... max(NLSC, largest l), inclusive
         extra = [l for l in range(max(nlsc, max(by_l)) + 1) if l not in by_l]
         if extra and ap_file == 0.0:  # SAMMY: an unlisted l has the phase radius AP as written; 0 scatters nothing
             notes.append(f"NLSC = {nlsc} with AP = 0: no spin groups for the unlisted l = {', '.join(map(str, extra))} "
@@ -143,7 +162,7 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
             by_l[l] = collections.OrderedDict()
         if extra:
             notes.append(f"NLSC = {nlsc}: hard-sphere spin groups at AP added for l = {', '.join(map(str, extra))}, "
-                         "which the file does not list (as SAMMY; FUDGE adds none: unlisted_waves=\"listed\")")
+                         "which the file does not list (as SAMMY; FUDGE adds none: convention=\"fudge\")")
     # FUDGE: for each l a spin group without levels for every (J, s) missing, unless the g-factors are complete
     added = 0
     for l, groups in by_l.items():
@@ -180,7 +199,8 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
     spin_groups = []
     for l in sorted(by_l):
         a_phase = apl.get(l, ap)
-        a_pen = radius_pen if naps == 0 else a_phase   # NAPS=1: one radius per l, APL where the file gives one
+        # NAPS=1: SAMMY has one radius per l, APL where the file gives one; FUDGE keeps AP in the penetrability
+        a_pen = radius_pen if naps == 0 else a_phase if sammy else ap
         for (J, s) in sorted(by_l[l], key=lambda js: (js[0], js[1])):
             channels = (Channel(1, l, 1.0, 0.0, 0.0, 0.0), Channel(2, l, s, 0.0, a_phase, a_pen))
             rows = sorted(by_l[l][(J, s)])
@@ -190,7 +210,9 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"
             spin_groups.append(SpinGroup(J, 1 if l % 2 == 0 else -1, channels, levels))
     if any(apl.get(l, ap) != ap for l in by_l) and naps == 1:
         notes.append("NAPS=1 with APL != AP: APL is the channel radius of its l in penetrability, shift and phase "
-                     "(as SAMMY and OpenMC; FUDGE keeps AP in the penetrability)")
+                     "(as SAMMY and OpenMC; FUDGE keeps AP in the penetrability)" if sammy else
+                     "NAPS=1 with APL != AP: AP in the penetrability, APL in the phase (as FUDGE; SAMMY and OpenMC "
+                     "take APL in both)")
     notes.append("LRF=3 holds no parity of the target: + taken (the cross sections do not depend on it)")
     return LRF7(head.c1, head.c2, iso.c1, iso.c2, rng.c1, rng.c2, naps, 0, 3, 0, pairs,
                 tuple(spin_groups), source, lrf=3, notes=tuple(notes))

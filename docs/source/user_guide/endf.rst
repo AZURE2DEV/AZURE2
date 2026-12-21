@@ -259,11 +259,21 @@ An LRF=7 file with SHF=1 on its particle pairs (the shift function computed; END
   reach is taken with s = I - 1/2 (older files write every AJ positive), and for each l a spin group without levels
   is added for every (J, s) the file does not list (their hard-sphere scattering, p. 100). Different AWRI in the
   l-lists: the last is taken, as FUDGE.
-- Partial waves the file does not list: every l up to NLSC inclusive (the header's count of l values for the
-  angular distributions) gets spin groups without levels, hard-sphere scattering at AP, as SAMMY builds them. It
-  adds to the elastic and total cross sections only (up to 2e-3 for 53Cr and 3e-2 for 240Pu of ENDF/B-VIII.1).
-  Where the file writes AP = 0 and gives the radii per l (197Au), none is added: SAMMY's phase radius for an
-  unlisted l is AP as written, so it scatters nothing. FUDGE has the listed l only: ``resonances(unlisted_waves="listed")`` reproduces it.
+- SAMMY's reading or FUDGE's: ``resonances(convention="sammy")`` (the default) or ``convention="fudge"`` sets the
+  four readings of an LRF=3 file in which the two codes differ, so that either code can be reproduced:
+
+  - the target mass: the HEAD record's AWR (SAMMY) or the AWRI of the last l-list (FUDGE). They differ by 9.4e-4
+    in 40Ar of ENDF/B-VIII.1 (up to 9e-4 in its elastic cross section) and by 3e-5 or less in every other file;
+  - the penetrability radius of a NAPS=1 file with APL different from AP: APL (SAMMY) or AP (FUDGE);
+  - partial waves the file does not list: SAMMY gives every l up to NLSC inclusive (the header's count of l
+    values for the angular distributions) spin groups without levels, hard-sphere scattering at AP, which adds to
+    the elastic and total cross sections only (up to 2e-3 for 53Cr and 3e-2 for 240Pu of ENDF/B-VIII.1); none
+    where the file writes AP = 0 and gives the radii per l (197Au), since their phase radius is AP as written.
+    FUDGE has the listed l only;
+  - the channel spin in a file without a negative AJ: the lower spin for every level where it reaches J (SAMMY) or
+    the higher for AJ > 0 (FUDGE). No angle-integrated cross section depends on it.
+
+  The notes of the conversion say which reading was taken wherever the file makes them differ.
 - Radii: the phase radius APE is APL of the channel's l (AP where APL = 0). The penetrability radius APT is that
   same radius for NAPS=1: a nonzero APL is the channel radius of its l in penetrability, shift and phase, one radius
   per l, as SAMMY and OpenMC read the file (FUDGE keeps AP in the penetrability and takes APL in the phase only;

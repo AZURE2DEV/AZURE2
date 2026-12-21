@@ -37,11 +37,15 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     (AZURE2's default, what the project would compute without the records) and with S - B = 0 (SHF=0) is more than
     1e-3 away in each.  A file with SHF=1 on one particle pair and SHF=0 on another is refused.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_reich_moore_test.py
-(j) LRF=3, hard-sphere waves the file does not list: by default every l up to NLSC inclusive gets spin groups without
-    levels at AP (SAMMY builds spin groups for l = 0 ... NLSC; FUDGE has the listed l only, so (a) reads with
-    unlisted_waves="listed").  A hand-written file with NLSC = 3 and l = 0, 1 listed against the closed form plus
+(j) LRF=3, hard-sphere waves the file does not list: by default (convention="sammy") every l up to NLSC inclusive
+    gets spin groups without levels at AP (SAMMY builds spin groups for l = 0 ... NLSC; FUDGE has the listed l only,
+    so (a) reads with convention="fudge").  A hand-written file with NLSC = 3 and l = 0, 1 listed against the closed form plus
     4 pi/k^2 (2l+1) sin^2 phi_l(AP), l = 2 and 3; capture unchanged; 86Kr gets l = 3.  With AP = 0 in the file (the
     radii in APL, as 197Au) no wave is added: SAMMY gives an unlisted l the phase radius AP as written.
+(k) The other readings convention sets: the target mass (SAMMY: the HEAD record's AWR; FUDGE: the l-lists' AWRI; they
+    differ by 9.4e-4 in ENDF/B-VIII.1 40Ar) on a hand-written file against the closed form with each mass, and the
+    channel spin of a file without a negative AJ (a hand-written file, I = 3/2, l = 1: SAMMY the lower, FUDGE the
+    higher; with one negative AJ the sign decides in both).
 """
 import dataclasses
 import os
@@ -150,7 +154,7 @@ def compare(name, rec, tag=""):
 print("(a) ENDF/B-VIII.1 Reich-Moore-form files against FUDGE 6.13.0 (0 K), E >= 1 eV")
 records = {}
 for name, (stem, _, _) in FILES.items():
-    rec = E.read(wrap(stem)).resonances(unlisted_waves="listed")  # FUDGE has the listed l only; SAMMY's: (j)
+    rec = E.read(wrap(stem)).resonances(convention="fudge")  # the references are FUDGE's; SAMMY's reading: (h), (j), (k)
     records[name] = rec
     conv, s, worst = compare(name, rec)
     opts = {k: s.options[k] for k in ("use_rmc", "use_brune", "use_shift", "transform")}
@@ -322,10 +326,11 @@ AWRI, AP_FM, APL_FM = 55.454, 5.0, 7.0
 L0, L1 = (3.0e4, 0.5, 400.0, 1.0), (8.0e4, 1.5, 2000.0, 0.5)   # ER (eV, lab), J, GN, GG (eV); l = 0 and l = 1
 
 
-def apl_file(naps, tag, nlsc=0, ap=None, apl0=0.0):
+def apl_file(naps, tag, nlsc=0, ap=None, apl0=0.0, head_awr=None):
     ap = AP_FM if ap is None else ap
+    head_awr = AWRI if head_awr is None else head_awr
     w = Writer("classic")
-    w.cont(26056.0, AWRI, 0, 0, 1, 0).cont(26056.0, 1.0, 0, 0, 1, 0).cont(1e-5, 3.0e5, 1, 3, 0, naps)
+    w.cont(26056.0, head_awr, 0, 0, 1, 0).cont(26056.0, 1.0, 0, 0, 1, 0).cont(1e-5, 3.0e5, 1, 3, 0, naps)
     w.cont(0.0, ap / 10, 0, 0, 2, nlsc)
     w.list(AWRI, apl0 / 10, 0, 0, 1, [L0[0], L0[1], L0[2], L0[3], 0.0, 0.0])
     w.list(AWRI, APL_FM / 10, 1, 0, 1, [L1[0], L1[1], L1[2], L1[3], 0.0, 0.0])
@@ -333,11 +338,12 @@ def apl_file(naps, tag, nlsc=0, ap=None, apl0=0.0):
                     nsub=10, lrp=1)
 
 
-def closed_form(e_lab, a_pen_l1):
+def closed_form(e_lab, a_pen_l1, awri=None):
     """(total, elastic, capture) in b at lab energy e_lab (eV): U = exp(-2i phi) (1 + i P R)/(1 - i P R) per J^pi,
     R = (GN / 2 P(ER)) / (ER - E - i GG/2) (S - B = 0; lab widths and energies, the ratio P(E)/P(ER) is frame-free);
     l = 0 at AP, l = 1 with P at ``a_pen_l1`` and phi at APL; 1/2+, 1/2- (no level) and 3/2-, g = J + 1/2."""
-    f = AWRI / (AWRI + 1.0)
+    awri = AWRI if awri is None else awri
+    f = awri / (awri + 1.0)
     k = lambda e: np.sqrt(2.0 * M_N * f * 931.49410242 * e * 1e-6 * f) / 197.3269804   # fm^-1
     p1 = lambda rho: rho ** 3 / (1.0 + rho ** 2)
     rho0, rho1, rho1p = k(e_lab) * AP_FM, k(e_lab) * APL_FM, k(e_lab) * a_pen_l1
@@ -368,6 +374,12 @@ text = open(os.path.join(TMP, "apl_synthetic_naps1.azr")).read()
 check(f"the record's neutron channels (l, APT, APE) {n_ch}: one radius per l; no phase_radius written; the note",
       n_ch == [(0, 0.5, 0.5), (1, 0.7, 0.7)] and "phase_radius" not in text and "channel_radius" in text
       and any("APL is the channel radius" in n for n in conv.notes), (n_ch, conv.notes))
+rec_f = E.read(apl_file(1, "_naps1f")).resonances(convention="fudge")
+_, _, xs_f = cross_sections("apl", rec_f, "_naps1f", grid_h)
+worst_f = {q: float(np.max(np.abs(xs_f[q] / fudge[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
+check("convention='fudge' on the same file: the closed form with P_1 at AP, " + ", ".join(f"{q} {v:.1e}" for q, v in
+      worst_f.items()) + " (<= 1e-5), and its note", max(worst_f.values()) <= 1e-5
+      and any("AP in the penetrability" in n for n in rec_f.notes), (worst_f, rec_f.notes))
 rec0 = E.read(apl_file(0, "_naps0")).resonances()
 a_d14 = RM.formula_radius(AWRI * M_N)
 n_ch = sorted({(c.l, c.radius, c.radius_phase) for g in rec0.groups for c in g.channels if c.pair == 2})
@@ -483,7 +495,7 @@ check("refused: SHF=1 on one particle pair and SHF=0 on another (KRM=3)", ok, te
 # ------------------------------------- (j) LRF=3: hard-sphere waves up to NLSC the file does not list (SAMMY)
 print("(j) LRF=3 with NLSC above the largest listed l: hard-sphere spin groups at AP for the unlisted l")
 rec_n = E.read(apl_file(1, "_nlsc3", nlsc=3)).resonances()
-rec_l = E.read(apl_file(1, "_nlsc3", nlsc=3)).resonances(unlisted_waves="listed")
+rec_l = E.read(apl_file(1, "_nlsc3", nlsc=3)).resonances(convention="fudge")
 conv_n, _, xs_n = cross_sections("apl", rec_n, "_nlsc3", grid_h)
 _, _, xs_l = cross_sections("apl", rec_l, "_nlsc3l", grid_h)
 k_h = np.sqrt(2.0 * M_N * 931.49410242 * grid_h * 1e-6) * (AWRI / (AWRI + 1.0)) / 197.3269804   # fm^-1
@@ -494,19 +506,16 @@ term = sum(4.0 * np.pi / k_h ** 2 / 100.0 * (2 * l + 1) * np.sin(phi[l]) ** 2 fo
 exact = closed_form(grid_h, APL_FM)
 with_waves = (exact[0] + term, exact[1] + term, exact[2])
 worst = {q: float(np.max(np.abs(xs_n[q] / with_waves[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
-big = term > 1e-6 * exact[1]   # where the difference of the two runs is above round-off
-added = {q: float(np.max(np.abs((xs_n[q] - xs_l[q])[big] / term[big] - 1.0))) for q in ("total", "elastic")}
-away = float(np.max(np.abs(xs_l["elastic"] / with_waves[1] - 1.0)))
+away = float(np.max(np.abs(exact[1] / with_waves[1] - 1.0)))
+worst_l = float(np.max(np.abs(xs_l["elastic"] / fudge[1] - 1.0)))
 ls = sorted({c.l for g in rec_n.groups for c in g.channels if c.pair == 2})
 ls_l = sorted({c.l for g in rec_l.groups for c in g.channels if c.pair == 2})
 check("NLSC = 3, l = 0 and 1 listed: closed form + 4 pi/k^2 (2l+1) sin^2 phi_l(AP) for l = 2, 3, max rel. diff "
       + ", ".join(f"{q} {v:.1e}" for q, v in worst.items()) + f" (<= 1e-7); without the waves the elastic is {away:.1e} away "
       "(> 1e-5)", max(worst.values()) <= 1e-7 and away > 1e-5, worst)
-check(f"what the unlisted waves add to total and elastic is that term to {max(added.values()):.1e} (<= 1e-4, the "
-      f"{int(big.sum())} energies where it is above 1e-6 of the elastic); "
-      f"capture the same to {float(np.max(np.abs(xs_n['capture'] / xs_l['capture'] - 1.0))):.1e}",
-      max(added.values()) <= 1e-4 and np.max(np.abs(xs_n["capture"] / xs_l["capture"] - 1.0)) <= 1e-9, added)
-check(f"neutron l of the record: {ls} by default, {ls_l} with unlisted_waves='listed'; the note names NLSC",
+check(f"convention='fudge' on that file has no such wave: its elastic is the closed form without them (P_1 at AP) "
+      f"to {worst_l:.1e} (<= 1e-7)", worst_l <= 1e-7, worst_l)
+check(f"neutron l of the record: {ls} by default, {ls_l} with convention='fudge'; the note names NLSC",
       ls == [0, 1, 2, 3] and ls_l == [0, 1] and any("NLSC = 3" in n and "l = 2, 3" in n for n in conv_n.notes),
       (ls, ls_l, conv_n.notes))
 rec_0 = E.read(apl_file(1, "_nlsc3_ap0", nlsc=3, ap=0.0, apl0=AP_FM)).resonances()
@@ -518,11 +527,55 @@ rec_kr = E.read(wrap("n-036_Kr_086")).resonances()
 ls = sorted({c.l for g in rec_kr.groups for c in g.channels if c.pair == 2})
 check(f"86Kr of ENDF/B-VIII.1 (NLS = NLSC = 3) by default: neutron l {ls} (l = 3 added)", ls == [0, 1, 2, 3], ls)
 try:
-    E.read(wrap("n-036_Kr_086")).resonances(unlisted_waves="all")
+    E.read(wrap("n-036_Kr_086")).resonances(convention="njoy")
     ok = False
 except ValueError as e:
-    ok = "unlisted_waves" in str(e)
-check("unlisted_waves other than 'nlsc' and 'listed' is a ValueError", ok)
+    ok = "convention" in str(e)
+check("a convention other than 'sammy' and 'fudge' is a ValueError", ok)
+
+# ------------------------------------------- (k) the other two readings of the switch: target mass, channel spin
+print("(k) convention: the target mass (HEAD AWR or the l-lists' AWRI) and the channel spin of files without AJ < 0")
+HEAD_AWR = AWRI * (1.0 - 9.4e-4)   # the size of the difference in ENDF/B-VIII.1 40Ar
+rec_s = E.read(apl_file(1, "_awr", head_awr=HEAD_AWR)).resonances()
+rec_f = E.read(apl_file(1, "_awr", head_awr=HEAD_AWR)).resonances(convention="fudge")
+m_s, m_f = rec_s.pairs[1].mb, rec_f.pairs[1].mb
+check(f"HEAD AWR {HEAD_AWR:.5f}, AWRI {AWRI:.5f}: target mass {m_s:.5f} (sammy, with a note) and {m_f:.5f} (fudge)",
+      abs(m_s / HEAD_AWR - 1.0) < 1e-6 and abs(m_f / AWRI - 1.0) < 1e-6 and any("HEAD record's AWR" in n for n in rec_s.notes),
+      (m_s, m_f, rec_s.notes))
+_, _, xs_s = cross_sections("apl", rec_s, "_awr", grid_h)
+exact_s, exact_w = closed_form(grid_h, APL_FM, awri=HEAD_AWR), closed_form(grid_h, APL_FM)
+worst = {q: float(np.max(np.abs(xs_s[q] / exact_s[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
+away = {q: float(np.max(np.abs(xs_s[q] / exact_w[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
+check("the sammy project against the closed form with the HEAD mass: " + ", ".join(f"{q} {v:.1e}" for q, v in
+      worst.items()) + " (<= 1e-5); with the AWRI mass it is " + ", ".join(f"{q} {v:.1e}" for q, v in away.items())
+      + " away (each > 2e-5)", max(worst.values()) <= 1e-5 and min(away.values()) > 2e-5, (worst, away))
+
+
+def spin_file(tag, aj3):
+    """n + a target of spin 3/2, l = 1 only, levels AJ = 1, 2 and ``aj3`` (1e-12 cm radius 0.5)."""
+    w = Writer("classic")
+    w.cont(33075.0, 74.0, 0, 0, 1, 0).cont(33075.0, 1.0, 0, 0, 1, 0).cont(1e-5, 1.0e4, 1, 3, 0, 1)
+    w.cont(1.5, 0.5, 0, 0, 1, 0)
+    w.list(74.0, 0.0, 1, 0, 3, [1e3, 1.0, 0.1, 0.05, 0.0, 0.0, 2e3, 2.0, 0.1, 0.05, 0.0, 0.0,
+                                3e3, aj3, 0.1, 0.05, 0.0, 0.0])
+    return material(os.path.join(TMP, f"spin{tag}.endf"), {(2, 151): w}, mat=3331, za=33075.0, awr=74.0, awi=1.0,
+                    nsub=10, lrp=1)
+
+
+def level_spins(rec):
+    return sorted((lv.energy, g.J, c.s) for g in rec.groups for lv in g.levels for c in g.channels if c.pair == 2)
+
+
+pos_s = level_spins(E.read(spin_file("_pos", 3.0)).resonances())
+pos_f = level_spins(E.read(spin_file("_pos", 3.0)).resonances(convention="fudge"))
+check(f"I = 3/2, l = 1, AJ = 1, 2, 3 all positive: (ER, J, s) {pos_s} (sammy: the lower spin 1, 2 only where 1 does "
+      f"not reach J) and {pos_f} (fudge: the higher)",
+      pos_s == [(1e3, 1.0, 1.0), (2e3, 2.0, 1.0), (3e3, 3.0, 2.0)]
+      and pos_f == [(1e3, 1.0, 2.0), (2e3, 2.0, 2.0), (3e3, 3.0, 2.0)], (pos_s, pos_f))
+neg_s = level_spins(E.read(spin_file("_neg", -1.0)).resonances())
+neg_f = level_spins(E.read(spin_file("_neg", -1.0)).resonances(convention="fudge"))
+check(f"the same with the third level AJ = -1: the sign of AJ decides in both, {neg_s}",
+      neg_s == neg_f == [(1e3, 1.0, 2.0), (2e3, 2.0, 2.0), (3e3, 1.0, 1.0)], (neg_s, neg_f))
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")
