@@ -679,6 +679,11 @@ Notes:
   is broadened with its own mass before the sum in the exponent
   (:doc:`segments`, "Sample Transmission and Self-Shielded Yield";
   ``tests/sample_mixture_doppler``).
+* A spread of the sample's thickness over the beam spot (the target's field
+  ``areal_density_spread``, format 3) is averaged by a transmission after the
+  Doppler step and before the resolution: Doppler, the average of
+  :math:`e^{-n'\sigma_D}` over :math:`n'`, then the resolution kernel
+  (:doc:`segments`, "Spread of the Sample Thickness").
 * Any particle entrance pair (``pType`` 0) may be broadened: neutrons, and
   charged beams on a gas target. A segment whose entrance pair is a photon or
   beta-decay pair is refused with an ERROR.

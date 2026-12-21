@@ -1625,3 +1625,84 @@ for the two nuclei alone (33 points, 400 quadrature points, 4 threads).
 grids: refused at the set-up (`TermFoldsWithBase`); a neutron sample has none. A yield on a sample of several nuclei
 stays refused (`ConfigureTransform`). Test: `tests/sample_mixture_doppler`; `tests/transmission_yield` (c2).
 
+## 15. The spread of a sample's areal density in a transmission (2026-12-21)
+
+**What it is physically.** A transmission sample is not uniformly thick: its areal density n' (atoms/b) varies over
+the beam spot (Olsen et al.'s 238U samples: 0.74 % to 5.4 % of n, ORNL/TM-5256 Table V). Every neutron crosses one
+n', so at one energy the measured transmission is
+
+    <T>(E) = int p(n') exp(-n' s(E)) dn',   s(E) = sum_k w_k sigma_k^D(E)  (b)
+
+s the Doppler-broadened, abundance-weighted total cross section and p the distribution of n' around the sample's
+areal density n. The average is over the sample at ONE energy: after the Doppler broadening of sigma, before the
+resolution fold. It matters where n s is large: <T>/T - 1 ~ (d s)^2/2 for an rms d.
+
+**Where it plugs in.** A transmission is the tree's `Transform` node (`experiment/src/Expression.cpp`): at each row
+(the point; its sub-points; the Doppler-mapped rows; the common rows of a mixture, section 14) it forms s and applies
+F(n, s) = exp(-n s), and the kernel then folds the rows. Every path -- one nucleus or several, Doppler or not, a
+kernel or not, value, chi^2 gradient and Jacobian, CLI and pyazr -- applies F through `ApplyF` and its derivatives
+through `backProp`, and there is no other exp(-n s) in the engine. The average is therefore F itself:
+`node::SpreadTransmission(spread, n, s, &dTds, &dTdn)` (`experiment/src/ThicknessSpread.cpp`) in place of
+`node::Transmission` when the transform's `TransformSpec::spread` is active. Nothing changes in the grids, the maps,
+the kernels or the gradient's plumbing, and the order of operations is the transform's own. The spread travels as
+plain data: the target's field -> `ReactionSpec::thicknessSpread` (`BuildEffects.cpp`, `SampleThickness`) ->
+`TransformSpec::spread` (`Prediction.cpp`, `BuildTransform`).
+
+**The record.** One field of a `target` of kind `sample`:
+
+    areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%
+
+`gaussian`: the rms d; `uniform`: the half-width h (n' uniform on n - h .. n + h, rms h/sqrt 3). `%` is per cent of
+the areal density in use (the fitted one where it is fitted: the width then scales with n). A structured value with
+keyword alternatives and a unit word, as `straggling coefficient` and `stopping table` have. A value of 0 is no spread
+(the old arithmetic, bit for bit).
+
+**The formulas, and the cut at zero thickness.**
+
+- Uniform: <T> = exp(-n s) sinh(h s)/(h s), computed as [exp(-(n - h) s) - exp(-(n + h) s)]/(2 h s) above h s = 0.1
+  (no overflow) and by its series below. Needs h <= n.
+- Gaussian: the closed form of the uncut Gaussian, exp(-n s + (d s)^2/2), cannot be used as it stands. It grows
+  without bound once d^2 s > n -- the contribution of the tail at negative thickness, which transmits more than the
+  beam -- and passes 1 at n s = 2 (n/d)^2 (686 for d/n = 5.4 %; a thick 238U sample reaches n s of thousands in its
+  low resonances). The engine uses the Gaussian cut at n' >= 0 and renormalised, exactly:
+
+      <T> = exp(-n s + (d s)^2/2) Phi(z)/Phi(a),   a = n/d,  z = a - d s
+
+  (Phi the normal cumulative), evaluated for z < 0 as lambda M(z), lambda = phi(a)/Phi(a), M(z) = Phi(z)/phi(z) (the
+  scaled complementary error function; its asymptotic series below z = -14), so nothing overflows. It equals the
+  uncut form to 1 - Phi(z) while d s << n/d, and tends to lambda/(d s) beyond (the thinnest spots of the sample).
+  n and d are the parameters of the uncut Gaussian: the mean of the cut one is n + d lambda, 3.4e-5 n above n at
+  d/n = 1/4 and 1.5e-3 n at 1/3, where 1.3e-3 of the area is cut off. A Gaussian with d > n/3 is refused
+  (`kMaxGaussianSpread`), a uniform with h > n too (`E_OUT_OF_RANGE`), on the written values. If a fitted n moves
+  under an absolute width, the Gaussian stays the exact cut one; a uniform with h > n gives NaN (a failed point).
+
+**Derivatives** (analytic, in `SpreadTransmission`; the backward pass is the tree's, unchanged). Gaussian:
+dT/ds = -d (z T + lambda); dT/dn at fixed d = -s T + (lambda/d)(1 - T); dT/dd at fixed n = d s^2 T - lambda s -
+(lambda a/d)(1 - T). Uniform, with D = exp(-n s) d[sinh x/x]/dx at x = h s: dT/ds = -n T + h D, dT/dn = -s T,
+dT/dh = s D. A relative width w = r n: dT/dn = dT/dn|w + r dT/dw. Level parameters, abundances and the Doppler
+temperature get theirs through dT/ds, the thickness through dT/dn.
+
+**Not a fit parameter (first version).** The spread is a constant of the transform: no slot in the parameter vector,
+the labels, the priors, the parameter files or rmfit's kinds. The grammar has no `fixed|fit` token, so `fit` is
+refused by the reader (`E_TOO_MANY_TOKENS`). Making it a parameter is the route the sample thickness took (a
+parameter kind, `DataSet`'s thickness parameters, `AZUREGrad::AppendThickness`, `DiagonalPriors`, `ParameterLabel`,
+`DataParameters`, the binding's records); dT/dw is already returned and tested.
+
+**Refused, never ignored.** The field on a sample used by a `neutron_yield` (`E_FIELD_NOT_APPLICABLE`; the average of
+Y0 = (s/s_t)(1 - exp(-n s_t)) is (s/s_t)(1 - <T>(s_t)), but its small-n s_t branch needs its own series, and the
+multiple-scattering terms a thick, uneven sample needs are not in Y0), or by any other quantity; on a target that is
+not a sample (the schema's condition); `Tree::Transform` throws on a yield with a spread.
+
+**Alternatives not taken.** The uncut closed form (wrong in black resonances). A quadrature over n' in the engine
+(general, but several exponentials per row, no closed derivative, and no more accurate for these two shapes; the
+tests do it, independently). The average as a kernel or a new stage of `TransformStage` (the kernels are linear maps
+over energy; this is nonlinear in sigma and local in energy). A sum of transmissions of samples of different n in the
+project (not expressible; a transmission is not a term of a sum). A `Nuisance`-typed field (`<value> <unit> fixed`):
+its grammar advertises `fit` and a prior.
+
+**Tests.** `experiment/tests/thickness_spread_test.cpp` (the function against a Gauss-Legendre quadrature over n' for
+d/n 1e-3 .. 1/3 and n s 1e-6 .. 3e4, 5e-14; its three derivatives against five-point differences, 3e-8; the tree's
+value and backward pass). `tests/sample_thickness_spread` (the engine against closed forms and a quadrature built
+from spread-free runs, 5e-11; a black resonance; the order against a fold done in the test, 3e-5 to 8e-5 where the
+other order is off by 0.8 to 1.9 %; a mixture; the gradient; the refusals; byte identity without the field).
+`tests/pyazr/thickness_spread_test.py` (the Jacobian's columns).

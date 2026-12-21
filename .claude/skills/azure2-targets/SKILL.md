@@ -192,6 +192,13 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed since 2026-12-21: each nuclide on its
   own sub-point grid, broadened with its own mass, T = exp(−n Σ w_k σ_k^D) at common lab energies, then the
   resolution (`tests/sample_mixture_doppler`); older builds refuse it ("its terms do not share ...").
+- **`areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%`** on a `kind sample` target: the sample is
+  not uniformly thick, and a transmission averages exp(−n′σ) over the distribution of n′ at each energy (after
+  Doppler, before the resolution). Gaussian = rms, cut at zero thickness (⟨T⟩ = exp(−nσ + (dσ)²/2) Φ(n/d − dσ)/Φ(n/d);
+  the uncut form alone blows up in black resonances); uniform = half-width, ⟨T⟩ = exp(−nσ) sinh(hσ)/(hσ). The effect
+  is ≈ (dσ)²/2: nothing for thin samples, 12 % at nσ = 9 for 5.4 %. Fixed only (`fit` is refused). Refused: rms >
+  n/3, half-width > n, the sample of a `neutron_yield`, a target that is not a sample. Take the value from the
+  paper's sample table; "not given" is an evaluator question. Test: `tests/sample_thickness_spread`.
 - **`doppler free_gas T K fixed`** on the target broadens σ first, then applies the transmission or yield, then the
   resolution (SAMMY's order). Full width Δ_D = √(4 m E kT/M): 63 eV for n + ¹²C at 300 K and 0.46 MeV. It matters
   for resonances a few hundred eV wide or narrower. A target may carry `doppler` alone. Refused: T ≤ 0, a photon or
