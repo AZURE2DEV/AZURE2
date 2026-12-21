@@ -1320,11 +1320,15 @@ lists them for users):
 - LRF=3 as FUDGE's ENDF -> GNDS translation (`ENDF_ITYPE_0_Misc.py`, LRF=3 branch): s from the sign of AJ, AJ = 0 is
   s = l, an unreachable J taken with s = I - 1/2, the missing (J, s) of each l added as groups without levels, the
   last AWRI of the l-lists, AP = 0 replaced by APL(l=0), target parity + (LRF=3 holds none).
-- Radii: APE = APL(l) (AP where 0), APT = AP (NAPS=1) or eq. D.14 (NAPS=0) with the target mass in u, as FUDGE's
+- Radii: APE = APL(l) (AP where 0), APT = APE (NAPS=1) or eq. D.14 (NAPS=0) with the target mass in u, as FUDGE's
   `reconstructResonances` (`targetMass_amu`) and SAMMY compute it; the manual prints AWRI (`formula_mass="awri"`):
-  86Kr 4e-8 from FUDGE with u, 1.7e-3 with AWRI. NAPS=1 with APL != AP, APL in P as well: 56Fe 1e-2 from FUDGE;
-  AP in P: 4e-6. The pair's radius is the most common APT; the others are `channel_radius` records by l (by s, J
-  where needed), with `phase_radius` where APE != APT.
+  86Kr 4e-8 from FUDGE with u, 1.7e-3 with AWRI. NAPS=1 with APL != AP: APL is the radius of its l in P, S and the
+  phase (SAMMY, OpenMC; since 2026-12-21, DeBoer). FUDGE keeps AP in P (the reader's rule before): 56Fe is 1e-2 from
+  FUDGE and 4e-5 from SAMMY with APL in P, 4e-6 from FUDGE and 1e-2 from SAMMY with AP in P. The six files it changes,
+  against SAMMY (FUDGE's reading in brackets): 27Al 1e-6 (2e-2), 56Fe 4e-5 (1e-2), 58Ni 1.6e-4 (6e-2), 60Ni 1.2e-4
+  (8e-2), 52Cr 4.8e-4 (3e-3), 53Cr 1.8e-3 (1e-2; not explained). APL != AP for l = 0 only (207Pb, 208Pb, 235U): the
+  cross sections do not change (P_0 = ka; the radius cancels). The pair's radius is the most common APT; the others are
+  `channel_radius` records by l (by s, J where needed), with `phase_radius` where APE != APT (NAPS=0).
 - IFG=0: P at |ER m_B/(m_A + m_B) + Q| (signed ER; SAMMY `mnew3.f90`, FUDGE's |E - threshold|), not section 13.7's
   |ER| m_B/(m_A + m_B) + Q, which KRM=4 keeps. The report counts the widths the two rules give differently (40Ca: 5;
   its first (n,alpha) level ER = -458.7 keV, l = 2, Q = 1.748 MeV: amplitude ratio 781.70, mpmath).
@@ -1339,7 +1343,8 @@ lists them for users):
   (63Cu: SHF=1; FUDGE 6.13's R-Matrix Limited reconstruction sets L = iP whatever SHF says, its
   `getChannelConstantsBc`, so it is no reference there).
 
-Measured on the 72 Reich-Moore-form neutron files of ENDF/B-VIII.1 (FUDGE's grid thinned to at most about 400
+Measured (with AP in P for NAPS=1, before 2026-12-21: the six files above no longer agree with FUDGE) on the 72
+Reich-Moore-form neutron files of ENDF/B-VIII.1 (FUDGE's grid thinned to at most about 400
 points per file, E >= 1 eV): 63 of 72 convert; 61 agree in total, elastic and capture to 1e-4 (48 to 1e-5, 29
 to 1e-6; 103Rh 8e-7, 35Cl 6e-6 and its (n,p) 3e-7). 140Ce 1.3e-4 (capture, 133 keV); 207Pb 4.5e-2 (elastic: FUDGE's
 translation resets the channels' radii to AP where MF=32 gives l-dependent radius uncertainties, dropping APL; with

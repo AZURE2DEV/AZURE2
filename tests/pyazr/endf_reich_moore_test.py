@@ -24,6 +24,11 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     channel (flipping one channel in every level is a phase convention and changes nothing).
 (g) External R-function: ENDF/B-VIII.1 88Sr (LRF=7, KRM=3, LBK=2 in each of its seven spin groups) converted with
     one external_r record per background; the record writes the section back with its backgrounds; total, elastic and capture against FUDGE, 1e-4.  Without the backgrounds it is NOT FUDGE.
+(h) NAPS=1 with an l-dependent radius APL != AP (SAMMY's reading: APL is the channel radius of its l in
+    penetrability, shift and phase): a hand-written LRF=3 file, n + 56Fe, AP = 5 fm, APL(l=1) = 7 fm, one l = 0 and
+    one l = 1 level.  Total, elastic and capture at 14 energies against the closed-form one-channel Reich-Moore
+    collision functions computed here (P_1 and phi_1 at 7 fm), 1e-5; the same formula with P_1 at AP (FUDGE's reading,
+    the reader's until 2026-12-21) is more than 1e-4 away in each.  NAPS=0 with the same radii keeps eq. D.14's radius in P.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_reich_moore_test.py
 """
 import dataclasses
@@ -58,6 +63,7 @@ TOL = 1e-4
 FILES = {"30Si": ("n-014_Si_030", "30Si", "31Si"), "29Si": ("n-014_Si_029", "29Si", "30Si"),
          "73As": ("n-033_As_073", "73As", "74As"), "86Kr": ("n-036_Kr_086", "86Kr", "87Kr"),
          "241Pu": ("n-094_Pu_241", "241Pu", "242Pu"), "88Sr": ("n-038_Sr_088", "88Sr", "89Sr")}
+SYNTHETIC = {"apl": ("apl_synthetic", "56Fe", "57Fe")}  # (h): written here, no file in the tree
 
 
 def check(name, ok, detail=""):
@@ -100,7 +106,7 @@ def reference(stem):
 
 def cross_sections(name, rec, tag, energies_eV, quantities=("total", "elastic", "capture")):
     """(Conversion, {quantity: array in b}) of the record converted and computed at lab energies."""
-    stem, tgt, cn = FILES[name]
+    stem, tgt, cn = FILES.get(name) or SYNTHETIC[name]
     path = os.path.join(TMP, f"{stem}{tag}.azr")
     proj, conv = E.to_project(rec, path)
     grid = "list " + " ".join(f"{x * 1e-6:.12g}" for x in energies_eV) + " MeV lab"
@@ -281,6 +287,63 @@ bare = dataclasses.replace(rec, groups=tuple(dataclasses.replace(g, kbk=0, backg
 _, _, worst = compare("88Sr", bare, tag="_bare")
 check(f"88Sr without its backgrounds: max rel. diff {max(worst.values()):.1e} > {TOL:g}", max(worst.values()) > TOL,
       worst)
+
+# ------------------------------------------------------------- (h) NAPS=1, APL != AP: one radius per l (SAMMY)
+print("(h) NAPS=1 with APL != AP: APL in penetrability and phase, against closed-form Reich-Moore")
+AWRI, AP_FM, APL_FM = 55.454, 5.0, 7.0
+L0, L1 = (3.0e4, 0.5, 400.0, 1.0), (8.0e4, 1.5, 2000.0, 0.5)   # ER (eV, lab), J, GN, GG (eV); l = 0 and l = 1
+
+
+def apl_file(naps, tag):
+    w = Writer("classic")
+    w.cont(26056.0, AWRI, 0, 0, 1, 0).cont(26056.0, 1.0, 0, 0, 1, 0).cont(1e-5, 3.0e5, 1, 3, 0, naps)
+    w.cont(0.0, AP_FM / 10, 0, 0, 2, 0)
+    w.list(AWRI, 0.0, 0, 0, 1, [L0[0], L0[1], L0[2], L0[3], 0.0, 0.0])
+    w.list(AWRI, APL_FM / 10, 1, 0, 1, [L1[0], L1[1], L1[2], L1[3], 0.0, 0.0])
+    return material(os.path.join(TMP, f"apl{tag}.endf"), {(2, 151): w}, mat=2631, za=26056.0, awr=AWRI, awi=1.0,
+                    nsub=10, lrp=1)
+
+
+def closed_form(e_lab, a_pen_l1):
+    """(total, elastic, capture) in b at lab energy e_lab (eV): U = exp(-2i phi) (1 + i P R)/(1 - i P R) per J^pi,
+    R = (GN / 2 P(ER)) / (ER - E - i GG/2) (S - B = 0; lab widths and energies, the ratio P(E)/P(ER) is frame-free);
+    l = 0 at AP, l = 1 with P at ``a_pen_l1`` and phi at APL; 1/2+, 1/2- (no level) and 3/2-, g = J + 1/2."""
+    f = AWRI / (AWRI + 1.0)
+    k = lambda e: np.sqrt(2.0 * M_N * f * 931.49410242 * e * 1e-6 * f) / 197.3269804   # fm^-1
+    p1 = lambda rho: rho ** 3 / (1.0 + rho ** 2)
+    rho0, rho1, rho1p = k(e_lab) * AP_FM, k(e_lab) * APL_FM, k(e_lab) * a_pen_l1
+    x0 = rho0 / (k(L0[0]) * AP_FM) * (L0[2] / 2) / (L0[0] - e_lab - 0.5j * L0[3])
+    x1 = p1(rho1p) / p1(k(L1[0]) * a_pen_l1) * (L1[2] / 2) / (L1[0] - e_lab - 0.5j * L1[3])
+    phi1 = rho1 - np.arctan(rho1)
+    u = [(1.0, np.exp(-2j * rho0) * (1 + 1j * x0) / (1 - 1j * x0)), (1.0, np.exp(-2j * phi1)),
+         (2.0, np.exp(-2j * phi1) * (1 + 1j * x1) / (1 - 1j * x1))]
+    area = np.pi / k(e_lab) ** 2 / 100.0   # fm^2 -> b
+    tot = sum(2.0 * area * g * (1.0 - uu.real) for g, uu in u)
+    el = sum(area * g * abs(1.0 - uu) ** 2 for g, uu in u)
+    return tot, el, tot - el
+
+
+grid_h = np.array([1e3, 5e3, 2e4, 2.9e4, 3.0e4, 3.2e4, 5e4, 7e4, 7.99e4, 8.0e4, 8.003e4, 9e4, 1.5e5, 2.5e5])
+rec = E.read(apl_file(1, "_naps1")).resonances()
+conv, s, xs = cross_sections("apl", rec, "_naps1", grid_h)
+exact = closed_form(grid_h, APL_FM)
+fudge = closed_form(grid_h, AP_FM)
+worst = {q: float(np.max(np.abs(xs[q] / exact[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
+away = {q: float(np.max(np.abs(xs[q] / fudge[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
+check("NAPS=1, APL(l=1) = 7 fm, AP = 5 fm: closed form with P_1 at APL, max rel. diff "
+      + ", ".join(f"{q} {v:.1e}" for q, v in worst.items()) + " (<= 1e-5)", max(worst.values()) <= 1e-5, worst)
+check("the same with P_1 at AP (FUDGE's reading) is not the project: " + ", ".join(f"{q} {v:.1e}" for q, v in
+      away.items()) + " (each > 1e-4)", min(away.values()) > 1e-4, away)
+n_ch = sorted({(c.l, c.radius, c.radius_phase) for g in rec.groups for c in g.channels if c.pair == 2})
+text = open(os.path.join(TMP, "apl_synthetic_naps1.azr")).read()
+check(f"the record's neutron channels (l, APT, APE) {n_ch}: one radius per l; no phase_radius written; the note",
+      n_ch == [(0, 0.5, 0.5), (1, 0.7, 0.7)] and "phase_radius" not in text and "channel_radius" in text
+      and any("APL is the channel radius" in n for n in conv.notes), (n_ch, conv.notes))
+rec0 = E.read(apl_file(0, "_naps0")).resonances()
+a_d14 = RM.formula_radius(AWRI * M_N)
+n_ch = sorted({(c.l, c.radius, c.radius_phase) for g in rec0.groups for c in g.channels if c.pair == 2})
+check(f"NAPS=0 unchanged: eq. D.14's radius {a_d14:.6f} in P for every l, AP and APL in the phase ({n_ch})",
+      len(n_ch) == 2 and all(abs(a - a_d14) < 1e-12 for _, a, _ in n_ch) and [c[2] for c in n_ch] == [0.5, 0.7], n_ch)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")

@@ -4,7 +4,7 @@ whose width is eliminated, pp. 71-74, Appendix D.1.7 pp. 354-356).
 
 - :func:`read_lrf3`: an LRF=3 subsection as an :class:`~pyazr.endf.resonances.LRF7` record with KRM=3 and IFG=0,
   the way FUDGE's ENDF -> GNDS translation turns it into an R-matrix (the reference the conversion is tested
-  against): one neutron channel per (l, J, s), the channel spin from the sign of AJ (p. 66: AJ < 0 the lower,
+  against; the radius APL of a NAPS=1 file is read as SAMMY does): one neutron channel per (l, J, s), the channel spin from the sign of AJ (p. 66: AJ < 0 the lower,
   AJ > 0 the higher of I -/+ 1/2; AJ = 0 gives s = l), a J the sign cannot reach taken with s = I - 1/2 (older files
   write every AJ positive, p. 61), and for each l a spin group without levels for every (J, s) the file does not
   list ("the hard-sphere contribution from the second channel spin must be added separately", p. 100).  The
@@ -67,9 +67,11 @@ def _allowed_j(l, s):
 # ------------------------------------------------------------------------------------------------- reading LRF=3
 def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
     """The LRF=3 subsection at cursor ``c`` (after the range CONT ``rng``, pp. 67-68) as an LRF7 record (KRM=3,
-    IFG=0).  ``head``, ``iso``: the HEAD and isotope CONTs.  Radii (p. 63, as FUDGE): the phase radius APE is APL of
-    the channel's l (AP where APL = 0); the penetrability radius APT is AP for NAPS=1 and eq. D.14's radius for
-    NAPS=0, with the mass ``formula_mass`` (:data:`FORMULA_MASSES`).  The fission widths GFA and GFB (p. 67) are two
+    IFG=0).  ``head``, ``iso``: the HEAD and isotope CONTs.  Radii (pp. 63, 67): the phase radius APE is APL of
+    the channel's l (AP where APL = 0); the penetrability radius APT is that same radius for NAPS=1 (a nonzero APL is
+    the channel radius of its l in penetrability, shift and phase: SAMMY's and OpenMC's reading; FUDGE keeps AP in
+    the penetrability) and eq. D.14's radius for NAPS=0, with the mass ``formula_mass`` (:data:`FORMULA_MASSES`).
+    The fission widths GFA and GFB (p. 67) are two
     signed fission channels of a fission pair (MT=18, PNT=-1: P = 1), the third pair, in every spin group with levels
     where the file has such a width (channel labels l = 0 for GFA, 1 for GFB; ENDF-102 eq. D.26, SAMMY's
     ReichMooreCalc).  Refused: NRO=1 (by the caller), NAPS other than 0 and 1, a J that no channel spin of l reaches.
@@ -157,7 +159,7 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
     spin_groups = []
     for l in sorted(by_l):
         a_phase = apl.get(l, ap)
-        a_pen = radius_pen if naps == 0 else ap
+        a_pen = radius_pen if naps == 0 else a_phase   # NAPS=1: one radius per l, APL where the file gives one
         for (J, s) in sorted(by_l[l], key=lambda js: (js[0], js[1])):
             channels = (Channel(1, l, 1.0, 0.0, 0.0, 0.0), Channel(2, l, s, 0.0, a_phase, a_pen))
             rows = sorted(by_l[l][(J, s)])
@@ -166,7 +168,8 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
             levels = tuple(Level(er, (gg, gn) + tuple((gfa, gfb)[k] for k in fis)) for er, gn, gg, gfa, gfb in rows)
             spin_groups.append(SpinGroup(J, 1 if l % 2 == 0 else -1, channels, levels))
     if any(apl.get(l, ap) != ap for l in by_l) and naps == 1:
-        notes.append("NAPS=1 with APL != AP: AP in the penetrability, APL in the phase (as FUDGE)")
+        notes.append("NAPS=1 with APL != AP: APL is the channel radius of its l in penetrability, shift and phase "
+                     "(as SAMMY and OpenMC; FUDGE keeps AP in the penetrability)")
     notes.append("LRF=3 holds no parity of the target: + taken (the cross sections do not depend on it)")
     return LRF7(head.c1, head.c2, iso.c1, iso.c2, rng.c1, rng.c2, naps, 0, 3, 0, pairs,
                 tuple(spin_groups), source, lrf=3, notes=tuple(notes))
