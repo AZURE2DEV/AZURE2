@@ -37,6 +37,10 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     (AZURE2's default, what the project would compute without the records) and with S - B = 0 (SHF=0) is more than
     1e-3 away in each.  A file with SHF=1 on one particle pair and SHF=0 on another is refused.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_reich_moore_test.py
+(j) LRF=3, hard-sphere waves the file does not list: by default every l up to NLSC inclusive gets spin groups without
+    levels at AP (SAMMY builds spin groups for l = 0 ... NLSC; FUDGE has the listed l only, so (a) reads with
+    unlisted_waves="listed").  A hand-written file with NLSC = 3 and l = 0, 1 listed against the closed form plus
+    4 pi/k^2 (2l+1) sin^2 phi_l(AP), l = 2 and 3; capture unchanged; 86Kr gets l = 3.
 """
 import dataclasses
 import os
@@ -145,7 +149,7 @@ def compare(name, rec, tag=""):
 print("(a) ENDF/B-VIII.1 Reich-Moore-form files against FUDGE 6.13.0 (0 K), E >= 1 eV")
 records = {}
 for name, (stem, _, _) in FILES.items():
-    rec = E.read(wrap(stem)).resonances()
+    rec = E.read(wrap(stem)).resonances(unlisted_waves="listed")  # FUDGE has the listed l only; SAMMY's: (j)
     records[name] = rec
     conv, s, worst = compare(name, rec)
     opts = {k: s.options[k] for k in ("use_rmc", "use_brune", "use_shift", "transform")}
@@ -317,10 +321,10 @@ AWRI, AP_FM, APL_FM = 55.454, 5.0, 7.0
 L0, L1 = (3.0e4, 0.5, 400.0, 1.0), (8.0e4, 1.5, 2000.0, 0.5)   # ER (eV, lab), J, GN, GG (eV); l = 0 and l = 1
 
 
-def apl_file(naps, tag):
+def apl_file(naps, tag, nlsc=0):
     w = Writer("classic")
     w.cont(26056.0, AWRI, 0, 0, 1, 0).cont(26056.0, 1.0, 0, 0, 1, 0).cont(1e-5, 3.0e5, 1, 3, 0, naps)
-    w.cont(0.0, AP_FM / 10, 0, 0, 2, 0)
+    w.cont(0.0, AP_FM / 10, 0, 0, 2, nlsc)
     w.list(AWRI, 0.0, 0, 0, 1, [L0[0], L0[1], L0[2], L0[3], 0.0, 0.0])
     w.list(AWRI, APL_FM / 10, 1, 0, 1, [L1[0], L1[1], L1[2], L1[3], 0.0, 0.0])
     return material(os.path.join(TMP, f"apl{tag}.endf"), {(2, 151): w}, mat=2631, za=26056.0, awr=AWRI, awi=1.0,
@@ -473,6 +477,45 @@ check("the same file with SHF=0 is unchanged: use_shift=0, no boundary_condition
 ok, text = raises(lambda: E.read(shf_file("_mixed", shf=1, inelastic_shf=0)).resonances(), pyazr.FormatRefused,
                   "SHF=0 on", "SHF=1 on")
 check("refused: SHF=1 on one particle pair and SHF=0 on another (KRM=3)", ok, text)
+
+# ------------------------------------- (j) LRF=3: hard-sphere waves up to NLSC the file does not list (SAMMY)
+print("(j) LRF=3 with NLSC above the largest listed l: hard-sphere spin groups at AP for the unlisted l")
+rec_n = E.read(apl_file(1, "_nlsc3", nlsc=3)).resonances()
+rec_l = E.read(apl_file(1, "_nlsc3", nlsc=3)).resonances(unlisted_waves="listed")
+conv_n, _, xs_n = cross_sections("apl", rec_n, "_nlsc3", grid_h)
+_, _, xs_l = cross_sections("apl", rec_l, "_nlsc3l", grid_h)
+k_h = np.sqrt(2.0 * M_N * 931.49410242 * grid_h * 1e-6) * (AWRI / (AWRI + 1.0)) / 197.3269804   # fm^-1
+rho = k_h * AP_FM
+phi = {2: rho - np.arctan(3.0 * rho / (3.0 - rho ** 2)),
+       3: rho - np.arctan(rho * (15.0 - rho ** 2) / (15.0 - 6.0 * rho ** 2))}
+term = sum(4.0 * np.pi / k_h ** 2 / 100.0 * (2 * l + 1) * np.sin(phi[l]) ** 2 for l in (2, 3))   # b
+exact = closed_form(grid_h, APL_FM)
+with_waves = (exact[0] + term, exact[1] + term, exact[2])
+worst = {q: float(np.max(np.abs(xs_n[q] / with_waves[k] - 1.0))) for k, q in enumerate(("total", "elastic", "capture"))}
+big = term > 1e-6 * exact[1]   # where the difference of the two runs is above round-off
+added = {q: float(np.max(np.abs((xs_n[q] - xs_l[q])[big] / term[big] - 1.0))) for q in ("total", "elastic")}
+away = float(np.max(np.abs(xs_l["elastic"] / with_waves[1] - 1.0)))
+ls = sorted({c.l for g in rec_n.groups for c in g.channels if c.pair == 2})
+ls_l = sorted({c.l for g in rec_l.groups for c in g.channels if c.pair == 2})
+check("NLSC = 3, l = 0 and 1 listed: closed form + 4 pi/k^2 (2l+1) sin^2 phi_l(AP) for l = 2, 3, max rel. diff "
+      + ", ".join(f"{q} {v:.1e}" for q, v in worst.items()) + f" (<= 1e-7); without the waves the elastic is {away:.1e} away "
+      "(> 1e-5)", max(worst.values()) <= 1e-7 and away > 1e-5, worst)
+check(f"what the unlisted waves add to total and elastic is that term to {max(added.values()):.1e} (<= 1e-4, the "
+      f"{int(big.sum())} energies where it is above 1e-6 of the elastic); "
+      f"capture the same to {float(np.max(np.abs(xs_n['capture'] / xs_l['capture'] - 1.0))):.1e}",
+      max(added.values()) <= 1e-4 and np.max(np.abs(xs_n["capture"] / xs_l["capture"] - 1.0)) <= 1e-9, added)
+check(f"neutron l of the record: {ls} by default, {ls_l} with unlisted_waves='listed'; the note names NLSC",
+      ls == [0, 1, 2, 3] and ls_l == [0, 1] and any("NLSC = 3" in n and "l = 2, 3" in n for n in conv_n.notes),
+      (ls, ls_l, conv_n.notes))
+rec_kr = E.read(wrap("n-036_Kr_086")).resonances()
+ls = sorted({c.l for g in rec_kr.groups for c in g.channels if c.pair == 2})
+check(f"86Kr of ENDF/B-VIII.1 (NLS = NLSC = 3) by default: neutron l {ls} (l = 3 added)", ls == [0, 1, 2, 3], ls)
+try:
+    E.read(wrap("n-036_Kr_086")).resonances(unlisted_waves="all")
+    ok = False
+except ValueError as e:
+    ok = "unlisted_waves" in str(e)
+check("unlisted_waves other than 'nlsc' and 'listed' is a ValueError", ok)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")

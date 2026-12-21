@@ -42,6 +42,9 @@ EMPTY_GROUP_LEVEL = 10.0
 #: SAMMY compute it; the default) or "awri" (AWRI itself, as ENDF-102 eq. D.14 writes it).  On ENDF/B-VIII.1 86Kr the
 #: two differ by 1.7e-3 in the cross sections; FUDGE's reconstruction is reproduced with "u" (4e-8).
 FORMULA_MASSES = ("u", "awri")
+#: Which l get hard-sphere spin groups in an LRF=3 file: "nlsc" (l = 0 ... max(NLSC, largest listed l), SAMMY) or
+#: "listed" (the l the file lists, FUDGE).
+UNLISTED_WAVES = ("nlsc", "listed")
 
 
 def formula_radius(mass):
@@ -66,7 +69,7 @@ def _allowed_j(l, s):
 
 
 # ------------------------------------------------------------------------------------------------- reading LRF=3
-def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
+def read_lrf3(c, source, head, iso, rng, formula_mass="u", unlisted_waves="nlsc"):
     """The LRF=3 subsection at cursor ``c`` (after the range CONT ``rng``, pp. 67-68) as an LRF7 record (KRM=3,
     IFG=0).  ``head``, ``iso``: the HEAD and isotope CONTs.  Radii (pp. 63, 67): the phase radius APE is APL of
     the channel's l (AP where APL = 0); the penetrability radius APT is that same radius for NAPS=1 (a nonzero APL is
@@ -76,15 +79,19 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
     signed fission channels of a fission pair (MT=18, PNT=-1: P = 1), the third pair, in every spin group with levels
     where the file has such a width (channel labels l = 0 for GFA, 1 for GFB; ENDF-102 eq. D.26, SAMMY's
     ReichMooreCalc).  Refused: NRO=1 (by the caller), NAPS other than 0 and 1, a J that no channel spin of l reaches.
-    Where the l-lists give different AWRI, the last is the target's mass (as FUDGE)."""
+    Where the l-lists give different AWRI, the last is the target's mass (as FUDGE).
+    ``unlisted_waves`` (:data:`UNLISTED_WAVES`): "nlsc" adds spin groups without levels (hard-sphere scattering at
+    AP) for every l up to NLSC inclusive that the file does not list, as SAMMY does; "listed" adds none (FUDGE)."""
     if formula_mass not in FORMULA_MASSES:
         raise ValueError(f"formula_mass is one of {FORMULA_MASSES}, not {formula_mass!r}")
+    if unlisted_waves not in UNLISTED_WAVES:
+        raise ValueError(f"unlisted_waves is one of {UNLISTED_WAVES}, not {unlisted_waves!r}")
     naps = rng.n2
     if naps not in (0, 1):
         raise _refuse(source, f"LRF=3 with NRO=0 and NAPS={naps}", "NAPS=0 (P and S at the radius of eq. D.14, the "
                       "phase at AP) or NAPS=1 (AP everywhere), p. 63", "NAPS=2 belongs to NRO=1; correct the file")
     spi_rec = c.cont()
-    spi, ap, nls = spi_rec.c1, spi_rec.c2, spi_rec.n1
+    spi, ap, nls, nlsc = spi_rec.c1, spi_rec.c2, spi_rec.n1, spi_rec.n2
     notes = []
     by_l = collections.OrderedDict()   # l -> {(J, s): [(ER, GN, GG, GFA, GFB)]}
     fission = [False, False]           # the file has a GFA, a GFB
@@ -124,6 +131,13 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
     if ap == 0.0 and 0 in apl:
         ap = apl[0]
         notes.append("AP = 0: the l = 0 radius APL taken as AP (as FUDGE)")
+    if unlisted_waves == "nlsc" and by_l:  # SAMMY: spin groups for l = 0 ... max(NLSC, largest l), inclusive
+        extra = [l for l in range(max(nlsc, max(by_l)) + 1) if l not in by_l]
+        for l in extra:
+            by_l[l] = collections.OrderedDict()
+        if extra:
+            notes.append(f"NLSC = {nlsc}: hard-sphere spin groups at AP added for l = {', '.join(map(str, extra))}, "
+                         "which the file does not list (as SAMMY; FUDGE adds none: unlisted_waves=\"listed\")")
     # FUDGE: for each l a spin group without levels for every (J, s) missing, unless the g-factors are complete
     added = 0
     for l, groups in by_l.items():
