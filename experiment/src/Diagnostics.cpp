@@ -134,7 +134,7 @@ const std::vector<DiagnosticCode> &DiagnosticCodes() {
       {kSectionStructure, Severity::Warning, "a repeated section (only the first is read), a closing tag without its opening tag, or crossing tags"},
       {kUnreadLine, E, "a <config> key format 3 does not have, a <config> line after the eleven entries that is not key=value, or a line of <mcmc> outside <parameters>: nothing would read it"},
       {kConfigOptionValue, E, "an option of the calculation in <config> (use_brune, transform, ...) with a value other than 0, 1, true or false"},
-      {kConfigOptionsContradict, E, "two options of the calculation that cannot hold together, whatever gave them: a flag, a keyword, a <config> key or the default (use_park=1 with use_brune=0, use_rmc=1 with use_brune=1, ec_convection_current=0 with use_long_wavelength=1)"},
+      {kConfigOptionsContradict, E, "two options of the calculation that cannot hold together, whatever gave them: a flag, a keyword, a <config> key or the default (use_park=1 with use_brune=0, use_rmc=1 with use_brune=1, use_shift=0 with use_brune=1, ec_convection_current=0 with use_long_wavelength=1)"},
       {kParameterFileNoMatch, E, "a parameter file (param.sav as a run's start) none of whose names is a parameter of the run"},
       {kParameterFileNames, Severity::Warning, "a parameter file with names the project has no parameter for, or without names of parameters it has"},
       {kParameterSettingUnknown, Severity::Warning, "a <parameterSettings> row that names no parameter of the project (ignored)"},

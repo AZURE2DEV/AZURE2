@@ -37,6 +37,7 @@ import shutil
 import socket
 import time
 from typing import List, Optional
+import numpy as np
 
 from . import AZURE2_ROOT  # noqa: F401
 from .backend import PYAZR3
@@ -89,19 +90,45 @@ DEFAULT_STRUCTURE = dict(seed_omitted=True, broad_first_kev=10.0, narrow_phase=T
                          # 1- was missing stayed after the 1- came back, kept as "the only level of 2+", and the run failed the
                          # yardstick by 0.1 %.  The exemption protects a group's hard-sphere term in the BASE model; a group
                          # the run itself opened had none before.
-                         prune_sole_own=True)
+                         prune_sole_own=True,
+                         # 2026-12-16 (the evaluator "yes turn it on by default"; defaults_rev 6): broad_seed_kev 100, broadscan_flags 5
+                         # and broad_jpi_each on.  Evidence: the drive step alone, on a copy of the serial rung-4 drive (195,371),
+                         # found the deleted 5- (15.947 vs 15.955 MeV, +61,608 vs control, 100 % local) -> 113,894; the serial and
+                         # the lanes drives never did (an archived campaign, campL).
+                         # 2026-12-15 (trial method 6): a candidate that names no channels
+                         # and states width_kev >= broad_seed_kev is seeded broad -- every open pair's lowest wave sharing the
+                         # width, <= 0.3 of each Wigner limit (structure.add_level_variant).  0 = off: the 1 keV two-channel
+                         # seed as before.  an archived campaign has the evidence.
+                         broad_seed_kev=100.0,
+                         # 2026-12-15: with a broad seed, the window scan also screens these fractions of the seeded widths
+                         # for every sign pattern (structure.scan_jpi_on_window); empty = the seed as is
+                         broad_scales=[],
+                         # 2026-12-15 (trial method 6, drive step; all off until proposed): broadscan_flags > 0 turns up to that
+                         # many HIGH review flags "broad-level-averages-peaks" (a MeV-wide level spanning unfitted peaks; ranked
+                         # by excess chi2 within +-0.5 MeV, 0.15 MeV apart) into broad candidates once per cycle, when the broad queue is empty:
+                         # a template screen at Gamma broadscan_gamma_kev (x 0.4, 1, 2; offsets +-0.3 MeV) gives the position
+                         # and the top broadscan_jpis J^pi; the candidate names no channels and states that width, so it is
+                         # seeded broad (needs broad_seed_kev > 0).  broad_jpi_each: a broad-seeded candidate with several J^pi
+                         # has EACH J^pi tested in full on the same incumbent and the best accepted one adopted -- the window
+                         # scan's ranking cannot choose a broad J^pi (rung 4: it put the 5- that gained 51,757 at +17,551).
+                         # broad_seed_window_mev: energy window and local release of a broad-seeded test (rung 4 used 1.0).
+                         # Evidence: an archived campaign (runs E-K).
+                         broadscan_flags=5, broadscan_gamma_kev=2500.0, broadscan_jpis=2, broad_jpi_each=True,
+                         broad_seed_window_mev=1.0)
 # defaults of a later revision apply to drives whose state file was created after them; an older drive keeps the previous
 # behaviour unless its spec sets the keys (no method change in the middle of someone else's run).  Rev 2 = 2026-11-24
 # (add-first, norm box, re-tests at the cap / large splits), rev 3 = 2026-11-26 (broad re-test), rev 4 = 2026-12-02
 # (background restarts in the population stage), rev 5 = 2026-12-12 (PRUNE may remove the only level of a J^pi the run
-# itself added).
-DEFAULTS_REV = 5
+# itself added), rev 6 = 2026-12-16 (broad seeds, broad candidates from the review's broad-level flags, each
+# J^pi of a broad candidate tested in full).
+DEFAULTS_REV = 6
 OFF_BEFORE_REV2 = dict(structure=dict(add_first=False, norm_range_first=None, retest_at_cap=False, split_retest_tau=0.0),
                        stop=dict(marginal_rule_from_cycle=1))
 OFF_BEFORE_REV3 = dict(structure=dict(broad_retest_gamma_kev=0.0), stop=dict())
 OFF_BEFORE_REV4 = dict(structure=dict(), stop=dict(), budget=dict(bg_restarts_per_cycle=0))
 OFF_BEFORE_REV5 = dict(structure=dict(prune_sole_own=False), stop=dict())
-OFF_BEFORE = {2: OFF_BEFORE_REV2, 3: OFF_BEFORE_REV3, 4: OFF_BEFORE_REV4, 5: OFF_BEFORE_REV5}
+OFF_BEFORE_REV6 = dict(structure=dict(broad_seed_kev=0.0, broadscan_flags=0, broad_jpi_each=False), stop=dict())
+OFF_BEFORE = {2: OFF_BEFORE_REV2, 3: OFF_BEFORE_REV3, 4: OFF_BEFORE_REV4, 5: OFF_BEFORE_REV5, 6: OFF_BEFORE_REV6}
 DEFAULT_STOP = dict(polish_gain_rel_min=5e-4, sign_rounds_without_accept=2, level_adds_marginal_in_a_row=2,
                     cycle_gain_rel_min=1e-3, population_gain_rel_min=1e-3, dataset_off_extra_pct=5.0, reproduce_rtol=1e-3,
                     # sign rounds only after the polish converged (skill section 3, step 1 "when done" before step 2): a flip
@@ -1246,6 +1273,10 @@ class Driver:
         J^pi at the width the residual shows, compared inside the model; a broad-level scan found the campaign's
         largest gain).  Campaign.run_levelscan; the best (J^pi, pattern) per residual cluster is appended to candidates.json
         with its screen as hypothesis and the next two J^pi as alternatives; STRUCTURE_ADD tests it like any candidate."""
+        if self._broadscan_due():
+            bs = self._broadscan()
+            if bs is not None:
+                return bs
         per = int(self.structure.get("levelscan_per_cycle") or 0)
         forced = bool(self.state.get("force_scan"))
         path, data, bank = self._bank()
@@ -1352,6 +1383,8 @@ class Driver:
             if not self.state.get("broad_done"):
                 per = int(self.structure.get("levelscan_per_cycle") or 0)
                 done = int(self.counters.get("levelscan_rounds", 0))
+                if self._broadscan_due():
+                    return "LEVELSCAN", "broad queue empty: broad-level flags of the review -> broad candidates (structure.broadscan_flags)"
                 if per > 0 and done < per and (done == 0 or int(self.counters.get("levelscan_last_added", 0)) > 0):
                     return "LEVELSCAN", "broad queue empty: residual-driven scan before the narrow phase"
                 self.state["broad_done"] = True
@@ -1367,7 +1400,8 @@ class Driver:
         spec = bank[i]
         cand = LevelCandidate(energy=float(spec["energy"]), jpi=spec.get("jpi"), channels=spec.get("channels", []),
                               source=spec.get("source", "drive"), note=(spec.get("hypothesis") or spec.get("note") or ""),
-                              energy_fixed=spec.get("energy_fixed", True))
+                              energy_fixed=spec.get("energy_fixed", True),
+                              width_kev=(float(spec["width_kev"]) if _isnum(spec.get("width_kev")) else None))
         jpis = list(spec.get("jpis") or ([cand.jpi] if cand.jpi else [])) or None
         self.log(f"candidate {i}: {cand.jpi or 'scan'} @ {cand.energy} MeV -- hypothesis: {cand.note}"
                  + (f" (J^pi tested: {', '.join(jpis)})" if jpis and len(jpis) > 1 else ""))
@@ -1380,10 +1414,13 @@ class Driver:
             c.spec.data.setdefault("pre_authorized", {})["adopt_level"] = False      # this process only: adds become decisions
             self.log("  level adds untrusted after RECALL: an accept is recorded as accept-pending (decision)")
         is_broad = not self._is_narrow(spec)
-        st = self._level_add(c, cand, jpis)
+        if self._broad_seeded(spec):
+            st = self._broad_add(c, cand, jpis)
+        else:
+            st = self._level_add(c, cand, jpis)
         st = self._retest(c, cand, jpis, st, broad=is_broad)
         self.state["tested_candidates"].append(i)
-        self.counters["level_tests"] = ntests + 1
+        self.counters["level_tests"] = ntests + max(1, int(st.get("n_tests") or 1))
         out = st.get("outcome", "?")
         if out == "accept":
             self.counters["marginal_in_a_row"] = 0
@@ -1410,13 +1447,162 @@ class Driver:
         return "stay", (f"candidate {i} {st.get('jpi', cand.jpi) or 'scan'} @ {cand.energy}: {out} (delta {st.get('delta', float('nan')):+.1f})"
                         + (f" [{st['retest_of']}]" if st.get("retest_of") else ""))
 
-    def _level_add(self, c, cand, jpis, local_release=None, seed_omitted=None):
-        return c.run_level_add(cand, jpis=jpis, global_nfev=int(self.budget["level_nfev"]), pinned_nfev=int(self.budget["pinned_nfev"]),
+    # -- broad levels from the review's flags (trial method 6, drive step; 2026-12-15) --------------------------------
+
+    def _broad_seeded(self, spec) -> bool:
+        """The candidate gets the broad seed of structure.add_level_variant: broad_seed_kev > 0, no channels named, and a
+        stated width_kev >= broad_seed_kev."""
+        bk = float(self.structure.get("broad_seed_kev") or 0.0)
+        w = spec.get("width_kev")
+        return bk > 0 and not spec.get("channels") and _isnum(w) and float(w) >= bk
+
+    def _broadscan_due(self) -> bool:
+        """structure.broadscan_flags > 0 with broad seeds on, not yet run this cycle, level-test budget left, and no broad
+        candidate untested (known candidates first)."""
+        if int(self.structure.get("broadscan_flags") or 0) <= 0 or float(self.structure.get("broad_seed_kev") or 0.0) <= 0:
+            return False
+        if int(self.counters.get("broadscan_rounds", 0)) >= 1:
+            return False
+        if int(self.counters.get("level_tests", 0)) >= int(self.budget["level_tests_max"]):
+            return False
+        _, _, bank = self._bank()
+        tested = set(int(i) for i in self.state["tested_candidates"])
+        return not any(i not in tested and not self._is_narrow(b) and (b.get("hypothesis") or b.get("note"))
+                       for i, b in enumerate(bank))
+
+    def _broad_flags(self, review: dict, n: int, lo: Optional[float], hi: Optional[float], bank) -> list:
+        """Up to ``n`` HIGH broad-level-averages-peaks flags of a review_campaign result as (ex, jpi, gamma MeV, excess
+        chi2 within +-0.5 MeV), ranked by that excess, inside [lo, hi], at least 0.15 MeV from each other and from an
+        earlier broadscan candidate of the bank (the review lists one broad level twice when it moved: 2+ 14.9116 / 14.9135
+        on rung 4; two different broad levels 0.24 MeV apart, 3- 15.737 / 15.979, are both kept)."""
+        from .review import _level_subject
+        rv = (review or {}).get("review") if isinstance(review, dict) else None
+        tab = getattr(rv, "tab", None)
+        if tab is None or getattr(tab, "ex", None) is None:
+            return []          # no per-point table (a review that could not run, a stub): nothing to rank
+        chi2 = np.asarray(tab.chi2, float)
+        rows = []
+        for f in (review.get("findings") or []):
+            if f.code != "broad-level-averages-peaks" or f.severity != "HIGH":
+                continue
+            subj = _level_subject(f.message.split(":")[0])
+            if not subj:
+                continue
+            jp, ex, g = subj
+            if (lo is not None and ex < lo) or (hi is not None and ex > hi):
+                continue
+            m = np.abs(np.asarray(tab.ex, float) - ex) <= 0.5
+            rows.append((ex, jp, g, float(np.sum(chi2[m] - 1.0))))
+        rows.sort(key=lambda r: -r[3])
+        out = []
+        old = [float(b["energy"]) for b in bank if b.get("source") == "broadscan"]
+        for r in rows:
+            if any(abs(r[0] - e) < 0.15 for e in old + [q[0] for q in out]):
+                continue
+            out.append(r)
+            if len(out) >= n:
+                break
+        return out
+
+    def _broadscan(self):
+        """Broad candidates from the review's broad-level flags (structure.broadscan_flags; see DEFAULT_STRUCTURE).  Returns
+        None when nothing was appended (LEVELSCAN goes on with the residual scan), else (state, message)."""
+        c = self.campaign
+        self.counters["broadscan_rounds"] = int(self.counters.get("broadscan_rounds", 0)) + 1
+        n = int(self.structure.get("broadscan_flags") or 0)
+        gam = float(self.structure.get("broadscan_gamma_kev") or 2500.0)
+        k = max(1, int(self.structure.get("broadscan_jpis") or 2))
+        fw = (self.spec.get("model") or {}).get("fit_window") or {}
+        lo = float(fw["Ex_MeV"][0]) if fw.get("Ex_MeV") else None
+        hi = self._ex_top()
+        path, data, bank = self._bank()
+        from .review import review_campaign
+        # its own directory: review_campaign writes claims.jsonl beside the report, and the REVIEW stage's must stay its own
+        os.makedirs(os.path.join(c.dir, "broadscan"), exist_ok=True)
+        try:
+            r = review_campaign(c, grid_check=False, figures=0,
+                                path=os.path.join(c.dir, "broadscan", f"REVIEW_cycle{int(self.state['cycle'])}.md"))
+        except Exception as e:          # the broad step is an extra: a review that fails must not stop the drive
+            self.note(f"BROADSCAN: review failed ({type(e).__name__}: {e}); the residual scan goes on without it")
+            return None
+        flags = self._broad_flags(r, n, lo, hi, bank)
+        if not flags:
+            self.note("BROADSCAN: no HIGH broad-level-averages-peaks flag to test (broadscan/REVIEW_cycle*.md)")
+            return None
+        self.log("BROADSCAN: review flags " + "; ".join(f"{jp} {ex:.3f} (Gamma {g:.2g} MeV, excess chi2 {x:.0f} within +-0.5 MeV)"
+                                                       for ex, jp, g, x in flags))
+        res = c.run_levelscan(ex=[f[0] for f in flags], top=len(flags), gamma_kev=gam, scales=(0.4, 1.0, 2.0),
+                              stage_scales=(1.0, 2.0), differential_window_kev=2000.0, ex_offsets=(-0.3, 0.0, 0.3),
+                              refit=0, note="rmfit drive BROADSCAN")
+        added = []
+        for flag, rr in zip(flags, res.get("results", [])):
+            bg = [q for q in (rr.get("best_global") or []) if np.isfinite(float(q.get("gain", np.nan)))]
+            if not bg:
+                continue
+            jl = []
+            for q in bg:
+                if q["jpi"] not in jl:
+                    jl.append(q["jpi"])
+            jl = jl[:k]
+            ex = float(bg[0].get("ex", rr["ex"]))
+            bank.append(dict(energy=ex, jpi=jl[0], jpis=jl, channels=[], energy_fixed=False, width_kev=gam, source="broadscan",
+                             cycle=int(self.state["cycle"]),
+                             hypothesis=(f"review HIGH broad-level-averages-peaks: {flag[1]} {flag[0]:.3f} MeV (Gamma {flag[2]:.2g} MeV) "
+                                         f"spans unfitted peaks, excess chi2 {flag[3]:.0f} within +-0.5 MeV; broad template screen "
+                                         f"(Gamma {gam:g} keV): " + ", ".join(f"{q['jpi']} @{float(q['ex']):.3f} {float(q['gain']):+.0f}"
+                                                                         for q in bg[:k]) + "; each J^pi tested with a broad seed")))
+            added.append(f"{'/'.join(jl)} @ {ex:.3f}")
+        if not added:
+            self.note("BROADSCAN: the screen gave no J^pi at the flagged energies")
+            return None
+        data["candidates"] = bank
+        json.dump(data, open(path, "w"), indent=1)
+        msg = f"{len(flags)} broad-level flag(s) screened, {len(added)} broad candidate(s) appended: " + ", ".join(added)
+        self.note("BROADSCAN: " + msg)
+        return "next", msg
+
+    def _broad_add(self, c, cand, jpis):
+        """A broad-seeded candidate: energy window and local release widened to structure.broad_seed_window_mev for the
+        test; with structure.broad_jpi_each and several J^pi, each J^pi is tested in full on the same incumbent (no adoption
+        in between) and the accepted one with the largest gain is adopted.  ``n_tests`` in the result = tests run."""
+        win = float(self.structure.get("broad_seed_window_mev") or 0.0)
+        lr = float(self.structure.get("local_release_mev") or 0.0)
+        pol = getattr(c, "policy", None)
+        if win > 0 and pol is not None and hasattr(pol, "e_window") and win > float(pol.e_window):
+            c.policy = dataclasses.replace(pol, e_window=win)
+        try:
+            each = bool(self.structure.get("broad_jpi_each")) and jpis is not None and len(jpis) > 1
+            self.log(f"  broad seed (width {cand.width_kev:g} keV): energy window and local release +-{1000 * max(win, lr):.0f} keV"
+                     + (f"; each J^pi tested in full: {', '.join(jpis)}" if each else ""))
+            if not each:
+                return self._level_add(c, cand, jpis, local_release=max(lr, win))
+            res = []
+            for j in jpis:
+                st = self._level_add(c, cand, [j], local_release=max(lr, win), adopt=False)
+                res.append(st)
+                self.log(f"  {j} @ {cand.energy}: {st.get('outcome')} (delta {float(st.get('delta') or 0):+.1f})")
+            acc = [r for r in res if r.get("outcome") == "accept"]
+            best = max(acc or res, key=lambda r: float(r.get("delta") or -np.inf))
+            summary = "; ".join(f"{r.get('jpi')} {r.get('outcome')} {float(r.get('delta') or 0):+.1f}" for r in res)
+            if acc:
+                c.adopt_structure(best["structure"], note=f"level {best.get('jpi')} @ {cand.energy} MeV accepted (best of {len(res)} J^pi)")
+            self.note(f"broad candidate @ {cand.energy} MeV, each J^pi in full: {summary} -> "
+                      + (f"{best.get('jpi')} adopted" if acc else "none accepted"))
+            best = dict(best, jpi_each=summary, n_tests=len(res))
+            return best
+        finally:
+            if pol is not None:
+                c.policy = pol
+
+    def _level_add(self, c, cand, jpis, local_release=None, seed_omitted=None, adopt=True):
+        return c.run_level_add(cand, jpis=jpis, adopt=adopt, global_nfev=int(self.budget["level_nfev"]), pinned_nfev=int(self.budget["pinned_nfev"]),
                                local_release=float(self.structure.get("local_release_mev") or 0.0) if local_release is None else float(local_release),
                                local_nfev=int(self.structure.get("local_nfev") or 80), note="rmfit drive",
                                # the J^pi group's other open channels FREE (tiny seed), not gamma 0 FIXED: an ENSDF candidate
                                # names no channels (structure.seed_omitted, default True since 2026-11-22)
-                               seed_omitted=bool(self.structure.get("seed_omitted", True)) if seed_omitted is None else bool(seed_omitted))
+                               seed_omitted=bool(self.structure.get("seed_omitted", True)) if seed_omitted is None else bool(seed_omitted),
+                               broad_seed_kev=float(self.structure.get("broad_seed_kev") or 0.0) or None,
+                               broad_scales=[float(f) for f in (self.structure.get("broad_scales") or [])] or None)
 
     def _retest(self, c, cand, jpis, st, broad=True):
         """The re-tests of a rejected add: _retest_rejected (theta^2 cap, large split), then, for a broad-queue candidate,
@@ -1747,6 +1933,7 @@ class Driver:
             self.counters["marginal_in_a_row"] = 0
             self.counters["levelscan_rounds"] = 0
             self.counters["levelscan_last_added"] = 0
+            self.counters["broadscan_rounds"] = 0
             self.state["broad_done"] = False
             return "TIGHTEN", msg + " -> another pass"
         if int(self.stop.get("scan_before_done", 1)):
@@ -1826,8 +2013,8 @@ PLAN_TEXT = {
     "SIGN": "sign rounds until sign_rounds_without_accept (>= 2 rounds; budget sign_rounds_max)",
     "POPULATION": "restarts_per_cycle sign-perturbed restarts polished to convergence + crossover_passes between them (basin crossing); gain < population_gain_rel_min -> off until a structure change",
     "SHIFTS_FREE": "polish --shifts-free if pre_authorized.shifts_free",
-    "LEVELSCAN": "when the broad candidate queue is empty: residual-run clusters -> template screen of every J^pi -> candidates appended (structure.levelscan_per_cycle)",
-    "STRUCTURE_ADD": "level add per candidates.json entry, broad first (structure.broad_first_kev), narrow alignment after the broad queue + scan; hypothesis required; adoption per pre_authorized.adopt_level; one re-test of an add unphysical only at the theta^2 cap (structure.retest_at_cap) or a large split (structure.split_retest_tau); a broad-queue add ending marginal/collapse/relocated is re-tested once as one broad level (structure.broad_retest_gamma_kev, window broad_retest_window_mev); marginal results end the broad queue from stop_rules.marginal_rule_from_cycle on",
+    "LEVELSCAN": "when the broad candidate queue is empty: residual-run clusters -> template screen of every J^pi -> candidates appended (structure.levelscan_per_cycle); first, once per cycle with structure.broadscan_flags, the review's HIGH broad-level-averages-peaks flags -> broad template screen -> broad candidates (top structure.broadscan_jpis J^pi, no channels, width broadscan_gamma_kev)",
+    "STRUCTURE_ADD": "level add per candidates.json entry, broad first (structure.broad_first_kev), narrow alignment after the broad queue + scan; hypothesis required; adoption per pre_authorized.adopt_level; one re-test of an add unphysical only at the theta^2 cap (structure.retest_at_cap) or a large split (structure.split_retest_tau); a broad-queue add ending marginal/collapse/relocated is re-tested once as one broad level (structure.broad_retest_gamma_kev, window broad_retest_window_mev); marginal results end the broad queue from stop_rules.marginal_rule_from_cycle on; a broad-seeded candidate (structure.broad_seed_kev) is tested with the energy window and local release structure.broad_seed_window_mev and, with structure.broad_jpi_each, each of its J^pi in full on the same incumbent, the best accepted adopted",
     "PRUNE": "backward elimination over the levels this run adopted only (structure.prune_own); the cheapest REMOVE verdict adopted, repeated on the new structure",
     "SIGN_POST": "sign rounds again if a structure was adopted",
     "DATASET_OFF": "Botek test on the worst chi2/N sets (budget dataset_off_max); large extra recovery -> decision (keep)",

@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import AZURE2_ROOT  # noqa: F401
-from .keys import ParamKey, index_map, build_keys
+from .keys import ParamKey, index_map, build_keys, norm_key, record_norm_keys
 from .model import ShardSpec, build_shards, base_segments, single_variant, plan_balanced, shard_shift_count
 from .covariance import Covariance, NormGroups, RowBlock, has_keyword, load_reference
 from .azr3 import open_project as _open_project
@@ -926,7 +926,7 @@ class Evaluator:
             for key, (a, b) in self.row_ranges:
                 lead = groups.owner(int(key))
                 d = self.segments.by_key(lead)
-                j = pos.get(ParamKey("norm", seg=lead)) if d.vary_norm else None
+                j = pos.get(norm_key(groups, lead)) if d.vary_norm else None
                 col[a:b] = -1 if j is None else j
                 nom[a:b] = float(d.norm)
             self._norm_rows = (col, nom)
@@ -1413,7 +1413,9 @@ class Sharded(Evaluator):
                        predicted=[float(t) for t in loads], predicted_max=pred)
             rounds.append(rec)
             same = self._plan_of([type("S", (), {"pieces": b})() for b in bins if b]) == self._plan_of()
-            if same or not pred < (1.0 - gain) * Jmax:
+            # a negative minimum gain forces the repack (tests): the same packing is then rebuilt too, else the
+            # outcome of a forced repack hangs on timing noise of 0.01 s shards (gate 2003042, 2026-12-18)
+            if (same and gain >= 0) or not pred < (1.0 - gain) * Jmax:
                 rec["repacked"] = False
                 msgs.append(f"round {rnd + 1}: slowest shard {Jmax:.3g} s, plan predicts {pred:.3g} s"
                             + (" with the same packing" if same else "") + " -- kept")
@@ -1452,7 +1454,7 @@ class Sharded(Evaluator):
         lead = self.norm_groups.owner(int(base_key))
         d = self.segments.by_key(lead)
         pos = {k: j for j, k in enumerate(self.keys)}
-        return (pos.get(ParamKey("norm", seg=lead)) if d.vary_norm else None), float(d.norm)
+        return (pos.get(norm_key(self.norm_groups, lead)) if d.vary_norm else None), float(d.norm)
 
     def _init_covariance(self):
         """Follower rescaling data (``self.follow``) and the covariance groups (``self.cov``)."""
@@ -1499,6 +1501,8 @@ class Sharded(Evaluator):
         union of norm/shift keys ordered by base segment key (plus the norms of
         convolved segments, which no shard carries)."""
         infos = [w.info for w in self.workers]
+        for i in infos:     # a shard states a shared normalization record as its leader's own norm
+            i["keys"] = record_norm_keys(i["keys"], self.norm_groups)
         rblocks = [i["keys"][:i["n_rmatrix"]] for i in infos]
         for rb in rblocks[1:]:
             if rb != rblocks[0]:
@@ -1511,7 +1515,7 @@ class Sharded(Evaluator):
                 if p.kind == "conv":
                     d = self.segments.by_key(self.norm_groups.owner(p.base_key))
                     if d.vary_norm:
-                        k = ParamKey("norm", seg=d.key)
+                        k = norm_key(self.norm_groups, d.key)
                         tailset.add(k)
                         conv_norm_nominal[k] = d.norm
         tail = sorted(tailset, key=lambda k: (k.kind != "norm", k.seg, _TAIL_ORDER.get(k.kind, 0), k.term or 0))
@@ -1548,7 +1552,7 @@ class Sharded(Evaluator):
                     if n != p.conv.n_grid:
                         raise RuntimeError(f"{s.name}: conv piece {p.base_key} grid has {n} points, expected {p.conv.n_grid}")
                     d = self.segments.by_key(self.norm_groups.owner(p.base_key))
-                    ncol = pos.get(ParamKey("norm", seg=d.key)) if d.vary_norm else None
+                    ncol = pos.get(norm_key(self.norm_groups, d.key)) if d.vary_norm else None
                     entries.append((p, (soff, soff + n), (off, off + p.conv.n_data), ncol, d.norm))
                     self.row_ranges.append((int(p.base_key), (off, off + p.conv.n_data)))
                     off += p.conv.n_data

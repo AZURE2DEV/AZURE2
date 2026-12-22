@@ -96,6 +96,19 @@ def main():
         check("the background-pole / subthreshold checks ran (rmfit.bgpoles)", "bg-pole-check" not in codes,
               [f.message for f in r["findings"] if f.code == "bg-pole-check"])
         check("the seed's misfit shows as systematic-misfit + residual-run", {"systematic-misfit", "residual-run"} <= codes, str(codes))
+        check("excess-chi2 map written", "## Excess chi2 by Ex window" in txt)
+        # 5. the CLI with --tested: a window named in the test record is marked tested (INFO), the others stay MEDIUM
+        ex_rows = r["review"].excess_rows
+        top = ex_rows[0]
+        tfile = os.path.join(tmp, "tested.txt")
+        with open(tfile, "w") as fh:
+            fh.write(f"# structure tests since this fit\n{top['lo'] + 0.01:.3f} {top['hi'] - 0.01:.3f} 2026-12-17 add round (test)\n")
+        out2 = os.path.join(tmp, "cli")
+        rv.main([azr, "--output", odir, "--out", out2, "--figures", "0", "--no-aaa", "--tested", tfile])
+        txt2 = open(os.path.join(out2, "REVIEW.md")).read()
+        row = [ln for ln in txt2.splitlines() if ln.startswith(f"| {top['lo']:.2f}-{top['hi']:.2f} |")]
+        check("CLI --tested marks the window", row and "add round (test)" in row[0], row)
+        check("the untested windows still say **none**", "**none**" in txt2 or len(ex_rows) == 1)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # 5. synthetic norm-opposite case (norm 1.32 while the fit is 0.64 x the data)

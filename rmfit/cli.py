@@ -90,6 +90,13 @@ def _pin_note(c):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    from rmfit import site as _site_guard
+    _pieces = _site_guard.split_cmd_pieces() if _site_guard.in_batch_job() else []
+    if _pieces:                                     # 2026-12-17: a levelscan ran '--scales 0.5' of '--scales 0.5,1,2 ... --refit 1'
+        print(f"rmfit: RMFIT_CMD was split at its commas by the scheduler (it arrived as {os.environ.get('RMFIT_CMD')!r}; "
+              f"the rest became the variables {_pieces}).  Not run.  Write the command into the job script "
+              f"(setenv RMFIT_CMD \"...\") instead of qsub -v / sbatch --export.", file=sys.stderr)
+        sys.exit(2)
     if argv and argv[0] == "claimcheck":            # the one command without a campaign directory
         from rmfit.claims import main as claimcheck
         sys.exit(claimcheck(argv[1:]))
@@ -194,6 +201,12 @@ def main(argv=None):
     p.add_argument("--pinned-nfev", type=int, default=60)
     p.add_argument("--top", type=int, default=3,
                    help="remove: how many of the cheapest-to-remove levels get an honest refit")
+    p.add_argument("--broad-seed-kev", type=float, default=0.0,
+                   help="add: a candidate that names no channels and states width_kev >= this is seeded broad (every open "
+                        "pair's lowest wave sharing the width, <= 0.3 of each Wigner limit); 0 = off (trial method 6, 2026-12-15)")
+    p.add_argument("--broad-scales", default="",
+                   help="add, with --broad-seed-kev: comma-separated fractions of the broad seed's widths that the window scan "
+                        "also screens for every sign pattern, e.g. 1,0.3,0.1,0.03; empty = the seed as is (2026-12-15)")
     p = sub.add_parser("engine", help="show the pinned engine and the imported one")
     p = sub.add_parser("lanes", help="parallel lanes for the sign and population stages (rmfit.lanes): show, or set with N "
                                      "(campaign.json \"lanes\"; a job then needs about nshards x N slots; $RMFIT_LANES overrides)")
@@ -217,6 +230,10 @@ def main(argv=None):
     p.add_argument("--tunl-checked", default=None, metavar="NOTE",
                    help="record that the newest TUNL evaluation was compared with the ENSDF table (what differs, what was done)")
     p.add_argument("--tunl-nuclide", default=None, help="with --tunl-checked: only this nuclide (default: all listed)")
+    p.add_argument("--no-data", action="store_true", help="do not scan the data for structure without a model level (rmfit.datapeaks)")
+    p.add_argument("--data-nsig", type=float, default=None, help="prominence (combined errors) of a data feature (default 3)")
+    p.add_argument("--data", action="store_true", help="with --set: the row is one of the data scan's (by its data Ex)")
+    p.add_argument("--fit-table", default=None, help="point table of the fit (default: the campaign's review_points.npz from `rmfit review`)")
     p = sub.add_parser("audit", help="pre-flight checks -> AUDIT.md; --kind writes a subagent prompt; --findings lists their reports")
     p.add_argument("--azr", default=None, help="model (default the campaign's base model)")
     p.add_argument("--no-target-energies", action="store_true")
@@ -468,19 +485,23 @@ def main(argv=None):
                            + (f", {a.who}" if a.who else ""))
                     print(f"TUNL {t['nuclide']} ({t['newest']['file']}): checked")
             elif a.set:
-                r = _lv.set_disposition(c.dir, float(a.set[0]), a.set[1], a.why, a.who)
-                c.note(f"levels: known level {r['energy']:.4f} {r['jp']} missing from the model: {r['disposition']}"
+                r = _lv.set_disposition(c.dir, float(a.set[0]), a.set[1], a.why, a.who, data=a.data)
+                c.note(f"levels: {'data structure' if a.data else 'known level'} {r['energy']:.4f} {r['jp']} "
+                       f"{'without a model level' if a.data else 'missing from the model'}: {r['disposition']}"
                        + (f" ({r['why']})" if r.get("why") else "") + (f", {r['who']}" if r.get("who") else ""))
                 print(f"{r['energy']:.4f} {r['jp']}: {r['disposition']}")
             else:
                 cn = a.cn or (c.spec.get("compound_nucleus") if getattr(c, "spec", None) is not None else None)
-                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex, mirror=not a.no_mirror, mirror_kev=a.mirror_kev, tunl=not a.no_tunl)
+                res = _lv.run(c.base_azr, c.dir, cn=cn, ex=a.ex, mirror=not a.no_mirror, mirror_kev=a.mirror_kev, tunl=not a.no_tunl,
+                              data=not a.no_data, data_nsig=a.data_nsig, fit_table=a.fit_table)
                 print(open(os.path.join(c.dir, "LEVELS.md")).read())
-                nopen = len(_lv.open_rows(list(res["rows"]) + list(res["mirror_rows"])))
+                ndat = len(_lv.open_data(((res.get("data") or {}).get("rows")) or []))
+                nopen = len(_lv.open_rows(list(res["rows"]) + list(res["mirror_rows"]))) + ndat
                 mcn = (res.get("mirror") or {}).get("cn")
                 c.note(f"levels: LEVELS.md written ({res['cn']}, Ex {res['ex'][0]:.3f}-{res['ex'][1]:.3f} MeV): {len(res['rows'])} known levels, "
                        f"{sum(r['status'] == 'MISSING' for r in res['rows'])} missing from the model"
                        + (f", mirror {mcn}: {sum(r['status'] == 'MIRROR ONLY' for r in res['mirror_rows'])} mirror-only" if mcn else "")
+                       + f", data: {ndat} structure(s) without a model level"
                        + f", {nopen} open"
                        + "".join(f"; TUNL {t['nuclide']}: {t['newest']['file']} ({t['newest'].get('date') or '?'}) to compare"
                                  for t in _lv.tunl_open(res.get("tunl"))))
@@ -568,9 +589,11 @@ def main(argv=None):
             spec = dict(bank[a.candidate])
             cand = LevelCandidate(energy=spec["energy"], jpi=spec.get("jpi"), channels=spec.get("channels", []),
                                   source=spec.get("source", ""), note=spec.get("note", ""),
-                                  energy_fixed=spec.get("energy_fixed", True))
-            st = c.run_level_add(cand, jpis=a.jpi, global_nfev=a.nfev, pinned_nfev=a.pinned_nfev,
-                                 local_release=a.local_release, local_nfev=a.local_nfev)
+                                  energy_fixed=spec.get("energy_fixed", True), width_kev=spec.get("width_kev"))
+            st = c.run_level_add(cand, jpis=a.jpi or spec.get("jpis") or None, global_nfev=a.nfev, pinned_nfev=a.pinned_nfev,
+                                 local_release=a.local_release, local_nfev=a.local_nfev,
+                                 broad_seed_kev=a.broad_seed_kev or None,
+                                 broad_scales=[float(t) for t in a.broad_scales.split(",") if t.strip()] or None)
             print(json.dumps(st, default=str, indent=1))
         elif a.cmd == "structure" and a.what == "remove":
             st = c.run_remove(top=a.top, nfev=a.nfev)

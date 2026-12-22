@@ -58,6 +58,7 @@ CASES = [("use_brune", True, None, False), ("use_brune", False, None, True),
          ("ec_convection_current", True, None, False),
          ("ec_convection_current", False, ("use_long_wavelength", False), True),
          ("use_rmc", False, None, False), ("use_rmc", True, ("use_brune", False), True),
+         ("use_shift", True, None, False), ("use_shift", False, ("use_brune", False), True),
          ("use_coulomb_table", True, None, False), ("use_coulomb_table", False, None, False),
          ("use_ec_table", True, None, False), ("use_ec_table", False, None, False),
          ("replace_grids", True, None, False), ("replace_grids", False, None, False)]
@@ -255,8 +256,8 @@ try:
 
     # 5. the one table
     rows = pyazr.kinds()["options"]
-    check("ten options of the calculation (eleven until use_gsl_coul was removed), each its own key", sorted(k for k, o in rows.items() if o["key"]) ==
-          sorted(o["key"] for o in rows.values() if o["key"]) and len(option_keys) == 10)
+    check("eleven options of the calculation (use_shift since 2026-12-15; use_gsl_coul removed 2026-11-16), each its own key", sorted(k for k, o in rows.items() if o["key"]) ==
+          sorted(o["key"] for o in rows.values() if o["key"]) and len(option_keys) == 11)
     check("each other option (not project state) has its reason",
           all(o["reason"] for o in rows.values() if not o["key"]) and
           {k for k, o in rows.items() if not o["key"]} == {"extrapolations", "coulomb_table", "cwd", "fold_depth_steps"})
