@@ -71,7 +71,8 @@ compares the physical values transformed back, and the reduced-width amplitudes 
 β channels of each level, against the fit's (up to a common sign of a level, which the standard parametrization may
 flip). If either disagrees it removes both files and raises. `path` is explicit; nothing is written in place. It
 writes every level parameter at its current observed value (`s.transform(x)`, `place_level_values`, fixed parameters
-included), so the re-read is exact; `pyazr.Session(path, parameter_file=sav)` with the companion `.sav` gives the
+included; with `transform=0`, where the rows hold the fit vector's formal energies and amplitudes, it writes those),
+so the re-read is exact; `pyazr.Session(path, parameter_file=sav)` with the companion `.sav` gives the
 same.
 
 - **Fixed parameters are fixed in reduced-width space, not in what the file shows.** A fixed channel's observed width

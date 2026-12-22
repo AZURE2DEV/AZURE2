@@ -311,6 +311,57 @@ int main(int argc, char **argv) {
           "(h) the coherent backgrounds of a parameter file into experiment[E]'s cbackground= (" + summary + why + ")");
   }
 
+  // (i) With the option transform off <levels> hold the formal energies and amplitudes: the values written are the
+  // parameters themselves, not the physical widths (which would be read back as amplitudes).  The model's levels are
+  // all fixed, so the rows must come back as they are.
+  {
+    const fs::path dir = scratch / "no_transform";
+    fs::create_directories(dir / "output");
+    fs::create_directories(dir / "checks");
+    fs::create_directories(dir / "data");
+    // the model has extrapolations only: three elastic points make it a project of data
+    Write(dir / "data/el.dat", "5.0e-06 0 10.0 1.0\n2.0e-05 0 10.0 1.0\n3.0e-05 0 10.0 1.0\n");
+    std::ifstream in(source / "tests/no_shift/models/f_shift0.azr");
+    std::string text, line;
+    while (std::getline(in, line)) {
+      text += line + "\n";
+      if (line == "<data>")
+        text += "dataset points\n    reaction       238U(n,n)238U\n    quantity       sigma\n    unit           b\n"
+                "    file           data/el.dat\n    columns        E_lab[MeV] _ value error\n"
+                "    norm           1 fixed\n";
+    }
+    Write(dir / "f.azr", text);
+    Write(dir / "fit.sav", "");
+    const auto widths = [](const std::string &text) {
+      std::vector<double> out;
+      std::istringstream lines(text);
+      std::string line;
+      bool inside = false;
+      while (std::getline(lines, line)) {
+        if (line == "<levels>" || line == "</levels>") {
+          inside = line == "<levels>";
+          continue;
+        }
+        if (!inside) continue;
+        std::istringstream fields(line);
+        std::string field;
+        for (int column = 1; column <= 12 && (fields >> field); column++)
+          if (column == 3 || column == 12) out.push_back(std::stod(field));
+      }
+      return out;
+    };
+    front::Project project;
+    std::string why, summary;
+    front::Project::Open((dir / "f.azr").string(), project, why);
+    const std::vector<double> before = widths(project.Text());
+    const bool written = front::WriteFittedValues(project, (dir / "fit.sav").string(), summary, why);
+    const std::vector<double> after = widths(project.Text());
+    bool same = written && before.size() == 16 && after.size() == before.size();
+    for (std::size_t i = 0; same && i < before.size(); i++)
+      same = std::abs(after[i] - before[i]) <= 1e-9 * std::abs(before[i]);
+    Check(same, "(i) transform=0: the rows keep the formal energies and amplitudes (" + summary + why + ")");
+  }
+
   std::cout << (failures ? "FAILED: " : "ok: ") << failures << " failure(s)" << std::endl;
   return failures ? 1 : 0;
 }
