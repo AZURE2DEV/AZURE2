@@ -21,6 +21,11 @@ concurrency:
 jobs:
   build:
     name: ${{ matrix.name }}
+    # One build per commit.  A push to a branch of this repository already starts this workflow (on: push), and
+    # its checks show on the branch's pull request, so the pull_request event runs the jobs only for a pull
+    # request from a fork, whose pushes start nothing here.  Before, every push to a branch with an open pull
+    # request ran the whole matrix twice, and the macOS runners (2.5-3 h a job, a few at a time) fell a day behind.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os }}
     # Never cancel the other platforms when one fails: the point of the matrix
     # is to see every platform's errors in one run.
