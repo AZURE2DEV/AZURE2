@@ -428,7 +428,9 @@ class Session(
         """The physical value of every parameter at the fit vector ``x``: a numpy array, one entry per row of
         :attr:`parameters` (fixed ones included), in the project's units: a level energy in MeV, a partial width in
         eV (an ANC in fm^-1/2 for a closed channel, a channel entered as an amplitude as Brune's amplitude), every other
-        kind as its fit value (``parameters.units``).
+        kind as its fit value (``parameters.units``).  The amplitude of a channel entered as one is not its observed
+        width, nor 2 P gamma^2 of it (the observed width carries the level's Brune denominator): that width is the
+        ``value`` of :meth:`dimensionless_widths`.
 
         The engine's transformation (``CompoundSystem::TransformOut``), as the program writes ``<levels>`` from a fit: a fixed
         width holds its reduced-width amplitude, so its physical value follows the level's other widths through the

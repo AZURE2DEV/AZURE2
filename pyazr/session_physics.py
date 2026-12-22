@@ -421,6 +421,13 @@ class SessionPhysics:
         channel holds its amplitude, so under Brune's and the formal
         parametrization its observed width moves with the level's other
         widths (and in every basis with the level's energy, through P).
+        An open particle channel entered as an amplitude
+        (``width_is_amplitude``) is the exception: its row of
+        :meth:`transform` is the amplitude (MeV^1/2), and ``value`` is the
+        observed width in eV (the engine's record, signed as the amplitude),
+        so ``theta2`` is the same as for the channel entered as a width.
+        Before pyazr 3.0.0.dev13 ``value`` was the amplitude there and
+        ``theta2`` came out orders of magnitude too small.
 
         Before pyazr 3.0.0.dev6 a fixed channel had ``wigner_width`` and
         ``theta2`` ``None``, its ``value`` (and so ``theta2`` and a photon's
@@ -449,6 +456,10 @@ class SessionPhysics:
             # width moves with the level's other parameters (pyazr3.md section 13.5)
             value = float(phys[p.index])
             photon = p.radiation_type in ("E", "M")
+            if getattr(p, "width_is_amplitude", False) and not photon and ex > pair.sep_energy + pair.excitation:
+                # a channel entered as an amplitude: transform gives the amplitude (MeV^1/2); the observed width is the
+                # record's W, signed as the amplitude, so value and theta2 are the same as for the channel entered as a width
+                value = float(np.copysign(float(record[(p.jgroup, p.level, p.channel)][5]) * 1e6, value))
             row = ChannelWidth(
                 name=p.name, index=p.index, free_index=p.free_index,
                 fixed=p.fixed, jgroup=p.jgroup, level=p.level,
