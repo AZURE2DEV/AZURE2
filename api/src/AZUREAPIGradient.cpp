@@ -213,7 +213,7 @@ vector_r AZUREAPI::CalculateChi2GradRWA(const vector_r &params) {
     // THM coherent backgrounds (cbackground=) are columns of the THM rows above.
     if (eg && (IsRMatrixParameter(kind) || kind == ParamKind::Norm ||
                kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness ||
-               kind == ParamKind::ThmCoherent))
+               kind == ParamKind::ThicknessSpread || kind == ParamKind::ThmCoherent))
       continue;
     int packed = pmap.FullToPacked(f);
     if (packed < 0 || packed >= (int)params.size()) continue;

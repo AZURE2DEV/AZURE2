@@ -154,6 +154,10 @@ void BuildTransform(const PredictionSetup &s, Prediction &p, TransformSpec::Kind
   spec.thickness = static_cast<int>(p.params.size()) - 1;
   spec.fold = 0;  // the base unit's kernel, supplied by the engine at the point
   spec.spread = s.reaction.thicknessSpread;
+  if (spec.spread.fitted) {
+    p.params.push_back({ParamRef::Kind::ThicknessSpread, 0});
+    spec.spreadWidth = static_cast<int>(p.params.size()) - 1;
+  }
   bool hasTotal = false;
   for (int t = 0; t < static_cast<int>(s.terms.size()); t++) {
     TransformTerm term;

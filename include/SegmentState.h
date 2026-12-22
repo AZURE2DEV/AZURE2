@@ -43,6 +43,9 @@ struct SegmentState {
   std::vector<double> shiftFnValues, lastShiftFnValues;
   double thickness = 0.0;             ///< sample thickness of a transmission or yield segment (atoms/barn)
   double angleOffset = 0.0;           ///< offset of the detection angle (deg; Segment::HasAngleScale)
+  /// width of the distribution of the sample's areal density where it is a parameter (Segment::GetSampleSpread;
+  /// atoms/barn, or a fraction of the thickness)
+  double spread = 0.0;
   double lastAngleOffset = std::numeric_limits<double>::quiet_NaN();  ///< the offset the points carry (NaN: none yet)
   /// x errors (EffectiveVariance.h): W_i of each row, the variance of the prediction over the row's sigma_E in the
   /// datum's units (squared), frozen between refreshes (RefreshXVariances); empty without x errors (dy as read).

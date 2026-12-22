@@ -60,7 +60,7 @@ struct GradPoint {
 /// The parts of a point's cotangents that belong to fitted parameters other than the level parameters (abundance,
 /// Doppler temperature, sample thickness), in GradAccum's index order (0-based).
 struct ParamCotangent {
-  char kind;  ///< 'a' abundance, 'd' Doppler temperature, 't' thickness
+  char kind;  ///< 'a' abundance, 'd' Doppler temperature, 't' thickness, 'w' the width of the thickness's distribution
   int index;
   double value;
 };

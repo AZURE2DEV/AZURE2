@@ -215,7 +215,8 @@ struct PointInputs {
     for (std::size_t q = 0; q < np; q++) {
       const ParamRef &r = p.params[q];
       paramValue[q] = (r.kind == ParamRef::Kind::Abundance) ? data.Abundance(segment.GetNaturalSample(), r.nucleus)
-                                                            : segment.GetSampleThickness(data.State(segment));
+                      : (r.kind == ParamRef::Kind::ThicknessSpread) ? data.State(segment).spread
+                                                                    : segment.GetSampleThickness(data.State(segment));
     }
     paramValue[np] = 0.0;
     in.leaves = {leafArray.data(), nl};

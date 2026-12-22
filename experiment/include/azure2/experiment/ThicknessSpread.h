@@ -26,6 +26,9 @@ struct ThicknessSpread {
   Shape shape = Shape::None;
   double value = 0.0;     ///< the rms d (Gaussian) or the half-width h (Uniform): atoms/b, or a fraction of n
   bool relative = false;  ///< `value` is a fraction of the areal density in use (written in per cent)
+  /// The width is a parameter of the tree (ParamRef::Kind::ThicknessSpread: the field written with `fit` or a prior);
+  /// `value` is then its start, and the transform reads the parameter (TransformSpec::spreadWidth).
+  bool fitted = false;
   /// Whether the transform averages at all: a value of 0 is no spread (the plain exp(-n s), bit for bit).
   bool Active() const { return shape != Shape::None && value != 0.0; }
   /// The rms or half-width (atoms/b) at areal density n (atoms/b).

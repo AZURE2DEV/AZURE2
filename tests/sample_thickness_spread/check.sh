@@ -3,7 +3,8 @@
 # The spread of a neutron sample's areal density in a transmission (target field areal_density_spread;
 # experiment/ThicknessSpread.h): every neutron crosses one areal density n', so at each energy the transmission is
 # the average of exp(-n' sigma) over the distribution of n' -- after the Doppler broadening of sigma, before the
-# resolution fold.  Gaussian (rms d, cut at n' = 0 and renormalised) or uniform (n -+ h); a constant, not fitted.
+# resolution fold.  Gaussian (rms d, cut at n' = 0 and renormalised) or uniform (n -+ h); here a constant (the width
+# as a fit parameter: tests/sample_spread_fit).
 #
 # Models (make_models.py, written into the work directory): the nuclei and levels of tests/sample_mixture_doppler.
 # Nothing the engine's average is compared with uses it: sigma comes from runs WITHOUT the field, and the average
@@ -26,7 +27,7 @@
 #       both thicknesses, both 12C abundances and both temperatures free: analytic = finite differences to 1e-4 of
 #       the largest, the Jacobian path to 1e-8 (tests/pyazr/thickness_spread_test.py has the Jacobian's columns);
 #   (f) refusals, the same from --validate, --describe and the run: a Gaussian rms above n/3, a uniform half-width
-#       above n, a negative width, 'fit', a unit that is not an areal density, the field on a neutron_yield's sample
+#       above n, a negative width, a unit that is not an areal density, the field on a neutron_yield's sample
 #       and on a target that is not a sample.
 #
 #   ./tests/sample_thickness_spread/check.sh path/to/AZURE2
@@ -189,8 +190,7 @@ refused() {  # refused NAME CODE WHAT
 refused r_g40 E_OUT_OF_RANGE "a Gaussian rms of 40 % (limit n/3)"
 refused r_u120 E_OUT_OF_RANGE "a uniform half-width of 120 % (below zero thickness)"
 refused r_neg E_OUT_OF_RANGE "a negative width"
-refused r_fit E_TOO_MANY_TOKENS "'fit' (the spread is a constant in this version)"
-refused r_unit E_NOT_IN_LIST "a width in b"
+refused r_unit E_UNIT_NOT_ALLOWED "a width in b"
 refused r_yield E_FIELD_NOT_APPLICABLE "the field on the sample of a neutron_yield"
 refused r_none E_FIELD_NOT_APPLICABLE "the field on a target that is not a sample"
 # the yield is refused for the field alone: without it the same project is valid and runs

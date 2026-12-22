@@ -119,8 +119,10 @@ struct TransformSpec {
   int thickness = -1;  ///< sample thickness n (atoms/b), a parameter (Inputs::params)
   int fold = -1;       ///< the kernel (Inputs::folds); needed only where the stage has sub-points
   /// Transmission only: the distribution of n over the sample; active, T at each row is the average over it
-  /// (node::SpreadTransmission) in place of exp(-n s).  A constant of the transform, not a parameter.
+  /// (node::SpreadTransmission) in place of exp(-n s).  Its width is the constant spread.value, or with
+  /// spreadWidth >= 0 that parameter (Inputs::params; a value of 0 is no spread, with a zero derivative).
   ThicknessSpread spread;
+  int spreadWidth = -1;
   std::vector<TransformTerm> terms;
 };
 

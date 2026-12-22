@@ -24,7 +24,7 @@ there; this file adds the field areal_density_spread to the sample and the energ
   grad                data sets on the mixture (LOW: Doppler, gaussian 8 %; HIGH: Doppler + beam spread, uniform with
                       an absolute half-width) with every width, the thicknesses, the 12C abundances and the
                       temperatures free, for the gradient check
-  refusals            written as *.azr.in (refused when read): r_g40, r_u120, r_neg, r_fit, r_unit, r_yield, r_none
+  refusals            written as *.azr.in (refused when read): r_g40, r_u120, r_neg, r_unit, r_yield, r_none
 
     python3 make_models.py <workdir>
 """
@@ -127,7 +127,6 @@ def main(work):
     refused("r_g40", "gaussian 40 %")
     refused("r_u120", "uniform 120 %")
     refused("r_neg", "gaussian -1 %")
-    refused("r_fit", "gaussian 5 % fit")
     refused("r_unit", "gaussian 5 b")
     refused("r_yield", "gaussian 5 %", quantity="neutron_yield")
     refused("r_none", "gaussian 5 %", kind="none")

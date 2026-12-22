@@ -247,6 +247,61 @@ void TestTree() {
   check("backward: the leaves get d<T>/ds times their weights", leavesOk);
   check("backward: abundances d<T>/ds sigma_k, thickness d<T>/dn (the relative width included)", paramsOk);
 
+  // the width as a parameter: the tree reads it from the parameters (0.08 here, not the 0.05 it was built with), and
+  // the backward pass returns d<T>/d(width) in its slot; at 0 the value is exp(-n s) and that derivative is 0
+  PredictionSetup f = s;
+  f.reaction.thicknessSpread.fitted = true;
+  const Prediction pf = BuildPrediction(f);
+  std::size_t slot = pf.params.size();
+  for (std::size_t q = 0; q < pf.params.size(); q++)
+    if (pf.params[q].kind == ParamRef::Kind::ThicknessSpread) slot = q;
+  check("a fitted width is one more parameter of the tree", pf.params.size() == p.params.size() + 1 && slot < pf.params.size());
+  if (slot < pf.params.size()) {
+    bool valueOk = true, backOk = true;
+    for (const double w : {0.08, 0.3, 0.0}) {
+      std::vector<double> pv;
+      for (const ParamRef &q : pf.params)
+        pv.push_back(q.kind == ParamRef::Kind::Abundance ? a[q.nucleus] : q.kind == ParamRef::Kind::ThicknessSpread ? w : n);
+      Inputs inF = in;
+      inF.params = pv.data();
+      double dSf, dNf, dWf;
+      double wantF = std::exp(-n * sum);  // at a width of 0 the tree takes the plain transmission
+      dSf = -n * wantF, dNf = -sum * wantF, dWf = 0.0;
+      if (w > 0.0) wantF = node::SpreadTransmission(Spread(ThicknessSpread::Shape::Gaussian, w, true), n, sum, &dSf, &dNf, &dWf);
+      const double gotF = pf.tree.Value(inF, 0, ws);
+      const bool vOk = rel(gotF, wantF) < 1e-15 && (w == 0.0 || rel(gotF, want) > 1e-4);
+      if (!vOk) std::printf("    width %g: value %.17g, want %.17g (at 0.05: %.17g)\n", w, gotF, wantF, want);
+      valueOk = valueOk && vOk;
+      std::vector<double> lb(leaf.size(), 0.0), pb(pv.size() + 1, 0.0);
+      std::vector<double *> lc;
+      for (double &x : lb) lc.push_back(&x);
+      Cotangents cf;
+      cf.leaves = lc;
+      cf.params = pb.data();
+      backOk = backOk && pf.tree.Backward(inF, 1, &g, cf, ws);
+      for (std::size_t q = 0; q < pf.params.size(); q++) {
+        const double expect = pf.params[q].kind == ParamRef::Kind::Abundance ? dSf * v[pf.params[q].nucleus - 1]
+                              : q == slot ? dWf : dNf;
+        const bool bOk = expect == 0.0 ? pb[q] == 0.0 : rel(pb[q], expect) < 1e-14;
+        if (!bOk) std::printf("    width %g, parameter %zu: backward %.17g, want %.17g\n", w, q, pb[q], expect);
+        backOk = backOk && bOk;
+      }
+      if (w > 0.0) {  // and d<T>/d(width) is a derivative of the tree's own value
+        const double h = 1e-6 * w;
+        std::vector<double> up = pv, dn = pv;
+        up[slot] += h;
+        dn[slot] -= h;
+        Inputs iu = inF, id = inF;
+        iu.params = up.data();
+        id.params = dn.data();
+        const double fd = (pf.tree.Value(iu, 0, ws) - pf.tree.Value(id, 0, ws)) / (2 * h);
+        backOk = backOk && rel(pb[slot], fd) < 1e-8;
+      }
+    }
+    check("fitted width: the value follows the parameter (0.08, 0.3; exp(-n s) at 0)", valueOk);
+    check("fitted width: backward returns d<T>/d(width) (central differences of the tree, 1e-8), 0 at 0", backOk);
+  }
+
   PredictionSetup y = s;
   y.reaction.transmission = 0.0;
   y.reaction.yieldThickness = 0.02;

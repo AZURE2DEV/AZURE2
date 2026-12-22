@@ -66,6 +66,7 @@ struct ParameterView {
   const ApparatusParam *apparatus = nullptr;  // apparatus
   const SampleAbundance *abundance = nullptr;  // abundance
   const AngleScaleParam *angleScale = nullptr;  // angle_shift
+  const SampleSpreadParam *spread = nullptr;    // thickness_spread
   int freeIndex = -1;                          // position in the fit vector, -1 when fixed
   const vector_r *start;                       // every parameter's start value, fit basis (params_all_rwa)
   const vector_r *value;                       // and as the project states it (params_all)
@@ -99,6 +100,7 @@ std::pair<double, double> PriorOf(const ParameterView &v) {
       return {d.centre, d.vary ? d.sigma : 0.0};
     }
     case ParamKind::AngleShift: return {v.angleScale->centre, v.angleScale->vary ? v.angleScale->sigma : 0.0};
+    case ParamKind::ThicknessSpread: return {v.spread->centre, v.spread->vary ? v.spread->sigma : 0.0};
     case ParamKind::IsospinShift:
     case ParamKind::IsospinMix: {
       std::pair<double, double> prior{0.0, 0.0};
@@ -134,11 +136,11 @@ struct ParameterField {
 const KindSet kLevel = Kinds({ParamKind::LevelEnergy, ParamKind::Gamma, ParamKind::RadiativeDecay});
 const KindSet kChannel = Kinds({ParamKind::Gamma, ParamKind::RadiativeDecay});
 const KindSet kSegment = Kinds({ParamKind::Norm, ParamKind::EnergyShift, ParamKind::EnergyShiftSqrt,
-                                ParamKind::EnergyShiftFn, ParamKind::Thickness});
+                                ParamKind::EnergyShiftFn, ParamKind::Thickness, ParamKind::ThicknessSpread});
 const KindSet kPrior = Kinds({ParamKind::Norm, ParamKind::EnergyShift, ParamKind::EnergyShiftSqrt,
                               ParamKind::EnergyShiftFn, ParamKind::Abundance, ParamKind::Screening, ParamKind::Density,
                               ParamKind::Doppler, ParamKind::Thickness, ParamKind::Apparatus, ParamKind::IsospinShift,
-                              ParamKind::IsospinMix, ParamKind::AngleShift});
+                              ParamKind::IsospinMix, ParamKind::AngleShift, ParamKind::ThicknessSpread});
 const KindSet kIsospin = Kinds({ParamKind::IsospinShift, ParamKind::IsospinMix});
 const KindSet kMix = Kinds({ParamKind::IsospinMix});
 
@@ -268,6 +270,21 @@ const std::vector<ParameterField> &ParameterFields() {
          if (!v.segment->IsThicknessGroupFollower()) return py::none();
          return py::int_(v.data->GetSegments()[v.segment->GetThicknessLeaderPos()].GetSegmentKey());
        }},
+      {"spread_sample", "", Kinds({ParamKind::ThicknessSpread}), true, "the sample target whose areal density is distributed",
+       [](const ParameterView &v) -> py::object { return py::str(v.spread->target); }},
+      {"spread_shape", "", Kinds({ParamKind::ThicknessSpread}), true,
+       "'gaussian' (the value is the rms) or 'uniform' (the half-width)",
+       [](const ParameterView &v) -> py::object { return py::str(v.spread->uniform ? "uniform" : "gaussian"); }},
+      {"spread_relative", "", Kinds({ParamKind::ThicknessSpread}), true,
+       "True: the value is a fraction of the areal density in use (the field is written in per cent); False: atoms/barn",
+       [](const ParameterView &v) -> py::object { return py::bool_(v.spread->relative); }},
+      {"spread_segments", "", Kinds({ParamKind::ThicknessSpread}), false,
+       "the keys of the transmission data sets averaged over the distribution",
+       [](const ParameterView &v) -> py::object {
+         py::list keys;
+         for (int s : v.spread->segments) keys.append(py::int_(v.data->GetSegment(s)->GetSegmentKey()));
+         return keys;
+       }},
       // -- a target effect's parameters
       {"effect", "", Kinds({ParamKind::Screening, ParamKind::Density, ParamKind::Doppler, ParamKind::Apparatus}),
        true, "the target effect, from 1 (an apparatus number: its first)",
@@ -361,6 +378,10 @@ void Resolve(ParameterView &v) {
       v.angleScale = &v.data->GetAngleScaleParam(r.ordinal);
       break;
     case ParamKind::Abundance: v.abundance = &v.data->Abundances().Sample(r.sample).entries[r.nucleus - 1]; break;
+    case ParamKind::ThicknessSpread:
+      if (r.ordinal < 1 || r.ordinal > v.data->NumSampleSpreadParams()) refuse("names a thickness spread the session does not have");
+      v.spread = &v.data->GetSampleSpreadParam(r.ordinal);
+      break;
     case ParamKind::Thickness:
       if (v.data->GetThicknessSegment(r.ordinal) != r.segment) refuse("is not the thickness of its segment");
       break;
