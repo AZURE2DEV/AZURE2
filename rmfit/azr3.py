@@ -503,6 +503,12 @@ class ModelChannel:
         self._level._edit_channel(self, width=float(value))
 
     @property
+    def amplitude(self):
+        """True when the row's width column is a reduced-width amplitude (MeV^1/2, the project's
+        ``width_is_amplitude``), not a width in eV: ``structure.channel_width_ev`` converts it."""
+        return bool(getattr(self._ch, "amplitude", False))
+
+    @property
     def channel_fixed(self):
         return bool(self._ch.fixed)
 
@@ -618,10 +624,16 @@ class Model:
         return list(self.project.pairs())
 
     def pair(self, key):
-        for q in self.project.pairs():
-            if int(q.key) == int(key):
-                return q
-        raise KeyError(f"no pair with key {key}")
+        # cached: Project.pairs() parses the pair records (12 ms on a 9-pair project) and every pair fact of a
+        # channel (masses, charges, radius, threshold) asks for it -- 1,258 channels x ~10 facts took 3 minutes in
+        # review.levels_from_azr.  rmfit's edits never change a pair (no set_pair/add_pair); level edits leave it valid.
+        cache = getattr(self, "_pairs_by_key", None)
+        if cache is None:
+            cache = self._pairs_by_key = {int(q.key): q for q in self.project.pairs()}
+        try:
+            return cache[int(key)]
+        except KeyError:
+            raise KeyError(f"no pair with key {key}") from None
 
     def pair_lines(self) -> Dict[int, ModelPair]:
         """``{pair key: ModelPair}`` of every pair of the project."""

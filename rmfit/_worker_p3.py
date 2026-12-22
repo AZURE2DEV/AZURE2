@@ -106,6 +106,13 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                                        f"({got:.10g} vs {want:.10g})")
                 return r[ndata:end], (None if J is None else np.asarray(J, float)[ndata:end])
 
+            # x errors (a data set's energy_error): the engine freezes their effective variances V_x at the session's
+            # first evaluation; the parent refreshes them at its points ("refresh_x").  Count them here (refreshing at
+            # the session's start values, which is what the first evaluation would freeze anyway).
+            try:
+                info["x_error_points"] = int(dict(m.refresh_x_errors()).get("points", 0))
+            except Exception:
+                info["x_error_points"] = 0
             conn.send(("ready", info))
             while True:
                 cmd, payload = conn.recv()
@@ -124,6 +131,9 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                             conn.send(("ok", (np.asarray(r, float)[:ndata], np.asarray(J, float)[:ndata])))
                         else:
                             conn.send(("ok", (np.asarray(f.residuals(x), float)[:ndata], None)))
+                    elif cmd == "refresh_x":
+                        conn.send(("ok", {k: (v if isinstance(v, (int, float, str)) else str(v))
+                                          for k, v in dict(m.refresh_x_errors(np.asarray(payload, float))).items()}))
                     elif cmd == "model_rows":
                         x, want_jac = payload
                         conn.send(("ok", model_rows(np.asarray(x, float), bool(want_jac))))
@@ -145,6 +155,15 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                     elif cmd == "cross":
                         x = np.asarray(payload, float)
                         conn.send(("ok", [np.asarray(d.model, float) for d in m.evaluate(x).data]))
+                    elif cmd == "point_errors":
+                        # 2026-12-20: per data set, the engine's effective error of each point (sqrt(dy^2 + V_x) of a data
+                        # set with an energy_error, at the V_x the session holds), None for a set without x errors
+                        out = []
+                        for d in m.evaluate(np.asarray(payload, float)).data:
+                            xe = d.extra.get("x_error"); ee = d.extra.get("effective_error")
+                            out.append(None if xe is None or ee is None or not np.any(np.asarray(xe, float))
+                                       else np.asarray(ee, float))
+                        conn.send(("ok", out))
                     elif cmd == "data":
                         conn.send(("ok", dict(
                             energies=[np.asarray(e, float) for e in m.energies],
@@ -173,6 +192,23 @@ def worker_main(conn, azr, cwd, flags, seg_map, omp_threads=1):
                             D.append((np.asarray(m.park_norms(xp), float) - np.asarray(m.park_norms(xm), float))
                                      / (2.0 * h))
                         conn.send(("ok", np.asarray(D, float).reshape(len(cols), -1)))
+                    elif cmd == "channel_rows":
+                        from rmfit.bgpoles import engine_channel_rows
+                        conn.send(("ok", engine_channel_rows(m, np.asarray(payload, float))))
+                    elif cmd == "observed_widths":
+                        # {free index: observed partial width (eV)} of every free width parameter from the engine's
+                        # observed-level record: exact in every basis and for amplitude rows, whose transform value is
+                        # the amplitude itself (MeV^1/2; 2026-12-18).  A closed channel's entry is not a width.
+                        x = np.asarray(payload, float)
+                        rec = m._observed_levels(x)
+                        out = {}
+                        for p in P.of_kind("width"):
+                            if p.fixed or p.free_index is None or p.radiation_type == "G":
+                                continue           # 'G': an entrance-photon pair, whose W column holds the amplitude
+                            r = rec.get((p.jgroup, p.level, p.channel))
+                            if r is not None:
+                                out[int(p.free_index)] = float(r[5]) * 1e6
+                        conn.send(("ok", out))
                     elif cmd == "wigner_widths":
                         conn.send(("ok", dict(m.wigner_widths(np.asarray(payload, float)))))
                     elif cmd == "snapshot":
