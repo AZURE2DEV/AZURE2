@@ -889,17 +889,48 @@ is no spread. For a sample of several nuclides :math:`\sigma` is the
 abundance-weighted sum :math:`\sum_i w_i \sigma^D_{\mathrm{tot},i}`: the
 spread is that of the sample's :math:`n`, common to all nuclides.
 
-The spread is a constant in this version: it cannot be fitted (``fit`` is
-refused), and it has no prior. The derivatives of the fit with respect to the
-level parameters, the thickness, the abundances and the Doppler temperature
-include it analytically. It is refused, not ignored, on the sample of a
+Written as above the width is a constant. It becomes a fit parameter with
+the words the areal density takes, after the unit:
+
+.. code-block:: text
+
+       areal_density_spread gaussian 5.4 % fit prior 5.4 1.0
+
+``fixed`` (the same as no word) or ``fit``, then an optional Gaussian prior
+``prior <centre> <width>`` in the value's unit: with ``%`` in percentage
+points, so the line above says 5.4 ± 1.0 per cent of :math:`n`
+(``<width>%`` is per cent of the centre). The parameter is called
+``<target>.areal_density_spread`` (kind ``thickness_spread``,
+:doc:`../reference/output_files`); there is one per sample, shared by all the
+transmissions measured on it. In the parameter files and in pyazr its value
+is in atoms/b, or the fraction of :math:`n` (0.054) for a width written in
+``%``; ``save_fit`` writes the fitted value back into the field in the unit it
+was written in. A prior adds ``Total-Thickness-Spread-Chi-Squared``, the sum
+of :math:`((d - d_0)/\sigma)^2`, to ``chiSquared.out``.
+
+The fit keeps the width between 0 and the limit of its shape (rms
+:math:`n/3`, half-width :math:`n`). For a width in ``atoms/b`` the limit is
+taken from the areal density written in the project, so write the width in
+``%`` when the areal density is fitted as well. The start value must be above
+0: the transmission is even in the width, so its derivative vanishes at 0 and
+a fit would not leave it (``gaussian 0 % fit`` is refused with that reason).
+The effect grows as :math:`(d\sigma)^2`: only data with
+:math:`n\sigma \gtrsim 1` constrain it, and with the areal density free the
+two are correlated, which is what the prior is for. An extrapolation on the
+sample uses the width written in the project.
+
+The derivatives of the fit with respect to the level parameters, the
+thickness, the abundances, the Doppler temperature and the width itself are
+analytic. The field is refused, not ignored, on the sample of a
 ``neutron_yield`` (the average of the self-shielded yield is not implemented)
 and on a target that is not a sample. ``AZURE2 --describe`` lists it among the
 data set's effects. Checks: ``tests/sample_thickness_spread`` (against the
 closed forms and a numerical average over :math:`n'` computed from runs
 without the field, :math:`5\times10^{-11}`; under a Gaussian resolution
 against a fold done in the test, :math:`3\times10^{-5}`, where averaging
-after the fold instead would be off by 0.8 %).
+after the fold instead would be off by 0.8 %) and
+``tests/sample_spread_fit`` (the fitted width: its derivative against finite
+differences, fits that recover a known width, the prior, the limits).
 
 The keywords apply to test segments as well (a calculated transmission or
 yield curve), work in pyazr, and have an analytic gradient. A sample

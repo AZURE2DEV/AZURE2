@@ -35,17 +35,18 @@ kinds in the order of their codes, except that the abundances (6) follow the lev
 | 14 | `IsospinShift` (`isospin_shift`) | MeV | `isospinRecord`, nucleus, nucleusZ, nucleusA | `IsospinSet::AddParameters` (`src/IsospinTies.cpp`), right after the level block | `<record>.shift` |
 | 15 | `IsospinMix` (`isospin_mix`) | MeV^1/2 | `isospinRecord`, jGroup, level, channel (the channel whose slot follows it) | `IsospinSet::AddParameters`, after the shifts | `<record>.amplitude` |
 | 16 | `AngleShift` (`angle_shift`) | deg | `angleScale`, `angleFrame` (`lab` or `cm`) | `WorkingCopy::SetUpAngleScales` (`src/AngleScales.cpp`): one per `angle_scale` record that a loaded data set names; added last by `AddAngleScaleParams`, after the apparatus parameters | `<record>.offset` |
+| 17 | `ThicknessSpread` (`thickness_spread`) | atoms/barn, or 1 (a fraction of the areal density, for a width written in `%`) | segment, segmentKey (the first data set on the sample), `spreadSample`, `spreadShape`, `spreadRelative`, `spreadSegments` | `WorkingCopy::SetUpSampleSpreads` (`src/SampleSpreads.cpp`): one per `sample` target whose `areal_density_spread` says `fit` or has a prior and that a loaded transmission names; added last by `AddSampleSpreadParams`, after the angle offsets | `<target>.areal_density_spread` |
 
 Every record also has `ordinal`, its place among the parameters of its kind (the `k` of `GetScreeningEffect(k)`,
 `GetThicknessSegment(k)`, …), set by `AZUREParams::Add`. The table's three flags answer the questions the name
 tests used to answer:
 
 - `ownPrior` — the parameter has a prior of its own (segment error, `<abundances>`, a target-effect or transmission
-  block, an `angle_scale` record); a `<parameterSettings>` nuisance flag adds nothing (kinds 2–10, 16).
+  block, an `angle_scale` record); a `<parameterSettings>` nuisance flag adds nothing (kinds 2–10, 16, 17).
 - `segmentField` — it belongs to a data segment; a run without data does not take it from a parameter file, and the
-  GUI's `<parameterSettings>` numbering counts it also when fixed (2, 3, 4, 5, 10, 16).
+  GUI's `<parameterSettings>` numbering counts it also when fixed (2, 3, 4, 5, 10, 16, 17).
 - `varyFromProject` — its project line's vary flag decides whether it varies; a parameter file's zero or nonzero
-  value does not fix or free it (3, 4, 5, 7, 8, 9, 10, 16).
+  value does not fix or free it (3, 4, 5, 7, 8, 9, 10, 16, 17).
 
 **Limits.** The table has no column for them: a kind's limits are set where its parameter is created, and
 `<parameterSettings>` may set or replace them for any parameter (`ParameterLimitsManager::ApplyAllParameterSettings`).
@@ -60,6 +61,7 @@ MINUIT keeps the fit inside them, and the ensemble sampler's posterior is zero o
 | `density`, `doppler`, `apparatus` | [f·b, H(b)], the layout range (section 4) | `WorkingCopy::FillMnParams`, `AddApparatusParams` |
 | `radiative` | Γ_γ ≥ 0, b_f ∈ [0, 1], δ none | `GammaDecaySet::AddParameter` |
 | `isospin_shift`, `isospin_mix` | none | `IsospinSet::AddParameters` |
+| `thickness_spread` | [0, the shape's validity limit]: Gaussian rms n/3, uniform half-width n (1/3 and 1 for a fraction; for a width in atoms/b the n written in the project) | `AddSampleSpreadParams` |
 
 ## 2. The sites that recognised a kind by name (before this change), and what they decide now
 
