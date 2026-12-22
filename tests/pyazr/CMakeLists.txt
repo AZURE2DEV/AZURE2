@@ -974,6 +974,15 @@ add_test(NAME pyazr_thickness_spread
                  ${CMAKE_CURRENT_SOURCE_DIR}/thickness_spread_test.py)
 set_tests_properties(pyazr_thickness_spread PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# The fitted width of that distribution (areal_density_spread ... fit [prior]; parameter kind thickness_spread): the
+# records and bounds, the Jacobian's column and the chi^2 gradient against central differences (Gaussian and uniform,
+# in % and in atoms/b, alone and with the areal density free), recovery fits, the prior's term, save_fit and the
+# reopened vector, refusals (tests/sample_spread_fit models, format 3).
+add_test(NAME pyazr_spread_fit
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/spread_fit_test.py)
+set_tests_properties(pyazr_spread_fit PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # A Doppler temperature shared by several targets (a temperature record named by 'doppler free_gas <record>'): one
 # parameter and one prior row, its Jacobian column = the sum of the per-target columns = central differences with the
 # grids held, the write-back into the record (tests/shared_doppler_temperature models, format 3).
@@ -1475,7 +1484,7 @@ set_tests_properties(pyazr_x_errors PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZ
 # Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
 # `ctest -LE slow` on a workstation runs them.
 foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors
-                   pyazr_thickness_spread pyazr_shared_temperature)
+                   pyazr_thickness_spread pyazr_shared_temperature pyazr_spread_fit)
   if(TEST ${local_test})
     set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
   endif()
