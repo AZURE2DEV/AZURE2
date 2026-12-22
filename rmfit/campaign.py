@@ -1579,7 +1579,8 @@ class Campaign:
     def _run_level_add(self, cand: LevelCandidate, jpis=None, half_width=0.5, pinned_nfev=60,
                        global_nfev=150, note="", near_same_jpi_kev: float = 20.0,
                        dead_channel_ev: float = 1.0, local_release: float = 0.0, local_nfev: int = 80,
-                       seed_omitted: Optional[bool] = None) -> dict:
+                       seed_omitted: Optional[bool] = None, broad_seed_kev: Optional[float] = None,
+                       broad_scales: Optional[Sequence[float]] = None, adopt: bool = True) -> dict:
         """Test one candidate level: J^pi scan on a window (pinned energy,
         sign patterns), then the best J^pi on the full model (pinned polish,
         released polish, verification), then classification.
@@ -1590,6 +1591,13 @@ class Campaign:
         the lowest wave of the group's first two open pairs, and its other open channels stay fixed at zero in every
         later structure (2026-11-22: a recovered level in a benchmark lacked four of its open channels; freeing them
         was worth 1,305 of chi2).  Seeded channels count in tau only if the fit uses them (structure.effective_k).
+
+        ``broad_seed_kev`` (None/0 = off): a candidate naming no channels whose ``width_kev`` reaches it is seeded broad
+        in the window scan and the full model (structure.add_level_variant, 2026-12-15).
+
+        ``adopt=False`` (2026-12-15): an accepted level is NOT made the base model; the result keeps outcome "accept" and
+        its ``structure`` id, and the caller adopts (Campaign.adopt_structure) -- so that several J^pi of one broad
+        candidate can each be tested on the same incumbent and the best adopted (drive structure.broad_jpi_each).
 
         Accepting means the new structure becomes the base model.
         """
@@ -1604,7 +1612,8 @@ class Campaign:
         jl = [cand.jpi] if (cand.jpi and not jpis) else (jpis or None)
         results = scan_jpi_on_window(self.base_azr, scan_dir, cand, self.flags, objective=self.objective, jpis=jl,
                                      half_width=half_width, policy=self.policy, x_base=x, base_keys=keys,
-                                     max_nfev=pinned_nfev, log=self.log, nshards=self.nshards)
+                                     max_nfev=pinned_nfev, log=self.log, nshards=self.nshards,
+                                     broad_seed_kev=broad_seed_kev, broad_scales=broad_scales)
         good = [r for r in results if r.status != "crashed" and r.x is not None]
         scan_summary = "; ".join(f"{r.jpi}:{r.signs}:{r.delta:+.0f}" for r in results)
         self.log(f"window scan: {scan_summary}")
@@ -1635,7 +1644,11 @@ class Campaign:
         release_energy = bool(getattr(cand, "release_energy", True))
         cand_full = dataclasses.replace(cand, energy_fixed=not release_energy)
         info = add_level_variant(self.base_azr, path, cand_full, best.jpi,
-                                 output_dir=os.path.join(self.vdir, f"output_add_{tag}"), seed_omitted=seed_omitted)
+                                 output_dir=os.path.join(self.vdir, f"output_add_{tag}"), seed_omitted=seed_omitted,
+                                 broad_seed_kev=broad_seed_kev)
+        if info.get("broad_seed"):
+            self.log(f"  broad seed (width {cand.width_kev:g} keV >= {broad_seed_kev:g}): "
+                     + ", ".join(f"p{q['pair']} L{q['L']} {q['gamma'] / 1e3:.0f} keV" for q in info["channels"]))
         if info.get("seeded_omitted"):
             self.log(f"  {len(info['seeded_omitted'])} omitted open channel(s) of the {best.jpi} group seeded free: "
                      + ", ".join(f"p{q['pair']} L{q['L']}" for q in info["seeded_omitted"]))
@@ -2016,7 +2029,8 @@ class Campaign:
             if undecided:
                 self.log("  UNDECIDED PAIR (policy require_decided_pair): not adopted by the criteria")
             # trial method 3 (2026-11-29; a gate by default since 2026-12-08, the evaluator "go ahead and gate adds on the local
-            # split"): an accept whose data-chi2 gain is mostly outside E_R +- 3 Gamma (or that has none) is a re-polish,
+            # split"; the window is the data window +-max(3 Gamma, 50 keV, 3 x point spacing) since 2026-12-16, the evaluator
+            # "Yes, gate on the wider data window"): an accept whose data-chi2 gain is mostly outside it (or that has none) is a re-polish,
             # not a level -> outcome "nonlocal", not adopted.  policy.min_local_gain_frac (default
             # diagnose.MIN_LOCAL_GAIN_FRAC = 0.5; 0 = report only); policy.nonlocal_to_decision true sends it to an
             # evaluator decision instead (the behaviour of the key before 2026-12-08)
@@ -2058,9 +2072,10 @@ class Campaign:
                       f"(delta {delta:+.1f}, tau {tau:.0f}, rho {rho:.2f}); "
                       f"theta2 " + ", ".join(f"{k.split(' ')[1] if ' ' in k else k}={v:.2g}" for k, v in theta2.items())
                       + (f"; at a bound: {', '.join(at_bound)}" if at_bound else "")
-                      + f" -> {outcome}" + (" -- adopted as the base model" if outcome == "accept" else "")
+                      + f" -> {outcome}" + ((" -- adopted as the base model" if adopt else " -- adoption left to the caller")
+                                            if outcome == "accept" else "")
                       + (f"; PROVISIONAL (within {near_same_jpi_kev:g} keV of {', '.join(near)}: lineshape hypothesis)" if near else ""))
-            if outcome == "accept":
+            if outcome == "accept" and adopt:
                 self.adopt_structure(sid2, note=f"level {best.jpi} @ {cand.energy} MeV accepted")
             self.ledger.write_status_md()
             return stats

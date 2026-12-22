@@ -68,6 +68,14 @@ bool checkExternalCapture(Config &configure, const std::vector<std::pair<int, in
     configure.outStream << "WARNING: External capture is not compatible with Reich-Moore.  Ignoring external capture." << std::endl;
     configure.paramMask &= ~Config::USE_EXTERNAL_CAPTURE;
   }
+  if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && !configure.useShift) {
+    // the final states' normalizations and the exterior keep the bound-state shift functions (S - B = 0 is a
+    // convention of the level matrix, which external capture's final states are not part of)
+    configure.outStream << "ERROR: use_shift=0 (S - B = 0) is not implemented with external capture; set the "
+                        << "external-capture flags of the levels to 0 or keep the shift function (use_shift=1)."
+                        << std::endl;
+    return false;
+  }
   return true;
 }
 

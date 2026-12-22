@@ -55,8 +55,9 @@ run base "$T1/T1.azr"
 [ "$rc" = 0 ] && [ -s "$WORK/base/output/chiSquared.out" ] && ok "T1 alone runs" || bad "T1 alone: exit $rc"
 
 # 1. key = flag, both values of every option.  A row: key value flags-for-that-value moves-T1 (1: the run must differ
-# from T1 alone).  Options that need a partner (use_rmc needs Brune off, ec_convection_current=0 the exact EL form)
-# carry it in both runs.
+# from T1 alone; R: T1 is refused with that value, by the key and the flag alike -- use_shift=0 with T1's external
+# capture; tests/no_shift runs it on a model without).  Options that need a partner (use_rmc and use_shift=0 need Brune off, ec_convection_current=0 the exact
+# EL form) carry it in both runs.
 n=0
 while read -r key value flags moves partner; do
   [ -z "$key" ] && continue
@@ -69,6 +70,15 @@ while read -r key value flags moves partner; do
   if [ "$flags" = "-" ] && [ -z "$partner_flag" ]; then ref=base; else
     run "f$n" "$T1/T1.azr" $( [ "$flags" = "-" ] || echo "$flags" ) $partner_flag
     ref="f$n"
+  fi
+  if [ "$moves" = R ]; then
+    kerr="$(grep -m1 '^ERROR' "$WORK/k$n/run.log")"; ferr="$(grep -m1 '^ERROR' "$WORK/$ref/run.log")"
+    if [ "$krc" != 0 ] && [ "$rc" != 0 ] && [ -n "$kerr" ] && [ "$kerr" = "$ferr" ]; then
+      ok "$key=$value = $flags${partner_flag:+ $partner_flag}: T1 refused alike (${kerr:0:90})"
+    else
+      bad "$key=$value: key exit $krc, flag exit $rc, not refused alike ($kerr | $ferr)"
+    fi
+    continue
   fi
   if [ "$krc" = 0 ] && [ -s "$WORK/k$n/output/chiSquared.out" ] && same "k$n" "$ref"; then
     label="$flags"; [ "$flags" = "-" ] && label="no flag"
@@ -98,10 +108,12 @@ use_coulomb_table 1 --coulomb-table 0 -
 use_coulomb_table 0 --no-coulomb-table 0 -
 use_ec_table 1 --ec-table 0 -
 use_ec_table 0 --no-ec-table 1 -
+use_shift 1 - 0 -
+use_shift 0 --no-shift R use_brune=0:--no-brune
 replace_grids 1 --grid-replacement 0 -
 replace_grids 0 --no-grid-replacement 0 -
 ROWS
-[ "$n" = 20 ] && ok "20 cases: every option, both values" || bad "$n cases, expected 20"
+[ "$n" = 22 ] && ok "22 cases: every option, both values" || bad "$n cases, expected 22"
 
 # 2. a flag wins over the key
 with_keys "$WORK/brune0.azr" "use_brune=0"
@@ -186,13 +198,13 @@ else
   bad "--describe: $(printf '%s' "$d" | grep -A12 'options of the calculation')"
 fi
 d0="$(cd "$WORK/base" && "$AZURE2_BIN" --describe T1.azr 2>&1)"
-if [ "$(printf '%s\n' "$d0" | grep -A10 -F "options of the calculation (value, source):" | grep -c ' (default)$')" = 10 ]; then
-  ok "--describe of T1 alone: the options block, all ten at their default"
+if [ "$(printf '%s\n' "$d0" | grep -A11 -F "options of the calculation (value, source):" | grep -c ' (default)$')" = 11 ]; then
+  ok "--describe of T1 alone: the options block, all eleven at their default"
 else
-  bad "--describe of T1 alone: no options block with the ten defaults"
+  bad "--describe of T1 alone: no options block with the eleven defaults"
 fi
 dj="$(cd "$WORK/k2" && "$AZURE2_BIN" --describe T1.azr --json 2>/dev/null)"
-printf '%s' "$dj" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d["options"]; sys.exit(0 if o["use_brune"]=={"value": False, "source": "project"} and len(o)==10 else 1)' \
+printf '%s' "$dj" | python3 -c 'import json,sys; d=json.load(sys.stdin); o=d["options"]; sys.exit(0 if o["use_brune"]=={"value": False, "source": "project"} and len(o)==11 else 1)' \
   && ok "--describe --json: options with value and source" || bad "--describe --json: no options member"
 
 echo

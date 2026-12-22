@@ -183,6 +183,11 @@ class Config {
   /// table (CoulombTable) where it covers them; on by default (--no-coulomb-table turns it
   /// off).  Without a table file the run warns once and uses the exact routines.
   bool useCoulombTable;
+  /// The shift function S_c(E) of the particle channels in the level matrix and the parameter transformations (on by
+  /// default).  Off (use_shift=0, --no-shift): S_c - B_c = 0 at every energy, the convention of SAMMY and of ENDF
+  /// Reich-Moore resonance files (no shift factor): the shift and its derivative are 0 and B_c = 0, so L_c = i P_c
+  /// and Gamma = 2 P gamma^2.  Formal level matrix only (use_brune=0).
+  bool useShift;
   /// The table file; empty = environment.coulombTableDefault.
   std::string coulombTablePath;
   /// External-capture integrals from per-term energy tables (ECTable) instead of a

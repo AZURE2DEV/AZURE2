@@ -69,6 +69,24 @@ def main():
     res2 = window_delta(ev, np.array([0.0, 0.1]), np.array([2.0, 0.0]), 10.3, 0.05)
     check("a global offset shows up outside the window", res2["windows"][-1]["outside"] > 0, res2["windows"][-1])
     check("min_half_mev floors a tiny width", window_delta(ev, x_with, x_without, 10.3, 1e-6, min_half_mev=0.2)["windows"][0]["n"] > 0)
+    # the data window (the evaluator 2026-12-16): +-max(3 Gamma, 50 keV, 3 x the coarsest carrying set's median step)
+    w = window_delta(ev, x_with, x_without, 10.3, 0.002)["wide"]
+    check("data window: both sets carry, 10 keV steps -> +-50 keV floor", np.isclose(w["half"], 0.05) and np.isclose(w["spacing"], 0.01)
+          and sorted(w["carrying"]) == ["setA", "setB"], w)
+    check("data window: top points listed, all inside", w["top_points"] and all(abs(q["ex"] - 10.3) <= w["half"] + 1e-9 for q in w["top_points"]),
+          w["top_points"])
+    ev2 = Stub()
+    ev2.ex = np.r_[np.linspace(9.0, 11.0, 201), np.linspace(10.0, 10.6, 16), np.nan]      # setB at 40 keV steps
+    ev2.npts = ev2.ex.size
+    ev2.row_ranges = [(1, (0, 201)), (2, (201, 217)), (1, (217, 218))]
+    w2 = window_delta(ev2, x_with, x_without, 10.3, 0.002)["wide"]
+    check("coarsest carrying set sets it: 40 keV steps -> +-120 keV", np.isclose(w2["spacing"], 0.04) and np.isclose(w2["half"], 0.12), w2)
+    ev3 = Stub()
+    ev3.ex = np.r_[np.linspace(9.0, 11.0, 201), np.array([9.9, 10.05, 10.2, 10.35, 10.5, 10.65]), np.nan]   # 150 keV steps
+    ev3.npts = ev3.ex.size
+    ev3.row_ranges = [(1, (0, 201)), (2, (201, 207)), (1, (207, 208))]
+    w3w = window_delta(ev3, x_with, x_without, 10.3, 0.002)["wide"]
+    check("the spacing term is capped at +-200 keV", w3w["half"] <= 0.2 + 1e-12, w3w)
     lines = format_window_delta(res)
     check("formatter: header + 3 windows + table", len(lines) >= 5 and "+-3 Gamma" in lines[3], lines[:4])
     print()

@@ -81,6 +81,7 @@ void Config::Reset() {
   maxCalls = 0;
   thm = ThmOptions();
   useCoulombTable = true;   // the universal Coulomb table where it covers a channel (--no-coulomb-table)
+  useShift = true;          // the shift function in the level matrix (use_shift=0, --no-shift: S - B = 0)
   replaceSubPointGrids = true;  // re-place the adaptive sub-point grids (--no-grid-replacement)
   refineQuadrature = 1;     // AZURE_REFINE_QUADRATURE=k, read where the flags are (CommandLineValues.h)
   foldDepthSteps = kFoldDepthStepsDefault;  // AZURE_FOLD_DEPTH_STEPS=k, read there too
