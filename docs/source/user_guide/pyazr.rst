@@ -1193,7 +1193,18 @@ are taken at the level's physical energy in every parametrization; a closed chan
 one ``theta2_formal`` ``None``.  Every row's ``value``, free and fixed, is the physical value at ``x``, the row of
 ``azr.transform(x)``: a fixed channel holds its reduced-width amplitude, so under Brune's and the formal
 parametrization its observed width moves with the level's other widths, and in every parametrization with the
-level's energy (through :math:`P_l`); its ``theta2`` (and a photon's ``wu``) are formed with that value.
+level's energy (through :math:`P_l`); its ``theta2`` (and a photon's ``wu``) are formed with that value.  An open
+particle channel entered as a reduced-width amplitude (``width_is_amplitude``) is the exception: its row of
+``azr.transform(x)`` is the amplitude (MeV\ :sup:`1/2`), and ``value`` is the observed width in eV (signed as the
+amplitude), so its ``theta2`` is the same as for the channel entered as a width.  That width is not
+:math:`2P\gamma^2` of the amplitude: under Brune's parametrization the observed width carries the level's
+denominator :math:`1+\sum_c\gamma_c^2\,dS_c/dE`.
+
+.. note::
+
+   Before pyazr 3.0.0.dev13 the ``value`` of a channel entered as an amplitude was the amplitude itself, so its
+   ``theta2`` came out orders of magnitude too small (:math:`4.2\cdot10^{-7}` against 0.046 for the 3/2\ :sup:`-`
+   3.503 MeV proton channel of ``tests/13N``).  Recompute θ² of such channels from an older build.
 
 .. note::
 
