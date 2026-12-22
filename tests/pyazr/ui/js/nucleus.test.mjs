@@ -49,7 +49,7 @@ test("the pair form's words and units are pyazr's table; the parity a choice of 
       unit: "MeV", doc: table.fields.separation_energy.doc });
     assert.equal(n.pairWords(table, "radius").unit, "fm");
     assert.deepEqual(n.pairWords(table, "a_new_argument"), { title: "a new argument", unit: "", doc: "" });
-    assert.deepEqual(table.kinds, ["particle", "photon", "beta"]);
+    assert.deepEqual(table.kinds, ["particle", "photon", "beta", "fission"]);
   });
 
 test("add_level's body: the channels checked, width 0, fixed; every one checked: \"allowed\"", () => {
