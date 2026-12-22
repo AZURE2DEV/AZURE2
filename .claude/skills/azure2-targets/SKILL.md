@@ -189,7 +189,7 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   charged or non-particle entrance, a cross section on a sample target
   (`E_TARGET_KIND`); for a yield also natural samples, other entrances or elastic exits, and `--use-rmc`.
   Multiple-scattering yields Y₁/Y₂ are not built. A sample with several nuclides (`isotope` lines, reaction
-  `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed since 2026-12-21: each nuclide on its
+  `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed: each nuclide on its
   own sub-point grid, broadened with its own mass, T = exp(−n Σ w_k σ_k^D) at common lab energies, then the
   resolution (`tests/sample_mixture_doppler`); older builds refuse it ("its terms do not share ...").
 - **`areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%`** on a `kind sample` target: the sample is
