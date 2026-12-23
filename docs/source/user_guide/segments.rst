@@ -833,6 +833,74 @@ nuclide's broadening is evaluated at every common energy): the two-nuclide test
 takes 1.2 times the two one-nuclide runs together. Nuclides that share an
 entrance pair's grid are computed as before, bit for bit.
 
+Spread of the Sample Thickness (``areal_density_spread``)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+A real sample is not uniformly thick. Every neutron crosses one areal density
+:math:`n'`, so what a transmission measurement sees at one energy is the
+average of :math:`e^{-n'\sigma}` over the distribution :math:`p(n')` of the
+areal density across the beam spot,
+
+.. math::
+
+   \langle T\rangle(E) = \int p(n')\, e^{-n'\sigma(E)}\, dn' ,
+
+taken at each energy: after the Doppler broadening of :math:`\sigma`, before
+the resolution. It raises the transmission where :math:`n\sigma` is large, by
+about :math:`(d\,\sigma)^2/2` for an rms :math:`d` of :math:`n'` (1.1 % at
+:math:`n\sigma = 3` for :math:`d/n = 5` %, 10 % at :math:`n\sigma = 9`). A
+project of format 3 gives it on the sample target (format 3 only; the old
+``transmission <n>`` keyword has no such form):
+
+.. code-block:: text
+
+   target S
+       kind sample
+       active 238U
+       areal_density 0.0124 atoms/b fixed
+       areal_density_spread gaussian 5.4 %
+
+``gaussian <d> <unit>``
+   A Gaussian of rms :math:`d`, cut at zero thickness and renormalised:
+
+   .. math::
+
+      \langle T\rangle = e^{-n\sigma + (d\sigma)^2/2}\;
+          \frac{\Phi(n/d - d\sigma)}{\Phi(n/d)} ,
+
+   :math:`\Phi` the normal cumulative distribution. The cut is not a detail:
+   the first factor alone, the average over a Gaussian that reaches negative
+   thickness, grows without bound once :math:`d^2\sigma > n` and exceeds 1 at
+   :math:`n\sigma = 2(n/d)^2`, inside a black resonance of a thick sample
+   (:math:`n\sigma = 686` for :math:`d/n = 5.4` %). Where
+   :math:`d\sigma \ll n/d` the two agree to all digits. :math:`n` and
+   :math:`d` are the parameters of the uncut Gaussian; its mean after the cut
+   is higher by :math:`3\times10^{-5}\,n` at :math:`d/n = 1/4` and by
+   :math:`1.5\times10^{-3}\,n` at :math:`1/3`. An rms above :math:`n/3` is
+   refused: such a sample has holes, and a Gaussian does not describe it.
+``uniform <h> <unit>``
+   :math:`n'` uniform between :math:`n - h` and :math:`n + h` (rms
+   :math:`h/\sqrt{3}`), :math:`\langle T\rangle = e^{-n\sigma}\,
+   \sinh(h\sigma)/(h\sigma)`. :math:`h` may not exceed :math:`n`.
+
+The unit is ``atoms/b``, ``atoms/cm2`` or ``%``, per cent of the target's areal
+density (of the fitted value where the areal density is fitted). A value of 0
+is no spread. For a sample of several nuclides :math:`\sigma` is the
+abundance-weighted sum :math:`\sum_i w_i \sigma^D_{\mathrm{tot},i}`: the
+spread is that of the sample's :math:`n`, common to all nuclides.
+
+The spread is a constant in this version: it cannot be fitted (``fit`` is
+refused), and it has no prior. The derivatives of the fit with respect to the
+level parameters, the thickness, the abundances and the Doppler temperature
+include it analytically. It is refused, not ignored, on the sample of a
+``neutron_yield`` (the average of the self-shielded yield is not implemented)
+and on a target that is not a sample. ``AZURE2 --describe`` lists it among the
+data set's effects. Checks: ``tests/sample_thickness_spread`` (against the
+closed forms and a numerical average over :math:`n'` computed from runs
+without the field, :math:`5\times10^{-11}`; under a Gaussian resolution
+against a fold done in the test, :math:`3\times10^{-5}`, where averaging
+after the fold instead would be off by 0.8 %).
+
 The keywords apply to test segments as well (a calculated transmission or
 yield curve), work in pyazr, and have an analytic gradient. A sample
 segment's decomposition file (``AZUREOut_sample_seg=<key>.out``) notes that

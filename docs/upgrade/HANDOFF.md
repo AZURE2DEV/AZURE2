@@ -2,6 +2,25 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-21 — `feat/sample-thickness-spread`: the spread of a sample's areal density in a transmission
+
+Asked for by the same transmission analysis (the samples' thickness varies by 0.74 % to 5.4 % of n, ORNL/TM-5256
+Table V); the PI's approval 2026-12-21. From `feat/sample-mixture-doppler` a97f08e4.
+
+- **What:** the field `areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%` of a `sample` target
+  (`energy_grid.md` section 15). A transmission averages exp(-n' s) over the distribution of n' at each row of its
+  transform -- after the Doppler maps, before the kernel -- by `node::SpreadTransmission`
+  (`experiment/src/ThicknessSpread.cpp`) in place of `node::Transmission`; the Gaussian is cut at zero thickness
+  (the uncut closed form grows without bound in black resonances). `ReactionSpec::thicknessSpread` ->
+  `TransformSpec::spread`; the backward pass is the tree's with the new dT/ds and dT/dn. Without the field, or with a
+  value of 0, the old branch runs (outputs byte-identical to a97f08e4: `tests/sample_thickness_spread` (a), (g)).
+- **Checks:** `experiment_thickness_spread` (the function and its derivatives against a quadrature and differences),
+  `tests/sample_thickness_spread` (closed forms and a quadrature from spread-free runs, the order of operations
+  against a fold done in the test, a mixture, the gradient, the refusals), `pyazr_thickness_spread` (the Jacobian).
+- **Open:** the spread is not a fit parameter (dT/dw is computed; the parameter's plumbing is not written); a
+  `neutron_yield` with the field is refused; only two shapes (no measured thickness profile); the Qt program shows the
+  field from the schema but was not built or run here.
+
 ## 2026-12-21 — `feat/sample-mixture-doppler`: a sample of several nuclei under Doppler broadening and a resolution
 
 Asked for by a transmission analysis whose samples hold impurities (a second isotope at 20 %); the PI's approval

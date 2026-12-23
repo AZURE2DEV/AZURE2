@@ -966,6 +966,14 @@ add_test(NAME pyazr_thickness
                  ${CMAKE_CURRENT_SOURCE_DIR}/thickness_test.py)
 set_tests_properties(pyazr_thickness PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# The spread of a sample's areal density (a sample target's areal_density_spread): the Jacobian's columns and the
+# chi^2 gradient of widths, thicknesses, abundances and temperatures with the field on (tests/sample_thickness_spread
+# models, format 3).
+add_test(NAME pyazr_thickness_spread
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/thickness_spread_test.py)
+set_tests_properties(pyazr_thickness_spread PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
 # Parameter kinds (inference/include/azure2/inference/ParameterKind.h, docs/upgrade/parameter_kinds.md): the engine's
 # table of kinds, and on
 # projects holding every kind each parameter's name rebuilt from its record, the records' ordinals and keys, and
@@ -1466,7 +1474,8 @@ set_tests_properties(pyazr_x_errors PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZ
 
 # Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
 # `ctest -LE slow` on a workstation runs them.
-foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors)
+foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors
+                   pyazr_thickness_spread)
   if(TEST ${local_test})
     set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
   endif()
