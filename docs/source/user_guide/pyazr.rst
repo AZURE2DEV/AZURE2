@@ -741,7 +741,8 @@ To snapshot a fit, use ``save_fit()``:
 ``save_fit(path, x=None, param_sav=True, verify=True, norms="fitted", close_session=False)`` converts the fit to the
 physical values a ``<levels>`` row holds and writes them into the rows they come from (fixed widths included, at the
 physical value the fit had: a fixed Brune amplitude keeps its amplitude, not its width; a level by the engine's
-(group, level), a channel by its pair key, l and s -- ``pyazr.snapshot.place_level_values()``), writes the fitted
+(group, level), a channel by its pair key, l and s -- ``pyazr.snapshot.place_level_values()``; with the option
+``transform`` off, where the rows hold formal energies and reduced-width amplitudes, it writes those instead), writes the fitted
 free nuisances (normalizations, energy-scale terms, fitted densities, temperatures, thicknesses, abundances) into the
 records they come from, writes the companion ``param.sav`` carrying every parameter, and then reopens what it wrote
 and checks it against the fit (``verify``: the physical values transformed back, the reduced-width amplitudes the file

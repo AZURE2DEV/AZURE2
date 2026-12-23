@@ -237,6 +237,13 @@ add_test(NAME pyazr_save_fit_zero_width
                  ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_zero_width_test.py)
 set_tests_properties(pyazr_save_fit_zero_width PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
 
+# save_fit of a project with the option transform off (<levels> hold formal energies and amplitudes): the rows get the
+# fit vector's values, not the physical widths, and the snapshot reopens as the fit.
+add_test(NAME pyazr_save_fit_no_transform
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_no_transform_test.py)
+set_tests_properties(pyazr_save_fit_no_transform PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
 # an extrapolation grid in frame lab or cm: the engine evaluates the grid asked for.
 add_test(NAME pyazr_extrapolation_frame
          COMMAND ${Python3_EXECUTABLE}

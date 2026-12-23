@@ -465,8 +465,8 @@ class Session(
         """Snapshot the fit vector ``x`` (default ``parameters.x0``) as a project ``path`` that reopens as the fit.
 
         The level parameters are written as the ``<levels>`` rows state them (:meth:`transform`: energies in MeV,
-        partial widths in eV, ANCs), fixed ones included (a fixed width holds its amplitude, so its physical value
-        moves with the level's other widths); ``norms="fitted"`` (default) writes every free nuisance into the record
+        partial widths in eV, ANCs; with the option ``transform`` off the formal energies and amplitudes of the fit
+        vector), fixed ones included (a fixed width holds its amplitude); ``norms="fitted"`` (default) writes every free nuisance into the record
         it comes from, ``"nominal"`` keeps the records' values and leaves the fitted ones to the ``.sav``.  With
         ``param_sav`` (default) ``<name>.sav`` is written beside it (:meth:`Parameters.write`).  With ``verify``
         (default) the file is reopened and must give back the physical values, the particle amplitudes level by level
