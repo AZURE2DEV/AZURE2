@@ -620,6 +620,7 @@ class WorkingCopy {
   struct GridLevels {
     std::unique_ptr<LevelState> state;
     std::unique_ptr<LevelInputs> inputs;
+    std::vector<double> fit;  ///< the fit energies and amplitudes `state` was last converted from
     GridLevels();
     GridLevels(const GridLevels &);
     GridLevels &operator=(const GridLevels &);
