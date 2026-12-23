@@ -71,6 +71,10 @@ struct SparseRows {
  * - scatter: a yield's single- and multiple-scattering terms (SampleScattering.h) are added to F at every row
  *   (SubPointFold::scattered), after the self-shielding and before the kernel, as SAMMY orders them; the backward
  *   pass then fails (finite differences).
+ * - leafMaps (optional, in place of premap): the terms sit on sub-point grids of their own (a sample of several
+ *   compound nuclei: each nucleus has its own nodes and its own Doppler width), and leafMaps[k] maps the sub-point
+ *   values of leaf input k, however many it has, to the stage's rows, the same lab energies for every leaf (all maps
+ *   have the same number of rows; nsp is not read).  leafMapsDT[k] (optional) is its d/dT.
  */
 struct TransformStage {
   bool subPoints = false;
@@ -80,6 +84,8 @@ struct TransformStage {
   SparseRows premapDT;
   int dopplerParam = -1;
   bool scatter = false;
+  const SparseRows *leafMaps = nullptr;
+  const SparseRows *leafMapsDT = nullptr;
 };
 
 /*!

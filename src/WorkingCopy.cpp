@@ -34,7 +34,7 @@
 #include <cstdio>
 #include <iostream>
 #include <iomanip>
-#include <algorithm>
+#include "TermGridFold.h"
 #include <set>
 #include <sstream>
 #include "azure2/support/FloatingPointPrecision.h"
@@ -586,41 +586,24 @@ bool WorkingCopy::FinishTransformedSegment(const CompoundSystem *compound, Segme
 }
 
 /*!
- * After the target effects are read: a transmission or yield segment whose points carry a sub-point effect sums its
- * terms at every sub-point before the transform, so every term must sit on the base point's sub-point grid.  Terms of
- * one entrance pair do (their grids are laid out alike); the terms of a sample with several compound nuclei do not.
- * Refused here rather than computed wrongly.
+ * After the target effects are read: a transmission or yield segment whose points carry a sub-point effect combines
+ * its terms' sub-point values before the transform, so every term must be folded where the base point is: on the base
+ * point's grid, or on one of its own that the transform can map to the base's (azure2::TermFoldsWithBase).
  */
 bool WorkingCopy::CheckTransformedSegments(const Config &configure) {
   for (const Segment &seg : Draft().GetSegments()) {
     if (!seg.IsTransformed()) continue;
-    const std::string what = "segment #" + std::to_string(seg.GetSegmentKey()) + " (" +
-                             (seg.IsTransmission() ? "transmission" : "yield") + "): ";
     for (int p = 1; p <= seg.NumPoints(); p++) {
       Unit *base = seg.GetPoint(*this, p);
-      if (!Segment::HasSubPointIntegration(*this, base)) {
-        for (int t = 1; t < seg.NumTerms(); t++)
-          if (p <= (int)seg.TermPoints(*this, t).size() && Segment::HasSubPointIntegration(*this, seg.GetTermPoint(*this, t, p))) {
-            configure.outStream << "ERROR: " << what << "a term is integrated over sub-points at E_lab "
-                                << base->GetLabEnergy() << " MeV where the segment's own point is not." << std::endl;
-            return false;
-          }
-        continue;
-      }
+      const bool folded = Segment::HasSubPointIntegration(*this, base);
       for (int t = 1; t < seg.NumTerms(); t++) {
         Unit *cp = p <= (int)seg.TermPoints(*this, t).size() ? seg.GetTermPoint(*this, t, p) : nullptr;
-        bool same = cp && cp->NumSubPoints() == base->NumSubPoints();
-        for (int j = 1; same && j <= base->NumSubPoints(); j++) {
-          const double a = base->GetSubPoint(*this, j)->GetCMEnergy(), b = cp->GetSubPoint(*this, j)->GetCMEnergy();
-          if (std::fabs(a - b) > 1.0e-9 * std::max(1.0, std::fabs(a))) same = false;
-        }
-        if (!same) {
-          configure.outStream << "ERROR: " << what << "its terms do not share the base point's sub-point grid at E_lab "
-                              << base->GetLabEnergy() << " MeV (a sample with several compound nuclei under a "
-                              << "sub-point target effect is not supported yet: the transform needs every term at the "
-                              << "same energies)." << std::endl;
-          return false;
-        }
+        if (folded ? azure2::TermFoldsWithBase(*this, *base, cp) : !Segment::HasSubPointIntegration(*this, cp)) continue;
+        configure.outStream << "ERROR: segment #" << seg.GetSegmentKey() << " (" << (seg.IsTransmission() ? "transmission" : "yield")
+                            << "): at E_lab " << base->GetLabEnergy() << " MeV a term is "
+                            << (folded ? "not folded on sub-points the transform can combine with the segment's own"
+                                       : "integrated over sub-points where the segment's own point is not") << "." << std::endl;
+        return false;
       }
     }
   }

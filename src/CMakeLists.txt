@@ -30,6 +30,7 @@ RunDiagnostics.cpp
 WorkingCopyUnits.cpp NodeTable.cpp DataSet.cpp
 PointPass.cpp
 PointFold.cpp
+TermGridFold.cpp
 TargetLayer.cpp
 ChannelTables.cpp ChannelRowFill.cpp
 UnitLegendre.cpp

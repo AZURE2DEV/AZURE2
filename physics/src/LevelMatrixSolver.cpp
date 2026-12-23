@@ -54,7 +54,14 @@ bool LevelMatrixSolver::Decompose(const matrix_c &A) {
       complex *rowI = &lu_[(size_t)i * n_];
       complex factor = (rowI[k] *= pivotInv);
       if (std::real(factor) == 0. && std::imag(factor) == 0.) continue;
-      for (int j = k + 1; j < n_; j++) rowI[j] -= factor * rowK[j];
+      // rowI[j] -= factor * rowK[j] in real arithmetic: the same products in the same order, so bit-identical for
+      // finite values, without GCC's call to libgcc's __muldc3 (its NaN/Inf recovery) in this loop, 30 % of an ENDF
+      // 240Pu run; a non-finite pivot already stops the decomposition.
+      const double fr = std::real(factor), fi = std::imag(factor);
+      for (int j = k + 1; j < n_; j++) {
+        const double kr = std::real(rowK[j]), ki = std::imag(rowK[j]);
+        rowI[j] = complex(std::real(rowI[j]) - (fr * kr - fi * ki), std::imag(rowI[j]) - (fr * ki + fi * kr));
+      }
     }
   }
   return true;

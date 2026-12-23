@@ -26,8 +26,19 @@ struct GradAccum;
  */
 namespace ScatteringLength {
 
-/// Channels within this energy (MeV) of their threshold take the exact zero-energy limit.
+/// A charged channel within this energy (MeV) of its threshold takes the exact zero-energy limit (P = 0 is the
+/// physics there: exp(-2 pi eta) with eta > 1e3 for any pair at 1e-10 MeV).
 const double kThresholdTolerance = 1.0e-10;
+/// A neutral channel takes the limit only within this many units of round-off of the total energy: its P, S and
+/// phase are well conditioned down to E_c = 0, and a neutron's cross section is not 0 a micro-eV above threshold.
+/// (Before 2026-12-19 the charged tolerance applied to neutrons too: every cross section was exactly 0 below
+/// E_c = 1e-10 MeV, the lowest decade of an ENDF resolved range.)
+const double kThresholdUlps = 16.0;
+
+/// Whether the particle channel of \p pair at channel energy \p ec (MeV), at total energy \p energy (MeV, the
+/// compound energy the point's E_c were computed from), is at its threshold: the scattering length's own point, or
+/// a charged channel within kThresholdTolerance of it.
+bool AtThreshold(const PPair *pair, double ec, double energy);
 
 /// \f$x = (8Z_1Z_2e^2\mu a/\hbar^2)^{1/2}\f$ at the channel radius \p radius (fm) (0 for a neutral pair).
 double CoulombX(const PPair *pair, double radius);
