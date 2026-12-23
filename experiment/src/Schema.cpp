@@ -649,11 +649,14 @@ RecordKind ChannelRadiusKind() {
           "every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most "
           "specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  "
           "Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition "
-          "and Wigner limit.  A channel no record names keeps its pair's radius.";
+          "and Wigner limit; with phase_radius the hard-sphere phase alone is taken at that radius (ENDF's APE != APT, "
+          "SAMMY's effective radius).  A channel no record names keeps its pair's radius.";
   k.fields = {Req("pair", "Pair", Spec(ValueType::Pair), "the particle pair of <levels> by its label (section 3.5)"),
               Rare(Opt("pair_key", "Pair key", IntAtLeast(1), "the <levels> pair key, only where the label names two pairs")),
               Req("l", "Orbital angular momentum", IntAtLeast(0), "the l of the channels"),
               Req("radius", "Radius", PositiveWithUnit("length"), "the channel radius a_c of these channels"),
+              Rare(Opt("phase_radius", "Phase radius", PositiveWithUnit("length"),
+                       "the radius of their hard-sphere phase alone; absent: radius")),
               Opt("s", "Channel spin", Spec(ValueType::Spin), "only the channels with this channel spin; absent: every s"),
               Opt("J", "Total J", Spec(ValueType::Spin), "only the channels of this total angular momentum; absent: every J")};
   return k;

@@ -113,9 +113,10 @@ complex ECTable::Integral(const PPair *finalPair, double radius, const Config &c
   if (!RateMode(configure)) coul.SetRadialMemo(&configure.scratch->ForThisThread().ec.radial);
   complex reduction;
   // sqrt(P) or exp(-i phi) at a_c from the point's channel table where it holds the open channel (same function).
-  // the entrance channel's 2J key: its waves depend on J_i when the pair has a spin-orbit term
+  // the entrance channel's 2J key: its waves depend on J_i when the pair has a spin-orbit term; its phase radius is
+  // a_c (a capture transition with a phase radius of its own is refused at set-up, RefuseCaptureAcrossRadii)
   const int twoJi = finalPair->SpinOrbitTwoJ(ji);
-  const ChannelTable::Row *row = table ? table->Find({finalPairNum, li, twoJi, radius, outEnergy}) : nullptr;
+  const ChannelTable::Row *row = table ? table->Find({finalPairNum, li, twoJi, radius, radius, outEnergy}) : nullptr;
   // An unbound final state (levelEnergy above this pair's threshold, ECIntegral::IntegrateUnbound) is integrated
   // directly: its integral grows like (k_i - k_f)^-2 towards the photon threshold E = levelEnergy and is zero below
   // it, which a Lagrange stencil in ln(E_out) cannot follow.

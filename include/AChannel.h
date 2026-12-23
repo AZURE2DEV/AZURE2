@@ -40,9 +40,16 @@ class AChannel {
   /// Deferred until the PPair is known; a zero radius leaves the limit zero.
   void SetRadius(double channelRadius, double reducedMass);
   /// The channel radius a_c (fm) at which every quantity of this channel is taken: penetrability, shift function
-  /// and its derivatives, hard-sphere phase, boundary condition, Wigner limit, the bound-state integrals.  Set at
-  /// set-up (CompoundSystem's build); std::logic_error before it.
+  /// and its derivatives, hard-sphere phase (unless a phase radius is set), boundary condition, Wigner limit, the
+  /// bound-state integrals.  Set at set-up (CompoundSystem's build); std::logic_error before it.
   double GetRadius() const;
+  /// A radius of the hard-sphere phase alone (fm), when it differs from a_c: ENDF's APE != APT (the "effective"
+  /// radius of SAMMY); the penetrability, shift and everything else stay at a_c (`phase_radius` of channel_radius).
+  void SetPhaseRadius(double phaseRadius) { phase_radius_ = phaseRadius; }
+  /// The radius of the hard-sphere phase: the phase radius if one is set, else a_c.
+  double GetPhaseRadius() const { return phase_radius_ > 0.0 ? phase_radius_ : GetRadius(); }
+  /// Whether the hard-sphere phase is taken at a radius of its own.
+  bool HasPhaseRadius() const { return phase_radius_ > 0.0 && phase_radius_ != radius_; }
   /// Wigner limit on the *reduced width* \f$\gamma^2\f$ in MeV, i.e.
   /// \f$3\hbar^2 / (2 m_{red} a^2)\f$ (Teichmann-Wigner, with the 3/2 factor)
   /// -- not a bound on the partial width.
@@ -59,6 +66,7 @@ class AChannel {
   double wigner_limit_;
   double radius_ = 0.0;
   bool hasRadius_ = false;  ///< set by SetRadius; GetRadius refuses before
+  double phase_radius_ = 0.0;  ///< 0: the hard-sphere phase at radius_
 };
 
 #endif

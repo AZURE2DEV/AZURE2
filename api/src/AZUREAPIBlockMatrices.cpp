@@ -146,7 +146,8 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
         lo[ch - 1] = std::complex<double>(r.S[k] - channel->GetBoundaryCondition(), 0.0);
       } else {
         const ChannelTable::Row row = ChannelTable::Compute(pair, l, pair->SpinOrbitTwoJ(group->GetJ()),
-                                                            channel->GetRadius(), ec, configure());
+                                                            channel->GetRadius(), channel->GetPhaseRadius(), ec,
+                                                            configure());
         r.P[k] = row.P, r.S[k] = row.S;
         lo[ch - 1] = std::complex<double>(row.S - channel->GetBoundaryCondition(), row.P);
         sqrtP[ch - 1] = std::sqrt(row.P);
