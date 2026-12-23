@@ -188,14 +188,16 @@ double Tree::TransformValue(const TransformSpec &t, const Inputs &in, std::size_
     return ApplyF(t, w.data(), v.data(), n);
   }
   const std::size_t nsp = st.nsp;
-  for (std::size_t q = 0; q < nt; q++)
-    if (in.subLeaves[t.terms[q].input].count(i) != nsp) return kNaN;  // refused at load (WorkingCopy::CheckTransformedSegments)
+  for (std::size_t q = 0; q < nt && !st.leafMaps; q++)
+    if (in.subLeaves[t.terms[q].input].count(i) != nsp) return kNaN;  // one grid for all terms, or a map per leaf
   std::vector<double> &f = ws.f;
-  if (st.premap.rowStart) {
-    // a linear map of every term's sub-point values first (free-gas Doppler), F at each row, then the kernel
-    const std::size_t rows = st.premap.rows;
+  if (st.premap.rowStart || st.leafMaps) {
+    // a linear map of every term's sub-point values first (free-gas Doppler; a leaf's own map where the terms sit on
+    // grids of their own), F at each row, then the kernel
+    const std::size_t rows = st.leafMaps ? st.leafMaps[t.terms[0].input].rows : st.premap.rows;
     auto rowValues = [&](std::size_t r) {
-      for (std::size_t q = 0; q < nt; q++) v[q] = RowDot(st.premap, r, in.subLeaves[t.terms[q].input].at(i));
+      for (std::size_t q = 0; q < nt; q++)
+        v[q] = RowDot(st.leafMaps ? st.leafMaps[t.terms[q].input] : st.premap, r, in.subLeaves[t.terms[q].input].at(i));
     };
     if (!st.fold) {
       rowValues(0);
@@ -254,40 +256,49 @@ bool Tree::TransformBackward(const TransformSpec &t, const Inputs &in, std::size
     return true;
   }
   const std::size_t nsp = st.nsp;
-  for (std::size_t q = 0; q < nt; q++)
+  for (std::size_t q = 0; q < nt && !st.leafMaps; q++)
     if (in.subLeaves[t.terms[q].input].count(i) != nsp) return false;
   auto subCot = [&](std::size_t q) -> double * {
     double *p = cot.subLeaves[t.terms[q].input];
     return p ? p + in.subLeaves[t.terms[q].input].offset[i] : nullptr;
   };
 
-  if (st.premap.rowStart) {
+  if (st.premap.rowStart || st.leafMaps) {
     // Doppler before the transform: Y = sum_r c_r F(D_r sigma), c_r the kernel's weights after the map (or 1 for
-    // the one row of a line without a kernel); term q's sub-point k gets sum_r cq_r D_rk.
+    // the one row of a line without a kernel); term q's sub-point k gets sum_r cq_r D_rk (D its own map where the
+    // terms sit on grids of their own: term q then has its own number of sub-points, from[q + 1] - from[q]).
+    auto mapOf = [&](std::size_t q) -> const SparseRows & { return st.leafMaps ? st.leafMaps[t.terms[q].input] : st.premap; };
+    auto mapDTOf = [&](std::size_t q) -> const SparseRows & {
+      return st.leafMaps ? st.leafMapsDT[t.terms[q].input] : st.premapDT;
+    };
+    const bool temperature = (st.leafMaps ? st.leafMapsDT != nullptr : st.premapDT.rowStart != nullptr) &&
+                             st.dopplerParam >= 0 && cot.params;
     std::vector<std::pair<std::size_t, double>> stages;
     if (!st.fold) {
       stages.emplace_back(0, 1.0);
     } else {
-      std::vector<double> c(st.premap.rows);
+      std::vector<double> c(mapOf(0).rows);
       if (!fold->weights(i, c.data(), c.size())) return false;
       for (std::size_t r = 0; r < c.size(); r++)
         if (c[r] != 0.0) stages.emplace_back(r, c[r]);
     }
-    std::vector<double> cr(nt * nsp, 0.0);
+    std::vector<std::size_t> from(nt + 1, 0);
+    for (std::size_t q = 0; q < nt; q++) from[q + 1] = from[q] + (st.leafMaps ? in.subLeaves[t.terms[q].input].count(i) : nsp);
+    std::vector<double> cr(from[nt], 0.0);
     for (const auto &sr : stages) {
       const std::size_t r = sr.first;
-      for (std::size_t q = 0; q < nt; q++) v[q] = RowDot(st.premap, r, in.subLeaves[t.terms[q].input].at(i));
+      for (std::size_t q = 0; q < nt; q++) v[q] = RowDot(mapOf(q), r, in.subLeaves[t.terms[q].input].at(i));
       backProp(sr.second, [&](std::size_t q, double cq) {
-        for (std::size_t k = st.premap.rowStart[r]; k < st.premap.rowStart[r + 1]; k++)
-          cr[q * nsp + st.premap.col[k]] += cq * st.premap.w[k];
-        if (st.premapDT.rowStart && st.dopplerParam >= 0 && cot.params)
-          cot.params[st.dopplerParam] += cq * RowDot(st.premapDT, r, in.subLeaves[t.terms[q].input].at(i));
+        const SparseRows &m = mapOf(q);
+        for (std::size_t k = m.rowStart[r]; k < m.rowStart[r + 1]; k++) cr[from[q] + m.col[k]] += cq * m.w[k];
+        if (temperature && mapDTOf(q).rowStart)
+          cot.params[st.dopplerParam] += cq * RowDot(mapDTOf(q), r, in.subLeaves[t.terms[q].input].at(i));
       });
     }
     for (std::size_t q = 0; q < nt; q++)
       if (double *p = subCot(q))
-        for (std::size_t k = 0; k < nsp; k++)
-          if (cr[q * nsp + k] != 0.0) p[k] += cr[q * nsp + k];
+        for (std::size_t k = from[q]; k < from[q + 1]; k++)
+          if (cr[k] != 0.0) p[k - from[q]] += cr[k];
     return true;
   }
   std::vector<double> c(nsp);

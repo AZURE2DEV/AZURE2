@@ -1574,3 +1574,54 @@ window's relative width. A project with a `udr` detector and a fitted energy shi
 | 7.55 bins per decade | E ≤ 10 eV (1/v) | 6.5e-5 | 6e-5 | 3e-3 |
 | 64 ns channel, 125 ns burst | E ≤ 10 keV | 5.0e-5 | 5e-5 | 1e-3 |
 
+## 14. A transform over terms on different meshes: a sample of several nuclei (2026-12-21)
+
+**What it is physically.** A transmission through a sample that holds several nuclides is
+T(E_lab) = exp(-n sum_k w_k sigma_k^D(E_lab)), sigma_k^D the total cross section of nuclide k after free-gas Doppler
+broadening with ITS mass (u^2 = kT m/M_k), and the resolution kernel averages T. Until now the run refused it when the
+sample had a sub-point effect (`WorkingCopy::CheckTransformedSegments`): the transform combined the terms node by
+node on the base point's sub-point grid, with one Doppler map (the base point's) for every term, and the terms of
+another compound nucleus have other nodes (section 2: one mesh per compound nucleus, in E_x) and another Doppler width.
+
+**Where it plugs in.** Nothing changes in the set-up: every term already has folded points of its own, laid out with
+its own entrance pair (its c.m./lab factor, its kernels' support with its own Doppler window, its nucleus's mesh:
+`TargetSetup.cpp`, `layOutTerm`). The transform's stage (`experiment::TransformStage`) gains `leafMaps`: one sparse
+map per leaf, from the leaf's own sub-point values to common rows, in place of the single `premap`. The kernel that
+supplies them is `TermGridKernel` (`src/TermGridFold.cpp`, made by `MakeTermGridFold` only when some leaf is not on
+the base point's grid; otherwise `BaseKernel` as before, bit for bit):
+
+- no resolution kernel: one row, the point; leaf k's map is the Doppler weights of its own point at its own c.m.
+  energy on its own nodes (what a one-nucleus project computes);
+- a resolution kernel: the rows are the union of the leaves' nodes at the energies of the base point's frame
+  (E_base = E_k / rho_k, rho_k the ratio of the two points' c.m. energies, both at the point's lab energy:
+  c_k/c_base non-relativistically), near-coincident nodes (1e-10 relative) once, cut to the common part of the
+  leaves' supports plus one outer node on each side; leaf k's map is its Doppler weights at each row, or without a
+  Doppler step the linear interpolation of its node values; the base point's kernel folds the rows
+  (`FoldValuesOn`: the point's kernels on given nodes, `PointKernelInput::UseNodes`).
+
+The backward pass is the tree's (`Tree::TransformBackward`): each leaf's cotangents through its own map, the
+temperature's through each leaf's dw/dT.
+
+**What it replaces.** The refusal; and the old test of "same grid" (|dE_cm| <= 1e-9 MeV with equal node counts),
+which below about 2e-5 MeV could pass two different nuclei and broaden both with the base's mass: a leaf is on the
+base's grid only if its c.m./lab factor is the base's (`OnBaseGrid`).
+
+**Alternatives not taken.** The base's rows only (an impurity's narrow resonance between two base nodes is sampled
+at the base's spacing); one lab mesh for all nuclei of a sample (couples the meshes, touches the planner, the
+re-placement and the shift re-planning, and still needs a map per mass); Doppler in each term's own fold and the
+transform at the point (right only without a resolution kernel).
+
+**Errors.** Doppler alone: the one-nucleus arithmetic (agreement with the product of one-nucleus transmissions
+3e-11 of T, the outputs' digits). With a kernel: T linear between rows, as between a point's nodes today; against a
+fold of the one-nucleus product 3e-5 (Gaussian, 400 quadrature points), and a nuclide of abundance 0 moves T by 6e-6
+through the added rows. The frame map through rho_k is exact at the point; across a window the relativistic
+difference between two nuclei is second order (below 1e-9 of E for a neutron window).
+
+**Cost.** Each leaf's broadening at every row: rows ~ sum of the leaves' nodes, so the Doppler maps cost about
+(number of nuclei)^2 one-nucleus maps per point; measured 4.4 s for the two-nucleus Gaussian case against 1.4 s + 2.3 s
+for the two nuclei alone (33 points, 400 quadrature points, 4 threads).
+
+**Not covered.** A kernel that reads the target's stopping at the nodes (target integration) on terms of different
+grids: refused at the set-up (`TermFoldsWithBase`); a neutron sample has none. A yield on a sample of several nuclei
+stays refused (`ConfigureTransform`). Test: `tests/sample_mixture_doppler`; `tests/transmission_yield` (c2).
+

@@ -68,6 +68,10 @@ struct SparseRows {
  *   base unit's kernel (SubPointFold::fold); with fold = false there must be one row and F_0 is the model value (a
  *   Doppler line with no kernel after the Doppler step).
  * - premapDT (optional, same rows): d(premap)/dT for a fitted temperature, parameter dopplerParam (backward only).
+ * - leafMaps (optional, in place of premap): the terms sit on sub-point grids of their own (a sample of several
+ *   compound nuclei: each nucleus has its own nodes and its own Doppler width), and leafMaps[k] maps the sub-point
+ *   values of leaf input k, however many it has, to the stage's rows, the same lab energies for every leaf (all maps
+ *   have the same number of rows; nsp is not read).  leafMapsDT[k] (optional) is its d/dT.
  */
 struct TransformStage {
   bool subPoints = false;
@@ -76,6 +80,8 @@ struct TransformStage {
   bool fold = true;
   SparseRows premapDT;
   int dopplerParam = -1;
+  const SparseRows *leafMaps = nullptr;
+  const SparseRows *leafMapsDT = nullptr;
 };
 
 /*!

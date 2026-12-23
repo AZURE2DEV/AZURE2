@@ -30,6 +30,7 @@ constexpr double kMaxPoleRatio = 1.0e3;
 /// Smallest pivot ratio of 1 - R Lambda the channel route accepts.
 constexpr double kMinPivotRatio = 1.0e-10;
 /// Largest relative error of a level's term in R, from the round-off of e_l - E, the channel route accepts.
+/// Not applied in the formal basis (FormalBlock::identity), where e_l is the level energy of the level matrix itself.
 constexpr double kMaxPoleError = 1.0e-11;
 /// Levels with a larger |Gamma_k|^2_Lambda / |e_k - E| are deflated (kept out of R, in the bordered system).
 constexpr double kDeflateRatio = 1.0e2;

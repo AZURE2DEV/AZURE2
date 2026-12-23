@@ -186,9 +186,12 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   T = exp(−nσ) and Y₀ = (σ/σ_t)(1 − exp(−nσ_t)), applied at every sub-point before the kernel (transforming the
   broadened σ instead is 5–6 % off at nσ ≈ 1). Fit T, not a σ_tot inverted from it. σ_t in a yield is the
   optical-theorem total of the entrance pair; capture is not in it. Refused: a differential quantity, a ratio, a
-  charged or non-particle entrance, terms on different sub-point grids, a cross section on a sample target
+  charged or non-particle entrance, a cross section on a sample target
   (`E_TARGET_KIND`); for a yield also natural samples, other entrances or elastic exits, and `--use-rmc`.
-  Multiple-scattering yields Y₁/Y₂ are not built.
+  Multiple-scattering yields Y₁/Y₂ are not built. A sample with several nuclides (`isotope` lines, reaction
+  `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed: each nuclide on its
+  own sub-point grid, broadened with its own mass, T = exp(−n Σ w_k σ_k^D) at common lab energies, then the
+  resolution (`tests/sample_mixture_doppler`); older builds refuse it ("its terms do not share ...").
 - **`doppler free_gas T K fixed`** on the target broadens σ first, then applies the transmission or yield, then the
   resolution (SAMMY's order). Full width Δ_D = √(4 m E kT/M): 63 eV for n + ¹²C at 300 K and 0.46 MeV. It matters
   for resonances a few hundred eV wide or narrower. A target may carry `doppler` alone. Refused: T ≤ 0, a photon or

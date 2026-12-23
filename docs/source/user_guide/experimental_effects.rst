@@ -674,6 +674,11 @@ the interference dip).
 
 Notes:
 
+* The target mass in :math:`u` is that of the pair each term calculates. In a
+  transmission of a sample with several nuclides every nuclide's cross section
+  is broadened with its own mass before the sum in the exponent
+  (:doc:`segments`, "Sample Transmission and Self-Shielded Yield";
+  ``tests/sample_mixture_doppler``).
 * Any particle entrance pair (``pType`` 0) may be broadened: neutrons, and
   charged beams on a gas target. A segment whose entrance pair is a photon or
   beta-decay pair is refused with an ERROR.

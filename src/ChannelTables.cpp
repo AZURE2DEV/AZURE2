@@ -191,7 +191,7 @@ void Site::ChannelKeys(WorkingCopy *data, const CompoundSystem *compound, std::v
       const PPair *thePair = compound->GetPair(theChannel->GetPairNum());
       if (thePair->GetPType() != 0) continue;
       double localEnergy = inEnergy - thePair->GetSepE() - thePair->GetExE();
-      if (fabs(localEnergy) <= ScatteringLength::kThresholdTolerance) continue;
+      if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) continue;
       keys.push_back({theChannel->GetPairNum(), theChannel->GetL(), thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
                       theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy});
     }
@@ -310,7 +310,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
         if (rowsOf) {
           // the table is rowsOf's (the same ChannelRowsKey): nothing to compute
         } else if (thePair->GetPType() == 0) {
-          if (fabs(localEnergy) <= ScatteringLength::kThresholdTolerance) {
+          if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) {
             // Exactly at the channel's threshold (the entrance channel of a scattering length):
             // the E -> 0 limit, P = 0 and S_l(0) from the zero-energy Coulomb solutions, in
             // place of the Whittaker log-derivative at zero binding, which is ill-conditioned.

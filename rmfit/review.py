@@ -691,7 +691,7 @@ class Review:
 
     def __init__(self, tab: PointTable, levels: Sequence[Level], segments=None, azr_text: str = "",
                  top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True, tested=None, zero_open=None,
-                 zero_ok=None):
+                 zero_ok=None, nuclei=None):
         self.tested = list(tested or [])
         self.zero_open = list(zero_open or [])
         self.zero_ok = dict(zero_ok or {})       # {pair: reason} accepted at 0 (read_zero_ok)   # (J^pi, Ex, pair, L, Gamma_W eV) of OPEN channels at width 0 (zero_open_channels)   # (ex_lo, ex_hi, note) of structure tests since this fit (read_tested)
@@ -709,6 +709,17 @@ class Review:
         self.ex_lo = float(ex.min()) if ex.size else float("nan")
         self.ex_hi = float(ex.max()) if ex.size else float("nan")
         self.chi2_total = float(tab.chi2.sum())
+        # compound nucleus of each point (from its segment's entrance pair) in a model of several nuclei, else '':
+        # a mirror or natural-target fit puts the points of two nuclei on one Ex axis (2026-12-18, a 13N/13C fit:
+        # bound 13C levels judged against the spacing of 13N data, windows mixing both)
+        self.nuclei = dict(nuclei or {})
+        self.pt_nuc = np.array([""] * tab.n, dtype=object)
+        if self.nuclei and segments is not None:
+            for k in np.unique(tab.key):
+                seg = self._seg(k)
+                nuc = self.nuclei.get(int(getattr(seg, "entrance_key", -1))) if seg is not None else None
+                if nuc:
+                    self.pt_nuc[tab.key == k] = nuc
 
     # ---- helpers
     def _seg(self, key):
@@ -724,6 +735,12 @@ class Review:
 
     def _in_data(self, level: Level, margin: float = 0.5) -> bool:
         return (self.ex_lo - margin) <= level.energy <= (self.ex_hi + margin)
+
+    def nuc_mask(self, nucleus):
+        """Points of compound nucleus ``nucleus`` (all points when the model has one nucleus or it is unknown)."""
+        if not nucleus or not (self.pt_nuc != "").any():
+            return np.ones(self.tab.n, bool)
+        return self.pt_nuc == nucleus
 
     def nearest_level(self, ex: float):
         if not self.levels:
@@ -804,25 +821,31 @@ class Review:
         effort where the chi2 is"; added 2026-12-17 after a fit went nine days of single-hypothesis tests while windows
         of 3-5 k excess had no level-add test.  MEDIUM findings (the drive asks only on HIGH)."""
         t = self.tab
-        ok = np.isfinite(t.ex)
-        if ok.sum() < 2:
-            return
-        lo0 = math.floor(float(t.ex[ok].min()) / width) * width
-        idx = np.floor((t.ex[ok] - lo0) / width + 1e-9).astype(int)
-        c2 = t.chi2[ok]; names = t.name[ok]
+        nucs = sorted(set(self.pt_nuc[self.pt_nuc != ""])) or [""]
         rows = []
-        for b in np.unique(idx):
-            m = idx == b
-            n = int(m.sum()); x = float(c2[m].sum()) - n
-            lo = lo0 + b * width; hi = lo + width
-            by = sorted(((float(c2[m & (names == nm)].sum()) - int((m & (names == nm)).sum()), nm, int((m & (names == nm)).sum()))
-                         for nm in set(names[m])), reverse=True)
-            k50 = _share_count(np.sort(c2[m])[::-1], 0.5)
-            lev = [l for l in self.levels if lo - 0.5 * (l.gamma_mev or 0.0) <= l.energy <= hi + 0.5 * (l.gamma_mev or 0.0)
-                   and (l.gamma_mev is None or l.gamma_mev < 1.0 or lo <= l.energy <= hi)]
-            tst = [nt for (a, z, nt) in self.tested if a < hi and z > lo]
-            zer = [z for z in self.zero_open if lo - 0.1 <= z[1] <= hi + 0.1 and not zero_ok_match(self.zero_ok, z)]
-            rows.append(dict(lo=lo, hi=hi, n=n, excess=x, by=by, k50=k50, levels=lev, tested=tst, zero=zer))
+        for nuc in nucs:
+            ok = np.isfinite(t.ex) & (self.nuc_mask(nuc) if nuc else True)
+            if ok.sum() < 2:
+                continue
+            lo0 = math.floor(float(t.ex[ok].min()) / width) * width
+            idx = np.floor((t.ex[ok] - lo0) / width + 1e-9).astype(int)
+            c2 = t.chi2[ok]; names = t.name[ok]
+            pz = {p_ for p_, n_ in self.nuclei.items() if n_ == nuc} if nuc else None
+            for b in np.unique(idx):
+                m = idx == b
+                n = int(m.sum()); x = float(c2[m].sum()) - n
+                lo = lo0 + b * width; hi = lo + width
+                by = sorted(((float(c2[m & (names == nm)].sum()) - int((m & (names == nm)).sum()), nm, int((m & (names == nm)).sum()))
+                             for nm in set(names[m])), reverse=True)
+                k50 = _share_count(np.sort(c2[m])[::-1], 0.5)
+                lev = [l for l in self.levels if lo - 0.5 * (l.gamma_mev or 0.0) <= l.energy <= hi + 0.5 * (l.gamma_mev or 0.0)
+                       and (l.gamma_mev is None or l.gamma_mev < 1.0 or lo <= l.energy <= hi)
+                       and (not nuc or not l.nucleus or l.nucleus == nuc)]
+                tst = [nt for (a, z, nt) in self.tested if a < hi and z > lo]
+                zer = [z for z in self.zero_open if lo - 0.1 <= z[1] <= hi + 0.1 and not zero_ok_match(self.zero_ok, z)
+                       and (pz is None or z[2] in pz)]
+                rows.append(dict(lo=lo, hi=hi, n=n, excess=x, by=by, k50=k50, levels=lev, tested=tst, zero=zer, nuc=nuc,
+                                 sel=np.flatnonzero(ok)[m]))
         tot = sum(max(r["excess"], 0.0) for r in rows)
         rows.sort(key=lambda r: -r["excess"])
         self.excess_rows = rows
@@ -842,7 +865,7 @@ class Review:
                 break
             car = "; ".join(f"{nm} {x:.0f} ({k})" for x, nm, k in r["by"][:3] if x > 0)
             lv = ", ".join(l.label for l in r["levels"][:4]) + (" ..." if len(r["levels"]) > 4 else "") or "none"
-            L.append(f"| {r['lo']:.2f}-{r['hi']:.2f} | {r['excess']:.0f} | {100 * r['excess'] / max(tot, 1e-9):.0f} % | {r['n']} | "
+            L.append(f"| {(r['nuc'] + ' ') if r['nuc'] else ''}{r['lo']:.2f}-{r['hi']:.2f} | {r['excess']:.0f} | {100 * r['excess'] / max(tot, 1e-9):.0f} % | {r['n']} | "
                      f"{r['k50']} | {car} | {lv} | {_fmt_zero(r['zero']) if self.zero_open else 'n/a'} | {'; '.join(r['tested'][:2]) or '**none**'} |")
         self.sections.append(("Excess chi2 by Ex window", L))
         n_struct = 0
@@ -855,23 +878,23 @@ class Review:
             if r["k50"] <= max(2, int(0.02 * r["n"])):
                 # a window carried by one or two points is an outlier or a sharp edge, not missing structure (the first
                 # campaign it ran on: 2,652 excess in a 200 keV window, half of it in 1 of 90 points): look at the points before any level test
-                m = np.isfinite(t.ex) & (t.ex >= r["lo"]) & (t.ex < r["hi"])
-                worst = np.flatnonzero(m)[np.argsort(-t.chi2[m])[:r["k50"]]]
+                sel_ = r["sel"]
+                worst = sel_[np.argsort(-t.chi2[sel_])[:r["k50"]]]
                 pts = "; ".join(f"{t.name[i]} Ex {t.ex[i]:.4f}" + (f" {t.ang[i]:.0f} deg" if np.isfinite(t.ang[i]) else "") +
                                 f" r={t.resid[i]:+.1f}" for i in worst)
                 self.add("LOW", "excess-window-points",
-                         f"Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all), half of it in "
+                         f"{(r['nuc'] + ' ') if r['nuc'] else ''}Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all), half of it in "
                          f"{r['k50']} of {r['n']} points -- an outlier or a sharp edge: check these points before a level test",
                          pts + "; exclusion is the evaluator's call")
                 continue
             n_struct += 1
             if r["tested"]:
                 self.add("INFO", "excess-window",
-                         f"Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all); tested",
+                         f"{(r['nuc'] + ' ') if r['nuc'] else ''}Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all); tested",
                          f"{car}; {'; '.join(r['tested'][:2])}")
             else:
                 self.add("MEDIUM", "excess-window",
-                         f"Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all) and no structure "
+                         f"{(r['nuc'] + ' ') if r['nuc'] else ''}Ex {r['lo']:.2f}-{r['hi']:.2f}: excess chi2 {r['excess']:.0f} ({100 * r['excess'] / tot:.0f} % of all) and no structure "
                          f"test recorded since this fit -- queue a level-add round here (broad seeds, every J^pi, equal-budget control) "
                          f"before other single-hypothesis tests",
                          f"{car}; half of the window's chi2 in {r['k50']} of {r['n']} points; model levels: "
@@ -1260,7 +1283,7 @@ class Review:
                 continue
             g = lv.gamma_mev
             half = max(3 * g, 0.005) if g is not None else 0.005
-            sel = np.abs(t.ex - lv.energy) <= half
+            sel = (np.abs(t.ex - lv.energy) <= half) & self.nuc_mask(lv.nucleus)
             names = sorted(set(str(n) for n in t.name[sel]))
             keys = sorted(set(int(k) for k in t.key[sel]))
             spac = []
@@ -1485,13 +1508,14 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
     odir = output_dir or output_dir_of(azr_path)
     tab = table_from_output(azr_path, odir)
     pout = os.path.join(odir, "parameters.out")
+    try:
+        from .backend import AzrModel
+        nuclei = pair_nuclei(AzrModel.from_file(azr_path))
+    except Exception:
+        nuclei = {}                                # no model: one nucleus assumed, as before
     if os.path.exists(pout):
         levels = levels_from_parameters_out(pout); lsrc = pout
-        try:
-            from .backend import AzrModel
-            tag_nuclei(levels, pair_nuclei(AzrModel.from_file(azr_path)))
-        except Exception:
-            pass                                   # no model: one nucleus assumed, as before
+        tag_nuclei(levels, nuclei)
     else:
         levels = levels_from_azr(azr_path); lsrc = azr_path + " (energies only)"
     segs = base_segments(azr_path)
@@ -1499,7 +1523,7 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
     os.makedirs(out_dir, exist_ok=True)
     rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction, aaa=aaa,
                 tested=read_tested(tested) if tested else None, zero_open=zero_open_channels(azr_path),
-                zero_ok=read_zero_ok(tested) if tested else None).run(os.path.join(out_dir, "figures") if figures else None, figures)
+                zero_ok=read_zero_ok(tested) if tested else None, nuclei=nuclei).run(os.path.join(out_dir, "figures") if figures else None, figures)
     path = os.path.join(out_dir, "REVIEW.md")
     counts = rv.write(path, header_lines=[f"model `{azr_path}`", f"levels from `{lsrc}` ({len(levels)})", ""])
     save_table(tab, os.path.join(out_dir, POINTS_FILE), model=azr_path, source=odir, written=time.strftime("%Y-%m-%d %H:%M"))
@@ -1549,7 +1573,13 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
                                                 bgpoles.pair_thresholds(AzrModel.from_file(base_azr)), policy=c.policy)
         except Exception as err:
             pole_flags = [("INFO", "bg-pole-check", f"background-pole and subthreshold checks not run ({err})", "")]
-    rv = Review(tab, levels, base_segments(base_azr), open(base_azr).read(), top=top, close_fraction=close_fraction, aaa=aaa)
+    try:
+        from .backend import AzrModel
+        nuclei = pair_nuclei(AzrModel.from_file(base_azr))
+    except Exception:
+        nuclei = {}
+    rv = Review(tab, levels, base_segments(base_azr), open(base_azr).read(), top=top, close_fraction=close_fraction, aaa=aaa,
+                nuclei=nuclei)
     rv.run(os.path.join(c.dir, "figures") if figures else None, figures)
     for f in pole_flags:
         rv.add(*f)

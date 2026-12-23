@@ -17,10 +17,12 @@
 #       finite-difference step of the 1/2+ energy or width otherwise re-places the sub-point grids around it, and the
 #       difference quotient then differs from the derivative at fixed grids by 1e-2 on those two parameters (as for
 #       any sub-point segment, transformed or not);
-#   (e) refused, with an ERROR and no output: a yield of the elastic total, a charged entrance pair, a natural sum
-#       under a sub-point spread (its nuclei's terms are on different grids), and a yield on a natural sample (a
-#       transmission and a yield on one line, and a transmission of a differential cross section, have no format-3
-#       form: the converter refuses the old lines, convert_constructs);
+#   (e) refused, with an ERROR and no output: a yield of the elastic total, a charged entrance pair, and a yield on a
+#       natural sample (a transmission and a yield on one line, and a transmission of a differential cross section,
+#       have no format-3 form: the converter refuses the old lines, convert_constructs).  A natural sum under a
+#       sub-point spread, whose nuclei's terms are on different grids, was refused until 2026-12-21; now (c2) the
+#       transmission of a thin natural sample (1e-6 atoms/b) under the energy-dependent spread gives -ln(T)/n = the
+#       folded natural sum of the plain data set, to 2e-5 (tests/sample_mixture_doppler has the thick cases);
 #   (f) test segments (mode 3): the transmission and yield curves are the formula of the plain curves, to 1e-9;
 #   (g) a yield's and a transmission's sigma_t is the total, not the elastic: n + 20Ne with 1 keV widths in the
 #       reaction channels, a transmission exp(-n sigma_tot) to 1e-9 and a yield
@@ -93,7 +95,7 @@ num='^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$'
 le() { awk -v a="$1" -v b="$2" -v re="$num" 'BEGIN { exit !(a ~ re && a + 0 <= b + 0) }'; }
 gt() { awk -v a="$1" -v b="$2" -v re="$num" 'BEGIN { exit !(a ~ re && a + 0 > b + 0) }'; }
 
-N=0.15; NNAT=0.05; SIG=0.015; M1=1.008665; M2=12
+N=0.15; NNAT=0.05; NTHIN=1.0e-6; SIG=0.015; M1=1.008665; M2=12
 "$PY" -I "$HERE/make_models.py" "$HERE/../reaction_rate/models/n12C.azr" "$HERE/../natural_neon/natural_neon.azr" "$WORK/models" ||
   { bad "models not built"; exit 1; }
 
@@ -135,6 +137,13 @@ else bad "(c) natural sum: T vs exp(-n sigma_nat): max rel $w ($rest)"; fi
 grep -q "transmission of n = $NNAT atoms/b" "$WORK/natT/output/AZUREOut_sample_seg=1.out" 2>/dev/null &&
   ok "(c) the sample decomposition says the total column is the transmission" ||
   bad "(c) no transmission note in AZUREOut_sample_seg=1.out"
+
+# (c2) a natural sum under a sub-point spread: the terms of the three nuclei are on sub-point grids of their own
+run nat7 nat7 calculate neon
+run natsub natsub calculate neon
+read -r w rest <<< "$("$PY" -I "$HERE/analyze.py" thin "$WORK/nat7" "$WORK/natsub" $NTHIN)"
+if le "$w" 2e-5; then ok "(c2) natural sum under a spread, thin sample: -ln(T)/n = the folded sigma_nat (max rel $w, $rest)"
+else bad "(c2) natural sum under a spread: -ln(T)/n vs the folded sigma_nat: max rel $w ($rest)"; fi
 
 # (d) gradient check
 run gcalc grad calculate n12C
@@ -198,7 +207,6 @@ refuse() {
 }
 refuse refuse_yield_total n12C "segment #1 (yield): Y0 is a capture or reaction yield"
 refuse refuse_charged n12C "d.reaction: error E_REACTION_NOT_ALLOWED: .*transmission is a neutron quantity"
-refuse refuse_natsub neon "segment #7 (transmission): its terms do not share"
 refuse refuse_natyield neon "segment #1 (yield): not on a sample"
 
 

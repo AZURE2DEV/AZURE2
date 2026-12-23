@@ -141,7 +141,7 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
       if (pair->GetPType() != kParticlePair) continue;  // a photon or beta channel: lo = 0, as Site makes it
       particle[ch - 1] = ec > 0.0;  // U and T are given between open particle channels
       const int l = channel->GetL();
-      if (std::fabs(ec) <= ScatteringLength::kThresholdTolerance) {
+      if (ScatteringLength::AtThreshold(pair, ec, ex)) {
         r.S[k] = ScatteringLength::ZeroEnergyShift(pair, l, channel->GetRadius());
         lo[ch - 1] = std::complex<double>(r.S[k] - channel->GetBoundaryCondition(), 0.0);
       } else {
