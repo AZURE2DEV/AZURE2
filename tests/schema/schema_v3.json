@@ -1656,6 +1656,20 @@
      ],
      "doc": "free-gas Doppler broadening"
     },
+    "doppler_rows": {
+     "title": "Doppler rows",
+     "type": "number",
+     "grammar": "<number > 0>",
+     "applies_when": {
+      "if": "field_present",
+      "field": "doppler",
+      "text": "doppler is given"
+     },
+     "required": false,
+     "rare": true,
+     "positive": true,
+     "doc": "for a transmission or yield under a resolution: the Doppler-broadened values are computed at this many energies per Doppler width (the standard deviation of the kernel in energy) and taken linearly between them; left out: at every node of the energy grid (exact)"
+    },
     "screening": {
      "title": "Electron screening",
      "type": "nuisance",

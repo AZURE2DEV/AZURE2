@@ -192,6 +192,13 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed: each nuclide on its
   own sub-point grid, broadened with its own mass, T = exp(−n Σ w_k σ_k^D) at common lab energies, then the
   resolution (`tests/sample_mixture_doppler`); older builds refuse it ("its terms do not share ...").
+- **`doppler_rows <N>`** on a target with a `doppler` line, for a transmission or yield under a resolution: the
+  Doppler-broadened values are computed at N energies per Doppler width (the standard deviation of the kernel in
+  energy, of the heaviest nuclide) and taken linearly in between, instead of at every node of the energy grid. Use it
+  when an evaluation is slow because of Doppler weights (narrow resonances at eV energies: thousands of nodes per
+  point, each a row). The result changes as 1/N²: double N until the result stops moving on the scale of the data
+  errors (a 238U sample at 30-40 eV: 0.13 of an error at N = 8, 0.008 at 32, for 60 and 17 times less work). Left
+  out: the nodes, exact. Builds without the field refuse the line.
 - **`areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%`** on a `kind sample` target: the sample is
   not uniformly thick, and a transmission averages exp(−n′σ) over the distribution of n′ at each energy (after
   Doppler, before the resolution). Gaussian = rms, cut at zero thickness (⟨T⟩ = exp(−nσ + (dσ)²/2) Φ(n/d − dσ)/Φ(n/d);

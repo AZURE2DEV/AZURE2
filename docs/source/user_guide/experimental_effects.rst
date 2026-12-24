@@ -684,6 +684,21 @@ Notes:
   Doppler step and before the resolution: Doppler, the average of
   :math:`e^{-n'\sigma_D}` over :math:`n'`, then the resolution kernel
   (:doc:`segments`, "Spread of the Sample Thickness").
+* Under a resolution, a transmission or yield reads the broadened cross
+  section at every node of its energy grid, and each of those rows is a
+  Doppler integral over its window. Where the grid is much finer than the
+  Doppler width (narrow resonances at eV energies: thousands of rows and tens
+  of millions of weights per data point for 238U with impurities) the target's
+  field ``doppler_rows <N>`` (format 3) computes the broadened values at
+  :math:`N` equally spaced energies per Doppler width instead (the standard
+  deviation of the kernel in energy, :math:`\sqrt{2 E k T m/M}`, of the
+  heaviest nuclide) and takes them linearly in between. The result is no
+  longer that of the full grid: the difference falls as :math:`1/N^2`, so
+  choose :math:`N` by doubling it until the result stops moving (for a 238U
+  sample of 0.012 atoms/b at 30-40 eV: 0.13 of a data error at most with
+  :math:`N = 8`, 0.008 with 32, for 60 and 17 times less work). Left out, or
+  where :math:`N` rows per width would be more than the nodes, the rows are
+  the nodes (``tests/sample_mixture_doppler``, (h)).
 * Any particle entrance pair (``pType`` 0) may be broadened: neutrons, and
   charged beams on a gas target. A segment whose entrance pair is a photon or
   beta-decay pair is refused with an ERROR.

@@ -537,6 +537,10 @@ RecordKind TargetKind() {
               Rare(OptionalWhen("isotope_sum", "Isotope sum", Structured(f.isotopeSum), Condition::Present("isotope"),
                                 "constraint on the sum of the abundances")),
               Rare(Opt("doppler", "Doppler", Structured(f.doppler), "free-gas Doppler broadening")),
+              Rare(OptionalWhen("doppler_rows", "Doppler rows", PositiveNum(), Condition::Present("doppler"),
+                                "for a transmission or yield under a resolution: the Doppler-broadened values are computed "
+                                "at this many energies per Doppler width (the standard deviation of the kernel in energy) "
+                                "and taken linearly between them; left out: at every node of the energy grid (exact)")),
               Rare(Opt("screening", "Electron screening", Nuis("energy"), "the screening potential U_e"))};
   return k;
 }

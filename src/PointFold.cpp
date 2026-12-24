@@ -202,6 +202,14 @@ double FoldTemperatureDerivative(const Unit &unit, const WorkingCopy &data, cons
                                                        in.point, in.nodes, values.data() + in.first);
 }
 
+double FoldDopplerSigma(const Unit &unit, const WorkingCopy &data, const Config &configure, double eCM) {
+  const PointKernelInput in(unit, data, configure);
+  if (!in.effect->IsDoppler()) return 0.0;
+  double lo = eCM, hi = eCM;
+  azure2::experiment::DopplerWindow(in.parameters, eCM, in.point.cmFactor, lo, hi);
+  return (hi - lo) / (2.0 * azure2::experiment::kConvolutionRange);  // the window is the kernel within +- the range
+}
+
 void FoldBroadeningWeights(const Unit &unit, const WorkingCopy &data, const Config &configure, double eCM,
                            std::vector<std::pair<int, double>> &w, std::vector<std::pair<int, double>> *dwdT) {
   const PointKernelInput in(unit, data, configure);

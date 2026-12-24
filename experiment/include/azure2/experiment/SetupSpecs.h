@@ -351,6 +351,7 @@ struct TargetEffectSpec {
   std::string densityGroup;
   bool doppler = false;
   double dopplerTemperature = 0.0;  ///< K
+  double dopplerRows = 0.0;         ///< target field doppler_rows: rows per Doppler width; 0 = a row at every node
   bool dopplerFit = false;
   std::string dopplerVaryText, dopplerSigmaText, dopplerMaxText;  ///< as written: 0|1, K, K ("" = none)
   std::string dopplerReadError;     ///< old-line reader: why the Doppler block could not be read
