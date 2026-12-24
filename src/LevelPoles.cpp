@@ -12,7 +12,54 @@
 
 namespace azure2 {
 
+namespace {
+// Above this many levels the group is solved cluster by cluster (NarrowPolesOf); at or below it, as one matrix.
+const std::size_t kWholeGroupLevels = 200;
+
+bool Overlap(const PoleLevel &a, const PoleLevel &b) {
+  double w = 0.0;
+  const std::size_t nc = std::min(a.amplitude.size(), b.amplitude.size());
+  for (std::size_t c = 0; c < nc; c++) w += a.amplitude[c] * b.amplitude[c];
+  return w != 0.0 && std::abs(a.energy - b.energy) < a.width + b.width;
+}
+
+std::vector<NarrowPole> PolesOfOneMatrix(const std::vector<PoleLevel> &levels);
+}  // namespace
+
 std::vector<NarrowPole> NarrowPolesOf(const std::vector<PoleLevel> &levels) {
+  const std::size_t n = levels.size();
+  if (n <= kWholeGroupLevels) return PolesOfOneMatrix(levels);
+  // A large group (an evaluated file's hundreds or thousands of levels of one J^pi): the 2n x 2n eigenproblem costs
+  // n^3 at every grid placement, though only neighbours interfere.  The levels are split into the clusters connected
+  // by the overlap test below (a level that overlaps no other is a cluster of one and has no pole of its own here),
+  // and each cluster is solved as the group would be.
+  std::vector<std::size_t> order(n), cluster(n);
+  for (std::size_t i = 0; i < n; i++) order[i] = cluster[i] = i;
+  std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return levels[a].energy < levels[b].energy; });
+  auto root = [&cluster](std::size_t i) {
+    while (cluster[i] != i) i = cluster[i] = cluster[cluster[i]];
+    return i;
+  };
+  double widest = 0.0;
+  for (const PoleLevel &l : levels) widest = std::max(widest, l.width);
+  for (std::size_t a = 0; a < n; a++)
+    for (std::size_t b = a + 1; b < n; b++) {
+      const PoleLevel &la = levels[order[a]], &lb = levels[order[b]];
+      if (lb.energy - la.energy >= la.width + widest) break;  // no later level can overlap la
+      if (Overlap(la, lb)) cluster[root(order[a])] = root(order[b]);
+    }
+  std::vector<std::vector<PoleLevel>> members(n);
+  for (std::size_t i = 0; i < n; i++) members[root(i)].push_back(levels[i]);
+  std::vector<NarrowPole> poles;
+  for (const std::vector<PoleLevel> &m : members)
+    if (m.size() >= 2)
+      for (const NarrowPole &pole : PolesOfOneMatrix(m)) poles.push_back(pole);
+  std::sort(poles.begin(), poles.end(), [](const NarrowPole &a, const NarrowPole &b) { return a.energy < b.energy; });
+  return poles;
+}
+
+namespace {
+std::vector<NarrowPole> PolesOfOneMatrix(const std::vector<PoleLevel> &levels) {
   std::vector<NarrowPole> poles;
   const std::size_t n = levels.size();
   if (n < 2) return poles;
@@ -84,5 +131,6 @@ std::vector<NarrowPole> NarrowPolesOf(const std::vector<PoleLevel> &levels) {
   std::sort(poles.begin(), poles.end(), [](const NarrowPole &a, const NarrowPole &b) { return a.energy < b.energy; });
   return poles;
 }
+}  // namespace
 
 }  // namespace azure2

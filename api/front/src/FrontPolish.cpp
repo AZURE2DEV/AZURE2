@@ -448,6 +448,7 @@ bool KernelPreviewOf(const Project &project, const std::string &section, const R
     d.dopplerSigmaText = effect->dopplerSigmaText;
     d.dopplerMaxText = effect->dopplerMaxText;
     d.dopplerCentre = effect->dopplerCentre;
+    d.dopplerGroup = effect->dopplerGroup;
     parts.push_back({"free-gas Doppler broadening, T = " + ex::ShortestNumberText(effect->dopplerTemperature) + " K", d});
   }
   if (record.kind == "beam" && (effect->convolution || effect->convolutionCoefficients)) {

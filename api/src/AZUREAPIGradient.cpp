@@ -207,9 +207,16 @@ vector_r AZUREAPI::CalculateChi2GradRWA(const vector_r &params) {
 
   // Finite differences of the whole chi-squared for the other shifts, densities, apparatus parameters (and the whole
   // block if the analytic path bailed).
+  // An isotopic abundance is analytic (the weighted terms' cotangents and the abundance term, in the scatter): its
+  // central difference of the whole chi^2 (absolute step 1e-6) replaced them until 2026-12-21, 0.15 % off for a trace
+  // abundance under a thick sample.  THM points are outside the adjoint: with them, as before.
+  bool anyTHM = false;
+  for (int i = 1; i <= data()->Data().NumSegments(); i++)
+    anyTHM = anyTHM || (data()->Data().GetSegment(i) && data()->Data().GetSegment(i)->IsTHM());
   for (int f = 0; f < (int)full.size() && f < pmap.NumFull(); f++) {
     if (fixed_[f] || local[f]) continue;
     ParamKind kind = pmap.Desc(f).kind;
+    if (eg && !anyTHM && kind == ParamKind::Abundance) continue;
     // THM coherent backgrounds (cbackground=) are columns of the THM rows above.
     if (eg && (IsRMatrixParameter(kind) || kind == ParamKind::Norm ||
                kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness ||

@@ -282,6 +282,10 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
     // segment carries none).
     if (eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness))
       continue;  // analytic (dev: Doppler weights, the transmission / yield transform)
+    // An isotopic abundance: the weighted terms' cotangents and the abundance term (priors, the sum), both in the
+    // scatter above.  Its central difference of the whole chi^2 (step 1e-6, absolute) replaced them until 2026-12-21:
+    // 0.15 % off for a trace abundance under a thick sample.  THM points are outside the adjoint: with them, as before.
+    if (eg && !haveTHM && kind == ParamKind::Abundance) continue;
     if (eg && (IsRMatrixParameter(kind) || kind == ParamKind::Norm || kind == ParamKind::ThmCoherent)) {
       if (!haveTHM) continue;  // fully analytic
       if (thmAnalytic && kind != ParamKind::Norm) continue;  // THM part added above
@@ -364,7 +368,8 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
         if (idx < nMn && fixedMask[idx]) continue;
         ParamKind kind = pmap.Desc(idx).kind;
         if (!(eg && !haveTHM && (IsRMatrixParameter(kind) || kind == ParamKind::Norm)) &&
-            !(eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness))) nfd++;
+            !(eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness)) &&
+            !(eg && !haveTHM && kind == ParamKind::Abundance)) nfd++;
       }
       std::cerr << "[grad-timing] call " << c << ": setup+adjoint " << ms(tg0, tg1) << " ms (analytic " << (eg ? "ok" : "BAILED")
                 << "), finite-difference part " << ms(tg1, tg2) << " ms for " << nfd << " parameters" << std::endl;

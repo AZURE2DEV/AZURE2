@@ -428,7 +428,9 @@ class Session(
         """The physical value of every parameter at the fit vector ``x``: a numpy array, one entry per row of
         :attr:`parameters` (fixed ones included), in the project's units: a level energy in MeV, a partial width in
         eV (an ANC in fm^-1/2 for a closed channel, a channel entered as an amplitude as Brune's amplitude), every other
-        kind as its fit value (``parameters.units``).
+        kind as its fit value (``parameters.units``).  The amplitude of a channel entered as one is not its observed
+        width, nor 2 P gamma^2 of it (the observed width carries the level's Brune denominator): that width is the
+        ``value`` of :meth:`dimensionless_widths`.
 
         The engine's transformation (``CompoundSystem::TransformOut``), as the program writes ``<levels>`` from a fit: a fixed
         width holds its reduced-width amplitude, so its physical value follows the level's other widths through the
@@ -463,8 +465,8 @@ class Session(
         """Snapshot the fit vector ``x`` (default ``parameters.x0``) as a project ``path`` that reopens as the fit.
 
         The level parameters are written as the ``<levels>`` rows state them (:meth:`transform`: energies in MeV,
-        partial widths in eV, ANCs), fixed ones included (a fixed width holds its amplitude, so its physical value
-        moves with the level's other widths); ``norms="fitted"`` (default) writes every free nuisance into the record
+        partial widths in eV, ANCs; with the option ``transform`` off the formal energies and amplitudes of the fit
+        vector), fixed ones included (a fixed width holds its amplitude); ``norms="fitted"`` (default) writes every free nuisance into the record
         it comes from, ``"nominal"`` keeps the records' values and leaves the fitted ones to the ``.sav``.  With
         ``param_sav`` (default) ``<name>.sav`` is written beside it (:meth:`Parameters.write`).  With ``verify``
         (default) the file is reopened and must give back the physical values, the particle amplitudes level by level

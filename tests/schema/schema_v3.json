@@ -2,7 +2,7 @@
  "schema_version": "3.0",
  "sections": {
   "data": ["dataset", "normalization", "energy_scale", "angle_scale"],
-  "targets": ["target", "beam", "detector"],
+  "targets": ["target", "temperature", "beam", "detector"],
   "extrapolations": ["extrapolation"],
   "modelData": ["datum"],
   "potentials": ["potential"],
@@ -1320,6 +1320,68 @@
      ],
      "doc": "the areal density in one epoch (K5)"
     },
+    "areal_density_spread": {
+     "title": "Areal density spread",
+     "type": "structured",
+     "grammar": "gaussian <number> atoms/b|atoms/cm2|% | uniform <number> atoms/b|atoms/cm2|%",
+     "applies_when": {
+      "if": "field_is",
+      "field": "kind",
+      "in": ["sample"],
+      "text": "kind is sample"
+     },
+     "required": false,
+     "rare": true,
+     "alternatives": [
+      {
+       "keyword": "gaussian",
+       "parts": [
+        {
+         "name": "rms",
+         "keyword": false,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": false,
+         "doc": "the rms of the areal density, at most 1/3 of it"
+        },
+        {
+         "name": "unit",
+         "keyword": false,
+         "type": "enum",
+         "grammar": "atoms/b|atoms/cm2|%",
+         "optional": false,
+         "values": ["atoms/b", "atoms/cm2", "%"],
+         "doc": "'%': per cent of the areal density in use"
+        }
+       ],
+       "doc": "a Gaussian distribution of the areal density, truncated at zero thickness"
+      },
+      {
+       "keyword": "uniform",
+       "parts": [
+        {
+         "name": "half_width",
+         "keyword": false,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": false,
+         "doc": "at most the areal density"
+        },
+        {
+         "name": "unit",
+         "keyword": false,
+         "type": "enum",
+         "grammar": "atoms/b|atoms/cm2|%",
+         "optional": false,
+         "values": ["atoms/b", "atoms/cm2", "%"],
+         "doc": "'%': per cent of the areal density in use"
+        }
+       ],
+       "doc": "the areal density uniform within +- half_width"
+      }
+     ],
+     "doc": "the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; fixed (not a fit parameter)"
+    },
     "stopping": {
      "title": "Stopping",
      "type": "structured",
@@ -1573,7 +1635,7 @@
     "doppler": {
      "title": "Doppler",
      "type": "structured",
-     "grammar": "free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+     "grammar": "free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>",
      "required": false,
      "rare": true,
      "alternatives": [
@@ -1584,8 +1646,9 @@
          "name": "temperature",
          "keyword": false,
          "type": "nuisance",
-         "grammar": "<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+         "grammar": "<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>",
          "optional": false,
+         "or_refers_to": ["temperature"],
          "dimension": "temperature",
          "units": ["K"]
         }
@@ -1593,7 +1656,7 @@
        "doc": "free-gas Doppler broadening of the target atoms"
       }
      ],
-     "doc": "free-gas Doppler broadening"
+     "doc": "free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record"
     },
     "screening": {
      "title": "Electron screening",
@@ -1604,6 +1667,22 @@
      "dimension": "energy",
      "units": ["MeV", "keV", "eV", "meV", "ueV"],
      "doc": "the screening potential U_e"
+    }
+   }
+  },
+  "temperature": {
+   "title": "Shared temperature",
+   "doc": "One effective temperature of the free-gas Doppler broadening shared by the targets that name it (doppler free_gas <name>): one parameter <name>.value, one prior.",
+   "sections": ["targets"],
+   "fields": {
+    "value": {
+     "title": "Value",
+     "type": "nuisance",
+     "grammar": "<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+     "required": true,
+     "dimension": "temperature",
+     "units": ["K"],
+     "doc": "the temperature nuisance"
     }
    }
   },

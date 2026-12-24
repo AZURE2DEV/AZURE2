@@ -245,6 +245,13 @@ add_test(NAME pyazr_save_fit_zero_width
                  ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_zero_width_test.py)
 set_tests_properties(pyazr_save_fit_zero_width PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
 
+# save_fit of a project with the option transform off (<levels> hold formal energies and amplitudes): the rows get the
+# fit vector's values, not the physical widths, and the snapshot reopens as the fit.
+add_test(NAME pyazr_save_fit_no_transform
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_no_transform_test.py)
+set_tests_properties(pyazr_save_fit_no_transform PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
 # an extrapolation grid in frame lab or cm: the engine evaluates the grid asked for.
 add_test(NAME pyazr_extrapolation_frame
          COMMAND ${Python3_EXECUTABLE}
@@ -974,6 +981,22 @@ add_test(NAME pyazr_thickness
                  ${CMAKE_CURRENT_SOURCE_DIR}/thickness_test.py)
 set_tests_properties(pyazr_thickness PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# The spread of a sample's areal density (a sample target's areal_density_spread): the Jacobian's columns and the
+# chi^2 gradient of widths, thicknesses, abundances and temperatures with the field on (tests/sample_thickness_spread
+# models, format 3).
+add_test(NAME pyazr_thickness_spread
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/thickness_spread_test.py)
+set_tests_properties(pyazr_thickness_spread PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
+# A Doppler temperature shared by several targets (a temperature record named by 'doppler free_gas <record>'): one
+# parameter and one prior row, its Jacobian column = the sum of the per-target columns = central differences with the
+# grids held, the write-back into the record (tests/shared_doppler_temperature models, format 3).
+add_test(NAME pyazr_shared_temperature
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/shared_temperature_test.py)
+set_tests_properties(pyazr_shared_temperature PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # Parameter kinds (inference/include/azure2/inference/ParameterKind.h, docs/upgrade/parameter_kinds.md): the engine's
 # table of kinds, and on
 # projects holding every kind each parameter's name rebuilt from its record, the records' ordinals and keys, and
@@ -1125,6 +1148,14 @@ add_test(NAME pyazr_composite_gradient
                  ${CMAKE_CURRENT_SOURCE_DIR}/composite_gradient_test.py)
 set_tests_properties(pyazr_composite_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77
                      TIMEOUT 900)
+
+# The gradient of the objective in a fitted isotopic abundance: the adjoint's, equal to 2 J^T r, not the central
+# difference of step 1e-6 that replaced it until 2026-12-21 (a trace abundance under a thick transmission sample).
+add_test(NAME pyazr_abundance_gradient
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/abundance_gradient_test.py)
+set_tests_properties(pyazr_abundance_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77
+                     TIMEOUT 600)
 
 # Session.ec_integrals at the energy the engine uses for the final state (ALevel::GetECEnergy) in every basis: the
 # formal basis gives the Brune basis's integrals on tests/13N (they were at the formal energy before 2026-11-10).
@@ -1466,7 +1497,8 @@ set_tests_properties(pyazr_x_errors PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZ
 
 # Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
 # `ctest -LE slow` on a workstation runs them.
-foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors)
+foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors
+                   pyazr_thickness_spread pyazr_shared_temperature)
   if(TEST ${local_test})
     set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
   endif()

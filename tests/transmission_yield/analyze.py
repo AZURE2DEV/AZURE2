@@ -9,6 +9,7 @@
   wrong    T|Y  <truth dir> <bconv dir> N SIGMA_LAB M1 M2
            the same integral against the transform of the BROADENED cross sections (what must differ)
   natural  <nat dir> <natT dir> N                  max relative |T - exp(-N sigma_nat)|
+  thin     <nat dir> <natT dir> N                  max relative |-ln(T)/N - sigma_nat| (a thin sample under a spread)
   rtrans   <bare dir> <elastic dir> <trans dir> N  max relative |T - exp(-N sigma_tot)|, and |T - exp(-N sigma_el)|
 """
 import math
@@ -150,6 +151,15 @@ def natural(nat, natT, n):
     report(*maxrel([(a[0], b[3], math.exp(-n * a[3])) for a, b in zip(s, t)]), len(s))
 
 
+def thin(nat, natT, n):
+    s = out(nat, 2, 2)
+    t = out(natT, 2, 2)
+    if not (len(s) == len(t) > 0):
+        print("nan rows %d %d" % (len(s), len(t)))
+        return
+    report(*maxrel([(a[0], -math.log(b[3]) / n, a[3]) for a, b in zip(s, t)]), len(s))
+
+
 if __name__ == "__main__":
     what = sys.argv[1]
     a = sys.argv[2:]
@@ -165,3 +175,5 @@ if __name__ == "__main__":
         reaction_transmission(a[0], a[1], a[2], float(a[3]))
     elif what == "natural":
         natural(a[0], a[1], float(a[2]))
+    elif what == "thin":
+        thin(a[0], a[1], float(a[2]))

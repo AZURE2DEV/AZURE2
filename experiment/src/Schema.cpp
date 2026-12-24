@@ -182,7 +182,7 @@ std::vector<FieldDef> Concat(std::vector<std::vector<FieldDef>> lists) {
 // ---------------------------------------------------------------- structured values (sections 3.3-3.10)
 struct Forms {
   FormSpec shift, quadrature, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
-      isotope, isotopeSum, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
+      isotope, isotopeSum, thicknessSpread, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
   FormSpec branching, remainder, mixing, decaySign;
   FormSpec reference;
   FormSpec xError;
@@ -234,10 +234,17 @@ Forms MakeForms() {
                    Keyword("bohr", {}, "Bohr straggling from the entrance charges and the stopping"),
                    Keyword("coefficient", {Pos("value", PositiveWithUnit("sqrt_energy")), Pos("frame", Words({"cm"}))},
                            "sigma = c sqrt(dE) with c and dE in the c.m. frame")}};
+  const PartSpec densityUnit = Pos("unit", Words({"atoms/b", "atoms/cm2", "%"}), "'%': per cent of the areal density in use");
+  f.thicknessSpread = {{Keyword("gaussian", {Pos("rms", Num(), "the rms of the areal density, at most 1/3 of it"), densityUnit},
+                                "a Gaussian distribution of the areal density, truncated at zero thickness"),
+                        Keyword("uniform", {Pos("half_width", Num(), "at most the areal density"), densityUnit},
+                                "the areal density uniform within +- half_width")}};
   f.isotope = {{Unkeyed({Pos("nucleus", Spec(ValueType::Nucleus)), Pos("abundance", Nuis(""))}, "abundance weight of a target nucleus")}};
   f.isotopeSum = {{Keyword("none", {}, "no constraint on the sum of the abundances"),
                    Keyword("prior", {Pos("centre", Num()), Pos("width", PositiveNum())}, "a Gaussian prior on the sum of the abundances")}};
-  f.doppler = {{Keyword("free_gas", {Pos("temperature", Nuis("temperature"))}, "free-gas Doppler broadening of the target atoms")}};
+  ValueSpec temperature = Nuis("temperature");  // its own, or one shared by the targets naming a temperature record
+  temperature.refKinds = {"temperature"};
+  f.doppler = {{Keyword("free_gas", {Pos("temperature", temperature)}, "free-gas Doppler broadening of the target atoms")}};
   f.spread = {{Unkeyed({Pos("sigma", WithUnit("energy")), Pos("frame", Words({"lab", "cm"}))}, "a constant Gaussian sigma"),
                Keyword("formula",
                        {Pos("expression", Spec(ValueType::Formula), "x = E_lab/MeV"), Pos("unit", Spec(ValueType::Unit, "energy")),
@@ -514,6 +521,10 @@ RecordKind TargetKind() {
                            "areal density of the active nucleus"),
               Repeatable(OptionalWhen("epoch", "Epoch", Structured(f.epoch), Condition::Present("areal_density"),
                                       "the areal density in one epoch (K5)")),
+              Rare(OptionalWhen("areal_density_spread", "Areal density spread", Structured(f.thicknessSpread),
+                                Condition::Is("kind", {"sample"}),
+                                "the distribution of the areal density over the beam spot, averaged by a transmission "
+                                "at each energy before the resolution; fixed (not a fit parameter)")),
               RequiredWhen("stopping", "Stopping", Structured(f.stopping), Condition::Is("kind", {"layer", "infinite"}),
                            "stopping cross section"),
               RequiredWhen("straggling", "Straggling", Structured(f.straggling), Condition::Is("kind", {"layer", "infinite"}),
@@ -527,8 +538,21 @@ RecordKind TargetKind() {
               Repeatable(Opt("isotope", "Isotope", Structured(f.isotope), "abundance weight of a target nucleus")),
               Rare(OptionalWhen("isotope_sum", "Isotope sum", Structured(f.isotopeSum), Condition::Present("isotope"),
                                 "constraint on the sum of the abundances")),
-              Rare(Opt("doppler", "Doppler", Structured(f.doppler), "free-gas Doppler broadening")),
+              Rare(Opt("doppler", "Doppler", Structured(f.doppler),
+                       "free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared "
+                       "temperature record")),
               Rare(Opt("screening", "Electron screening", Nuis("energy"), "the screening potential U_e"))};
+  return k;
+}
+
+RecordKind TemperatureKind() {
+  RecordKind k;
+  k.kind = "temperature";
+  k.sections = {"targets"};
+  k.title = "Shared temperature";
+  k.doc = "One effective temperature of the free-gas Doppler broadening shared by the targets that name it "
+          "(doppler free_gas <name>): one parameter <name>.value, one prior.";
+  k.fields = {Req("value", "Value", Nuis("temperature"), "the temperature nuisance")};
   return k;
 }
 
@@ -901,7 +925,7 @@ const FieldDef *RecordKind::Find(const std::string &key) const {
 const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sections() {
   static const std::vector<std::pair<std::string, std::vector<std::string>>> sections = {
       {"data", {"dataset", "normalization", "energy_scale", "angle_scale"}},
-      {"targets", {"target", "beam", "detector"}},
+      {"targets", {"target", "temperature", "beam", "detector"}},
       {"extrapolations", {"extrapolation"}},
       {"modelData", {"datum"}},
       {"potentials", {"potential"}},
@@ -944,7 +968,8 @@ const RecordKind *Schema::FindKind(const std::string &kind) {
 const std::vector<RecordKind> &Schema::Kinds() {
   static const std::vector<RecordKind> kinds = {DatasetKind(),       NormalizationKind(), EnergyScaleKind(),
                                                 AngleScaleKind(),
-                                                ExtrapolationKind(), TargetKind(),        BeamKind(),
+                                                ExtrapolationKind(), TargetKind(),        TemperatureKind(),
+                                                BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
                                                 GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(),   IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),

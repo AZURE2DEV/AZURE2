@@ -77,6 +77,22 @@ int main() {
     std::vector<NarrowPole> p = azure2::NarrowPolesOf({level(1.000, {50e-3}, {1.0}), level(1.004, {2e-3}, {1.0}), level(3.0, {1e-3}, {1.0})});
     check(p.size() == 1 && p[0].width < 1.6e-3 && std::abs(p[0].energy - 1.004) < 2e-3, "three levels: the pole of the narrow one in the broad one");
   }
+  // 6. A large group (more than 200 levels, solved cluster by cluster): the overlapping pair of case 1 among 300
+  //    isolated levels of the same channel gives the pole the pair gives alone, and nothing else.
+  {
+    const double g1 = 3.059e-3, g2 = 93.952e-3, dE = 6.666e-3;
+    const std::vector<PoleLevel> pair = {level(1.270, {g1}, {1.0}), level(1.270 + dE, {g2}, {-1.0})};
+    std::vector<PoleLevel> many;
+    for (int i = 0; i < 150; i++) many.push_back(level(10.0 + i, {1e-3}, {1.0}));
+    many.push_back(pair[0]);
+    for (int i = 0; i < 150; i++) many.push_back(level(200.0 + i, {2e-3}, {-1.0}));
+    many.push_back(pair[1]);
+    const std::vector<NarrowPole> alone = azure2::NarrowPolesOf(pair), among = azure2::NarrowPolesOf(many);
+    check(alone.size() == 1 && among.size() == 1, "a pair among 300 isolated levels: one pole");
+    if (alone.size() == 1 && among.size() == 1)
+      check(std::abs(among[0].energy - alone[0].energy) < 1e-12 && std::abs(among[0].width - alone[0].width) < 1e-12,
+            "the pole of the pair alone");
+  }
   std::printf(failures ? "FAILED: %d\n" : "PASS\n", failures);
   return failures ? 1 : 0;
 }
