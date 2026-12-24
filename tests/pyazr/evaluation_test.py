@@ -17,8 +17,8 @@
   the shift prior add up to shift_chi2.
 - Extrapolations (T1 in extrapolation mode): the model, energies and S-factor conversion of every grid are the
   engine's forward pass bit for bit, and every chi-squared field is None.
-- One evaluation per Evaluation: an evaluate(x) takes the time of one objective(x) (13N; the engine's
-  Coulomb-function counters, cache_stats, stay at zero when the Coulomb table serves the functions).
+- One evaluation per Evaluation: an evaluate(x) takes the time of one objective(x) (13N, the fastest of 5 calls of
+  each; the engine's Coulomb-function counters, cache_stats, stay at zero when the Coulomb table serves the functions).
 - The self-description: pyazr.kinds() names Objective, Evaluation and EvaluatedData with their fields and the point
   outputs; help(pyazr) names objective and evaluate.
 
@@ -253,14 +253,17 @@ with tempfile.TemporaryDirectory() as tmp:
         s.objective()(x)
         s.evaluate(x)  # both paths warm
 
-        t = time.perf_counter()
-        for _ in range(3):
-            s.objective()(x)
-        t_obj = (time.perf_counter() - t) / 3
-        t = time.perf_counter()
-        for _ in range(3):
-            s.evaluate(x)
-        t_ev = (time.perf_counter() - t) / 3
+        # The fastest of 5 calls of each path: a mean of 3 calls of ~15 ms was off by up to 1.6 on a shared CI runner
+        # (two tests at a time), while a second evaluation inside evaluate() would still show as about 2.
+        def fastest(call, n=5):
+            best = float("inf")
+            for _ in range(n):
+                t = time.perf_counter()
+                call()
+                best = min(best, time.perf_counter() - t)
+            return best
+        t_obj = fastest(lambda: s.objective()(x))
+        t_ev = fastest(lambda: s.evaluate(x))
         check(f"evaluate takes the time of one objective ({t_ev * 1e3:.1f} ms against {t_obj * 1e3:.1f} ms)",
               t_ev < 1.3 * t_obj)
 
