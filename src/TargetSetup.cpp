@@ -206,10 +206,21 @@ int WorkingCopy::ReplaceSubPointGrids(const CompoundSystem *compound, const Leve
       gridLevels_.inputs = std::make_unique<LevelInputs>(inputs);
     }
     LevelState &g = *gridLevels_.state;
-    compound->CopyFitEnergiesAndAmplitudes(state, g);
-    compound->FillCompoundFromParamsPhysical(
-        compound->GetTransformParams(g, compound->TransformOut(configure, g, *gridLevels_.inputs)), g,
-        *gridLevels_.inputs);
+    // the conversion is a function of the fit energies and amplitudes alone: not repeated while they stand (an
+    // evaluation that moves only norms, shifts or sample parameters)
+    std::vector<double> fit;
+    for (int j = 1; j <= compound->NumJGroups(); j++)
+      for (int la = 1; la <= compound->GetJGroup(j)->NumLevels(); la++) {
+        fit.push_back(state.E(j, la));
+        for (int ch = 1; ch <= compound->GetJGroup(j)->NumChannels(); ch++) fit.push_back(state.Gamma(j, la, ch));
+      }
+    if (fit != gridLevels_.fit) {
+      compound->CopyFitEnergiesAndAmplitudes(state, g);
+      compound->FillCompoundFromParamsPhysical(
+          compound->GetTransformParams(g, compound->TransformOut(configure, g, *gridLevels_.inputs)), g,
+          *gridLevels_.inputs);
+      gridLevels_.fit.swap(fit);
+    }
   }
   const auto t1 = std::chrono::steady_clock::now();
 

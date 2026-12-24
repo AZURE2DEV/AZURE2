@@ -65,7 +65,9 @@ const ParameterRecord &AZUREParams::Record(int i) const {
 }
 
 int AZUREParams::IndexOfName(const std::string &name) const {
-  for (unsigned int i = 0; i < params_.Params().size(); i++)
+  // Params() returns a copy of every value: taken once, not once per index (cubic set-up time in an ENDF file's
+  // thousands of levels, 239Pu: over 6 minutes)
+  for (unsigned int i = 0, n = params_.Params().size(); i < n; i++)
     if (params_.GetName(i) == name) return (int)i;
   return -1;
 }

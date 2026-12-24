@@ -623,6 +623,10 @@ LevelSet brune_from_formal(const System &system, std::size_t b, const std::vecto
           tempB[k] = newB;
         }
       for (std::size_t k = 0; k < nc; k++) out.boundary_shift[lev * nc + k] = diff[k];
+      // No boundary condition moved (S_c = B_c at this energy; with use_shift=0, at every energy): the matrix is the
+      // diagonal of tempE, its eigenvectors the identity, and the level keeps its values.  Without this, a block of n
+      // levels costs n eigenproblems of order n for nothing (238U, 1653 levels: half a minute per conversion).
+      if (std::all_of(diff.begin(), diff.end(), [](double d) { return d == 0.0; })) break;
       std::vector<double> C(n * n);
       for (std::size_t mu = 0; mu < n; mu++)
         for (std::size_t mup = 0; mup < n; mup++) {
