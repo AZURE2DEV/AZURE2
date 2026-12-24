@@ -758,6 +758,54 @@ the target record's ``doppler`` field, edited with ``pyazr.Project.set`` (:doc:`
 recovers 450 K from 300 K (MIGRAD and ``--use-lm``) and checks the gradient, the
 prior and the refusals.
 
+**One temperature for several targets.** Samples measured in one room have one
+effective temperature, known once (say 300 +- 5 K), and each is a target record
+of its own (its areal density, its composition). Written on every target, a
+fitted temperature would be one parameter and one prior per target. In a
+format-3 project a ``temperature`` record of ``<targets>`` holds it once, and a
+target names the record where it would write the number, as a data set's
+``norm`` names a ``normalization`` record:
+
+.. code-block:: text
+
+   temperature T_room
+       value 300 K fit prior 300 5
+
+   target S1
+       kind sample
+       active 238U
+       areal_density 0.0124 atoms/b fixed
+       doppler free_gas T_room
+
+   target S2
+       kind sample
+       active 238U
+       areal_density 0.0038 atoms/b fixed
+       doppler free_gas T_room
+
+The record's ``value`` is written as a target's own temperature is (``fixed``,
+or ``fit`` with an optional ``prior`` and ``grid_max``). Every target naming it
+is broadened at that temperature, and with ``fit`` (or a prior, or a
+``grid_max``) the temperature is **one** parameter, ``T_room.value``, of kind
+``doppler``: one row in ``param.par`` / ``param.sav``, one prior in
+``Total-Doppler-Chi-Squared``, and a gradient entry and Jacobian column that
+are the sums over the data sets of all its targets. A fitted value is written
+back into the record (``save_fit``). With ``fixed`` the results are those of
+each target carrying the number itself. A project may mix the two: targets that
+name a record beside targets with their own temperature, and several records.
+A target that names a record may be used by data sets folded differently (with
+and without a beam spread, say), which a target with its own fitted temperature
+may not (``E_FOLD_CONFLICT``). Refused: a name no ``temperature`` record has
+(``E_UNKNOWN_REFERENCE``) or that of a record of another kind
+(``E_REFERENCE_KIND``), a mode or a prior after the name (they are the
+record's, ``E_TOO_MANY_TOKENS``), a unit that is not a temperature
+(``E_UNIT_NOT_ALLOWED``), a value that is not above 0 K or a ``grid_max`` not
+above the value (``E_OUT_OF_RANGE``). A unit where the value belongs
+(``doppler free_gas K fixed``) is a value left out (``E_NOT_A_NUMBER``), not a
+record's name. A record that no target names is
+accepted and does nothing, as a ``normalization`` record no data set names.
+Checks: ``tests/shared_doppler_temperature`` and ``pyazr_shared_temperature``.
+
 Electron Screening
 ^^^^^^^^^^^^^^^^^^
 

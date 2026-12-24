@@ -52,7 +52,7 @@ std::vector<std::string> ParameterNamesOf(const BuiltProject &b) {
       if (e.targetName.empty()) continue;
       if (e.screening) add(e.targetName + ".screening");
       if (e.densityFit) add(e.targetName + ".areal_density");
-      if (e.dopplerFit) add(e.targetName + ".doppler");
+      if (e.dopplerFit) add(e.dopplerGroup.empty() ? e.targetName + ".doppler" : e.dopplerGroup + ".value");
       if (e.stopping.hasScale) add(e.stopping.scaleName);
     }
   for (const auto &source : b.parameterSources) add(source.first);

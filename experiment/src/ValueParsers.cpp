@@ -98,7 +98,10 @@ bool ParseNuisance(const ValueSpec &spec, TokenCursor &cur, ParseContext &ctx, V
   const io::Token &first = cur.Peek();
   Number probe;
   const bool modeWord = first.text == "fixed" || first.text == "fit" || first.text == "profiled";
-  if (!spec.refKinds.empty() && !modeWord && !ParseNumberText(first.text, probe)) {
+  // a unit of the value's dimension first is a value left out ('free_gas K fixed': E_NOT_A_NUMBER), not a record's name
+  const Unit *unitFirst = spec.dimension.empty() ? nullptr : FindUnit(first.text);
+  const bool unitWord = unitFirst && spec.dimension == unitFirst->dimension;
+  if (!spec.refKinds.empty() && !modeWord && !unitWord && !ParseNumberText(first.text, probe)) {
     if (!IsName(first.text)) {
       ctx.Error(codes::kBadName, first.col, first.text, {},
                 ctx.Where() + ": '" + first.text + "' is neither a number nor the name of a " +

@@ -242,7 +242,9 @@ Forms MakeForms() {
   f.isotope = {{Unkeyed({Pos("nucleus", Spec(ValueType::Nucleus)), Pos("abundance", Nuis(""))}, "abundance weight of a target nucleus")}};
   f.isotopeSum = {{Keyword("none", {}, "no constraint on the sum of the abundances"),
                    Keyword("prior", {Pos("centre", Num()), Pos("width", PositiveNum())}, "a Gaussian prior on the sum of the abundances")}};
-  f.doppler = {{Keyword("free_gas", {Pos("temperature", Nuis("temperature"))}, "free-gas Doppler broadening of the target atoms")}};
+  ValueSpec temperature = Nuis("temperature");  // its own, or one shared by the targets naming a temperature record
+  temperature.refKinds = {"temperature"};
+  f.doppler = {{Keyword("free_gas", {Pos("temperature", temperature)}, "free-gas Doppler broadening of the target atoms")}};
   f.spread = {{Unkeyed({Pos("sigma", WithUnit("energy")), Pos("frame", Words({"lab", "cm"}))}, "a constant Gaussian sigma"),
                Keyword("formula",
                        {Pos("expression", Spec(ValueType::Formula), "x = E_lab/MeV"), Pos("unit", Spec(ValueType::Unit, "energy")),
@@ -536,8 +538,21 @@ RecordKind TargetKind() {
               Repeatable(Opt("isotope", "Isotope", Structured(f.isotope), "abundance weight of a target nucleus")),
               Rare(OptionalWhen("isotope_sum", "Isotope sum", Structured(f.isotopeSum), Condition::Present("isotope"),
                                 "constraint on the sum of the abundances")),
-              Rare(Opt("doppler", "Doppler", Structured(f.doppler), "free-gas Doppler broadening")),
+              Rare(Opt("doppler", "Doppler", Structured(f.doppler),
+                       "free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared "
+                       "temperature record")),
               Rare(Opt("screening", "Electron screening", Nuis("energy"), "the screening potential U_e"))};
+  return k;
+}
+
+RecordKind TemperatureKind() {
+  RecordKind k;
+  k.kind = "temperature";
+  k.sections = {"targets"};
+  k.title = "Shared temperature";
+  k.doc = "One effective temperature of the free-gas Doppler broadening shared by the targets that name it "
+          "(doppler free_gas <name>): one parameter <name>.value, one prior.";
+  k.fields = {Req("value", "Value", Nuis("temperature"), "the temperature nuisance")};
   return k;
 }
 
@@ -881,7 +896,7 @@ const FieldDef *RecordKind::Find(const std::string &key) const {
 const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sections() {
   static const std::vector<std::pair<std::string, std::vector<std::string>>> sections = {
       {"data", {"dataset", "normalization", "energy_scale", "angle_scale"}},
-      {"targets", {"target", "beam", "detector"}},
+      {"targets", {"target", "temperature", "beam", "detector"}},
       {"extrapolations", {"extrapolation"}},
       {"modelData", {"datum"}},
       {"potentials", {"potential"}},
@@ -923,7 +938,8 @@ const RecordKind *Schema::FindKind(const std::string &kind) {
 const std::vector<RecordKind> &Schema::Kinds() {
   static const std::vector<RecordKind> kinds = {DatasetKind(),       NormalizationKind(), EnergyScaleKind(),
                                                 AngleScaleKind(),
-                                                ExtrapolationKind(), TargetKind(),        BeamKind(),
+                                                ExtrapolationKind(), TargetKind(),        TemperatureKind(),
+                                                BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
                                                 GammaDecayKind(),    ChannelRadiusKind(), IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
