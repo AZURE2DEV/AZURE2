@@ -191,13 +191,15 @@ Brune set with no formal equivalent (`M` not positive definite: the engine's own
 | LRF=7 holds | reader |
 |---|---|
 | KRM=4, IFG=1 or 0, KBK=0, KPS=0, SHF=1, APE=APT, one radius per pair | converts: ER, GAM to E_x and c.m. gamma; BND to the engine's B (door 2); a project in the Brune basis |
-| KRM=3 (eliminated capture) | converts to `use_rmc=1`: one photon pair carries the eliminated widths (only their sum matters) |
+| KRM=3 (eliminated capture), IFG=0 or 1, the first pair gamma + compound nucleus, SHF=0 | converts to a formal project with `use_rmc=1`, `use_brune=0`, `use_shift=0`, `transform=0`: one photon pair carries the eliminated widths (only their sum matters); APE != APT and per-channel radii as `channel_radius` records with `phase_radius` (section 13.16) |
+| LRF=3 (Reich-Moore), NRO=0, NAPS=0 or 1, no fission width | read as KRM=3, IFG=0 (FUDGE's channels) and converted as KRM=3 (section 13.16) |
+| KRM=3 with SHF=1 or PNT=-1 on a particle channel, a second photon pair, or a first pair that is not a photon pair | refused |
 | KRM=1, 2 (SLBW, MLBW inside LRF=7) | refused |
 | KBK>0: background R-matrix (LBK 1, 2, 3) | refused: what (the option), allowed (KBK=0), fix (distant poles in the evaluation, or SAMMY) |
 | KPS>0: tabulated phase shifts | refused |
-| APE != APT, or channels of one pair with different radii, NRO=1 | refused (AZURE2 has one radius per pair for P, S and phi) |
-| SHF=0 on a particle channel, PNT=-1 on a particle channel | refused |
-| a fission pair (MT=18) | refused |
+| KRM=4: APE != APT, or channels of one pair with different radii; NRO=1 | refused (the Brune basis of a start model takes one radius per pair for P, S and phi); NRO=1 (energy-dependent radius) for every KRM and for LRF=3 |
+| KRM=4: SHF=0 on a particle channel, PNT=-1 on a particle channel | refused |
+| a fission pair (MT=18), an LRF=3 fission width (GFA, GFB) | refused |
 | KRL=1 | decision 4 |
 | NIS>1, NER>1 | the user picks the isotope and range; one project each |
 | the compound nucleus' separation energies | not in the file: from AME2020 (`pyazr.sources.masses`), the file's Q values kept, the file's masses for the kinematics; the difference is reported (section 6.2) |
@@ -797,7 +799,8 @@ option `use_coulomb_table` (and `use_gsl_coul` until it was retired, 2026-11-16)
   (`src/CNucLevelParameters.cpp`, another agent's file) for a `PPair`; that function could call the door's.
 - `to_project` asks door 2 for a Brune tolerance of 1e-11 MeV (the engine's report uses 1e-6 MeV): with 1e-6 the
   write-then-read of T1 moved the model by 7.6e-5.
-- IFG=0 is converted by `to_project` (section 13.7); KRM=3 is refused (section 13.7: the door it needs).
+- IFG=0 is converted by `to_project` (section 13.7); KRM=3 and LRF=3 are converted to a formal `use_rmc=1` project,
+  not a start model in the Brune basis (section 13.16).
 - The coupling order of SCH is not in the manual; read as AZURE2's (light particle first). No ENDF-6 section can
   settle it: unpolarized cross sections and distributions do not depend on it (section 13.9, measured).
 
@@ -869,8 +872,8 @@ CHECKR 8.24, FIZCON 8.19, PSYCHE 8.11 (`opt/`), on T1, T2, 13N as written:
   "sign(GAM) x |GAM|/2P": its square root is meant, Gamma = 2 gamma^2 P, eq. D.45 p. 356), P the engine's
   `penetrability` row at the channel's c.m. energy |ER| m_B/(m_A+m_B) + Q (eq. D.82, p. 364; |ER| for a negative
   ER, p. 73); a width on a channel closed there is refused. T2 written as IFG=0 gives the levels of the IFG=1 file to
-  6.9e-7. **KRM=3** stays refused: AZURE2's `use_rmc` holds eliminated photon widths, but a start model is in the
-  Brune basis, and the Brune transformation of the eliminated widths needs a door the engine lacks: door 2
+  6.9e-7. **KRM=3** (until section 13.16, which converts it to a formal `use_rmc=1` project instead): AZURE2's
+  `use_rmc` holds eliminated photon widths, but a start model is in the Brune basis, and the Brune transformation of the eliminated widths needs a door the engine lacks: door 2
   (`observed_levels_of_block`) with, per level, the formal eliminated width Gamma_gamma (MeV, P = 1) as an
   argument, returning the observed Gamma_gamma of each level (the eigenvector transformation of the particle
   channels applied to the photon amplitudes). No library file of `work/endf/evals` exercises either: the only one,
@@ -1299,3 +1302,46 @@ the test (MASS and Q_MASSES gone).
   16 shift offsets) made the engine warn W_PARAMETER_SETTING_UNKNOWN in each session of the writer (208 lines in a
   13N write). The rows whose name starts with a removed record's name and a dot are dropped with the records
   (`<parameterSettings>` and `<mcmc>`); the door check of 13N opens with none (16 before). The test checks the rows.
+
+### 13.16 Reich-Moore files: LRF=3 and LRF=7 KRM=3 (as built)
+
+`pyazr/endf/reich_moore.py`: `read_lrf3` (an LRF=3 subsection as an `LRF7` record, KRM=3, IFG=0, `lrf=3`) and
+`to_project_reich_moore` (called by `to_project` for KRM=3). The project is formal: `use_rmc=1`, `use_brune=0`,
+`use_shift=0`, `transform=0`, S - B = 0 on every particle channel (SHF=0), every level and amplitude fixed. The rules,
+each measured against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1 (the user guide's "Reich-Moore files"
+lists them for users):
+
+- E_x = S + ER m_B/(m_A + m_B), masses AWRI x m_n (non-relativistic). The eliminated width: one photon pair to the
+  compound nucleus (J_f = 0 or 1/2, separation energy 0), gamma^2 = Gamma_gamma/2 (c.m.) with P = 1.
+- LRF=3 as FUDGE's ENDF -> GNDS translation (`ENDF_ITYPE_0_Misc.py`, LRF=3 branch): s from the sign of AJ, AJ = 0 is
+  s = l, an unreachable J taken with s = I - 1/2, the missing (J, s) of each l added as groups without levels, the
+  last AWRI of the l-lists, AP = 0 replaced by APL(l=0), target parity + (LRF=3 holds none).
+- Radii: APE = APL(l) (AP where 0), APT = AP (NAPS=1) or eq. D.14 (NAPS=0) with the target mass in u, as FUDGE's
+  `reconstructResonances` (`targetMass_amu`) and SAMMY compute it; the manual prints AWRI (`formula_mass="awri"`):
+  86Kr 4e-8 from FUDGE with u, 1.7e-3 with AWRI. NAPS=1 with APL != AP, APL in P as well: 56Fe 1e-2 from FUDGE;
+  AP in P: 4e-6. The pair's radius is the most common APT; the others are `channel_radius` records by l (by s, J
+  where needed), with `phase_radius` where APE != APT.
+- IFG=0: P at |ER m_B/(m_A + m_B) + Q| (signed ER; SAMMY `mnew3.f90`, FUDGE's |E - threshold|), not section 13.7's
+  |ER| m_B/(m_A + m_B) + Q, which KRM=4 keeps. The report counts the widths the two rules give differently (40Ca: 5;
+  its first (n,alpha) level ER = -458.7 keV, l = 2, Q = 1.748 MeV: amplitude ratio 781.70, mpmath).
+- A group without levels: one zero-width level at 10 x EH (no `includeAllJPi`, which adds unlisted J^pi). Levels of
+  one J^pi at the identical ER in two groups: the second moved by `COINCIDENT_STEP_MEV` = 1e-12 MeV, because
+  `io::LevelGrouper` joins lines at the identical energy into one level (207Pb: 2e-4 in capture joined, 1e-5 apart;
+  52Cr: 6e-3 joined, 1e-5 apart).
+- A group label that contradicts l (103Rh, MAT 4525: AJ = 0, PJ = +1, l = 0 on a 1/2- target, SCH = -1): parity from
+  l, |SCH|, reported. ZB = 0 written for a charged residual (SAMMY's files): Z from ZA, reported.
+- Refused: NRO=1, NAPS=2, fission (GFA/GFB, MT=18), KBK/KPS > 0, KRM=3 with SHF=1 or PNT=-1 on a particle channel
+  (63Cu: SHF=1; FUDGE 6.13's R-Matrix Limited reconstruction sets L = iP whatever SHF says, its
+  `getChannelConstantsBc`, so it is no reference there).
+
+Measured on the 72 Reich-Moore-form neutron files of ENDF/B-VIII.1 (FUDGE's grid thinned to at most about 400
+points per file, E >= 1 eV): 63 of 72 convert; 61 agree in total, elastic and capture to 1e-4 (48 to 1e-5, 29
+to 1e-6; 103Rh 8e-7, 35Cl 6e-6 and its (n,p) 3e-7). 140Ce 1.3e-4 (capture, 133 keV); 207Pb 4.5e-2 (elastic: FUDGE's
+translation resets the channels' radii to AP where MF=32 gives l-dependent radius uncertainties, dropping APL; with
+AP in the phase 1e-6); 40Ca total, elastic, capture 1.6e-5, (n,alpha) and (n,p) 1-2 % below 1e-5 b (FUDGE's
+Coulomb penetrability, the ENDF data base's known disagreement). Refused: 231Pa, 233U, 235U, 238U, 240Pu, 241Pu
+(LRF=3 fission widths), 239Pu (fission pair), 88Sr (KBK=1), 63Cu (SHF=1). `tests/pyazr/endf_reich_moore_test.py`: 30Si, 29Si, 73As, 86Kr at 40
+points each (3e-8, 1e-8, 1e-8, 4e-8), the 40Ca rule, coincident levels, refusals; each check fails on a broken
+conversion (photon width Gamma instead of Gamma/2, no lab -> c.m. on Gamma_gamma, E_x from the lab ER, no level for
+an empty group, eq. D.14 with AWRI, phase radius = penetrability radius, the manual's IFG=0 rule, no move of
+coincident levels, no fission refusal).
