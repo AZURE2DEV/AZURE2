@@ -76,5 +76,14 @@ check("mirror: no window of nucleus B flagged", not any(f.message.startswith("13
 rv3.level_support()
 row = [ln for ln in dict(rv3.sections)["Levels inside the data range"] if ln.startswith("| 5/2+")]
 check("mirror: level support counts only its own nucleus's points", row and "dA" not in row[0] and "dB" in row[0], row)
+# zero-width column: [] = checked and none ("none"), None = not checked ("n/a") -- 2026-12-18, an empty list printed n/a
+def zcol(zero_open):
+    rvz = R.Review(tab, lev, None, aaa=False, zero_open=zero_open)
+    rvz.excess_windows()
+    row = [ln for ln in dict(rvz.sections)["Excess chi2 by Ex window"] if ln.startswith("| 10.40-10.60")]
+    return row[0].split("|")[8].strip() if row else None
+check("zero-width column: checked, none -> 'none'", zcol([]) == "none", zcol([]))
+check("zero-width column: not checked -> 'n/a'", zcol(None) == "n/a", zcol(None))
+check("zero_open_channels: unreadable model -> None", R.zero_open_channels(os.path.join(d, "missing.azr")) is None)
 print("PASS" if not fails else f"FAIL {fails}")
 sys.exit(1 if fails else 0)
