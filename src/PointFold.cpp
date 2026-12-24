@@ -14,6 +14,7 @@
 #include "Config.h"
 #include "DataSet.h"
 #include "Results.h"
+#include "RunScratch.h"
 #include "RunDiagnostics.h"
 #include "ShiftedFold.h"
 #include "TargetEffect.h"
@@ -43,6 +44,7 @@ struct PointKernelInput {
       : effect(data.Data().GetTargetEffect(unit.GetTargetEffectNum())), parameters(effect->KernelParametersFor(configure)) {
     const TargetEffectValues &values = data.EffectValues(unit.GetTargetEffectNum());
     if (!values.kernelValues.empty()) parameters.values = values.kernelValues.data();  // a fitted kernel parameter's value
+    if (effect->IsDoppler() && configure.scratch) parameters.dopplerMemo = &configure.scratch->doppler;
     const azure2::experiment::Kernel *resolution = effect->Kernels().resolution;
     const bool target = resolution && resolution->usesTarget;
     point.energy = unit.GetCMEnergy();
@@ -200,6 +202,13 @@ double FoldTemperatureDerivative(const Unit &unit, const WorkingCopy &data, cons
   if (static_cast<int>(values.size()) < in.first + in.nodes.n) return 0.0;
   return azure2::experiment::FoldTemperatureDerivative(in.effect->Kernels(), Broadening::kApply, in.parameters,
                                                        in.point, in.nodes, values.data() + in.first);
+}
+
+void FoldReadRange(const Unit &unit, const WorkingCopy &data, const Config &configure, int &first, int &last) {
+  const PointKernelInput in(unit, data, configure);
+  azure2::experiment::ResolutionReadRange(in.effect->Kernels(), in.parameters, in.point, in.nodes, first, last);
+  first += in.first;  // the point's slots
+  last += in.first;
 }
 
 void FoldBroadeningWeights(const Unit &unit, const WorkingCopy &data, const Config &configure, double eCM,

@@ -127,11 +127,17 @@ class BaseKernel : public azure2::experiment::SubPointFold {
       energies.push_back(base->GetCMEnergy());
     else
       for (int j = 1; j <= base->NumSubPoints(); j++) energies.push_back(base->GetSubPoint(data, j)->GetCMEnergy());
+    // rows the kernel never reads (the Doppler margins of the support) are left empty (ResolutionReadRange)
+    int readFirst = 1, readLast = static_cast<int>(energies.size());
+    if (stage_.fold) FoldReadRange(*base, data, configure, readFirst, readLast);
     std::vector<std::pair<int, double>> dw, dwdT;
     rowStart_.push_back(0);
     rowStartT_.push_back(0);
-    for (double e : energies) {
-      FoldBroadeningWeights(*base, data, configure, e, dw, temperature ? &dwdT : nullptr);
+    for (int row = 1; row <= static_cast<int>(energies.size()); row++) {
+      dw.clear();
+      dwdT.clear();
+      if (row >= readFirst && row <= readLast)
+        FoldBroadeningWeights(*base, data, configure, energies[row - 1], dw, temperature ? &dwdT : nullptr);
       for (const auto &t : dw) {
         col_.push_back(t.first - 1);
         w_.push_back(t.second);
