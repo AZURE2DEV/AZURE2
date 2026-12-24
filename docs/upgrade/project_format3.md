@@ -308,7 +308,7 @@ causes it:
 | thick target (N = 0, `TargetEffect.cpp:334`) | density 0 | `target` | `kind infinite` |
 | isotopic abundances of a natural or enriched target | `<abundances>` per compound nucleus, `sample <name>` | `target` | `isotope` (repeatable), `isotope_sum` |
 | neutron sample thickness n (atoms/b) | `transmission n`, `yield n`, `thicknessgroup` | `target` (`kind sample`) | `areal_density … atoms/b` |
-| free-gas Doppler broadening of target atoms | `doppler T [vary σ Tmax]` | `target` | `doppler free_gas <nuisance K>` |
+| free-gas Doppler broadening of target atoms | `doppler T [vary σ Tmax]` | `target` | `doppler free_gas <nuisance K>`, or `doppler free_gas <name of a temperature record>` (addition below) |
 | electron screening (depends on the target's electrons) | `screening Ue vary σ` | `target` | `screening <nuisance eV>` |
 | beam energy spread, constant or σ(E) | `isConvolution σ`, `isConvCoefficients "expr"`, `sigmalab` | `beam` | `spread` |
 | beam energy distribution of skewed Gaussians | `beamprofile` | `beam` | `profile` (repeatable), `truncation`, `detailed_balance` |
@@ -322,6 +322,15 @@ A target referenced by several data sets is one set of parameters (one N, one U_
 sharing (`TargetEffect.h:57-63`, "a screening parameter belongs to the line, shared by its copies") and today's
 `densitygroup`, without the line. The quadrature belongs to the data set because it is a numerical setting of a fold
 applied to that data set's points, not a property of the target.
+
+**[Addition (2026-12-21): a temperature shared by several targets. One T per target cannot say "seven samples at one
+room temperature, 300 +- 5 K": seven targets, each with its areal density, would carry seven temperatures and seven
+priors. As §3.6 shares a normalization among data sets, a `temperature <name>` record of `<targets>` (one field,
+`value <nuisance K>`) holds the number once, and a target writes its name where it would write the nuisance:
+`doppler free_gas <name>`. One namespace, as for every record; the value lives in one place and no target carries a
+copy. The targets naming it have one parameter `<name>.value` (kind `Doppler`, `parameter_kinds.md`) and one prior;
+with `fixed` nothing differs from the number written on each target. A target may still carry its own; a record
+nobody names is accepted, as a `normalization` nobody names. `energy_grid.md` §16.]**
 
 ```
 target C13A
@@ -709,6 +718,7 @@ what is computed or how:
 | `use_long_wavelength` | none / `--no-long-wavelength` | on / on | physics: the long-wavelength approximation for EL |
 | `ec_convection_current` | `--ec-convection-current` / `--no-ec-...` | on / on | physics (exact EL only) |
 | `use_rmc` | `--use-rmc` / none | off / off | physics: Reich-Moore capture (neutron capture) |
+| `use_shift` | none / `--no-shift` | on / on | convention: off sets S_c - B_c = 0 (SAMMY, ENDF); formal only |
 | `use_coulomb_table` | `--coulomb-table` / `--no-coulomb-table` | on / on | numerics, cost: the Coulomb table |
 | `use_ec_table` | `--ec-table` / `--no-ec-table` | on / on | numerics, cost: EC from energy tables |
 | `replace_grids` | `--grid-replacement` / `--no-grid-replacement` | on / on | numerics: grids re-laid as levels move |
@@ -762,7 +772,7 @@ letting the second flag silently clear the first. `--use-park` alone and `--no-b
 project's key implies nothing.
 
 **Contradictions** (`E_CONFIG_OPTIONS_CONTRADICT`, one table, `io::ConfigOptionContradictions()`): `use_park=1` with
-`use_brune=0`; `use_rmc=1` with `use_brune=1`; `ec_convection_current=0` with `use_long_wavelength=1` (the convection
+`use_brune=0`; `use_rmc=1` with `use_brune=1`; `use_shift=0` with `use_brune=1`; `ec_convection_current=0` with `use_long_wavelength=1` (the convection
 current exists only in the exact form). A contradicting pair is refused whatever the source of the two values (a flag,
 a keyword, a key, the default; two defaults never contradict): `--validate` and the reader take the file's keys and the
 defaults; the run and a session check again after the flags and keywords are applied. The refusal is one line in three

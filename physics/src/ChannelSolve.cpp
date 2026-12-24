@@ -245,7 +245,10 @@ bool solve_formal(const FormalBlock &f, ChannelSolve &st, double inEnergy) {
   // error of e_k - E (round-off of E and of the formal energy e_k, a few ulps
   // of the energies involved) becomes a relative error of s_k
   // (eta_k = s_k de / |e_k - E|).
-  const double de = kEnergyUlps * std::numeric_limits<double>::epsilon() * (f.emax + std::fabs(inEnergy));
+  // In the formal basis (identity) e_k is the level energy the level matrix itself uses and e_k - E is the same
+  // subtraction there (exact for neighbouring doubles), so the two routes share that round-off: no test.
+  const double de =
+      f.identity ? 0.0 : kEnergyUlps * std::numeric_limits<double>::epsilon() * (f.emax + std::fabs(inEnergy));
   for (int k = 0; k < n; k++) {
     const complex d = (f.e[k] - inEnergy) + f.elo[k];
     // data() + offset, here and below: with no channel (m = 0) f.gamma is empty and f.gamma[0] is undefined

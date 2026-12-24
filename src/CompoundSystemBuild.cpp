@@ -89,7 +89,9 @@ int CompoundSystem::FindOrAddNucleus(int z, int a) {
  * over the wave of the channel the capture goes through (the entrance channel for direct capture, the exit channel of
  * the internal pathway for channel capture), and with two radii it is not defined where the external region starts
  * (DeBoer, 2026-11-10).  A model with a transition whose two channels have different radii is refused; with one radius
- * per pair there is none.  Throws GSLException, the set-up's error.
+ * per pair there is none.  A transition whose wave has a phase radius of its own (channel_radius phase_radius) is
+ * refused too: the scattering wave outside a_c has one phase, and which radius it belongs to is not defined.  Throws
+ * GSLException, the set-up's error.
  */
 static void RefuseCaptureAcrossRadii(const CompoundSystem &compound) {
   for (int aa = 1; aa <= compound.NumPairs(); aa++) {
@@ -101,6 +103,14 @@ static void RefuseCaptureAcrossRadii(const CompoundSystem &compound) {
       const AChannel *wave = group->GetChannel(through.chp);
       const JGroup *finalGroup = compound.GetJGroup(x.final_group);
       const AChannel *final = finalGroup->GetChannel(x.final_channel);
+      if (wave->HasPhaseRadius()) {
+        std::ostringstream m;
+        m << "ERROR: external capture from the channel l = " << wave->GetL() << ", s = " << wave->GetS() << ", J = "
+          << group->GetJ() << ", whose hard-sphere phase has a radius of its own (phase_radius " << wave->GetPhaseRadius()
+          << " fm, radius " << wave->GetRadius() << " fm): the external wave has one phase.  Leave phase_radius out "
+          << "for the channels of a capture transition.";
+        throw GSLException(m.str());
+      }
       if (wave->GetRadius() == final->GetRadius()) continue;
       std::ostringstream m;
       m << "ERROR: external capture across two channel radii: the " << x.rad_type << x.mult << " capture from the channel l = "
@@ -150,6 +160,7 @@ int CompoundSystem::ApplyChannelRadii(const Config &configure) {
       }
       used[entry - entries.data()] = true;
       channel->SetRadius(entry->radius_fm, pair->GetRedMass());
+      channel->SetPhaseRadius(entry->phase_radius_fm);
     }
   }
   for (std::size_t i = 0; i < entries.size(); i++)
@@ -382,6 +393,14 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   if (std::shared_ptr<const GammaDecaySet> read = GammaDecaySet::Read(*this, configure, section.rows)) gammaDecays_ = read; else return -1;
   if (std::shared_ptr<const IsospinSet> read = IsospinSet::Read(*this, configure)) isospin_ = read; else return -1;
   state.SetIsospinValues(isospin_->FileValues());
+  // use_shift=0 (S - B = 0) changes the level matrix and the transformations; the gamma_decay records' Brune widths
+  // and the isospin ties' formal B_c = -l keep their own shift functions, so the two are refused, not mixed.
+  if (!configure.useShift && (!gammaDecays_->Empty() || !isospin_->Groups().empty())) {
+    configure.outStream << "ERROR: use_shift=0 (S - B = 0) is not implemented with "
+                        << (gammaDecays_->Empty() ? "isospin ties" : "gamma_decay records")
+                        << "; remove them or keep the shift function (use_shift=1)." << std::endl;
+    return -1;
+  }
   // The input values: the <levels> rows', a gamma_decay record's level with the partial widths of the record.
   inputs = LevelInputs(numLevels, numChannels);
   for (int j = 1; j <= this->NumJGroups(); j++)
@@ -613,7 +632,7 @@ void CompoundSystem::CalcBoundaryConditions(const Config &configure, const Level
       }
       // Builds before 2026-11-07 took B_c at the first listed level: formal parameters they wrote for a group listed
       // out of energy order (param.sav, param.par, --no-transform input) belong to another B_c.
-      if (formal && !energies.empty()) {
+      if (formal && configure.useShift && !energies.empty()) {
         const double lowest = *std::min_element(energies.begin(), energies.end());
         if (lowest < energies[0])
           configure.outStream << "Note: J = " << theJGroup->GetJ() << (theJGroup->GetPi() > 0 ? "+" : "-")

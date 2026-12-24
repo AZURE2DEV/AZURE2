@@ -16,6 +16,7 @@
 #include "azure2/experiment/LegendreExpansion.h"
 #include "azure2/experiment/ModelQuantity.h"
 #include "azure2/experiment/ReferenceTable.h"
+#include "azure2/experiment/ThicknessSpread.h"
 
 namespace azure2 {
 namespace experiment {
@@ -120,6 +121,9 @@ struct ReactionSpec {
   bool total = false;        ///< the total cross section of the entrance pair (optical theorem)
   double transmission = 0.0; ///< > 0: transmission exp(-n sigma) of a sample n atoms/b thick
   double yieldThickness = 0.0;  ///< > 0: self-shielded yield of a sample n atoms/b thick
+  /// Transmission: the distribution of the sample's areal density over the beam spot (the target's field
+  /// areal_density_spread); the transform averages exp(-n' sigma) over it at each energy, before the resolution.
+  ThicknessSpread thicknessSpread;
   /// Not None: the value is dsigma/dOmega (c.m.) over this Coulomb cross section at the same c.m. energy and angle,
   /// each folded by the point's apparatus (quantities ratio_to_rutherford, ratio_to_mott; observable DifferentialLab
   /// or DifferentialCM, elastic).  The value is the same in both frames: it is not converted at load.
@@ -295,7 +299,8 @@ struct ApparatusParameterSpec {
 struct TargetEffectSpec {
   std::string source;  ///< the text it was read from, quoted in messages
   /// The target's name, which names the effect's fit parameters (<target>.areal_density, <target>.doppler,
-  /// <target>.screening); "" for old lines (density_<effect>, doppler_<effect>, screening_<effect>)
+  /// <target>.screening; a shared temperature: <temperature record>.value, dopplerGroup); "" for old lines
+  /// (density_<effect>, doppler_<effect>, screening_<effect>)
   std::string targetName;
   bool active = false;
   std::vector<int> datasetKeys;  ///< DatasetSpec::key / ExtrapolationSpec::key of the data sets it applies to
@@ -351,6 +356,9 @@ struct TargetEffectSpec {
   std::string dopplerVaryText, dopplerSigmaText, dopplerMaxText;  ///< as written: 0|1, K, K ("" = none)
   std::string dopplerReadError;     ///< old-line reader: why the Doppler block could not be read
   PriorCentre dopplerCentre;        ///< K; not written: the start dopplerTemperature
+  /// The shared temperature record the target names (format 3, 'doppler free_gas <record>'): the effects of one
+  /// group have ONE temperature parameter <record>.value, the record's numbers in each of them; "" = its own
+  std::string dopplerGroup;
   bool udr = false;
   std::string udrFile;
   double udrFlightPath = 0.0;    ///< m

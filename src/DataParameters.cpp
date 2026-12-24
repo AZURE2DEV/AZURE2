@@ -539,7 +539,9 @@ void WorkingCopy::FillMnParams(AZUREParams &params) {
   layout.doppler = (int)p.Params().size();
   for (int k = 1; k <= Data().NumDopplerParams(); k++) {
     const TargetEffect *te = Data().GetDopplerTargetEffect(k);
-    const std::string varname = EffectParameterName(*te, "doppler", ".doppler", Data().GetDopplerEffect(k));
+    const std::string varname = te->GetDopplerGroup().empty()
+                                    ? EffectParameterName(*te, "doppler", ".doppler", Data().GetDopplerEffect(k))
+                                    : te->DopplerParameterName();  // a shared temperature record: <record>.value
     const double t = EffectValues(Data().DopplerCopies(k).front()).dopplerTemperature;
     params.Add(varname, t, (te->GetDopplerSigma() > 0.0) ? 0.1 * te->GetDopplerSigma() : 0.01 * t,
                ParameterRecord::OfEffect(ParamKind::Doppler, Data().GetDopplerEffect(k)));

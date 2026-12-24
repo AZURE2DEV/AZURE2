@@ -48,6 +48,7 @@ Example for a Slurm site::
 """
 import json
 import os
+import re
 
 SITE_FILE_DEFAULT = os.path.join("~", ".rmfit", "site.json")
 
@@ -127,8 +128,15 @@ def submit_cmd() -> str:
 
 
 def submit_hint(script: str, cmd: str = "") -> str:
-    """How to start ``script`` (with ``RMFIT_CMD`` = cmd if given), for messages."""
+    """How to start ``script`` (with ``RMFIT_CMD`` = cmd if given), for messages.
+
+    A command with a comma cannot go through ``qsub -v`` or ``sbatch --export``: both split the value at commas
+    (2026-12-17: ``--scales 0.5,1,2 ... --refit 1`` ran as ``--scales 0.5``); it is written into a copy of the script."""
     s = scheduler()
+    if cmd and "," in cmd and s in ("sge", "slurm"):
+        return (f'cp {script} {script}_cmd; in {script}_cmd replace the RMFIT_CMD default line by  setenv RMFIT_CMD "{cmd}"  '
+                f'then {submit_cmd()} {script}_cmd  (the command has a comma: {"qsub -v" if s == "sge" else "sbatch --export"} '
+                f'would split it)')
     if s == "sge":
         return f'qsub -v RMFIT_CMD="{cmd}" {script}' if cmd else f"qsub {script}"
     if s == "slurm":
@@ -140,6 +148,19 @@ def in_batch_job() -> bool:
     """True inside a job: SGE ``JOB_ID``, Slurm ``SLURM_JOB_ID``, or ``RMFIT_SHELL_JOB`` (set by the "shell" scripts,
     which are the job on a site without a scheduler), whatever the site setting."""
     return bool(os.environ.get("JOB_ID") or os.environ.get("SLURM_JOB_ID") or os.environ.get("RMFIT_SHELL_JOB"))
+
+
+_ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def split_cmd_pieces(environ=None) -> list:
+    """Environment names that are pieces of an RMFIT_CMD split at its commas by ``qsub -v`` / ``sbatch --export``
+    (each piece after a comma becomes a variable of its own, e.g. '2 --ex-offsets' and '1'; checked on SGE
+    2026-12-17, a queue job).  Empty when RMFIT_CMD is not set.  Shell-function exports (BASH_FUNC_*) are not pieces."""
+    env = os.environ if environ is None else environ
+    if not env.get("RMFIT_CMD"):
+        return []
+    return [k for k in env if not k.startswith("BASH_FUNC_") and not _ENV_NAME.match(k)]
 
 
 def slurm_minutes(spec: str):

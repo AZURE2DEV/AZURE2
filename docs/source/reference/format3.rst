@@ -20,7 +20,7 @@ Sections
    * - ``<data>``
      - ``dataset``, ``normalization``, ``energy_scale``, ``angle_scale``
    * - ``<targets>``
-     - ``target``, ``beam``, ``detector``
+     - ``target``, ``temperature``, ``beam``, ``detector``
    * - ``<extrapolations>``
      - ``extrapolation``
    * - ``<modelData>``
@@ -524,6 +524,10 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - ``<name> areal_density <value> <areal_density unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - only when areal_density is given; optional; repeatable
      - the areal density in one epoch (K5)
+   * - ``areal_density_spread``
+     - ``gaussian <number> atoms/b|atoms/cm2|% | uniform <number> atoms/b|atoms/cm2|%``
+     - only when kind is sample; optional
+     - the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; fixed (not a fit parameter)
    * - ``stopping``
      - ``formula "<expression in x>" [<name>=<number> ...] <stopping unit> [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | evaluation [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | table <path> MeV|keV eV/1e15atoms/cm2|MeV*cm2/g [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]]``
      - only when kind is layer or infinite; required
@@ -549,13 +553,31 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - only when isotope is given; optional
      - constraint on the sum of the abundances
    * - ``doppler``
-     - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>``
      - optional
-     - free-gas Doppler broadening
+     - free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record
    * - ``screening``
      - ``<value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional
      - the screening potential U_e
+
+temperature
+~~~~~~~~~~~
+
+Shared temperature, in ``<targets>``.  One effective temperature of the free-gas Doppler broadening shared by the targets that name it (doppler free_gas <name>): one parameter <name>.value, one prior.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``value``
+     - ``<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - required
+     - the temperature nuisance
 
 beam
 ~~~~
@@ -798,7 +820,7 @@ Radiative decay of a level, in ``<gammaDecays>``.  A level's radiative partial w
 channel_radius
 ~~~~~~~~~~~~~~
 
-Channel radius, in ``<channelRadii>``.  A radius of their own for some channels of one particle pair, in place of the pair's radius of <levels>: every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition and Wigner limit.  A channel no record names keeps its pair's radius.
+Channel radius, in ``<channelRadii>``.  A radius of their own for some channels of one particle pair, in place of the pair's radius of <levels>: every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition and Wigner limit; with phase_radius the hard-sphere phase alone is taken at that radius (ENDF's APE != APT, SAMMY's effective radius).  A channel no record names keeps its pair's radius.
 
 .. list-table::
    :header-rows: 1
@@ -824,6 +846,10 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<number> <length unit>``
      - required
      - the channel radius a_c of these channels
+   * - ``phase_radius``
+     - ``<number> <length unit>``
+     - optional
+     - the radius of their hard-sphere phase alone; absent: radius
    * - ``s``
      - ``<J>``
      - optional
@@ -2498,7 +2524,7 @@ Diagnostic codes
      - an option of the calculation in <config> (use_brune, transform, ...) with a value other than 0, 1, true or false
    * - ``E_CONFIG_OPTIONS_CONTRADICT``
      - error
-     - two options of the calculation that cannot hold together, whatever gave them: a flag, a keyword, a <config> key or the default (use_park=1 with use_brune=0, use_rmc=1 with use_brune=1, ec_convection_current=0 with use_long_wavelength=1)
+     - two options of the calculation that cannot hold together, whatever gave them: a flag, a keyword, a <config> key or the default (use_park=1 with use_brune=0, use_rmc=1 with use_brune=1, use_shift=0 with use_brune=1, ec_convection_current=0 with use_long_wavelength=1)
    * - ``E_PARAMETER_FILE_NO_MATCH``
      - error
      - a parameter file (param.sav as a run's start) none of whose names is a parameter of the run

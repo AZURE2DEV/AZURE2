@@ -142,7 +142,8 @@ class DataSet {
   TargetEffect *GetDensityTargetEffect(int k) { return GetTargetEffect(densityLeadCopies_[k - 1]); }
   /*!
    * Fitted Doppler temperatures (TargetEffect::HasDopplerFit, `doppler T vary sigma [Tmax]`).  One parameter
-   * `doppler_<n>` (format 3: `<target>.doppler`; K) per such line, after the density parameters.
+   * `doppler_<n>` (format 3: `<target>.doppler`; K) per such line, after the density parameters; the lines whose
+   * targets name one temperature record share one, `<record>.value` (GetDopplerEffect: its first line).
    */
   int NumDopplerParams() const { return (int)dopplerEffects_.size(); }
   int GetDopplerEffect(int k) const { return dopplerEffects_[k - 1]; }

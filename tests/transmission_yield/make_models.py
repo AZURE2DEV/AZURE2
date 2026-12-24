@@ -24,7 +24,9 @@ From tests/natural_neon/natural_neon.azr (three compound nuclei, natural sums):
   ytrans   the same n + 20Ne as a transmission of a 20Ne sample: exp(-n sigma_total), not exp(-n sigma_elastic)
   ybare, yelast, yreac   n + 20Ne with 1 keV reaction widths: sigma_total and sigma(n,alpha); the elastic; a
                          neutron_yield to alpha + 17O (its sigma_t must be the total, which differs from the elastic)
-  refuse_natsub   data set 7 (Junghans, natural sum under an energy-dependent spread) as a transmission
+  nat7, natsub    data set 7 (Junghans, natural sum under an energy-dependent spread) as it is, and as the
+                  transmission of a natural sample NTHIN thick (its three nuclei's terms are on sub-point grids of
+                  their own): -ln(T)/NTHIN is the folded natural sum in the thin limit
   refuse_natyield a natural reaction (n+20Ne -> n'+20Ne) as a neutron_yield
 
 The fitted sample thickness ("areal_density n atoms/b fit [prior n sigma]", a target shared by several data sets):
@@ -56,6 +58,7 @@ import sys
 N = 0.15            # sample thickness, atoms/barn (n sigma_t ~ 1 at the 1/2+ peak)
 N_TRUE = 0.18       # the thickness of the fit data
 NNAT = 0.05
+NTHIN = 1.0e-6      # a thin natural sample: (n sigma)^2/2 < 1e-10
 SIGMA_LAB = 0.015   # Gaussian beam spread, MeV lab
 E_DATA = [round(0.300 + 0.005 * k, 6) for k in range(71)]   # 0.300 .. 0.650 MeV lab
 
@@ -277,7 +280,8 @@ def neon_models(src, work):
     model("yelast", [vaughn("el", "20Ne(n,n)20Ne", "sigma", "b")], [], rhead)
     model("ytrans", [vaughn("t", "20Ne(n,n)20Ne", "transmission", "1", "S")], [sample("S", NNAT, active="20Ne")], rhead)
     model("yreac", [vaughn("y", "20Ne(n,a)17O", "neutron_yield", "1", "S")], [sample("S", NNAT, active="20Ne")], rhead)
-    model("refuse_natsub", only(7, transmission(data[6], "natS")), targets + [natural_sample("natS", NNAT)])
+    model("nat7", only(7), targets)
+    model("natsub", only(7, transmission(data[6], "natS")), targets + [natural_sample("natS", NTHIN)])
     natyield = vaughn("y", "20Ne(n,n)20Ne[1.63365]", "neutron_yield", "1", "natS")
     model("refuse_natyield", only(1, natyield), targets + [natural_sample("natS", NNAT)])
 

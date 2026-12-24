@@ -97,6 +97,17 @@ struct PointKernelInput {
       nodes.supportHigh = grid.startEnergy;
     }
   }
+  /// The same point and kernels on the caller's nodes and support (FoldValuesOn).
+  void UseNodes(const FoldNodes &other) {
+    if (nodes.stopping)
+      throw std::logic_error("PointFold: a kernel that reads the target's stopping folds its point's own nodes only");
+    energy = other.energy;
+    first = 0;
+    nodes.n = static_cast<int>(energy.size());
+    nodes.energy = energy.data();
+    nodes.supportLow = other.low;
+    nodes.supportHigh = other.high;
+  }
 };
 
 }  // namespace
@@ -207,4 +218,57 @@ void FoldBroadeningWeights(const Unit &unit, const WorkingCopy &data, const Conf
   for (auto &x : w) x.first += in.first;  // node numbers of the point's slots
   if (dwdT)
     for (auto &x : *dwdT) x.first += in.first;
+}
+
+void FoldBroadeningRows(const Unit &unit, const WorkingCopy &data, const Config &configure, const std::vector<double> &eCM,
+                        std::vector<std::vector<std::pair<int, double>>> &w,
+                        std::vector<std::vector<std::pair<int, double>>> *dwdT) {
+  const PointKernelInput in(unit, data, configure);
+  w.assign(eCM.size(), {});
+  if (dwdT) dwdT->assign(eCM.size(), {});
+  for (std::size_t r = 0; r < eCM.size(); r++) {
+    azure2::experiment::BroadeningWeights(in.effect->Kernels(), in.parameters, in.point, in.nodes, eCM[r], w[r],
+                                          dwdT ? &(*dwdT)[r] : nullptr);
+    for (auto &x : w[r]) x.first += in.first;  // node numbers of the point's slots
+    if (dwdT)
+      for (auto &x : (*dwdT)[r]) x.first += in.first;
+  }
+}
+
+FoldNodes FoldNodesOf(const Unit &unit, const WorkingCopy &data, const Config &configure) {
+  const PointKernelInput in(unit, data, configure);
+  FoldNodes nodes;
+  nodes.first = in.first;
+  nodes.energy = in.energy;
+  if (in.nodes.n > 0) {
+    nodes.low = in.nodes.Low();
+    nodes.high = in.nodes.High();
+  }
+  return nodes;
+}
+
+double FoldValuesOn(const Unit &unit, const WorkingCopy &data, const Config &configure, const FoldNodes &nodes,
+                    const double *values, Broadening broadening) {
+  PointKernelInput in(unit, data, configure);
+  in.UseNodes(nodes);
+  return azure2::experiment::Fold(in.effect->Kernels(), broadening, in.parameters, in.point, in.nodes, values);
+}
+
+bool FoldWeightsOn(const Unit &unit, const WorkingCopy &data, const Config &configure, const FoldNodes &nodes, double *c,
+                   Broadening broadening) {
+  PointKernelInput in(unit, data, configure);
+  in.UseNodes(nodes);
+  const int n = in.nodes.n;
+  std::vector<LinearForm> forms;
+  forms.reserve(n);
+  for (int j = 1; j <= n; j++) forms.push_back(LinearForm::Unit(j));
+  const LinearForm y = azure2::experiment::FoldForm(in.effect->Kernels(), broadening, in.parameters, in.point, in.nodes,
+                                                    forms.data());
+  if (!y.Valid()) return false;
+  std::fill(c, c + n, 0.0);
+  for (const auto &t : y.Terms()) {
+    if (t.first < 1 || t.first > n) return false;
+    c[t.first - 1] += t.second;
+  }
+  return true;
 }

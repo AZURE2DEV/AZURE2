@@ -78,7 +78,7 @@ values in effect, ``session.option_sources`` where each came from (``"default"``
 ``Project.set_config(use_brune=False)`` writes ``use_brune=0``.
 Keywords that cannot hold together are refused as the
 program refuses the flags (``AZURE2Error``, ``E_CONFIG_OPTIONS_CONTRADICT``, with what is allowed and the fix):
-``use_rmc=True`` needs ``use_brune=False``, ``use_park=True`` with ``use_brune=False`` is refused, and
+``use_rmc=True`` and ``use_shift=False`` need ``use_brune=False``, ``use_park=True`` with ``use_brune=False`` is refused, and
 ``ec_convection_current=False`` needs ``use_long_wavelength=False``.
 ``pyazr.kinds()["options"]`` lists them all with
 type, default, ``<config>`` key, flag and meaning; ``pyazr.kinds()["config"]`` lists every entry of ``<config>``
@@ -393,6 +393,8 @@ prior and
 ``layout_max`` the layout temperature its grids span). Unlike a density its gradient entry and Jacobian column are
 analytic, through the Doppler weights. ``ev.terms["Doppler priors"]`` is its prior, a term of the objective.  The
 field is edited as any record field (``project.set("D0", doppler="free_gas 300 K fit grid_max 900")``).
+Targets that name a ``temperature`` record (``doppler free_gas <record>``) share one such parameter,
+``<record>.value`` (the same kind; ``Parameter.effect`` is the first of their effects), with one prior row.
 
 A fitted sample thickness (``areal_density n atoms/b fit [prior n sigma]`` on a ``target`` record of kind ``sample``,
 named by ``transmission`` or ``neutron_yield`` data sets, :doc:`segments`) is a parameter ``<target>.areal_density``
@@ -741,7 +743,8 @@ To snapshot a fit, use ``save_fit()``:
 ``save_fit(path, x=None, param_sav=True, verify=True, norms="fitted", close_session=False)`` converts the fit to the
 physical values a ``<levels>`` row holds and writes them into the rows they come from (fixed widths included, at the
 physical value the fit had: a fixed Brune amplitude keeps its amplitude, not its width; a level by the engine's
-(group, level), a channel by its pair key, l and s -- ``pyazr.snapshot.place_level_values()``), writes the fitted
+(group, level), a channel by its pair key, l and s -- ``pyazr.snapshot.place_level_values()``; with the option
+``transform`` off, where the rows hold formal energies and reduced-width amplitudes, it writes those instead), writes the fitted
 free nuisances (normalizations, energy-scale terms, fitted densities, temperatures, thicknesses, abundances) into the
 records they come from, writes the companion ``param.sav`` carrying every parameter, and then reopens what it wrote
 and checks it against the fit (``verify``: the physical values transformed back, the reduced-width amplitudes the file
@@ -1193,7 +1196,18 @@ are taken at the level's physical energy in every parametrization; a closed chan
 one ``theta2_formal`` ``None``.  Every row's ``value``, free and fixed, is the physical value at ``x``, the row of
 ``azr.transform(x)``: a fixed channel holds its reduced-width amplitude, so under Brune's and the formal
 parametrization its observed width moves with the level's other widths, and in every parametrization with the
-level's energy (through :math:`P_l`); its ``theta2`` (and a photon's ``wu``) are formed with that value.
+level's energy (through :math:`P_l`); its ``theta2`` (and a photon's ``wu``) are formed with that value.  An open
+particle channel entered as a reduced-width amplitude (``width_is_amplitude``) is the exception: its row of
+``azr.transform(x)`` is the amplitude (MeV\ :sup:`1/2`), and ``value`` is the observed width in eV (signed as the
+amplitude), so its ``theta2`` is the same as for the channel entered as a width.  That width is not
+:math:`2P\gamma^2` of the amplitude: under Brune's parametrization the observed width carries the level's
+denominator :math:`1+\sum_c\gamma_c^2\,dS_c/dE`.
+
+.. note::
+
+   Before pyazr 3.0.0.dev13 the ``value`` of a channel entered as an amplitude was the amplitude itself, so its
+   ``theta2`` came out orders of magnitude too small (:math:`4.2\cdot10^{-7}` against 0.046 for the 3/2\ :sup:`-`
+   3.503 MeV proton channel of ``tests/13N``).  Recompute θ² of such channels from an older build.
 
 .. note::
 

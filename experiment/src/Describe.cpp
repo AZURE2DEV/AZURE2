@@ -160,11 +160,20 @@ std::vector<Parameter> DatasetParameters(const DatasetSpec &d, bool profiled) {
   return out;
 }
 
-std::vector<std::string> Effects(const SpecList<TargetEffectSpec> &effects, int key) {
+std::string Fmt(double x);
+
+std::vector<std::string> Effects(const SpecList<TargetEffectSpec> &effects, int key, const ReactionSpec &reaction) {
   std::vector<std::string> out;
   for (const auto &item : effects.items)
     for (int k : item.spec.datasetKeys)
       if (k == key) out.push_back(item.spec.source);
+  // the spread of a sample's areal density is the transform's, not a kernel's (ThicknessSpread.h)
+  const ThicknessSpread &s = reaction.thicknessSpread;
+  if (s.Active())
+    out.push_back(std::string("sample areal density ") +
+                  (s.shape == ThicknessSpread::Shape::Uniform ? "uniform within +-" : "Gaussian (cut at zero thickness) of rms ") +
+                  (s.relative ? Fmt(100.0 * s.value) + " % of it" : Fmt(s.value) + " atoms/b") +
+                  ": the transmission is averaged over it at each energy, before the resolution");
   return out;
 }
 
@@ -197,8 +206,6 @@ RowsOfFile ReadRows(const Format3Project &p, const DatasetSpec &d) {
     out.error = error.substr(0, error.find('\n'));
   return out;
 }
-
-std::string Fmt(double x);
 
 std::string RowsText(const RowsOfFile &r) {
   if (!r.error.empty()) return "  rows: " + r.error + "\n";
@@ -279,7 +286,7 @@ std::string DescribeText(const Format3Project &p, const std::string &only) {
           << Fmt(d.minA) << " - " << Fmt(d.maxA) << " deg";
     out << "\n  data file " << ResolvedPath(p.projectDir, d.dataFile) << "\n";
     out << RowsText(ReadRows(p, d));
-    for (const std::string &e : Effects(p.built.data.targetEffects, d.key)) out << "  effect: " << e << "\n";
+    for (const std::string &e : Effects(p.built.data.targetEffects, d.key, d.reaction)) out << "  effect: " << e << "\n";
     if (d.reaction.sample != "0") out << "  sample: " << d.reaction.sample << "\n";
     out << "  parameters:";
     for (const Parameter &x : DatasetParameters(d, Profiled(p, d.key)))
@@ -307,7 +314,7 @@ std::string DescribeText(const Format3Project &p, const std::string &only) {
     if (x.adaptive.on)
       out << "  adaptive: refined in the extrapolation run to a relative tolerance " << Fmt(x.adaptive.tolerance)
           << ", at most " << x.adaptive.maxPoints << " energies\n";
-    for (const std::string &e : Effects(p.built.extrapolations.targetEffects, x.key)) out << "  effect: " << e << "\n";
+    for (const std::string &e : Effects(p.built.extrapolations.targetEffects, x.key, x.reaction)) out << "  effect: " << e << "\n";
     out << "  parameters: " << x.names.energyShift << ", " << x.names.energyShiftSqrt << " (energy shift, fixed)\n";
   }
   for (const ModelDatum &d : p.built.modelData) {
@@ -394,7 +401,7 @@ std::string DescribeJson(const Format3Project &p, const std::string &only) {
       if (rows.error.empty() && rows.provenance.rowsKept > 0)
         j.Key("kept_E_lab_MeV").BeginArray().Number(rows.provenance.minEnergy).Number(rows.provenance.maxEnergy).EndArray();
     }
-    j.Key("effects").StringArray(Effects(p.built.data.targetEffects, d.key));
+    j.Key("effects").StringArray(Effects(p.built.data.targetEffects, d.key, d.reaction));
     j.Key("sample").String(d.reaction.sample == "0" ? "" : d.reaction.sample);
     j.Key("parameters").BeginArray();
     for (const Parameter &x : DatasetParameters(d, Profiled(p, d.key)))
@@ -413,7 +420,7 @@ std::string DescribeJson(const Format3Project &p, const std::string &only) {
     j.Key("grid_file").String(x.gridFile);
     j.Key("adaptive").Bool(x.adaptive.on);
     if (x.adaptive.on) j.Key("tolerance").Number(x.adaptive.tolerance).Key("max_points").Integer(x.adaptive.maxPoints);
-    j.Key("effects").StringArray(Effects(p.built.extrapolations.targetEffects, x.key));
+    j.Key("effects").StringArray(Effects(p.built.extrapolations.targetEffects, x.key, x.reaction));
     j.EndObject();
   }
   j.EndArray().Key("model_data").BeginArray();

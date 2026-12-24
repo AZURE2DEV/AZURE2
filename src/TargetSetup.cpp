@@ -206,10 +206,21 @@ int WorkingCopy::ReplaceSubPointGrids(const CompoundSystem *compound, const Leve
       gridLevels_.inputs = std::make_unique<LevelInputs>(inputs);
     }
     LevelState &g = *gridLevels_.state;
-    compound->CopyFitEnergiesAndAmplitudes(state, g);
-    compound->FillCompoundFromParamsPhysical(
-        compound->GetTransformParams(g, compound->TransformOut(configure, g, *gridLevels_.inputs)), g,
-        *gridLevels_.inputs);
+    // the conversion is a function of the fit energies and amplitudes alone: not repeated while they stand (an
+    // evaluation that moves only norms, shifts or sample parameters)
+    std::vector<double> fit;
+    for (int j = 1; j <= compound->NumJGroups(); j++)
+      for (int la = 1; la <= compound->GetJGroup(j)->NumLevels(); la++) {
+        fit.push_back(state.E(j, la));
+        for (int ch = 1; ch <= compound->GetJGroup(j)->NumChannels(); ch++) fit.push_back(state.Gamma(j, la, ch));
+      }
+    if (fit != gridLevels_.fit) {
+      compound->CopyFitEnergiesAndAmplitudes(state, g);
+      compound->FillCompoundFromParamsPhysical(
+          compound->GetTransformParams(g, compound->TransformOut(configure, g, *gridLevels_.inputs)), g,
+          *gridLevels_.inputs);
+      gridLevels_.fit.swap(fit);
+    }
   }
   const auto t1 = std::chrono::steady_clock::now();
 
@@ -627,7 +638,11 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
       // (0.05 eV wide for 238U at 6.7 eV and 300 K, against the 1 eV of MeshZeroWidth): only such a window (relative
       // floor, EffectSupport) ends below it; before 2026-12-15 it was refused or cut at the floor
       spec.timeOfFlight = support.udr != nullptr || endEnergy < minSubEnergy;
-      SetShiftLayout(spec, Draft().GetSegments(), segment, State(segment), *point, minSubEnergy,
+      // the floor of a shifted point's planned and moved support (ShiftedFold.cpp) is the one its own support took: a
+      // window that ends below the integration floor took the relative floor, and the integration floor would lift its
+      // low edge above its high edge (1e6 nodes for an eV point with any shift record)
+      const double shiftFloor = endEnergy < minSubEnergy ? 1.0e-6 * endEnergy : minSubEnergy;
+      SetShiftLayout(spec, Draft().GetSegments(), segment, State(segment), *point, shiftFloor,
                      (int)(point - term.GetPoints(*this).begin()), segment.TermFrameRule(term.term, entrance, exit));
       // Every folded point is a support of the shared mesh; a pair without an E_x frame has no place on it.
       if (!OnSharedMesh(segment, entrance, exit)) {
@@ -721,14 +736,19 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
     Draft().screeningCopies_[k].push_back(n);
   }
   this->ApplyScreening();
-  // One Doppler parameter per <targetInt> line with the fit form, shared by the copies of its effect (as screening).
+  // One Doppler parameter per <targetInt> line with the fit form, shared by the copies of its effect (as screening),
+  // and by every line whose target names the same temperature record (TargetEffect::GetDopplerGroup: the record's
+  // numbers are in each of them, so the first one's value, prior and layout are the parameter's).
   Draft().dopplerEffects_.clear();
   Draft().dopplerCopies_.clear();
   for (int n = 1; n <= Draft().NumTargetEffects(); n++) {
     const TargetEffect *te = Draft().GetTargetEffect(n);
     if (!te->HasDopplerFit()) continue;
+    const std::string &group = te->GetDopplerGroup();
     size_t k = 0;
-    while (k < Draft().dopplerEffects_.size() && Draft().dopplerEffects_[k] != te->GetLineNumber()) k++;
+    while (k < Draft().dopplerEffects_.size() && Draft().dopplerEffects_[k] != te->GetLineNumber() &&
+           (group.empty() || Draft().GetDopplerTargetEffect((int)k + 1)->GetDopplerGroup() != group))
+      k++;
     if (k == Draft().dopplerEffects_.size()) {
       Draft().dopplerEffects_.push_back(te->GetLineNumber());
       Draft().dopplerCopies_.emplace_back();

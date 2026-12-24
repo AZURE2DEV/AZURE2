@@ -44,6 +44,10 @@ class BoundsPolicy:
     bg_energy_free: bool = False     # free the energies of background poles?
     norm_range: tuple = (0.2, 5.0)   # x nominal
     shift_nsigma: float = 5.0
+    shift_bounds: dict = field(default_factory=dict)   # {energy_scale record name: [lo, hi]} (MeV, absolute offset): the
+                                     # constant shift of every data set that names that record is bounded to [lo, hi]
+                                     # INTERSECTED with nominal +- shift_nsigma sigma (never widened).  the evaluator 2026-12-16:
+                                     # "Give Sosnowski's energy offset a tighter bound" (it ran to the 5-sigma edge both ways)
     shifts_free: bool = False        # energy shifts are finite-differenced (2 evals each): fix them in exploration
     sign_eps: float = 1e-6           # sign lock: |gamma| >= eps * gamma_W
     min_level_width_ev: float = 0.0  # level adds: a new level that passes every test but ends NARROWER than this (eV)
@@ -413,7 +417,7 @@ def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
     amplitude on that side of zero (``|gamma| >= sign_eps * gamma_W``).
     Energies: a window around the current value for physical levels,
     fixed for background poles unless ``bg_energy_free``.  Norms: a range
-    times nominal.  Shifts: ``shift_nsigma`` sigma around nominal, or fixed.
+    times nominal.  Shifts: ``shift_nsigma`` sigma around nominal, or fixed; ``shift_bounds`` narrows that per energy_scale record.
 
     ``cap_scale`` > 1 relaxes every theta^2 cap by that factor -- but never
     below the amplitude's current theta^2 if that already exceeds the policy
@@ -536,6 +540,12 @@ def default_bounds(ev: Evaluator, x_ref, policy: BoundsPolicy = BoundsPolicy(),
             else:
                 lb[j] = d.energy_shift - policy.shift_nsigma * d.energy_shift_error
                 ub[j] = d.energy_shift + policy.shift_nsigma * d.energy_shift_error
+                lim = (policy.shift_bounds or {}).get(getattr(d, "shift_group", "") or "")
+                if lim is not None:   # intersect, never assign (a cap lesson: a later bound must intersect, not replace)
+                    lb[j], ub[j] = max(lb[j], float(lim[0])), min(ub[j], float(lim[1]))
+                    if not lb[j] < ub[j]:
+                        raise ValueError(f"shift_bounds {d.shift_group}: [{lim[0]}, {lim[1]}] MeV leaves no room inside "
+                                         f"nominal +- {policy.shift_nsigma} sigma ({d.energy_shift} +- {d.energy_shift_error})")
         elif k.kind in ("shift_sqrt", "shift_fn"):
             # 2026-10-22: the sqrt(E) coefficient and shift-function parameters follow the shift policy:
             # fixed unless shifts_free and the term has an uncertainty, then nominal +- shift_nsigma sigma
@@ -856,11 +866,25 @@ def polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
         bounds = default_bounds(ev, x0, policy)
     for line in getattr(bounds, "notes", None) or []:
         (log or print)("WARNING window: " + line)
+    xerr = bool(getattr(ev, "has_x_errors", False))
+    if xerr:
+        # x errors: V_x frozen at this polish's start point, not at whatever the session evaluated first (the project's
+        # start values); refreshed again at the result below (Evaluator.refresh_x_errors, 2026-12-18)
+        ev.refresh_x_errors(bounds.clip(x0))
     rep = start_clip_report(ev, x0, bounds)
     if rep is not None:
         (log or print)(rep["text"])
     res = _polish(ev, x0, free=free, bounds=bounds, policy=policy, max_nfev=max_nfev, ftol=ftol, xtol=xtol, gtol=gtol,
                   x_scale=x_scale, verbose=verbose, log=log)
+    if xerr and res.status != "crashed" and np.all(np.isfinite(res.x)):
+        try:
+            sc = ev.score_at(res.x)
+            (log or print)(f"  x errors ({ev.x_error_points} points) refreshed at the result: {res.objective:.3f} -> "
+                           f"{sc.objective:.3f} (self-consistent)")
+            res = dataclasses.replace(res, objective=float(sc.objective), chi2=float(sc.chi2), penalty=float(sc.penalty),
+                                      prior=float(getattr(sc, "prior", 0.0) or 0.0))
+        except EvalError as err:
+            (log or print)(f"  x errors: refresh at the result failed ({err}); the objective is at the start's V_x")
     if rep is not None:
         try:
             res.clipped = {k: v for k, v in rep.items() if k != "text"}

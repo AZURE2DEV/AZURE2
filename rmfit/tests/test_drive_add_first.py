@@ -86,7 +86,14 @@ def new_driver(tmp, structure=None, stop=None, old_state=False, state_rev=None):
 
 def part_a(tmp):
     dv, d = new_driver(os.path.join(tmp, "new"))
-    check("(a) a new drive records defaults_rev 5", d.state.get("defaults_rev") == 5, str(d.state.get("defaults_rev")))
+    check("(a) a new drive records defaults_rev 6", d.state.get("defaults_rev") == 6, str(d.state.get("defaults_rev")))
+    check("(a) new drive: broad seeds, broad candidates from the review flags, each J^pi in full (rev 6)",
+          d.structure.get("broad_seed_kev") == 100.0 and d.structure.get("broadscan_flags") == 5
+          and d.structure.get("broad_jpi_each") is True, str(d.structure))
+    dv5, d5 = new_driver(os.path.join(tmp, "rev5"), state_rev=5)
+    check("(a) a rev-5 drive keeps the broad step off, sole-J^pi PRUNE still on",
+          d5.structure.get("broad_seed_kev") == 0.0 and d5.structure.get("broadscan_flags") == 0
+          and d5.structure.get("broad_jpi_each") is False and d5.structure.get("prune_sole_own") is True, str(d5.structure))
     check("(a) new drive: PRUNE may remove the only level of a J^pi it added (rev 5)", d.structure.get("prune_sole_own") is True,
           str(d.structure))
     dv4, d4 = new_driver(os.path.join(tmp, "rev4"), state_rev=4)

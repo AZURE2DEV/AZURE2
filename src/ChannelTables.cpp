@@ -191,9 +191,9 @@ void Site::ChannelKeys(WorkingCopy *data, const CompoundSystem *compound, std::v
       const PPair *thePair = compound->GetPair(theChannel->GetPairNum());
       if (thePair->GetPType() != 0) continue;
       double localEnergy = inEnergy - thePair->GetSepE() - thePair->GetExE();
-      if (fabs(localEnergy) <= ScatteringLength::kThresholdTolerance) continue;
+      if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) continue;
       keys.push_back({theChannel->GetPairNum(), theChannel->GetL(), thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                      theChannel->GetRadius(), localEnergy});
+                      theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy});
     }
   }
 }
@@ -289,12 +289,13 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
   const int nucleus = entrancePair->GetNucleus();
   std::vector<std::pair<ChannelTable::Key, ChannelTable::Row>> ownRows;
   // ownRows: the distinct rows this point used, from the tables or computed; rows->used receives them once.
-  auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double e) -> ChannelTable::Row {
-    const ChannelTable::Key key{pairNum, l, two_j, radius, e};
+  auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double phaseRadius,
+                        double e) -> ChannelTable::Row {
+    const ChannelTable::Key key{pairNum, l, two_j, radius, phaseRadius, e};
     for (const auto &kr : ownRows)
       if (kr.first == key) return kr.second;
     const ChannelTable::Row *r = rows ? rows->Find(key) : nullptr;
-    ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, e, configure));
+    ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, phaseRadius, e, configure));
     return ownRows.back().second;
   };
   for (int j = 1; j <= compound->NumJGroups(); j++) {
@@ -309,11 +310,12 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
         if (rowsOf) {
           // the table is rowsOf's (the same ChannelRowsKey): nothing to compute
         } else if (thePair->GetPType() == 0) {
-          if (fabs(localEnergy) <= ScatteringLength::kThresholdTolerance) {
+          if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) {
             // Exactly at the channel's threshold (the entrance channel of a scattering length):
             // the E -> 0 limit, P = 0 and S_l(0) from the zero-energy Coulomb solutions, in
             // place of the Whittaker log-derivative at zero binding, which is ill-conditioned.
-            complex loElement(ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) - theChannel->GetBoundaryCondition(), 0.0);
+            const double s0 = configure.useShift ? ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) : 0.0;
+            complex loElement(s0 - theChannel->GetBoundaryCondition(), 0.0);  // use_shift=0: S = B = 0
             this->AddLoElement(j, ch, loElement);
             this->AddSqrtPenetrability(j, ch, 0.0);
             this->AddExpCoulombPhase(j, ch, 1.0);
@@ -322,8 +324,8 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
             // P, S, exp(-i phi), exp(i(sigma_l - sigma_0)) of (pair, l, E_c): from the stage's channel table, or
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
             const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                                                     theChannel->GetRadius(), localEnergy);
-            complex loElement(row.S - theChannel->GetBoundaryCondition(), row.P);
+                                                     theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy);
+            complex loElement((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
             this->AddLoElement(j, ch, loElement);
             this->AddSqrtPenetrability(j, ch, sqrt(row.P));
             this->AddExpCoulombPhase(j, ch, row.expCP);

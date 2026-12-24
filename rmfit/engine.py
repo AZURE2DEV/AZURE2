@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import AZURE2_ROOT  # noqa: F401
-from .keys import ParamKey, index_map, build_keys
+from .keys import ParamKey, index_map, build_keys, norm_key, record_norm_keys
 from .model import ShardSpec, build_shards, base_segments, single_variant, plan_balanced, shard_shift_count
 from .covariance import Covariance, NormGroups, RowBlock, has_keyword, load_reference
 from .azr3 import open_project as _open_project
@@ -567,6 +567,7 @@ class _Worker:
         self.conn = None
         self.info = None
         self.restarts = 0
+        self.replay_x = None    # the point of the last x-error refresh, re-applied after a restart
 
     def start(self):
         from ._worker import worker_main
@@ -631,7 +632,10 @@ class _Worker:
         except Exception:
             pass
         self.proc = self.conn = None
-        return self.start()
+        self.start()
+        if self.replay_x is not None:
+            self.call("refresh_x", self.replay_x)
+        return self
 
 
 class Evaluator:
@@ -650,6 +654,45 @@ class Evaluator:
 
     def objective(self, x) -> float:
         raise NotImplementedError
+
+    # -- x errors (a data set's energy_error) -----------------------------------------------------------------------
+    # The engine freezes the effective variances V_x of x errors at a session's FIRST evaluation (the project's start
+    # values) and expects an outside fitter to refresh them (pyazr Session.refresh_x_errors; AZURE2 user guide,
+    # x_errors.rst, "Frozen during a minimisation").  Until 2026-12-18 rmfit never did: a polish and its verified score
+    # used V_x of the start model (a campaign, 12-18: one energy_error set moved a bake check by 114 in chi2).  polish()
+    # refreshes at its start and end, verify() and bake() at the point they score (score_at).
+    @property
+    def x_error_points(self) -> int:
+        ws = getattr(self, "workers", None) or ([self.worker] if getattr(self, "worker", None) is not None else [])
+        return int(sum(int((w.info or {}).get("x_error_points", 0) or 0) for w in ws))
+
+    @property
+    def has_x_errors(self) -> bool:
+        return self.x_error_points > 0
+
+    def refresh_x_errors(self, x):
+        """Refresh the x-error variances V_x at ``x`` in every session (no-op without x errors).  Returns the
+        engine's summary (one dict per session) or None."""
+        if not self.has_x_errors:
+            return None
+        x = np.asarray(x, float)
+        if getattr(self, "workers", None):
+            out = []
+            for w, m_ in zip(self.workers, self.maps):
+                w.replay_x = np.array(x[m_], float, copy=True)
+            out = self._broadcast("refresh_x", lambda m_: x[m_])
+        else:
+            self.worker.replay_x = np.array(x, float, copy=True)
+            out = [self._call("refresh_x", x)]
+        self.x_error_at = np.array(x, float, copy=True)
+        return out
+
+    def score_at(self, x) -> "Score":
+        """:meth:`score` with the x errors refreshed at ``x`` first: the self-consistent score of ``x``, the one a
+        session started at ``x`` gives."""
+        if self.has_x_errors:
+            self.refresh_x_errors(x)
+        return self.score(x)
 
     def residuals(self, x, jac=False, cols=None) -> Tuple[np.ndarray, Optional[np.ndarray]]:
         """Residual rows at ``x`` and, with ``jac``, their Jacobian over the free vector.
@@ -926,7 +969,7 @@ class Evaluator:
             for key, (a, b) in self.row_ranges:
                 lead = groups.owner(int(key))
                 d = self.segments.by_key(lead)
-                j = pos.get(ParamKey("norm", seg=lead)) if d.vary_norm else None
+                j = pos.get(norm_key(groups, lead)) if d.vary_norm else None
                 col[a:b] = -1 if j is None else j
                 nom[a:b] = float(d.norm)
             self._norm_rows = (col, nom)
@@ -1205,6 +1248,16 @@ class SingleSession(Evaluator):
     def transform(self, x):
         return self._call("transform", np.asarray(x, float))
 
+    def channel_rows(self, x) -> list:
+        """bgpoles.engine_channel_rows at ``x``: every width parameter's fitted level energy, observed width and
+        Gamma_W, fixed rows included.  pyazr 3 only."""
+        return [tuple(r) for r in self._call("channel_rows", np.asarray(x, float))]
+
+    def observed_widths(self, x) -> Dict[int, float]:
+        """``{free index: observed partial width (eV)}`` of the free width parameters at ``x`` (the engine's
+        observed-level record; an amplitude row converted).  pyazr 3 only."""
+        return {int(k): float(v) for k, v in self._call("observed_widths", np.asarray(x, float)).items()}
+
     def wigner_widths(self, x):
         out = self._call("wigner_widths", np.asarray(x, float))
         return {int(k): float(v) for k, v in out.items() if int(k) < self.n_rmatrix}
@@ -1217,6 +1270,11 @@ class SingleSession(Evaluator):
 
     def cross(self, x):
         return self._call("cross", np.asarray(x, float))
+
+    def point_errors(self, x):
+        """Per data set the engine's effective error of each point at ``x`` (a data set with an energy_error: dy
+        combined with V_x as the session holds it; refresh first for V_x at ``x``), None for the other sets."""
+        return self._call("point_errors", np.asarray(x, float))
 
     def close(self):
         self.worker.stop()
@@ -1413,7 +1471,9 @@ class Sharded(Evaluator):
                        predicted=[float(t) for t in loads], predicted_max=pred)
             rounds.append(rec)
             same = self._plan_of([type("S", (), {"pieces": b})() for b in bins if b]) == self._plan_of()
-            if same or not pred < (1.0 - gain) * Jmax:
+            # a negative minimum gain forces the repack (tests): the same packing is then rebuilt too, else the
+            # outcome of a forced repack hangs on timing noise of 0.01 s shards (gate 2003042, 2026-12-18)
+            if (same and gain >= 0) or not pred < (1.0 - gain) * Jmax:
                 rec["repacked"] = False
                 msgs.append(f"round {rnd + 1}: slowest shard {Jmax:.3g} s, plan predicts {pred:.3g} s"
                             + (" with the same packing" if same else "") + " -- kept")
@@ -1452,7 +1512,7 @@ class Sharded(Evaluator):
         lead = self.norm_groups.owner(int(base_key))
         d = self.segments.by_key(lead)
         pos = {k: j for j, k in enumerate(self.keys)}
-        return (pos.get(ParamKey("norm", seg=lead)) if d.vary_norm else None), float(d.norm)
+        return (pos.get(norm_key(self.norm_groups, lead)) if d.vary_norm else None), float(d.norm)
 
     def _init_covariance(self):
         """Follower rescaling data (``self.follow``) and the covariance groups (``self.cov``)."""
@@ -1499,6 +1559,8 @@ class Sharded(Evaluator):
         union of norm/shift keys ordered by base segment key (plus the norms of
         convolved segments, which no shard carries)."""
         infos = [w.info for w in self.workers]
+        for i in infos:     # a shard states a shared normalization record as its leader's own norm
+            i["keys"] = record_norm_keys(i["keys"], self.norm_groups)
         rblocks = [i["keys"][:i["n_rmatrix"]] for i in infos]
         for rb in rblocks[1:]:
             if rb != rblocks[0]:
@@ -1511,7 +1573,7 @@ class Sharded(Evaluator):
                 if p.kind == "conv":
                     d = self.segments.by_key(self.norm_groups.owner(p.base_key))
                     if d.vary_norm:
-                        k = ParamKey("norm", seg=d.key)
+                        k = norm_key(self.norm_groups, d.key)
                         tailset.add(k)
                         conv_norm_nominal[k] = d.norm
         tail = sorted(tailset, key=lambda k: (k.kind != "norm", k.seg, _TAIL_ORDER.get(k.kind, 0), k.term or 0))
@@ -1548,7 +1610,7 @@ class Sharded(Evaluator):
                     if n != p.conv.n_grid:
                         raise RuntimeError(f"{s.name}: conv piece {p.base_key} grid has {n} points, expected {p.conv.n_grid}")
                     d = self.segments.by_key(self.norm_groups.owner(p.base_key))
-                    ncol = pos.get(ParamKey("norm", seg=d.key)) if d.vary_norm else None
+                    ncol = pos.get(norm_key(self.norm_groups, d.key)) if d.vary_norm else None
                     entries.append((p, (soff, soff + n), (off, off + p.conv.n_data), ncol, d.norm))
                     self.row_ranges.append((int(p.base_key), (off, off + p.conv.n_data)))
                     off += p.conv.n_data
@@ -1734,6 +1796,17 @@ class Sharded(Evaluator):
     def _park_handle(self):
         return self.workers[0], self.maps[0]
 
+    def channel_rows(self, x) -> list:
+        x = np.asarray(x, float)
+        w, m_ = self.workers[0], self.maps[0]
+        return [tuple(r) for r in w.call("channel_rows", x[m_])]
+
+    def observed_widths(self, x) -> Dict[int, float]:
+        x = np.asarray(x, float)
+        w, m_ = self.workers[0], self.maps[0]
+        out = w.call("observed_widths", x[m_])
+        return {int(k): float(v) for k, v in out.items() if int(k) < self.n_rmatrix}
+
     def wigner_widths(self, x):
         x = np.asarray(x, float)
         w, m_ = self.workers[0], self.maps[0]
@@ -1783,11 +1856,16 @@ def bake(base_azr, x, keys, path, flags, workdir=None, output_dir=None,
     src = single_variant(base_azr, f"{name}_src", workdir)
     with SingleSession(src, cwd=workdir, flags=flags, name=f"{name}_src", objective=objective) as ev:
         xs = take(np.asarray(x, float), keys, ev.keys, ev.x0)
-        if len(set(keys) & set(ev.keys)) != len(ev.keys):
-            missing = set(ev.keys) - set(keys)
+        # coverage by the same mapping take() uses, so a segment-keyed norm/shift of a ledger written before 2026-12-17
+        # (norm[seg4]) counts for its record-keyed column (norm[Kashy1961]); a plain set comparison refused every such
+        # export (a campaign, 2026-12-18: "36 free parameters of the base model are not in keys")
+        from .keys import index_map
+        covered = {int(j) for j in index_map(list(keys), list(ev.keys)) if j >= 0}
+        if len(covered) != len(ev.keys):
+            missing = [k for j, k in enumerate(ev.keys) if j not in covered]
             raise ValueError(f"bake: {len(missing)} free parameters of the base model are not in keys: "
                              + ", ".join(str(k) for k in list(missing)[:6]))
-        want = ev.score(xs)
+        want = ev.score_at(xs)
         from .enginepin import keeps_close_levels
         if separate and not keeps_close_levels():
             # 2026-10-10: on a build before dev e239a12 same-J^pi levels < 1 keV apart merge when the written file is read
@@ -1799,7 +1877,7 @@ def bake(base_azr, x, keys, path, flags, workdir=None, output_dir=None,
             for r in refused:
                 print(f"bake: same-J^pi pair NOT separated: {r}")
             if moved:
-                trial = ev.score(xn); cost = trial.objective - want.objective
+                trial = ev.score_at(xn); cost = trial.objective - want.objective
                 desc = "; ".join(f"{m['level']} {m['e_from']:.6f} -> {m['e_to']:.6f} MeV ({m['shift_kev']:+.2f} keV, Gamma "
                                  f"{m['gamma_kev']:.4g} keV, was {m['gap_kev']:.3f} keV from {m['other']})" for m in moved)
                 if cost > separate_max_cost:
@@ -1809,7 +1887,7 @@ def bake(base_azr, x, keys, path, flags, workdir=None, output_dir=None,
                       f"{trial.objective:.3f} ({cost:+.3f}): {desc}")
                 xs, want = xn, trial
         rmask = np.array([k.kind in ("energy", "width") for k in ev.keys])
-        want_levels = ev.score(np.where(rmask, xs, ev.x0))   # norms/shifts at nominal
+        want_levels = ev.score_at(np.where(rmask, xs, ev.x0))   # norms/shifts at nominal
         src_keys = list(ev.keys)
         if not PYAZR3:
             snap = ev.worker.call("snapshot", None)
@@ -1870,12 +1948,14 @@ def bake(base_azr, x, keys, path, flags, workdir=None, output_dir=None,
                 f"{len(missing)} key(s) lost, e.g. {missing[:4]}; {len(extra)} gained, e.g. {extra[:4]}. "
                 "Two levels of one J^pi read as one are the usual cause: at the identical energy, with one level ID, "
                 "or (builds before dev e239a12) within 1 keV.")
-        got = ev2.score(x2)
-        # the baked <levels> block on its own (norms/shifts nominal) must
-        # reproduce the source evaluated the same way: that is what a CLI run
-        # with a blank external parameter file sees
-        levels_only = ev2.score(ev2.x0)
+        got = ev2.score_at(x2)
+        # the baked file on its own (no .sav) must reproduce the source evaluated the same way: that is what the GUI or
+        # a CLI run with a blank external parameter file sees.  pyazr 3 writes the fitted norms and shifts into the .azr
+        # (save_fit norms="fitted"), so its own values are the whole fit; pyazr 2 keeps them nominal (<levels> only).
+        levels_only = ev2.score_at(ev2.x0)
     d_obj = abs(got.objective - want.objective) / abs(want.objective)
+    if PYAZR3:
+        want_levels = want
     d_lev = abs(levels_only.chi2 - want_levels.chi2) / abs(want_levels.chi2)
     if d_obj > verify_rtol or d_lev > verify_rtol:
         for f in (path, sav):
@@ -1883,7 +1963,7 @@ def bake(base_azr, x, keys, path, flags, workdir=None, output_dir=None,
                 os.remove(f)
         raise RuntimeError(
             f"bake verification failed (rtol {verify_rtol:g}): source objective {want.objective:.6f}, "
-            f"baked {got.objective:.6f} (rel {d_obj:.2e}); <levels>-only chi2 {levels_only.chi2:.6f} vs "
+            f"baked {got.objective:.6f} (rel {d_obj:.2e}); {'the .azr alone' if PYAZR3 else '<levels>-only'} chi2 {levels_only.chi2:.6f} vs "
             f"{want_levels.chi2:.6f} (rel {d_lev:.2e}); files removed")
     got.roundtrip = dict(objective_rel=d_obj, levels_rel=d_lev, levels_only_chi2=levels_only.chi2)
     return path, sav, got
@@ -1935,8 +2015,12 @@ def _bake_write_p3(base_azr, xs, src_keys, path, flags, workdir, output_dir, nam
     # The snapshot is Session.save_fit, in a process of its own on the base model as written (its covariance
     # fields included; the evaluator above ran a .nocov copy): every level's physical values into the rows they
     # come from, fixed parameters included (a fixed parameter is fixed in the fit's basis, so its observed value
-    # moves with the other amplitudes of its level), the nuisances left at the file's values (norms="nominal": the
-    # prior centres stay where they are), and the companion parameter file with every parameter and its basis tag.
+    # moves with the other amplitudes of its level), the fitted nuisances (norms, shifts, shift functions) into the
+    # records they come from with their priors' stated centres kept (norms="fitted"), and the companion parameter
+    # file with every parameter and its basis tag.  Until 2026-12-20 the nuisances stayed at the base file's values
+    # (norms="nominal", a format-2 habit: there a norm's value was also its prior centre), so the .azr alone -- the GUI,
+    # a plain `AZURE2 calculate` -- was the fitted <levels> with pre-fit norms and shifts (a campaign's export: 54 of
+    # 1,010 parameters, a norm at 1.20 for a fitted 0.99, a 41 keV energy offset at 0).
     # pyazr's own re-read check is off: the check below does it in fresh processes with rmfit's objective.
     path = os.path.abspath(path)
     # save_fit rewrites a snapshot's relative paths for its directory but cannot rewrite those inside a data
@@ -1953,7 +2037,7 @@ def _bake_write_p3(base_azr, xs, src_keys, path, flags, workdir, output_dir, nam
     w = _Worker(save_src, dest, flags, None, name=f"{name}_save").start()
     try:
         xw = take(xs, src_keys, w.info["keys"], np.asarray(w.info["x0"], float))
-        azr_written, sav_written = w.call("save_fit", (path, xw, dict(param_sav=True, verify=False, norms="nominal")))
+        azr_written, sav_written = w.call("save_fit", (path, xw, dict(param_sav=True, verify=False, norms="fitted")))
     finally:
         w.stop()
         if os.path.exists(save_src):
@@ -1986,11 +2070,13 @@ def verify(base_azr, x, flags, workdir=None, name="verify", objective=None, keys
     azr = single_variant(base_azr, name, workdir)
     with SingleSession(azr, cwd=workdir, flags=flags, name=name, objective=objective) as ev:
         if keys is not None:
-            from .keys import take
-            have = {str(k) for k in keys}
-            lack = [str(k) for k in ev.keys if str(k) not in have]
+            from .keys import take, index_map
+            # coverage by index_map, as in bake: segment-keyed norms/shifts of pre-12-17 ledgers (norm[seg4]) count
+            # for the session's record keys (norm[Kashy1961]) (2026-12-20: `verify` of such a campaign raised here)
+            covered = {int(j) for j in index_map(list(keys), list(ev.keys)) if j >= 0}
+            lack = [str(k) for j, k in enumerate(ev.keys) if j not in covered]
             if lack or len(keys) != len(x):
                 raise ValueError(f"verify: the vector ({len(x)} values, {len(keys)} keys) lacks {len(lack)} of the "
                                  f"session's parameters: " + ", ".join(lack[:5]))
             x = take(x, keys, ev.keys, ev.x0)
-        return ev.score(x), ev.keys
+        return ev.score_at(x), ev.keys

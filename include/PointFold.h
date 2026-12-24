@@ -64,5 +64,27 @@ void FoldReadRange(const Unit &point, const WorkingCopy &data, const Config &, i
 /// transform of a transmission or yield applies before its own transform.  Empty without a Doppler step.
 void FoldBroadeningWeights(const Unit &point, const WorkingCopy &data, const Config &, double eCM,
                            std::vector<std::pair<int, double>> &w, std::vector<std::pair<int, double>> *dwdT);
+/// FoldBroadeningWeights at several c.m. energies: w[r] (and (*dwdT)[r]) at eCM[r].
+void FoldBroadeningRows(const Unit &point, const WorkingCopy &data, const Config &, const std::vector<double> &eCM,
+                        std::vector<std::vector<std::pair<int, double>>> &w,
+                        std::vector<std::vector<std::pair<int, double>>> *dwdT);
+
+/// The nodes the fold of `point` reads and what its kernels integrate over: its slots [first, first + energy.size())
+/// (0-based: all of them or, with an energy shift on the shared mesh, those around its moved support), their c.m.
+/// energies (descending, MeV), and the support [low, high] (c.m. MeV).
+struct FoldNodes {
+  int first = 0;
+  std::vector<double> energy;
+  double low = 0.0, high = 0.0;
+};
+FoldNodes FoldNodesOf(const Unit &point, const WorkingCopy &data, const Config &);
+/// FoldValues and FoldWeights of `point`'s kernels on other nodes than its own: `nodes.energy` (descending c.m.
+/// energies of the point's frame) with the support [nodes.low, nodes.high], one value (weight) per node; the kernel's
+/// centre and parameters are the point's.  For the transform of a transmission or yield whose terms sit on grids of
+/// their own (TermGridFold.h).  Not for a kernel that reads the target's stopping at the nodes (std::logic_error).
+double FoldValuesOn(const Unit &point, const WorkingCopy &data, const Config &, const FoldNodes &nodes,
+                    const double *values, azure2::experiment::Broadening);
+bool FoldWeightsOn(const Unit &point, const WorkingCopy &data, const Config &, const FoldNodes &nodes, double *c,
+                   azure2::experiment::Broadening);
 
 #endif

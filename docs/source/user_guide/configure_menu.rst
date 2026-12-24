@@ -116,7 +116,11 @@ Selecting **Runtime Options...** opens a dialog with the following settings:
        dependent: the boundary condition is the shift function at the lowest
        level of each J^pi group (before 2026-11-07, at the first level listed;
        formal values from those builds belong to that choice where a group is
-       listed out of energy order).
+       listed out of energy order). Formal parameters of SAMMY or of an ENDF
+       Reich-Moore file are defined with :math:`S - B = 0` instead: give the
+       project ``use_shift=0`` (``--no-shift``, :doc:`../reference/command_line`)
+       for them; with a bound level in a group the two conventions differ by
+       up to a factor of several.
    * - **Use Wigner limits for parameter limits**
      - Automatically apply Wigner limit bounds on fit parameters: the
        reduced-width amplitude of every particle channel is bounded by

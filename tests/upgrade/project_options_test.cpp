@@ -61,7 +61,7 @@ int main() {
         check(std::string(k.name) + "=" + (value ? "1" : "0") + ": read back", OptionIsOn(c, k.name) == value);
       }
     }
-    check("ten options (eleven until use_gsl_coul was removed, 2026-11-16)", rows == 10);
+    check("eleven options (use_shift since 2026-12-15; eleven also until use_gsl_coul was removed, 2026-11-16)", rows == 11);
     bool refused = false;
     try {
       OptionIsOn(fresh, "relativistic");

@@ -29,6 +29,7 @@ const std::vector<OptionStorage> &OptionStorages() {
       {"use_long_wavelength", Config::USE_LONGWAVELENGTH_APPROX, nullptr},
       {"ec_convection_current", 0, &Config::ecConvectionCurrent},
       {"use_rmc", Config::USE_RMC_FORMALISM, nullptr},
+      {"use_shift", 0, &Config::useShift},
       {"use_coulomb_table", 0, &Config::useCoulombTable},
       {"use_ec_table", 0, &Config::useECTable},
       {"replace_grids", 0, &Config::replaceSubPointGrids}};

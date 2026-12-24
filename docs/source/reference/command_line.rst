@@ -194,6 +194,7 @@ key (= pyazr keyword)      flags (on / off)                                     
 ``use_long_wavelength``    ``--no-long-wavelength`` (off)                                1
 ``ec_convection_current``  ``--ec-convection-current`` / ``--no-ec-convection-current``  1
 ``use_rmc``                ``--use-rmc``                                                 0
+``use_shift``              ``--no-shift`` (off)                                          1
 ``use_coulomb_table``      ``--coulomb-table`` / ``--no-coulomb-table``                  1
 ``use_ec_table``           ``--ec-table`` / ``--no-ec-table``                            1
 ``replace_grids``          ``--grid-replacement`` / ``--no-grid-replacement``            1
@@ -230,7 +231,8 @@ allowed and the fix): ``use_park=1`` with ``use_brune=0`` (so ``--use-park
 (Brune is on by default: ``--use-rmc`` needs ``--no-brune``, a key
 ``use_rmc=1`` needs ``use_brune=0``), ``ec_convection_current=0`` with
 ``use_long_wavelength=1`` (``--no-ec-convection-current`` needs
-``--no-long-wavelength``).  A pyazr session refuses the same keywords the
+``--no-long-wavelength``), ``use_shift=0`` with ``use_brune=1``
+(``--no-shift`` needs ``--no-brune``).  A pyazr session refuses the same keywords the
 same way.  pyazr sets a key with
 ``Project.set_config(use_brune=False)``; the converter, ``Project.new`` and
 ``save_fit`` write no key they did not find.
@@ -347,6 +349,14 @@ Available Options
        project): with Brune on, the run is refused.  The analytic gradient
        takes it (``--use-gradient``, ``--use-lm``); a differential, analysing-power
        or screened capture point still takes finite differences.
+   * - ``--no-shift``
+     - :math:`S_c - B_c = 0` at every energy (``use_shift=0``), the
+       convention of SAMMY and of ENDF Reich-Moore resonance files: the shift
+       function and its derivative are 0 and :math:`B_c = 0`, so
+       :math:`L_c = iP_c` and :math:`\Gamma = 2P\gamma^2`. Formal level matrix
+       only (needs ``--no-brune``); refused with external capture,
+       ``gamma_decay`` records and isospin ties. The default keeps the shift,
+       with :math:`B_c = S_c` at the group's lowest level.
    * - ``--gsl-coul``
      - Removed (2026-11-16): the run is refused (exit 2) with the reason.
        It chose GSL's Coulomb functions, whose :math:`P` and :math:`S` are

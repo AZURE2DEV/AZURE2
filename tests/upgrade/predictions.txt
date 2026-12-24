@@ -385,7 +385,7 @@ exit 1
 == tests/doppler_low_energy/models/step.azr
 extrapolation x: sigma(1->2)
 == tests/doppler_low_energy/models/trans.azr
-extrapolation x: transmission(n=0.0001, sigma(1->1))
+extrapolation x: transmission(n=0.0001, sigma_total(1->1))
 == tests/ec_e1m1_phase/models/p_1.azr
 data dsdo: dsdo_cm(1->3)
 == tests/ec_e1m1_phase/models/p_2.azr
@@ -796,9 +796,30 @@ exit 1
 == tests/natural_target/models/bad_ratio.azr
 extrapolation: set-up failed
 exit 1
+== tests/no_shift/models/f_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/no_shift/models/f_shift1.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/no_shift/models/t_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
 == tests/norm_groups/norm_groups.azr
 data xs_40_s08: dsdo_cm(1->1)
 data xs_90_s09: dsdo_cm(1->1)
+== tests/phase_radius/models/none_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/same_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/two_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/two_shift1.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
 == tests/potential_background/models/bound_level_a40.azr
 extrapolation ph_l0_j1: phase(1->1; J=0.5; l=0; s=0.5)
 extrapolation ph_l1_j1: phase(1->1; J=0.5; l=1; s=0.5)
