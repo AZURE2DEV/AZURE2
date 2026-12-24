@@ -130,6 +130,31 @@ def _log(lines, refused):
         LOGGER.log(logging.WARNING if warn and not refused else logging.INFO, "%s", line)
 
 
+_no_sink_told = []  # the warning of _open_sink, given once
+
+
+def _open_sink():
+    """The temporary file the engine's text is held in, or None where none can be made.
+
+    The temporary directory can vanish under a long run: cluster nodes remove what is old in /tmp, and an unnamed
+    temporary file (Linux) does not renew the date of its directory, so a batch job's own TMPDIR, otherwise empty,
+    keeps the date of the job's start.  ``tempfile`` remembers the directory it chose first; when that is gone it
+    is made to choose again (TMPDIR, TEMP, TMP, the system's directories, the working directory)."""
+    try:
+        return tempfile.TemporaryFile()
+    except OSError:
+        tempfile.tempdir = None
+    try:
+        sink = tempfile.TemporaryFile()
+    except OSError as err:
+        if not _no_sink_told:
+            _no_sink_told.append(True)
+            LOGGER.warning("pyazr: no temporary file for the engine's text (%s); it goes to standard output", err)
+        return None
+    LOGGER.warning("pyazr: the temporary directory is gone; the engine's text is now held in %s", tempfile.gettempdir())
+    return sink
+
+
 @contextlib.contextmanager
 def held():
     """Run the block with descriptor 1 pointed at a temporary file; yields a list that holds, after the block, the
@@ -149,9 +174,13 @@ def held():
             except OSError:
                 saved = None
             if saved is not None:
-                _sink = tempfile.TemporaryFile()
-                os.dup2(_sink.fileno(), 1)
-                _python = _python_stdout_to(saved)
+                _sink = _open_sink()
+                if _sink is None:  # nowhere to hold the text: the block runs as it is
+                    os.close(saved)
+                    saved = None
+                else:
+                    os.dup2(_sink.fileno(), 1)
+                    _python = _python_stdout_to(saved)
             _saved = saved
         else:
             flush_c_stdout()

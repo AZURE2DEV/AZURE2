@@ -1348,6 +1348,11 @@ set_tests_properties(pyazr_surrogate PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" 
 add_test(NAME pyazr_session_lock COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/session_lock_test.py)
 set_tests_properties(pyazr_session_lock PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
 
+# The capture of the engine's text when the temporary directory vanishes under a long run (a batch job's TMPDIR,
+# removed by the node's cleanup of /tmp): the next calls hold their lines elsewhere and leave no descriptor open; where
+# no temporary file can be made the block still runs.  No engine needed.
+add_test(NAME pyazr_engine_text_tmpdir COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/engine_text_tmpdir_test.py)
+
 # The x87 precision of a thread does not reach the results: T1 in a threading.Thread whose precision is lowered to 53
 # bits (as a Windows thread starts) and in the main thread lowered, bit for bit the main thread's; the control words
 # of the threads printed (support/include/azure2/support/FloatingPointPrecision.h).  Two threads: the regions' scopes.
