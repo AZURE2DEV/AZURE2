@@ -4,7 +4,9 @@
 - :func:`to_project`: an :class:`~pyazr.endf.resonances.LRF7` record into a new format-3 project in the Brune basis:
   pairs, levels, channels, every level and width fixed.  ER and GAM go from the lab scale of the incident pair to
   E_x and the c.m. scale (pp. 66, 355-356), the file's boundary values B_c through the engine's door
-  ``observed_levels_of_block`` (formal levels with a caller's B_c -> Brune energies, widths and ANCs).
+  ``observed_levels_of_block`` (formal levels with a caller's B_c -> Brune energies, widths and ANCs).  A
+  Reich-Moore record (KRM=3, or LRF=3) goes to the formal basis with AZURE2's Reich-Moore option instead
+  (:func:`pyazr.endf.reich_moore.to_project_reich_moore`).
 - :func:`from_session`: the particle channels of a session's nucleus at a fit vector as an LRF=7 record in the
   formal basis, through the engine's door ``formal_levels_of_block`` (the engine's B_c = S_c(E_1)), and the list of
   what the record cannot carry.
@@ -49,7 +51,8 @@ EMPTY_PROJECT = ("<config>\ntrue\noutput/\nchecks/\n" + "none\n" * 8 + "format=3
 class ConvertedLevel:
     """One level of the new project: its spin group, the file's ER (eV, lab) and B_c, the formal E_x (MeV) the
     conversion made of ER, the Brune E_x (MeV) and the observed values written (width in eV or ANC in fm^-1/2 per
-    channel), the engine's status of the Brune iteration, and whether ER lies above EH (a background level)."""
+    channel; for a Reich-Moore record the formal amplitudes, MeV^1/2, kind "amplitude"), the engine's status of the
+    Brune iteration ("formal" for a Reich-Moore record), and whether ER lies above EH (a background level)."""
     jpi: str
     er_eV: float
     formal_MeV: float
@@ -84,7 +87,8 @@ class Conversion:
             out.append(f"  pair {p['key']}: MT={p['mt']} {names.reaction_name(p['mt'])}, Q = {p['q_eV']:.10g} eV, "
                        f"S = {p['separation_MeV']:.9f} MeV, excitation {p['excitation_MeV']:g} MeV")
         for lv in self.levels:
-            vals = ", ".join(f"{v:.8g} {'eV' if k == 'width' else 'fm^-1/2'}" for v, k in zip(lv.values, lv.kinds))
+            units = {"width": "eV", "amplitude": "MeV^1/2"}
+            vals = ", ".join(f"{v:.8g} {units.get(k, 'fm^-1/2')}" for v, k in zip(lv.values, lv.kinds))
             out.append(f"  {lv.jpi}: ER {lv.er_eV:.10g} eV -> formal E_x {lv.formal_MeV:.7f} MeV -> E_x "
                        f"{lv.energy_MeV:.7f} MeV ({lv.status}"
                        f"{', above EH: background' if lv.background else ''}); {vals}")
@@ -155,7 +159,16 @@ def to_project(lrf7, path, *, separation_energy="ame2020", material=None, overwr
     - Q - excitation); the residual's excitation is MF=3's QM - QI of the pair's MT when ``material`` (the
     :class:`~pyazr.endf.Material` the record came from) has that section, else 0.  Masses are the file's (MA, MB
     times the neutron mass, p. 394); each is compared with AME2020 in the report.  Levels keep their order; spin
-    groups without levels are not written (listed)."""
+    groups without levels are not written (listed).
+
+    A Reich-Moore record (KRM=3, or LRF=3 read as KRM=3) is written in the formal basis with ``use_rmc=1``,
+    ``use_brune=0``, ``use_shift=0``, ``transform=0`` instead (:func:`pyazr.endf.reich_moore.to_project_reich_moore`:
+    the eliminated width on a photon pair, the radii APT and APE as channel_radius records, a spin group without
+    levels as one zero-width level at 10 EH)."""
+    if lrf7.krm == 3:
+        from .reich_moore import to_project_reich_moore
+        return to_project_reich_moore(lrf7, path, separation_energy=separation_energy, material=material,
+                                      overwrite=overwrite)
     from ..project import Project
     from ..sources import masses
     path = os.path.abspath(path)

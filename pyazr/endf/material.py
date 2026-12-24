@@ -125,12 +125,13 @@ class Material:
         from .distributions import read_distribution
         return read_distribution(self, mt)
 
-    def resonances(self, isotope=0, energy_range=0):
-        """MF=2/MT=151 in the R-Matrix Limited format as an :class:`pyazr.endf.resonances.LRF7` record (the file's
-        units and frame); what AZURE2 cannot read is refused with :class:`pyazr.FormatRefused`
-        (:func:`pyazr.endf.resonances.read_resonances`)."""
+    def resonances(self, isotope=0, energy_range=0, *, formula_mass="u"):
+        """MF=2/MT=151 in the R-Matrix Limited (LRF=7) or Reich-Moore (LRF=3) format as an
+        :class:`pyazr.endf.resonances.LRF7` record (the file's units and frame); what AZURE2 cannot read is refused
+        with :class:`pyazr.FormatRefused` (:func:`pyazr.endf.resonances.read_resonances`, which says what
+        ``formula_mass`` is)."""
         from .resonances import read_resonances
-        return read_resonances(self, isotope=isotope, energy_range=energy_range)
+        return read_resonances(self, isotope=isotope, energy_range=energy_range, formula_mass=formula_mass)
 
     def covariance(self):
         """MF=32/MT=151 (LRF=7, LCOMP=1) as a :class:`pyazr.endf.covariance.ResonanceCovariance`: the parameters of
