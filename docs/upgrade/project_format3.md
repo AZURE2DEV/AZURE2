@@ -308,7 +308,7 @@ causes it:
 | thick target (N = 0, `TargetEffect.cpp:334`) | density 0 | `target` | `kind infinite` |
 | isotopic abundances of a natural or enriched target | `<abundances>` per compound nucleus, `sample <name>` | `target` | `isotope` (repeatable), `isotope_sum` |
 | neutron sample thickness n (atoms/b) | `transmission n`, `yield n`, `thicknessgroup` | `target` (`kind sample`) | `areal_density … atoms/b` |
-| free-gas Doppler broadening of target atoms | `doppler T [vary σ Tmax]` | `target` | `doppler free_gas <nuisance K>` |
+| free-gas Doppler broadening of target atoms | `doppler T [vary σ Tmax]` | `target` | `doppler free_gas <nuisance K>`, or `doppler free_gas <name of a temperature record>` (addition below) |
 | electron screening (depends on the target's electrons) | `screening Ue vary σ` | `target` | `screening <nuisance eV>` |
 | beam energy spread, constant or σ(E) | `isConvolution σ`, `isConvCoefficients "expr"`, `sigmalab` | `beam` | `spread` |
 | beam energy distribution of skewed Gaussians | `beamprofile` | `beam` | `profile` (repeatable), `truncation`, `detailed_balance` |
@@ -322,6 +322,15 @@ A target referenced by several data sets is one set of parameters (one N, one U_
 sharing (`TargetEffect.h:57-63`, "a screening parameter belongs to the line, shared by its copies") and today's
 `densitygroup`, without the line. The quadrature belongs to the data set because it is a numerical setting of a fold
 applied to that data set's points, not a property of the target.
+
+**[Addition (2026-12-21): a temperature shared by several targets. One T per target cannot say "seven samples at one
+room temperature, 300 +- 5 K": seven targets, each with its areal density, would carry seven temperatures and seven
+priors. As §3.6 shares a normalization among data sets, a `temperature <name>` record of `<targets>` (one field,
+`value <nuisance K>`) holds the number once, and a target writes its name where it would write the nuisance:
+`doppler free_gas <name>`. One namespace, as for every record; the value lives in one place and no target carries a
+copy. The targets naming it have one parameter `<name>.value` (kind `Doppler`, `parameter_kinds.md`) and one prior;
+with `fixed` nothing differs from the number written on each target. A target may still carry its own; a record
+nobody names is accepted, as a `normalization` nobody names. `energy_grid.md` §16.]**
 
 ```
 target C13A

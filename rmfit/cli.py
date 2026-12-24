@@ -252,6 +252,8 @@ def main(argv=None):
     p.add_argument("--close-fraction", type=float, default=None,
                    help="flag same-J^pi pairs with a gap below this fraction of the narrower width (default 0.10; 0 = off)")
     p.add_argument("--no-aaa", action="store_true", help="skip the model-free AAA pole section (rmfit.aaa)")
+    p.add_argument("--tested", help="the fit's structure-test record ('ex_lo ex_hi [note]' lines, 'zero-ok <pair> ... <reason>' "
+                                    "lines), as rmfit.review --tested: marks tested windows in the excess map")
     p = sub.add_parser("aaa", help="model-free level finder on the incumbent: AAA poles of every excitation curve in 1-MeV windows, "
                                    "consensus across curves, matched against the model's levels -> AAA.md + aaa.json (narrow and "
                                    "medium levels; blind above ~0.5 MeV)")
@@ -418,7 +420,7 @@ def main(argv=None):
         elif a.cmd == "review":
             from rmfit.review import review_campaign
             r = review_campaign(c, grid_check=a.grid_check, figures=a.figures, top=a.top, close_fraction=a.close_fraction,
-                                aaa=not a.no_aaa)
+                                aaa=not a.no_aaa, tested=a.tested)
             for f in r["findings"]:
                 print(f.line())
             print("wrote", r["path"], r["counts"])

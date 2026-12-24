@@ -206,6 +206,11 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   is ≈ (dσ)²/2: nothing for thin samples, 12 % at nσ = 9 for 5.4 %. Fixed only (`fit` is refused). Refused: rms >
   n/3, half-width > n, the sample of a `neutron_yield`, a target that is not a sample. Take the value from the
   paper's sample table; "not given" is an evaluator question. Test: `tests/sample_thickness_spread`.
+- **One temperature for several targets**: a `temperature <name>` record in `<targets>`
+  (`value 300 K fit prior 300 5`) and `doppler free_gas <name>` on each target that shares it. One parameter
+  `<name>.value`, one prior, whatever the number of samples; with `fixed` identical to the number on each target.
+  Use it when samples were measured at one temperature: own fitted temperatures count the prior once per target.
+  A target may keep its own; older builds refuse the record kind. Test: `tests/shared_doppler_temperature`.
 - **`doppler free_gas T K fixed`** on the target broadens σ first, then applies the transmission or yield, then the
   resolution (SAMMY's order). Full width Δ_D = √(4 m E kT/M): 63 eV for n + ¹²C at 300 K and 0.46 MeV. It matters
   for resonances a few hundred eV wide or narrower. A target may carry `doppler` alone. Refused: T ≤ 0, a photon or

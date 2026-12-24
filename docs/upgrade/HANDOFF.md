@@ -7,7 +7,7 @@ Update this file at the end of every work session: what changed, what is next, w
 Asked for by the 238U+n transmission analysis: one evaluation of its 14,980 points costs about 10 CPU-seconds per
 point in Doppler weights (the PI's approval 2026-12-23). From dev aba30f16.
 
-- **What:** the target field `doppler_rows <N>` (`energy_grid.md` section 16): under a resolution the broadened
+- **What:** the target field `doppler_rows <N>` (`energy_grid.md` section 17): under a resolution the broadened
   values are computed at N energies per Doppler width and taken linearly between them, instead of at every node
   (`TermGridKernel`, which now also serves a single grid when the field is given). Without the field every output is
   as before.
@@ -15,6 +15,29 @@ point in Doppler weights (the PI's approval 2026-12-23). From dev aba30f16.
 - **Open:** N is the user's to converge (no error estimate in the run); the Qt program shows the field from the schema
   but was not built or run here; a point pass that composes the points on one thread is a separate branch
   (`perf/many-level-setup`).
+
+## 2026-12-21 — `feat/shared-doppler-temperature`: one Doppler temperature for several targets
+
+Asked for by the same transmission analysis (seven samples, each a target, one room temperature 300 +- 5 K); the
+PI's approval 2026-12-21. From `feat/sample-thickness-spread` ca18283d.
+
+- **What:** a record kind `temperature <name>` in `<targets>` (`value <nuisance K>`) and `doppler free_gas <name>`
+  on a target, the pattern of `normalization` and `norm` (`energy_grid.md` section 16, `project_format3.md` §3.7).
+  The targets naming a record have ONE parameter `<name>.value` (kind `doppler`), one prior, one row in the
+  parameter files; a target may keep its own temperature. `TargetEffectSpec::dopplerGroup` ->
+  `TargetEffect::GetDopplerGroup`; `WorkingCopy::SetUpTargetEffects` groups the Doppler parameter by it where it
+  grouped by `<targetInt>` line. Nothing of the evaluation, the adjoint, the priors or the fitters changed. A fixed
+  record is no parameter: bit for bit the number on each target. A target naming a record may be folded several
+  ways (two effects, one group), which an own free temperature may not (`E_FOLD_CONFLICT`, unchanged).
+- **Checks:** `tests/shared_doppler_temperature` (fixed = own, byte for byte; one row and one prior, 4 against 12;
+  the gradient against differences and against the sum of the own derivatives; a recovered 330 K; the refusals;
+  record-free projects byte-identical to ca18283d), `pyazr_shared_temperature` (the Jacobian column = the sum of
+  the own columns = central differences with the grids held; save_fit's write-back), `experiment_build`,
+  `experiment_schema` (`section_examples.azr` has a record and two targets naming it), `api_front`.
+- **Open:** the Qt program and the browser editor take the kind and the part's `or_refers_to` from the schema, as
+  for `norm`; neither was built or run with it. No shared screening or areal-density scale. `save_fit(verify=True)`
+  refuses the test's formal Reich-Moore project with or without the record ("level ... re-reads to different
+  parameters"): not looked into, `pyazr_shared_temperature` writes with `verify=False` and reopens the file itself.
 
 ## 2026-12-21 — `feat/sample-thickness-spread`: the spread of a sample's areal density in a transmission
 

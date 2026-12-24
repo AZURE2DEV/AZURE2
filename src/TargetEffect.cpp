@@ -86,6 +86,7 @@ TargetEffect::TargetEffect(const azure2::experiment::TargetEffectSpec &line, con
     densityGroup_ = line.densityGroup;
     dopplerTemperature_ = line.dopplerTemperature;
     dopplerRows_ = line.dopplerRows;
+    dopplerGroup_ = line.dopplerGroup;
     dopplerError_ = !line.dopplerReadError.empty();
     dopplerErrorText_ = line.dopplerReadError;
     isDoppler_ = line.doppler;
@@ -179,7 +180,7 @@ TargetEffect::TargetEffect(const azure2::experiment::TargetEffectSpec &line, con
         const azure2::experiment::LayoutBase base =
             azure2::experiment::ChooseLayoutBase(azure2::experiment::kDopplerSpan, dopplerTemperature_,
                                                  line.dopplerCentre, dopplerVary_, sigma, dopplerTmax_,
-                                                 targetName_ + ".doppler", "K");
+                                                 this->DopplerParameterName(), "K");
         dopplerLayoutBase_ = base.value;
         dopplerLayout_ = azure2::experiment::kDopplerSpan.Highest(dopplerLayoutBase_, sigma, dopplerTmax_);
         if (!base.note.empty()) configure.Note(base.note);

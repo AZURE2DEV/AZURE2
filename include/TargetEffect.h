@@ -301,6 +301,13 @@ class TargetEffect {
    * neither moves during a fit.
    */
   bool HasDopplerFit() const { return dopplerFit_; }
+  /// The shared temperature record of the line's target (TargetEffectSpec::dopplerGroup), "" without one: the lines
+  /// of one group have one temperature parameter, <record>.value (WorkingCopy::SetUpTargetEffects).
+  const std::string &GetDopplerGroup() const { return dopplerGroup_; }
+  /// The name of the temperature parameter in format 3: <record>.value or <target>.doppler.
+  std::string DopplerParameterName() const {
+    return dopplerGroup_.empty() ? targetName_ + ".doppler" : dopplerGroup_ + ".value";
+  }
   bool IsDopplerVaried() const { return dopplerVary_; }
   /// The temperature the pieces, the layout temperature and the lower limit are laid out for (K): a fitted line's
   /// prior centre or its temperature (azure2/experiment/LayoutBase.h), else the line's temperature.
@@ -438,6 +445,7 @@ class TargetEffect {
   double densityCentre_ = 0.0;    ///< atoms/cm^2, the prior's centre: as written, else the value read
   double densitySigma_ = 0.0;     ///< atoms/cm^2, prior width (0 = none)
   std::string densityGroup_;
+  std::string dopplerGroup_;  ///< GetDopplerGroup
   double layoutDensity_ = 0.0;    ///< density the sub-point grids span; 0 = the current density
 
   // Energy straggling: sigma = c_s sqrt(dE_cm) (c.m. coefficient), or Bohr's formula when c_s = 0.

@@ -2,7 +2,7 @@
  "schema_version": "3.0",
  "sections": {
   "data": ["dataset", "normalization", "energy_scale", "angle_scale"],
-  "targets": ["target", "beam", "detector"],
+  "targets": ["target", "temperature", "beam", "detector"],
   "extrapolations": ["extrapolation"],
   "modelData": ["datum"],
   "potentials": ["potential"],
@@ -1634,7 +1634,7 @@
     "doppler": {
      "title": "Doppler",
      "type": "structured",
-     "grammar": "free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+     "grammar": "free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>",
      "required": false,
      "rare": true,
      "alternatives": [
@@ -1645,8 +1645,9 @@
          "name": "temperature",
          "keyword": false,
          "type": "nuisance",
-         "grammar": "<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+         "grammar": "<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>",
          "optional": false,
+         "or_refers_to": ["temperature"],
          "dimension": "temperature",
          "units": ["K"]
         }
@@ -1654,7 +1655,7 @@
        "doc": "free-gas Doppler broadening of the target atoms"
       }
      ],
-     "doc": "free-gas Doppler broadening"
+     "doc": "free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record"
     },
     "doppler_rows": {
      "title": "Doppler rows",
@@ -1679,6 +1680,22 @@
      "dimension": "energy",
      "units": ["MeV", "keV", "eV", "meV", "ueV"],
      "doc": "the screening potential U_e"
+    }
+   }
+  },
+  "temperature": {
+   "title": "Shared temperature",
+   "doc": "One effective temperature of the free-gas Doppler broadening shared by the targets that name it (doppler free_gas <name>): one parameter <name>.value, one prior.",
+   "sections": ["targets"],
+   "fields": {
+    "value": {
+     "title": "Value",
+     "type": "nuisance",
+     "grammar": "<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
+     "required": true,
+     "dimension": "temperature",
+     "units": ["K"],
+     "doc": "the temperature nuisance"
     }
    }
   },

@@ -1707,7 +1707,78 @@ from spread-free runs, 5e-11; a black resonance; the order against a fold done i
 other order is off by 0.8 to 1.9 %; a mixture; the gradient; the refusals; byte identity without the field).
 `tests/pyazr/thickness_spread_test.py` (the Jacobian's columns).
 
-## 16. Fewer Doppler rows under a resolution: `doppler_rows` (2026-12-23)
+## 16. One Doppler temperature for several targets (2026-12-21)
+
+**What was missing.** A target owns its effective temperature (`doppler free_gas <nuisance K>`, project_format3.md
+§3.7). A transmission analysis has several samples -- seven here, each a target with its own areal density and
+composition -- at one room temperature known as 300 +- 5 K. Written on each target, a fitted temperature is seven
+parameters and seven priors; nothing ties them.
+
+**The form.** The one format 3 already has for a number shared by records (project_format3.md §3.6, decision F6: a
+data set's `norm` is the nuisance or the name of a `normalization` record):
+
+    temperature T_room                      # in <targets>
+        value 300 K fit prior 300 5         # the nuisance of a target's own temperature, grid_max included
+
+    target S1
+        ...
+        doppler free_gas T_room             # where the nuisance would stand
+
+`Schema.cpp`: the record kind `temperature` (`TemperatureKind`, one required field `value`, `Nuis("temperature")`),
+and `refKinds = {"temperature"}` on the temperature part of the `doppler` form, the mechanism of `norm` (the
+parser's `ParseNuisance` and the validation's `CollectRefs` already serve a part of a form). No new diagnostic code:
+`E_UNKNOWN_REFERENCE`, `E_REFERENCE_KIND`, `E_TOO_MANY_TOKENS` (a mode after the name), `E_UNIT_NOT_ALLOWED`,
+`E_OUT_OF_RANGE` (a value not above 0 K, a `grid_max` not above the value: `BuildEffects.cpp` `SharedTemperatures`,
+once per record). One line of the parser did change: a unit of the value's dimension in the value's place
+(`doppler free_gas K fixed`, the value left out) is not read as a record's name, so it stays `E_NOT_A_NUMBER`
+(`tests/doppler_fgm` (e) expects it; without the line the message became `E_TOO_MANY_TOKENS` after a record "K").
+A `temperature` record named `K` can therefore not be named; `norm` (dimensionless) is not touched.
+
+**Where it plugs in.** The engine had the grouping already, one level down: one Doppler parameter per
+`<targetInt>` line, shared by the copies of the line's effect (`DataSet::dopplerEffects_`, `dopplerCopies_`); the
+hand-over writes the parameter into every copy (`WorkingCopy::FillDopplerFromParams`), the gradient and the Jacobian
+add each point's dsigma_D/dT into the parameter of its effect (`DataSet::DopplerParamOfEffect`), the prior and the
+limits are read from the first copy's effect. So a shared temperature is a wider group and nothing else:
+
+- `experiment::TargetEffectSpec::dopplerGroup` = the record's name; `BuildEffects.cpp` `TargetInto` takes the
+  record's nuisance for every target naming it (the same value, prior, grid_max in each effect);
+- `TargetEffect::GetDopplerGroup`, and in `WorkingCopy::SetUpTargetEffects` (`src/TargetSetup.cpp`) an effect joins
+  the parameter of the first effect with its group, else that of its line as before;
+- the name: `<record>.value` (`TargetEffect::DopplerParameterName`; `src/DataParameters.cpp`), as a shared
+  normalization's `<record>.value`; its write-back `parameterSources["<record>.value"] = {record, "value"}`.
+
+No line of the evaluation, the adjoint, the priors or the fitters changed: the column of the shared temperature is
+the sum of the per-target columns because every point adds into the one parameter of its effect's group. The
+Doppler maps are computed per point from its effect's temperature (`TargetEffectValues::dopplerTemperature`), as
+for own temperatures of equal value: nothing is cached across effects, before or after. The sub-point grids and the
+Gauss-Legendre pieces are laid out per effect from the record's numbers (`ChooseLayoutBase`), the same in each.
+`fixed` without a prior or a grid_max is no parameter, as on a target: bit for bit the own fixed temperature.
+
+**What it lifts.** A target with a free temperature of its own must be used through one combination of beam,
+detector and quadrature (`E_FOLD_CONFLICT`: the engine's parameter was the line's). A target naming a record may be
+folded several ways: its effects are of one group. The refusal stays for an own temperature (and for screening),
+with the record named in its message.
+
+**Decided here** (the notes are silent): the record lives in `<targets>` (it is named by targets, as the shared
+records of `<data>` are named by data sets), after `target` in the section's list; its one field is `value`, as a
+`normalization`'s; the parameter's kind stays `Doppler` (kind 9: no new kind, row, chi^2 term or output column);
+`ParameterRecord::effect` of a shared temperature is its first effect; a record nobody names is accepted without a
+diagnostic and is no parameter, which is what an unused `normalization` record does (checked in the test); a
+`grid_max` not above the value is refused at the build for a record (on a target the engine refuses it at set-up).
+
+**Not done.** A shared screening potential or areal-density scale (the same mechanism would serve). Temperatures
+tied by a relation other than equality. The old-format converter writes no `temperature` record (an old project has
+no such group). The Qt program and the browser editor read the kind and the `or_refers_to` of the part from the
+schema, as for `norm`; neither was built or run here.
+
+**Tests.** `tests/shared_doppler_temperature` (fixed: byte-identical to own temperatures, also mixed and with an
+unused record; fitted: one row, one prior (4 against 12), the gradient against finite differences 8e-9 and against
+the sum of the own derivatives minus the two priors; a target through two folds; a fit recovering 330 K from 300 K;
+the refusals; byte identity of record-free projects with the build before). `tests/pyazr/shared_temperature_test.py`
+(the Jacobian column = the sum of the three own columns, exactly, = central differences 7e-11 with the grids held;
+the prior row; save_fit's write-back). `experiment_build`, `experiment_schema` (the specs, the fixture).
+
+## 17. Fewer Doppler rows under a resolution: `doppler_rows` (2026-12-23)
 
 **The cost.** Under a resolution kernel a transmission or yield needs the Doppler-broadened cross section at every
 row of its transform, and a row is one Doppler integral over its window on the nodes of each term

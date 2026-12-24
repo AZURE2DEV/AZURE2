@@ -6,7 +6,8 @@
 // data set (and extrapolation) naming that combination gets a copy of it (WorkingCopy::SetUpTargetEffects), and the effect's
 // parameters (screening U_e, Doppler temperature) are shared by the copies.  A target is one set of parameters
 // (section 3.7): its areal density is shared through the engine's density group when several effects use it; a
-// target whose screening or temperature is free must be used through one combination.  The effects are ordered by
+// target whose screening or own temperature is free must be used through one combination (a temperature record's
+// value is one parameter for every effect of the targets naming it, the engine's Doppler group).  The effects are ordered by
 // the first of their records in the file, (for a converted project the order of the old lines).
 #include <algorithm>
 #include <cmath>
@@ -167,10 +168,19 @@ void TargetInto(Context &c, const ValidatedRecord &t, const ValidatedRecord &use
   }
   if (const Value *d = t.Get("doppler")) {
     const Value *temp = d->Get("temperature");
+    // its own nuisance, or the name of a temperature record (as a data set's norm names a normalization record): the
+    // record's numbers in every target that names it, and ONE parameter <record>.value (the engine groups the
+    // effects by dopplerGroup, WorkingCopy::SetUpTargetEffects).  An unknown name is the validation's diagnostic.
+    const ValidatedRecord *shared = nullptr;
+    if (temp && temp->type == ValueType::Reference) {
+      shared = c.Record(temp->word, "temperature");
+      temp = shared ? shared->Get("value") : nullptr;
+    }
     if (temp) {
       const Nuisance &n = temp->nuisance;
       // the effective temperature of the free-gas model (K) is positive; T <= 0 has no Doppler width (TargetEffect)
-      if (!(n.value.value > 0.0))
+      // (a record's value is checked once, SharedTemperatures)
+      if (!shared && !(n.value.value > 0.0))
         c.Error(codes::kOutOfRange, t, "doppler", "free_gas: the effective temperature must be > 0 K, not " + n.value.text);
       e.doppler = true;
       e.dopplerTemperature = n.value.value;
@@ -180,8 +190,13 @@ void TargetInto(Context &c, const ValidatedRecord &t, const ValidatedRecord &use
         e.dopplerVaryText = n.mode == NuisanceMode::Fit ? "1" : "0";
         e.dopplerSigmaText = n.hasPrior ? n.priorWidth.text : "0";
         e.dopplerMaxText = n.hasGridMax ? n.gridMax.text : "";
-        e.dopplerCentre = PriorCentreOf(n, n.priorCentre.value, "doppler");
-        c.out_.parameterSources[t.name + ".doppler"] = {t.name, "doppler", 0, "temperature", ""};
+        e.dopplerCentre = PriorCentreOf(n, n.priorCentre.value, shared ? shared->name + " value" : "doppler");
+        if (shared) {
+          e.dopplerGroup = shared->name;
+          c.out_.parameterSources[shared->name + ".value"] = {shared->name, "value", 0, "", ""};  // its write-back
+        } else {
+          c.out_.parameterSources[t.name + ".doppler"] = {t.name, "doppler", 0, "temperature", ""};
+        }
       }
     }
   }
@@ -516,7 +531,8 @@ SpecList<TargetEffectSpec> Effects(Context &c, const std::vector<Member> &member
             reported.insert(x.target).second)
           c.Error(codes::kFoldConflict, *x.target, "",
                   "its data sets differ in beam, detector or quadrature, and its screening or temperature is a "
-                  "parameter: this engine shares such a parameter only among data sets folded alike");
+                  "parameter: this engine shares such a parameter only among data sets folded alike (a temperature "
+                  "record named by the target, 'doppler free_gas <record>', is shared however they are folded)");
         if (e.densityFit) e.densityGroup = x.target->name;
       }
     }
@@ -555,6 +571,20 @@ bool SpreadOfSample(Context &c, const ValidatedRecord &target, double n, Thickne
                                 "longer small (the transform uses the Gaussian truncated at 0; limit rms <= n/3)");
   spread = s;
   return true;
+}
+
+// The value of every temperature record (a shared Doppler temperature, 'doppler free_gas <record>' on a target): as a
+// target's own temperature, > 0 K, and a grid_max above it.  Once per record, named by a target or not.
+void SharedTemperatures(Context &c) {
+  for (const ValidatedRecord &r : c.v_.records) {
+    const Value *v = r.kind == "temperature" ? r.Get("value") : nullptr;
+    if (!v) continue;
+    const Nuisance &n = v->nuisance;
+    if (!(n.value.value > 0.0))
+      c.Error(codes::kOutOfRange, r, "value", "the effective temperature must be > 0 K, not " + n.value.text);
+    else if (n.hasGridMax && !(n.gridMax.value > n.value.value))
+      c.Error(codes::kOutOfRange, r, "value", "grid_max " + n.gridMax.text + " must be above the value " + n.value.text);
+  }
 }
 
 // Neutron-sample thicknesses (transmission, neutron_yield): the areal density of a target of kind sample, in atoms/b.
@@ -715,6 +745,7 @@ void NaturalTotals(Context &c, const std::vector<Member> &members) {
 }  // namespace
 
 void BuildEffects(Context &c) {
+  SharedTemperatures(c);
   c.out_.data.targetEffects = Effects(c, c.data_);
   c.out_.extrapolations.targetEffects = Effects(c, c.extrapolations_);
   SampleThickness(c, c.data_, true);

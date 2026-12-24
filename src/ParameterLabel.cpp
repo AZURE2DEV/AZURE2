@@ -239,6 +239,8 @@ std::string Parameter(const CompoundSystem *compound, const LevelInputs &inputs,
     if (index == minuitIndex) {
       std::ostringstream out;
       out << "free-gas Doppler temperature (K) of experimental effect " << data->Data().GetDopplerEffect(k);
+      const std::string &group = data->Data().GetDopplerTargetEffect(k)->GetDopplerGroup();
+      if (!group.empty()) out << " (temperature record " << group << ", shared by its targets)";
       return out.str();
     }
     index++;

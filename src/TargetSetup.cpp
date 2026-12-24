@@ -725,14 +725,19 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
     Draft().screeningCopies_[k].push_back(n);
   }
   this->ApplyScreening();
-  // One Doppler parameter per <targetInt> line with the fit form, shared by the copies of its effect (as screening).
+  // One Doppler parameter per <targetInt> line with the fit form, shared by the copies of its effect (as screening),
+  // and by every line whose target names the same temperature record (TargetEffect::GetDopplerGroup: the record's
+  // numbers are in each of them, so the first one's value, prior and layout are the parameter's).
   Draft().dopplerEffects_.clear();
   Draft().dopplerCopies_.clear();
   for (int n = 1; n <= Draft().NumTargetEffects(); n++) {
     const TargetEffect *te = Draft().GetTargetEffect(n);
     if (!te->HasDopplerFit()) continue;
+    const std::string &group = te->GetDopplerGroup();
     size_t k = 0;
-    while (k < Draft().dopplerEffects_.size() && Draft().dopplerEffects_[k] != te->GetLineNumber()) k++;
+    while (k < Draft().dopplerEffects_.size() && Draft().dopplerEffects_[k] != te->GetLineNumber() &&
+           (group.empty() || Draft().GetDopplerTargetEffect((int)k + 1)->GetDopplerGroup() != group))
+      k++;
     if (k == Draft().dopplerEffects_.size()) {
       Draft().dopplerEffects_.push_back(te->GetLineNumber());
       Draft().dopplerCopies_.emplace_back();
