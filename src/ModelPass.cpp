@@ -23,6 +23,7 @@
 #include "Predictions.h"
 #include "TargetEffect.h"
 #include "TermGridFold.h"
+#include "azure2/support/FloatingPointPrecision.h"
 
 namespace {
 
@@ -127,11 +128,17 @@ class BaseKernel : public azure2::experiment::SubPointFold {
       energies.push_back(base->GetCMEnergy());
     else
       for (int j = 1; j <= base->NumSubPoints(); j++) energies.push_back(base->GetSubPoint(data, j)->GetCMEnergy());
+    // rows the kernel never reads (the Doppler margins of the support) are left empty (ResolutionReadRange)
+    int readFirst = 1, readLast = static_cast<int>(energies.size());
+    if (stage_.fold) FoldReadRange(*base, data, configure, readFirst, readLast);
     std::vector<std::pair<int, double>> dw, dwdT;
     rowStart_.push_back(0);
     rowStartT_.push_back(0);
-    for (double e : energies) {
-      FoldBroadeningWeights(*base, data, configure, e, dw, temperature ? &dwdT : nullptr);
+    for (int row = 1; row <= static_cast<int>(energies.size()); row++) {
+      dw.clear();
+      dwdT.clear();
+      if (row >= readFirst && row <= readLast)
+        FoldBroadeningWeights(*base, data, configure, energies[row - 1], dw, temperature ? &dwdT : nullptr);
       for (const auto &t : dw) {
         col_.push_back(t.first - 1);
         w_.push_back(t.second);
@@ -317,8 +324,22 @@ double EvaluateModelPoint(WorkingCopy &data, const Segment &segment, int pointIn
 
 void EvaluateModelSegment(WorkingCopy &data, const Segment &segment, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results,
                           LeafValues leaves) {
-  for (int pid = 0; pid < segment.NumPoints(); pid++)
-    EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
+  const int n = segment.NumPoints();
+  bool every = leaves == LeafValues::Ready;
+  for (int pid = 0; pid < n && every; pid++) every = segment.GetPoint(data, pid + 1) != nullptr;
+  if (every) {
+    // The records are in: composing a point reads them and writes the point's own values, so the points go in
+    // parallel, as in the gradient's pass (GradEnergyTasks.cpp).  What a point costs here is its kernel: for a sample
+    // of several compound nuclei the Doppler rows of every nucleus on the common energies (TermGridFold.h), which on
+    // one thread took far longer than the R-matrix calculation of the points (238U with three impurities).
+#pragma omp parallel for schedule(dynamic, 16)
+    for (int pid = 0; pid < n; pid++) {
+      const azure2::support::ExtendedPrecisionScope fpPrecision;
+      EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
+    }
+    return;
+  }
+  for (int pid = 0; pid < n; pid++) EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
 }
 
 void EvaluateModel(WorkingCopy &data, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results, LeafValues leaves) {

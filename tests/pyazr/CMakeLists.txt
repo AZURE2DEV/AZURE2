@@ -127,6 +127,14 @@ add_test(NAME pyazr_endf_model
                  ${CMAKE_CURRENT_SOURCE_DIR}/endf_model_test.py)
 set_tests_properties(pyazr_endf_model PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# pyazr.endf's Reich-Moore-form files (LRF=3, LRF=7 KRM=3): four ENDF/B-VIII.1 MF=2 sections converted with use_rmc=1
+# against FUDGE 6.13.0's 0 K reconstruction (1e-4), the IFG=0 rule on 40Ca's (n,alpha) level, coincident levels,
+# refusals (about 5 s).
+add_test(NAME pyazr_endf_reich_moore
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/endf_reich_moore_test.py)
+set_tests_properties(pyazr_endf_reich_moore PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # pyazr.endf.write: T1, T2, 13N written and read back (own format check, MF=3 against the engine at the data and at
 # the grid's midpoints, MF=2 back to the levels); the real checking codes print their findings when found.
 # The quick set writes T1 and follows the narrow level; T2 and 13N (minutes: the elastic tables) are in the slow set.

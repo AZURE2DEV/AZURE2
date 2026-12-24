@@ -201,10 +201,10 @@ Start a project from an evaluation
    * - ``project, report = pyazr.endf.to_project(r, "new.azr", material=m)``
      - ``python -m pyazr endf to-project FILE NEW.azr [--separation-energy S] [--json]``
 
-``Material.resonances()`` reads MF=2/MT=151 in the R-Matrix Limited format (LRF=7) into a record in the file's own
-units and frame (ER in eV, the laboratory energy of the incident particle; GAM in eV^1/2; masses in neutron masses;
+``Material.resonances()`` reads MF=2/MT=151 in the R-Matrix Limited format (LRF=7, KRM=4 or KRM=3) or the
+Reich-Moore format (LRF=3; see `Reich-Moore files`_ below) into a record in the file's own units and frame (ER in eV, the laboratory energy of the incident particle; GAM in eV^1/2; masses in neutron masses;
 radii in 1e-12 cm); ``print(r)`` lists the pairs, spin groups, channels and levels. ``to_project`` makes a new
-format-3 project of it (never an existing file) in the Brune basis, every level and width fixed:
+format-3 project of it (never an existing file), every level and width fixed; a KRM=4 file in the Brune basis:
 
 - the incident pair is the one with MT=2 (p. 71); its separation energy from the compound nucleus comes from
   AME2020 (the file holds no mass of the compound nucleus), or ``separation_energy=`` in MeV; every other pair takes
@@ -225,12 +225,13 @@ manual says (p. 73, eq. D.45), gamma = sign(GAM) sqrt(abs(GAM) / 2P), with P the
 channel at the level, at abs(ER) for a negative ER (the channel's c.m. energy abs(ER) m_B/(m_A + m_B) + Q,
 eq. D.82); a width on a channel closed there cannot be converted and is refused.
 
-Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7 or has NRO=1, KRM other than
-4 (Reich-Moore and Breit-Wigner files are not read as a start model; a Reich-Moore file's eliminated widths would
-need a conversion to the Brune basis that is not built), KRL=1 (no equations in the manual), a photon pair (with
-KRM=4 its channels enter the level matrix; AZURE2 keeps radiative widths out of the total width), a fission pair,
-KBK > 0 or KPS > 0 (background R-matrix, tabulated phases), APE different from APT or two radii in one pair (AZURE2
-has one radius per pair), SHF=0 or PNT=-1 on a particle channel. The manual does not say in which order the
+Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7 or LRF=3 (Breit-Wigner files
+are not read as a start model) or has NRO=1 (energy-dependent radius), KRM other than 3 and 4, KRL=1 (no equations in
+the manual), a fission pair or an LRF=3 fission width (GFA, GFB), KBK > 0 or KPS > 0 (background R-matrix, tabulated
+phases); with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
+of the total width), APE different from APT or two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with
+KRM=3 a first pair that is not gamma + compound nucleus, a second photon pair, and SHF=1 or PNT=-1 on a particle
+channel. The manual does not say in which order the
 channel spin couples the two spins; the module reads
 SCH as AZURE2's (light particle first). No cross section or angular distribution an ENDF-6 file holds depends on
 that order: exchanging the two spins changes each channel by a sign, and unpolarized cross sections sum over the
@@ -238,6 +239,49 @@ channel spins incoherently (measured on the ENDF/B-VIII.1 3He + 4He file: every 
 6Li flipped, sigma and dsigma/dOmega of 4He(3He,p)6Li unchanged to the last bit). Analysing powers do depend on it:
 a project made from an evaluation and fitted to analysing-power data rests on AZURE2's order, which the conversion
 report says when a pair has two non-zero spins.
+
+Reich-Moore files
+~~~~~~~~~~~~~~~~~
+
+LRF=3 (Reich-Moore, pp. 67-68) and LRF=7 with KRM=3 (the first pair gamma + compound nucleus, its width eliminated,
+pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's Reich-Moore option: ``use_rmc=1``,
+``use_brune=0``, ``use_shift=0``, ``transform=0`` (S - B = 0 on every particle channel, as the files' SHF=0 means).
+
+- Level energies: E_x = S + ER m_B/(m_A + m_B) (real masses, AWRI times the neutron mass; non-relativistic).
+- The eliminated capture width is the channel of one photon pair to the compound nucleus with P = 1:
+  gamma^2 = Gamma_gamma/2 on the c.m. scale (only the sum over a level's photon channels enters).
+- An LRF=3 subsection becomes one neutron channel per (l, J, s), as FUDGE's translation makes it: the channel spin
+  from the sign of AJ (AJ < 0 the lower, AJ > 0 the higher of I -/+ 1/2; AJ = 0 means s = l); a J the sign cannot
+  reach is taken with s = I - 1/2 (older files write every AJ positive), and for each l a spin group without levels
+  is added for every (J, s) the file does not list (their hard-sphere scattering, p. 100). Different AWRI in the
+  l-lists: the last is taken, as FUDGE.
+- Radii: the phase radius APE is APL of the channel's l (AP where APL = 0), the penetrability radius APT is AP for
+  NAPS=1 and the radius of eq. D.14 for NAPS=0, a = 0.123 A^(1/3) + 0.08 (1e-12 cm). FUDGE's reconstruction and
+  SAMMY take A as the target's mass in u (AWRI times the neutron mass), the manual writes AWRI: the default
+  ``formula_mass="u"`` reproduces FUDGE (86Kr of ENDF/B-VIII.1 to 4e-8), ``resonances(formula_mass="awri")`` follows
+  the manual's text (1.7e-3 from FUDGE on 86Kr). The pair's radius is the most common APT; ``channel_radius``
+  records (with ``phase_radius`` where APE differs) hold the others.
+- IFG=0 widths become amplitudes with the penetrability at abs(ER m_B/(m_A + m_B) + Q), the signed level energy:
+  the rule of SAMMY, which made these files (FUDGE reconstructs the same way). ENDF-102's literal rule, P at
+  abs(ER) m_B/(m_A + m_B) + Q, differs where a level lies below the threshold of a pair with Q != 0: on the first
+  (n,alpha) level of 40Ca (ER = -458.7 keV, Q = 1.748 MeV, l = 2) SAMMY's amplitude is 782 times the manual's.
+  The report says how many widths the rule changed (5 in 40Ca, 1 in 35Cl, none in a file with neutron channels
+  only).
+- A spin group without levels gets one zero-width level at 10 x EH (its channels' hard-sphere scattering);
+  ``includeAllJPi`` is not used, because it adds J^pi the file does not list.
+- Two levels of one J^pi at the same ER in two spin groups (another l or s; 207Pb, 52Cr) are kept apart by moving
+  the second by 1e-6 eV: AZURE2 reads level lines at the identical energy as one level.
+- A spin group whose parity label contradicts its incident channel's l (103Rh of ENDF/B-VIII.1: AJ = 0, PJ = +1 for
+  l = 0 on a 1/2- target, channel spins -1) takes the parity of l and abs(SCH); the report says so.
+
+Against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1, at E >= 1 eV (up to about 400 points of FUDGE's grid
+per file): 63 of the library's 72 Reich-Moore-form neutron files convert, and 61 agree in total, elastic and capture
+to 1e-4 (48 to 1e-5, 29 to 1e-6). 140Ce differs by 1.3e-4 in capture at 133 keV; 207Pb by 4.5e-2 in elastic, because FUDGE's translation of that file drops APL (its MF=32
+l-dependent radius uncertainty resets the channels' radii to AP; with AP in the phase the conversion agrees to
+1e-6); 40Ca agrees in total, elastic and capture (2e-5), and its (n,alpha) and (n,p) differ by 1-2 % below 1e-5 b,
+where FUDGE's Coulomb penetrability is not reliable; 35Cl's (n,p) agrees to 3e-7. Refused: seven fission files (LRF=3 GFA/GFB, or a fission
+pair), 88Sr (KBK=1), 63Cu (SHF=1 on a KRM=3 neutron channel: FUDGE 6.13 ignores SHF in its R-Matrix Limited
+reconstruction, so it is no reference for that file).
 
 Write an evaluation
 -------------------

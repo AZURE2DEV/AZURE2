@@ -48,6 +48,7 @@ add_library(azure2_experiment STATIC
   src/Kernels.cpp
   src/KernelBeamProfile.cpp
   src/KernelDoppler.cpp
+  src/DopplerMemo.cpp
   src/KernelGaussian.cpp
   src/KernelRectangular.cpp
   src/KernelTriangular.cpp

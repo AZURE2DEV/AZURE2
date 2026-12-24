@@ -325,6 +325,29 @@ int main() {
     report("formal -> Brune -> formal: amplitudes, signs included", MaxRel(f2.gamma, formal.gamma), 1e-11);
     const LevelSet b3 = brune_from_formal(sys, 0, formal.E, formal.gamma, B, cf);  // the engine's tolerance 1e-6 MeV
     report("formal -> Brune at the engine's tolerance (1e-6 MeV): energies", MaxRel(b3.E, E), 1e-6);
+    // No shift (use_shift=0: S_c = B_c = 0 at every energy): the formal levels are the Brune levels, taken without an
+    // eigenproblem (a block of n levels would cost n of order n), in one iteration, T the identity.
+    const ChannelFunctions flat = [cf](std::size_t b, std::size_t k, double e) {
+      ChannelValues v = cf(b, k, e);
+      v.S = 0.0;
+      v.dS_dE = 0.0;
+      return v;
+    };
+    const std::vector<double> B0(B.size(), 0.0);
+    FormalToBruneOptions wantT;
+    wantT.want_transform = true;
+    const LevelSet same = brune_from_formal(sys, 0, formal.E, formal.gamma, B0, flat, wantT);
+    report("formal -> Brune without a shift: the energies unchanged", MaxRel(same.E, formal.E), 0.0);
+    report("formal -> Brune without a shift: the amplitudes unchanged", MaxRel(same.gamma, formal.gamma), 0.0);
+    double offIdentity = 0.0;
+    int most = 0;
+    for (std::size_t i = 0; i < formal.E.size(); i++) {
+      most = std::max(most, same.iterations[i]);
+      for (std::size_t q = 0; q < formal.E.size(); q++)
+        offIdentity = std::max(offIdentity, std::fabs(same.transform[i * formal.E.size() + q] - (i == q ? 1.0 : 0.0)));
+    }
+    report("formal -> Brune without a shift: T is the identity", offIdentity, 0.0);
+    report("formal -> Brune without a shift: one iteration per level", most - 1.0, 0.0);
   }
 
   std::printf("3. convention invariance\n");
