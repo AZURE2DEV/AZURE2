@@ -16,8 +16,8 @@
 #include <omp.h>
 #endif
 
-ChannelTable::Row ChannelTable::Compute(const PPair *pair, int l, int two_j, double radius, double energy,
-                                        const Config &configure) {
+ChannelTable::Row ChannelTable::Compute(const PPair *pair, int l, int two_j, double radius, double phase_radius,
+                                        double energy, const Config &configure) {
   ChannelFunc channelFunc(pair, radius);
   if (channelFunc.IsClosed(energy)) {
     // At and below threshold, and just above it where the Coulomb barrier makes P = 0 to double precision: the
@@ -35,7 +35,7 @@ ChannelTable::Row ChannelTable::Compute(const PPair *pair, int l, int two_j, dou
     expCP *= std::complex<double>((double)ll / sqrt(pow(eta, 2.0) + pow((double)ll, 2.0)),
                                   eta / sqrt(pow(eta, 2.0) + pow((double)ll, 2.0)));
   row.expCP = expCP;
-  row.expHSP = coulomb.HardSpherePhase(l, two_j, radius, energy);
+  row.expHSP = coulomb.HardSpherePhase(l, two_j, phase_radius, energy);
   return row;
 }
 
@@ -93,7 +93,7 @@ std::shared_ptr<const ChannelTable> ChannelTable::Build(const CompoundSystem *co
     const azure2::support::ExtendedPrecisionScope fpPrecision;
     try {
       const Key &k = table->keys_[todo[t]];
-      table->rows_[todo[t]] = Compute(compound->GetPair(k.pair), k.l, k.two_j, k.radius, k.energy, configure);
+      table->rows_[todo[t]] = Compute(compound->GetPair(k.pair), k.l, k.two_j, k.radius, k.phase_radius, k.energy, configure);
     } catch (...) {
 #ifdef _OPENMP
 #pragma omp critical(channel_table_error)

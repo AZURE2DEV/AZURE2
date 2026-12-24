@@ -237,6 +237,13 @@ add_test(NAME pyazr_save_fit_zero_width
                  ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_zero_width_test.py)
 set_tests_properties(pyazr_save_fit_zero_width PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZURE2_BIN=$<TARGET_FILE:AZURE2>")
 
+# save_fit of a project with the option transform off (<levels> hold formal energies and amplitudes): the rows get the
+# fit vector's values, not the physical widths, and the snapshot reopens as the fit.
+add_test(NAME pyazr_save_fit_no_transform
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/save_fit_no_transform_test.py)
+set_tests_properties(pyazr_save_fit_no_transform PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
 # an extrapolation grid in frame lab or cm: the engine evaluates the grid asked for.
 add_test(NAME pyazr_extrapolation_frame
          COMMAND ${Python3_EXECUTABLE}
@@ -1142,6 +1149,14 @@ add_test(NAME pyazr_composite_gradient
                  ${CMAKE_CURRENT_SOURCE_DIR}/composite_gradient_test.py)
 set_tests_properties(pyazr_composite_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77
                      TIMEOUT 900)
+
+# The gradient of the objective in a fitted isotopic abundance: the adjoint's, equal to 2 J^T r, not the central
+# difference of step 1e-6 that replaced it until 2026-12-21 (a trace abundance under a thick transmission sample).
+add_test(NAME pyazr_abundance_gradient
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/abundance_gradient_test.py)
+set_tests_properties(pyazr_abundance_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77
+                     TIMEOUT 600)
 
 # Session.ec_integrals at the energy the engine uses for the final state (ALevel::GetECEnergy) in every basis: the
 # formal basis gives the Brune basis's integrals on tests/13N (they were at the formal energy before 2026-11-10).

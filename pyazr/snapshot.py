@@ -22,7 +22,7 @@ def write_values(session, project, x=None, norms="fitted"):
     :class:`pyazr.Session` ``session`` into ``project``, a :class:`pyazr.Project` of the session's file
     (``Project.open(session.file)``, or an edit of it), in memory: nothing is saved, the caller saves it (or keeps it
     as one edit of its history).  The values are those :meth:`pyazr.Session.save_fit` writes: the level parameters as
-    the ``<levels>`` rows state them (energies in MeV, partial widths in eV, ANCs), fixed ones included; the THM
+    the ``<levels>`` rows state them (:func:`level_row_values`), fixed ones included; the THM
     coherent backgrounds; the session's potentials; with ``norms="fitted"`` every free nuisance into the record it
     comes from (``"nominal"``: the abundances only).  Returns ``project``."""
     if norms not in ("fitted", "nominal"):
@@ -33,9 +33,17 @@ def write_values(session, project, x=None, norms="fitted"):
         raise ParameterError(f"write_values: x has {x.size} entries; the session has {n} free parameters "
                              f"(Session.parameters.x0 is such a vector, Session.parameters.free names its entries).")
     full = session._all_rwa(x)
-    want = session.transform(x)
-    place_values(session, project, x, want, full, norms)
+    place_values(session, project, x, level_row_values(session, x, full), full, norms)
     return project
+
+
+def level_row_values(session, x, full):
+    """The value of every parameter as its project states it, at the fit vector ``x`` (``full``: every parameter with
+    ``x`` in the free slots): :meth:`pyazr.Session.transform`, the physical values, for a project whose ``<levels>``
+    are transformed at the start; ``full`` itself with the option ``transform`` off (``transform=0``,
+    ``--no-transform``), where ``<levels>`` hold the formal energies and reduced-width amplitudes the engine fits and
+    physical widths written there would be read back as amplitudes, another model."""
+    return session.transform(x) if session.options.get("transform", True) else np.asarray(full, float)
 
 
 def save_fit(session, path, x=None, param_sav=True, verify=True, norms="fitted",
@@ -59,6 +67,10 @@ def save_fit(session, path, x=None, param_sav=True, verify=True, norms="fitted",
     the file kept the fixed width as it was read: a fit that tripled a
     level's free width reloaded as a different model, 4 % off in chi2 on
     tests/15N_p_a.)
+
+    **With the option** ``transform`` **off** (``transform=0`` in ``<config>``, ``--no-transform``) the rows
+    hold the formal energies and reduced-width amplitudes themselves, so those are written
+    (:func:`level_row_values`), not the physical widths: read back as amplitudes they would be another model.
 
     Two things a ``<levels>`` block cannot carry, which is why this is not
     just a write of the level values into ``<levels>``:
@@ -144,7 +156,7 @@ def save_fit(session, path, x=None, param_sav=True, verify=True, norms="fitted",
 
     path = os.path.abspath(path)
     home = os.path.abspath(relative_to) if relative_to is not None else os.path.dirname(path)
-    write_format3(session, path, x, want, full, norms, home)
+    write_format3(session, path, x, level_row_values(session, x, full), full, norms, home)
 
     sav = None
     if param_sav:

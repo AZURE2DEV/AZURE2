@@ -22,6 +22,7 @@ azure2-eval skill, "Output files"); ``table_from_evaluator(ev, x)`` uses a singl
 Findings are candidates for the evaluator, never decisions (CLAUDE.md "Judging fit quality").
 """
 import math
+import shutil
 import os
 import re
 import time
@@ -122,6 +123,9 @@ class PointTable:
     err: np.ndarray        # RAW error e
     norm: np.ndarray       # fitted normalization n per point
     notes: list = field(default_factory=list)
+    # 2026-12-20: where ``err`` is the engine's EFFECTIVE error (a data set with an energy_error: dy with V_x), the
+    # measured error dy of those points; None when every ``err`` is the measured one
+    err_meas: Optional[np.ndarray] = None
 
     @property
     def n(self):
@@ -297,7 +301,8 @@ def table_from_output(azr_path: str, output_dir: Optional[str] = None) -> PointT
             cols["data"].append(b[:, 5] / n); cols["err"].append(np.abs(b[:, 6]) / n)
             cols["norm"].append(np.full(m, n))
     if nfiles == 0:
-        raise FileNotFoundError(f"no AZUREOut_*.out for the active segments of {azr_path} in {odir}")
+        raise FileNotFoundError(f"no AZUREOut_*.out for the active segments of {azr_path} in {odir} "
+                                f"(rmfit.review --compute [--param FILE] evaluates the model instead)")
     if not cols:
         raise FileNotFoundError(f"AZUREOut_*.out files in {odir} hold no rows for the active segments")
     tab = PointTable(**{k: np.concatenate(v) for k, v in cols.items()}, notes=notes)
@@ -367,6 +372,22 @@ def table_from_evaluator(ev, x) -> PointTable:
         cols["fit"].append(fit); cols["data"].append(dat); cols["err"].append(err); cols["norm"].append(np.full(m, n))
     tab = PointTable(**{k: np.concatenate(v) for k, v in cols.items()})
     tab.notes.append(f"source: single session on {getattr(ev, 'azr', '?')} ({tab.n} points)")
+    # 2026-12-20: data sets with an energy_error are weighted by the engine with sqrt(dy^2 + V_x), V_x at the session's
+    # refresh point.  Refresh at x and take those effective errors, so the table's chi2 is the session's (a campaign:
+    # one such set read 1,247 in the table against 427 in the fit).  The measured errors stay in ``err_meas``.
+    if getattr(ev, "has_x_errors", False) and hasattr(ev, "point_errors"):
+        ev.refresh_x_errors(x)
+        pe = ev.point_errors(x)
+        meas = tab.err.copy(); changed = []
+        for i, (key, _r) in enumerate(ev.row_ranges):
+            if i < len(pe) and pe[i] is not None:
+                sel = np.flatnonzero(tab.key == key)
+                if sel.size == len(pe[i]):
+                    tab.err[sel] = np.abs(np.asarray(pe[i], float)); changed.append(key)
+        if changed:
+            tab.err_meas = meas
+            tab.notes.append("effective errors sqrt(dy^2 + V_x) (energy_error, V_x refreshed at the fit) used for "
+                             f"segment(s) {', '.join(str(k) for k in changed)}; measured errors in err_meas")
     return tab
 
 
@@ -421,14 +442,70 @@ def tag_nuclei(levels: List[Level], nuclei: dict) -> List[Level]:
     return levels
 
 
-def levels_from_azr(azr_path: str) -> List[Level]:
+def _session_elsewhere(azr_path: str, parameter_file: Optional[str] = None, dest: Optional[str] = None):
+    """A pyazr 3 session on ``azr_path`` whose output and checks directories are ``dest`` (default: a new temporary
+    directory), so that the review never writes into a project's own output (opening a session writes the
+    external-capture cache intEC.dat there).  A copy of the .azr with those two directories changed is opened with the
+    project's directory as cwd, so its relative data paths still resolve.  Returns ``(session, dest)``."""
+    import tempfile
+    import pyazr
+    dest = os.path.abspath(dest or tempfile.mkdtemp(prefix="rmfit_review_"))
+    os.makedirs(dest, exist_ok=True)
+    proj = pyazr.Project.open(azr_path)
+    proj.set_config(output_dir=dest + "/", checks_dir=os.path.join(dest, "checks") + "/")
+    cp = proj.save(os.path.join(dest, "review_session.azr"))
+    s = pyazr.Session(cp, cwd=os.path.dirname(os.path.abspath(azr_path)),
+                      parameter_file=os.path.abspath(parameter_file) if parameter_file else None)
+    return s, dest
+
+
+def _engine_observed_widths(azr_path: str):
+    """``{(2J, parity, Ex rounded to 1e-6, pair, L, S): observed partial width (eV, signed)}`` of every width row of the
+    project at its own values, from a pyazr 3 session's observed-level record (exact in the project's basis, amplitude
+    rows converted), or None (pyazr 2, or the session cannot be opened).  Opened by levels_from_azr only when the model
+    has amplitude rows (a campaign, 2026-12-18: 2 P gamma^2 of the row's amplitude was 70 and 646 keV where the engine's
+    observed widths are 41 and 496 keV)."""
+    if not PYAZR3:
+        return None
+    try:
+        import pyazr
+        s, _tmp = _session_elsewhere(azr_path)
+    except Exception:
+        return None
+    try:
+        x = s.parameters.x0
+        rec = s._observed_levels(x)
+        out = {}
+        for p in s.parameters.of_kind("width"):
+            r = rec.get((p.jgroup, p.level, p.channel))
+            if r is None or p.level_energy is None:
+                continue
+            out[(int(round(2 * float(p.J))), int(p.parity), round(float(r[3]), 6), int(p.pair_key), int(p.L),
+                 round(float(p.S if p.S is not None else 0.0), 3))] = float(r[5]) * 1e6
+        return out
+    except Exception:
+        return None
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+        shutil.rmtree(_tmp, ignore_errors=True)
+
+
+def levels_from_azr(azr_path: str, parameter_file: Optional[str] = None) -> List[Level]:
     """Levels of the .azr with total widths from its ``gamma`` fields, which hold PHYSICAL values (eV for an open
     particle channel or a photon channel, an ANC for a closed one -- ``AzrModel.apply_fit`` docstring).  Open means
     the level lies above the pair's threshold Ex (``entrance_sep_energy - sep_energy + excitation``).  These are
     the values the file was last saved with, not necessarily the fit's: prefer ``parameters.out`` when it exists."""
     from .backend import AzrModel
     from .spec import pair_lines
+    from .structure import channel_width_ev
     m = AzrModel.from_file(azr_path)
+    if parameter_file:
+        rows = _session_rows(azr_path, parameter_file)
+        if rows is not None:
+            return levels_from_rows(rows, m)
     thr = {}
     for key, c in pair_lines(m).items():
         try:
@@ -447,6 +524,10 @@ def levels_from_azr(azr_path: str) -> List[Level]:
             levels = m.active_levels()
         except Exception:
             levels = m.levels
+    # amplitude rows (MeV^1/2): their observed widths from the engine, which needs a session (a few seconds)
+    eng = (_engine_observed_widths(azr_path)
+           if any(bool(getattr(c, "amplitude", False)) and float(c.gamma) != 0.0 for lv in levels for c in lv.channels)
+           else None)
     out = []
     for lv in levels:
         j = float(lv.J); pi = "+" if int(lv.parity) > 0 else "-"
@@ -455,7 +536,15 @@ def levels_from_azr(azr_path: str) -> List[Level]:
         for c in lv.channels:
             t = thr.get(c.pair, float("nan"))
             is_open = (t is None) or (np.isfinite(t) and e > t)
-            w = abs(float(c.gamma)) * 1e-6 if is_open else None
+            w = None
+            if is_open:
+                w_ev = None
+                if bool(getattr(c, "amplitude", False)) and eng is not None:
+                    v = eng.get((int(round(2 * j)), int(lv.parity), round(e, 6), int(c.pair), int(c.L), round(float(c.S), 3)))
+                    w_ev = None if v is None else abs(v)
+                if w_ev is None:
+                    w_ev = channel_width_ev(c, e)      # eV; an amplitude row offline as 2 P gamma^2 (an upper estimate)
+                w = None if w_ev is None else w_ev * 1e-6
             chans.append((int(c.pair), int(c.L), float(c.S), w))
             if w is not None:
                 g += w
@@ -475,6 +564,10 @@ def levels_from_evaluator(ev, x) -> List[Level]:
             en[k.level] = float(x[j])
     gam = {}
     try:
+        ow = ev.observed_widths(x)          # exact, amplitude rows included (pyazr 3)
+    except Exception:
+        ow = None                           # pyazr 2: transform's values are widths
+    try:
         phys = np.asarray(ev.transform(x), float)
         try:
             gw = ev.wigner_widths(x)           # Gamma_W > 0 only for an open particle channel
@@ -487,7 +580,10 @@ def levels_from_evaluator(ev, x) -> List[Level]:
                 continue                       # closed channel: the value is an ANC (fm^-1/2), not a width
             if abs(phys[j]) > 1e8:             # 100 MeV: not a width whatever the engine says (seen for a level 3 keV below a threshold)
                 continue
-            gam[k.level] = gam.get(k.level, 0.0) + abs(float(phys[j]))
+            v = phys[j] if ow is None else ow.get(j)
+            if v is None or not np.isfinite(v):
+                continue
+            gam[k.level] = gam.get(k.level, 0.0) + abs(float(v))
     except Exception:
         try:
             gam = level_total_widths(ev, x)
@@ -591,18 +687,104 @@ EXCESS_TOP = 5              # windows that get a finding
 EXCESS_MIN_SHARE = 0.05     # ... when they hold at least this share of the positive excess (and more than 3 sigma of chi2 noise)
 
 
-def zero_open_channels(azr_path: str) -> list:
+def zero_open_from_rows(rows) -> list:
+    """zero_open_channels rows from bgpoles.engine_channel_rows (fitted energies and values)."""
+    from .audit import ZERO_OPEN_EV
+    on = {(r[0], round(r[1], 9)) for r in rows if r[5] != 0.0}       # a level with every width exactly 0 is switched off
+    return [(jpi, e, pair, L, float(gw), S) for (jpi, e, pair, L, S, w, gw, photon, fixed) in rows
+            if not photon and w == 0.0 and gw and gw >= ZERO_OPEN_EV and (jpi, round(e, 9)) in on]
+
+
+def zero_open_from_levels(azr_path: str, levels) -> Optional[list]:
+    """zero_open_channels rows from levels read off a run's ``parameters.out`` (fitted energies and widths): a channel
+    printed with G exactly 0, Gamma_W computed offline at the fitted energy from the project's pair.  None when the
+    model cannot be read."""
+    try:
+        from .backend import AzrModel
+        from .audit import ZERO_OPEN_EV
+        from .structure import channel_wigner_ev
+        pairs = AzrModel.from_file(azr_path).pair_lines()
+    except Exception:
+        return None
+    out = []
+    for lv in levels:
+        if not any(w for (_, _, _, w) in lv.channels):
+            continue                                   # every width exactly 0: the level is switched off
+        for (pair, L, S, w) in lv.channels:
+            q = pairs.get(int(pair))
+            if w != 0.0 or not isinstance(L, int) or q is None or bool(getattr(q, "is_photon", False)):
+                continue
+            try:
+                gw = channel_wigner_ev(q, float(lv.energy), L=L)
+            except Exception:
+                gw = None
+            if gw and gw >= ZERO_OPEN_EV:
+                out.append((str(lv.jpi), float(lv.energy), int(pair), L, float(gw), float(S)))
+    return out
+
+
+_ROWS_CACHE = {}
+
+
+def _session_rows(azr_path: str, parameter_file: str):
+    """bgpoles.engine_channel_rows of the project with ``parameter_file`` applied (pyazr.Session(parameter_file=)),
+    cached per (files, mtimes); None when no pyazr 3 session can be opened."""
+    if not PYAZR3:
+        return None
+    key = tuple((os.path.abspath(f), os.path.getmtime(f)) for f in (azr_path, parameter_file))
+    if key in _ROWS_CACHE:
+        return _ROWS_CACHE[key]
+    try:
+        import pyazr
+        from .bgpoles import engine_channel_rows
+        s, _tmp = _session_elsewhere(azr_path, parameter_file)
+    except Exception as e:
+        print(f"rmfit.review: cannot open {azr_path} with {parameter_file}: {e}")
+        return None
+    try:
+        rows = engine_channel_rows(s)
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+        shutil.rmtree(_tmp, ignore_errors=True)
+    _ROWS_CACHE[key] = rows
+    return rows
+
+
+def levels_from_rows(rows, model=None) -> List[Level]:
+    """Levels from bgpoles.engine_channel_rows: fitted energies, observed widths of the open channels."""
+    by = {}
+    for (jpi, e, pair, L, S, w, gw, photon, fixed) in rows:
+        lv = by.get((jpi, round(e, 9)))
+        if lv is None:
+            lv = by[(jpi, round(e, 9))] = Level(jpi=jpi, energy=e, gamma_mev=0.0, channels=[])
+        wm = abs(w) * 1e-6 if (photon or gw is not None) else None      # a closed channel's entry is not a width
+        lv.channels.append((pair, L, S, wm))
+        if wm is not None:
+            lv.gamma_mev += wm
+    out = sorted(by.values(), key=lambda l: l.energy)
+    return tag_nuclei(out, pair_nuclei(model)) if model is not None else out
+
+
+def zero_open_channels(azr_path: str, parameter_file: Optional[str] = None) -> list:
     """(J^pi, Ex, pair, L, Gamma_W eV) of every active OPEN particle channel at width exactly 0 with Gamma_W >= the audit's
     ZERO_OPEN_EV (rmfit.audit zero-open, CLAUDE.md method item 1), for the excess map's column.  Asked for 2026-12-17 by a
     campaign where seven levels inside the inelastic data had both inelastic channels fixed at 0 and the audit had not
-    been rerun after levels were added.  [] when the model cannot be read."""
+    been rerun after levels were added.  None when the model cannot be read (the map then says n/a; [] = checked, none).
+    Without ``parameter_file`` these are the .azr's own values and energies (its seeds); with one (a fit's
+    ``param.fit`` / ``.sav``) the fit's values at its fitted energies, from the engine (2026-12-18)."""
+    if parameter_file:
+        rows = _session_rows(azr_path, parameter_file)
+        return None if rows is None else zero_open_from_rows(rows)
     try:
         from .backend import AzrModel
         from .audit import ZERO_OPEN_EV
         from .structure import channel_wigner_ev
         m = AzrModel.from_file(azr_path)
     except Exception:
-        return []
+        return None
     out = []
     for lv in m.levels:
         if not lv.active:
@@ -623,6 +805,15 @@ def _fmt_zero(zero) -> str:
     if not zero:
         return "none"
     return "; ".join(f"{z[0]} {z[1]:.3f} p{z[2]} L{z[3]}" + (f" S{z[5]:g}" if len(z) > 5 else "") for z in zero[:5]) + (f"; +{len(zero) - 5} more" if len(zero) > 5 else "")
+
+
+def _fmt_zero_by_level(zero, n_lev: int = 12) -> str:
+    """zero_open_channels rows grouped by level: ``0+ 22.000: p2 L0, p3 L2; 1- 22.000: ...``."""
+    by = {}
+    for z in zero:
+        by.setdefault((z[0], round(z[1], 6)), []).append(f"p{z[2]} L{z[3]}" + (f" S{z[5]:g}" if len(z) > 5 else ""))
+    items = sorted(by.items(), key=lambda kv: kv[0][1])
+    return "; ".join(f"{j} {e:.3f}: {', '.join(c)}" for (j, e), c in items[:n_lev]) + (f"; +{len(items) - n_lev} more levels" if len(items) > n_lev else "")
 
 
 def read_tested(path: str):
@@ -694,6 +885,8 @@ class Review:
                  zero_ok=None, nuclei=None):
         self.tested = list(tested or [])
         self.zero_open = list(zero_open or [])
+        self.zero_outside = []
+        self.zero_checked = zero_open is not None      # [] = checked, none open at 0 ("none"); None = not checked ("n/a")
         self.zero_ok = dict(zero_ok or {})       # {pair: reason} accepted at 0 (read_zero_ok)   # (J^pi, Ex, pair, L, Gamma_W eV) of OPEN channels at width 0 (zero_open_channels)   # (ex_lo, ex_hi, note) of structure tests since this fit (read_tested)
         self.close_fraction = CLOSE_GAP_FRACTION if close_fraction is None else float(close_fraction)
         self.aaa = bool(aaa)            # model-free AAA poles vs the model's levels (rmfit.aaa; seconds per MeV of data)
@@ -866,7 +1059,24 @@ class Review:
             car = "; ".join(f"{nm} {x:.0f} ({k})" for x, nm, k in r["by"][:3] if x > 0)
             lv = ", ".join(l.label for l in r["levels"][:4]) + (" ..." if len(r["levels"]) > 4 else "") or "none"
             L.append(f"| {(r['nuc'] + ' ') if r['nuc'] else ''}{r['lo']:.2f}-{r['hi']:.2f} | {r['excess']:.0f} | {100 * r['excess'] / max(tot, 1e-9):.0f} % | {r['n']} | "
-                     f"{r['k50']} | {car} | {lv} | {_fmt_zero(r['zero']) if self.zero_open else 'n/a'} | {'; '.join(r['tested'][:2]) or '**none**'} |")
+                     f"{r['k50']} | {car} | {lv} | {_fmt_zero(r['zero']) if self.zero_checked else 'n/a'} | {'; '.join(r['tested'][:2]) or '**none**'} |")
+        # open channels at width 0 outside every window: background poles and levels beyond the data shape every window, but
+        # the table above can never name them (2026-12-19: a campaign had 66 such channels on nine background poles far above the
+        # data, fixed at 0 for weeks, while broad candidates "won" with half their gain outside their own data window)
+        far = [z for z in self.zero_open if not zero_ok_match(self.zero_ok, z)
+               and not any(r["lo"] - 0.1 <= z[1] <= r["hi"] + 0.1 for r in rows)]
+        self.zero_outside = far
+        if self.zero_checked:
+            L += ["", f"Open channels at width 0 OUTSIDE every data window (background poles, levels beyond the data): "
+                      f"{len(far) if far else 'none'}" + (f" -- {_fmt_zero_by_level(far)}" if far else "") + "."]
+        if far:
+            nlev = len({(z[0], round(z[1], 6)) for z in far})
+            self.add("MEDIUM", "zero-open-outside",
+                     f"{len(far)} open channels at width 0 on {nlev} level(s) outside every data window (background poles, levels "
+                     f"beyond the data): they shape the whole energy range, yet no window of the excess map lists them; free them "
+                     f"(CLAUDE.md method item 1) or record 'zero-ok' lines",
+                     _fmt_zero_by_level(far) + "; seed them small: as amplitudes (e.g. 0.1 MeV^1/2) or a few eV -- an observed-width "
+                     "seed of 1e5 eV on a pole far above the data failed in the Brune transform ('Denominator less than zero', 2026-12-19)")
         self.sections.append(("Excess chi2 by Ex window", L))
         n_struct = 0
         for r in rows[:3 * n_top]:
@@ -1498,31 +1708,137 @@ class Review:
 
 # -- entry points ---------------------------------------------------------------------------------------------
 
+def compute_output(azr_path: str, param: Optional[str], dest: str) -> str:
+    """Write the run's ``AZUREOut_*.out`` and ``chiSquared.out`` into ``dest`` from a pyazr 3 session (default options:
+    Brune basis, externals ignored, long wavelength) with ``param`` applied, for a campaign that keeps its residuals
+    elsewhere (asked for 2026-12-19 by a campaign whose residuals live in npz files).  The project directory is not
+    written to: a copy of the .azr with its output and checks directories pointed at ``dest`` is opened with the
+    project's directory as cwd, so its relative data paths still resolve.  Returns ``dest``."""
+    if not PYAZR3:
+        raise RuntimeError("rmfit.review --compute needs pyazr 3 (the format-3 engine)")
+    import pyazr
+    dest = os.path.abspath(dest)
+    os.makedirs(dest, exist_ok=True)
+    for f in os.listdir(dest):                       # no stale output of an earlier compute
+        if f.startswith("AZUREOut_") or f == "chiSquared.out":
+            os.remove(os.path.join(dest, f))
+    s, _ = _session_elsewhere(azr_path, param, dest)
+    try:
+        s.write_outputs()
+    finally:
+        s.close()
+    return dest
+
+
+def x_error_ratios(azr_path: str, param: Optional[str] = None):
+    """``{segment key: effective / measured error per point}`` of the data sets with an energy_error, from a pyazr 3
+    session at the project's values (``param`` applied when given): the engine weights such a set by sqrt(dy^2 + V_x),
+    while AZUREOut_*.out holds the measured errors (2026-12-20: on 13N with a 3 keV energy_error, meyer_84's effective
+    errors are ~11x the file's).  {} when the project has no energy_error; None when no session can be opened."""
+    try:
+        if "energy_error" not in open(azr_path).read():
+            return {}
+    except OSError:
+        return None
+    if not PYAZR3:
+        return None
+    try:
+        s, tmp = _session_elsewhere(azr_path, param)
+    except Exception as e:
+        print(f"rmfit.review: x errors not applied (cannot open a session on {azr_path}: {e})")
+        return None
+    try:
+        out = {}
+        for d in s.evaluate(s.parameters.x0).data:
+            xe = d.extra.get("x_error"); ee = d.extra.get("effective_error")
+            if xe is None or ee is None or not np.any(np.asarray(xe, float)):
+                continue
+            dy = np.abs(np.asarray(d.errors, float)); ee = np.abs(np.asarray(ee, float))
+            out[int(d.segment_key)] = np.where(dy > 0, ee / np.where(dy > 0, dy, 1.0), 1.0)
+        return out
+    finally:
+        try:
+            s.close()
+        except Exception:
+            pass
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def apply_x_errors(tab, ratios, where: str) -> list:
+    """Scale ``tab.err`` of the segments in ``ratios`` (x_error_ratios) to the engine's effective errors, keeping the
+    measured ones in ``tab.err_meas``; returns the segment keys changed (a key whose point count differs is left)."""
+    changed = []
+    if not ratios:
+        return changed
+    meas = tab.err.copy()
+    for key, r in ratios.items():
+        sel = np.flatnonzero(tab.key == key)
+        if sel.size == len(r):
+            tab.err[sel] = tab.err[sel] * r
+            changed.append(key)
+        else:
+            tab.notes.append(f"segment {key}: energy_error set with {len(r)} engine points vs {sel.size} in the table; "
+                             f"its measured errors kept")
+    if changed:
+        tab.err_meas = meas
+        tab.notes.append(f"effective errors sqrt(dy^2 + V_x) (energy_error, V_x at {where}) used for segment(s) "
+                         f"{', '.join(str(k) for k in changed)}; AZUREOut holds the measured errors (kept in err_meas)")
+    return changed
+
+
+def _has_output(azr_path: str, odir: str) -> bool:
+    return os.path.isdir(odir) and any(f.startswith("AZUREOut_") and f.endswith(".out") for f in os.listdir(odir))
+
+
 def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Optional[str] = None,
                   figures: int = 6, top: int = 20, close_fraction: Optional[float] = None, aaa: bool = True,
-                  tested: Optional[str] = None) -> dict:
+                  tested: Optional[str] = None, param: Optional[str] = None, compute: bool = False) -> dict:
     """Engine-free review of a finished CLI run: ``AZUREOut_*.out`` + ``chiSquared.out`` + ``parameters.out``.
+    ``param``: the fit's parameter file (``param.fit`` / ``.sav``); levels and the open channels at width 0 are then
+    read through a pyazr session with it applied (fitted energies and values), else from ``parameters.out``, else from
+    the .azr itself (its seeds).
+    ``compute``: evaluate the model first (``compute_output``: ``param`` applied, files in ``<out_dir>/computed_output``)
+    instead of reading a run's output; done without asking when ``param`` is given and the output directory holds no
+    ``AZUREOut_*.out`` (a campaign that keeps its residuals elsewhere).
     Writes ``<out_dir>/REVIEW.md`` and ``<out_dir>/figures/review_*.png`` (default ``<azr dir>/review/``)."""
     from .model import base_segments
     azr_path = os.path.abspath(azr_path)
+    out_dir = out_dir or os.path.join(os.path.dirname(azr_path), "review")
     odir = output_dir or output_dir_of(azr_path)
+    computed = None
+    if compute or (param and not output_dir and not _has_output(azr_path, odir)):
+        odir = computed = compute_output(azr_path, param, os.path.join(out_dir, "computed_output"))
     tab = table_from_output(azr_path, odir)
+    ratios = x_error_ratios(azr_path, param)
+    if ratios is None:
+        tab.notes.append("WARNING: the project has energy_error data sets but no pyazr 3 session could give their "
+                         "effective errors: their chi2 here uses the measured errors (too large)")
+    else:
+        apply_x_errors(tab, ratios, param or "the .azr's own values")
+    if computed:
+        tab.notes.insert(0, f"computed by rmfit.review (pyazr 3 session, default options; parameter file "
+                            f"{param or 'none: the .azr values'}), not read from a run's output")
     pout = os.path.join(odir, "parameters.out")
     try:
         from .backend import AzrModel
         nuclei = pair_nuclei(AzrModel.from_file(azr_path))
     except Exception:
         nuclei = {}                                # no model: one nucleus assumed, as before
-    if os.path.exists(pout):
+    zero = None
+    if param:
+        levels = levels_from_azr(azr_path, param); lsrc = param + " (applied to the .azr by the engine)"
+        zero = zero_open_channels(azr_path, param)
+    elif os.path.exists(pout):
         levels = levels_from_parameters_out(pout); lsrc = pout
         tag_nuclei(levels, nuclei)
+        zero = zero_open_from_levels(azr_path, levels)
     else:
-        levels = levels_from_azr(azr_path); lsrc = azr_path + " (energies only)"
+        levels = levels_from_azr(azr_path); lsrc = azr_path + " (its own values: no parameters.out, no --param)"
+        zero = zero_open_channels(azr_path)
     segs = base_segments(azr_path)
-    out_dir = out_dir or os.path.join(os.path.dirname(azr_path), "review")
     os.makedirs(out_dir, exist_ok=True)
     rv = Review(tab, levels, segs, open(azr_path).read(), top=top, close_fraction=close_fraction, aaa=aaa,
-                tested=read_tested(tested) if tested else None, zero_open=zero_open_channels(azr_path),
+                tested=read_tested(tested) if tested else None, zero_open=zero,
                 zero_ok=read_zero_ok(tested) if tested else None, nuclei=nuclei).run(os.path.join(out_dir, "figures") if figures else None, figures)
     path = os.path.join(out_dir, "REVIEW.md")
     counts = rv.write(path, header_lines=[f"model `{azr_path}`", f"levels from `{lsrc}` ({len(levels)})", ""])
@@ -1534,9 +1850,11 @@ def review_output(azr_path: str, output_dir: Optional[str] = None, out_dir: Opti
 
 
 def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: int = 20, cid=None, path=None,
-                    close_fraction: Optional[float] = None, aaa: bool = True) -> dict:
+                    close_fraction: Optional[float] = None, aaa: bool = True, tested: Optional[str] = None) -> dict:
     """Review of a campaign's incumbent through a fresh single session; writes ``<campaign>/REVIEW.md`` and
-    ``figures/review_*.png``.  ``grid_check`` re-scores the incumbent on a converged target-integration grid
+    ``figures/review_*.png``.  ``tested``: the fit's structure-test record (``read_tested`` / ``read_zero_ok``), as
+    ``rmfit.review --tested`` takes it for a CLI run (2026-12-18: the excess map of a campaign incumbent, CLAUDE.md
+    "After every adopted fit, re-map before anything else").  ``grid_check`` re-scores the incumbent on a converged target-integration grid
     (20/50, ``Campaign.set_grid_setting``) and flags a shift of the objective.
     ``cid`` reviews that ledger candidate instead (on its own structure's model), ``path`` writes the report elsewhere
     (2026-11-10: the drive reviews the init baseline once, to tell a HIGH flag the base model already carried from a new one)."""
@@ -1559,6 +1877,10 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
         xb = take(x, keys, ev.keys, ev.x0)
         tab = table_from_evaluator(ev, xb)
         levels = levels_from_evaluator(ev, xb)
+        try:                           # the incumbent's values at its fitted energies, not the base model's seeds
+            zero_inc = zero_open_from_rows(ev.channel_rows(xb))
+        except Exception:
+            zero_inc = zero_open_channels(base_azr)
         sc = ev.score(xb)
         if obj != obj:
             obj = sc.objective
@@ -1579,7 +1901,8 @@ def review_campaign(campaign, grid_check: bool = False, figures: int = 6, top: i
     except Exception:
         nuclei = {}
     rv = Review(tab, levels, base_segments(base_azr), open(base_azr).read(), top=top, close_fraction=close_fraction, aaa=aaa,
-                nuclei=nuclei)
+                tested=read_tested(tested) if tested else None, zero_open=zero_inc,
+                zero_ok=read_zero_ok(tested) if tested else None, nuclei=nuclei)
     rv.run(os.path.join(c.dir, "figures") if figures else None, figures)
     for f in pole_flags:
         rv.add(*f)
@@ -1642,9 +1965,14 @@ def main(argv=None):
     p.add_argument("--tested", help="file of structure tests since this fit, one per line 'ex_lo ex_hi [note]' (MeV): "
                                     "the excess map marks those windows tested; 'zero-ok <pair> ... <reason>' lines accept "
                                     "those pairs' open channels at width 0")
+    p.add_argument("--param", help="the fit's parameter file (param.fit / .sav): levels and the open channels at width 0 "
+                                   "from the fit's values at its fitted energies (a pyazr session), not from the .azr's seeds")
+    p.add_argument("--compute", action="store_true", help="evaluate the model (with --param when given) into "
+                   "<out>/computed_output and review that, instead of a run's AZUREOut files; automatic when --param is given "
+                   "and the output directory has none")
     a = p.parse_args(argv)
     r = review_output(a.azr, a.output, a.out, figures=a.figures, top=a.top, close_fraction=a.close_fraction, aaa=not a.no_aaa,
-                      tested=a.tested)
+                      tested=a.tested, param=a.param, compute=a.compute)
     for f in r["findings"]:
         print(f.line())
     print("wrote", r["path"], r["counts"])

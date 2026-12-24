@@ -146,7 +146,16 @@ The phases are
 - **Hard-sphere phase.** :math:`\phi_c = \arctan(F_l/G_l)` at
   :math:`\rho`, as in LT. The hard-sphere phase *shift* is :math:`-\phi_c`;
   pyazr's ``Session.channel_functions`` returns this value as ``delta_hs``
-  (``AZUREAPI.cpp:1871``).
+  (``AZUREAPI.cpp:1871``). A ``channel_radius`` record with ``phase_radius``
+  takes :math:`\phi_c` alone at that radius, :math:`P_c`, :math:`S_c`,
+  :math:`B_c` and the Wigner limit staying at :math:`a_c`: the two radii of an
+  ENDF resolved-resonance file (APE for the phase, APT or the formula radius
+  of NAPS = 0 for the penetrability; SAMMY's effective and true radius).
+  :math:`|U_{cc}|`, and so every reaction cross section, does not depend on
+  it; only the elastic (and total) cross section does. ``channel_functions``
+  takes the radius it is asked for: ask at the phase radius for that phase.
+  External capture through such a channel is refused (its external wave has
+  one phase).
 - **Coulomb-phase reference.** :math:`\omega_c = \sigma_l - \sigma_0`, as in
   LT. All amplitudes are therefore relative to the common factor
   :math:`e^{2i\sigma_0}`, which drops out of every observable of one pair.
