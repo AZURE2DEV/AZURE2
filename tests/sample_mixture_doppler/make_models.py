@@ -119,13 +119,15 @@ def dataset(name, nuclei, dat, target, beam=None, points=100):
     return "\n".join(lines) + "\n\n"
 
 
-def sample(name, n, weights, doppler="fixed", n_form="fixed", w_form="fixed", active=None):
+def sample(name, n, weights, doppler="fixed", n_form="fixed", w_form="fixed", active=None, rows=None):
     """A sample n atoms/b thick; weights {nucleus: abundance} (one nucleus: no isotope lines)."""
     nuclei = list(weights)
     lines = ["target " + name, "    kind sample", "    active " + (active or nuclei[0]),
              "    areal_density %.10g atoms/b %s" % (n, n_form)]
     if doppler:
         lines.append("    doppler free_gas %g K %s" % (T_K, doppler))
+    if rows:
+        lines.append("    doppler_rows %g" % rows)
     if len(nuclei) > 1:
         for k, nuc in enumerate(nuclei):
             lines.append("    isotope %s %.10g %s" % (nuc, weights[nuc], w_form if k else "fixed"))
@@ -174,6 +176,17 @@ def main(work):
     project(work, "zero_gauss", extrapolations=x(both, E_HIGH, beam="B"), targets=sample("S", N_HIGH, zero) + BEAM)
     project(work, "u_full_gauss", extrapolations=x(["238U"], E_HIGH, beam="B"),
             targets=sample("S", N_HIGH, one["238U"]) + BEAM)
+    # HIGH with doppler_rows: the broadened values at N energies per Doppler width instead of at every node
+    for n in (4, 8, 64):
+        project(work, "mix_gauss_r%d" % n, extrapolations=x(both, E_HIGH, beam="B"),
+                targets=sample("S", N_HIGH, W, rows=n) + BEAM)
+    project(work, "mix_udr_r64", extrapolations=x(both, E_UDR, detector="R"),
+            targets=sample("S", N_HIGH, W, rows=64) + DETECTOR)
+    for n in (8, 64):
+        project(work, "u_full_gauss_r%d" % n, extrapolations=x(["238U"], E_HIGH, beam="B"),
+                targets=sample("S", N_HIGH, one["238U"], rows=n) + BEAM)
+    project(work, "rows_no_doppler", extrapolations=x(both, E_HIGH, beam="B"),
+            targets=sample("S", N_HIGH, W, doppler=None).replace("    isotope_sum", "    doppler_rows 16\n    isotope_sum") + BEAM)
     # HIGH without Doppler: the Gaussian alone on the mixture (the terms' values interpolated onto common rows)
     project(work, "mix_plain_gauss", extrapolations=x(both, E_HIGH, beam="B"),
             targets=sample("S", N_HIGH, W, doppler=None) + BEAM)
@@ -190,6 +203,10 @@ def main(work):
             data=dataset("lo", both, "low.dat", "SL") + dataset("hi", both, "high.dat", "SH", "B"),
             targets=(sample("SL", N_LOW, W, doppler="fit", n_form="fit", w_form="fit") +
                      sample("SH", N_HIGH, W, doppler="fit", n_form="fit", w_form="fit") + BEAM), free=True)
+    project(work, "grad_rows",
+            data=dataset("lo", both, "low.dat", "SL") + dataset("hi", both, "high.dat", "SH", "B"),
+            targets=(sample("SL", N_LOW, W, doppler="fit", n_form="fit", w_form="fit") +
+                     sample("SH", N_HIGH, W, doppler="fit", n_form="fit", w_form="fit", rows=16) + BEAM), free=True)
 
 
 if __name__ == "__main__":

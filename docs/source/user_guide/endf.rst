@@ -227,8 +227,9 @@ eq. D.82); a width on a channel closed there cannot be converted and is refused.
 
 Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7 or LRF=3 (Breit-Wigner files
 are not read as a start model) or has NRO=1 (energy-dependent radius), KRM other than 3 and 4, KRL=1 (no equations in
-the manual), a fission pair or an LRF=3 fission width (GFA, GFB), KBK > 0 or KPS > 0 (background R-matrix, tabulated
-phases); with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
+the manual), KPS > 0 (tabulated phases), a background R-matrix other than LBK=2 (LBK=1 tabulated, LBK=3 with SAMMY's
+imaginary term) or on a channel of another pair than the incident one, a fission pair with KRM=4 or with PNT=1;
+with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
 of the total width), APE different from APT or two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with
 KRM=3 a first pair that is not gamma + compound nucleus, a second photon pair, and SHF=1 or PNT=-1 on a particle
 channel. The manual does not say in which order the
@@ -248,6 +249,9 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
 ``use_brune=0``, ``use_shift=0``, ``transform=0`` (S - B = 0 on every particle channel, as the files' SHF=0 means).
 
 - Level energies: E_x = S + ER m_B/(m_A + m_B) (real masses, AWRI times the neutron mass; non-relativistic).
+- A file whose AWRI rounds to another mass number than its ZA names (ENDF/B-VIII.1 154Sm) is converted with a warning:
+  the kinematics follow the file's mass, the separation energy from AME2020 is that of the ZA nuclide, and the
+  project labels the target by its mass.
 - The eliminated capture width is the channel of one photon pair to the compound nucleus with P = 1:
   gamma^2 = Gamma_gamma/2 on the c.m. scale (only the sum over a level's photon channels enters).
 - An LRF=3 subsection becomes one neutron channel per (l, J, s), as FUDGE's translation makes it: the channel spin
@@ -271,6 +275,13 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
   ``includeAllJPi`` is not used, because it adds J^pi the file does not list.
 - Two levels of one J^pi at the same ER in two spin groups (another l or s; 207Pb, 52Cr) are kept apart by moving
   the second by 1e-6 eV: AZURE2 reads level lines at the identical energy as one level.
+- Fission: LRF=3's GFA and GFB, and LRF=7's pairs with MT=18 (PNT=-1 or 0: P = 1), become channels of one fission
+  pair (pair type 30, ``kind="fission"``, reaction ``(n,f)``; :doc:`../theory/conventions`, "Fission channels"),
+  gamma = sign(GF) sqrt(abs(GF)/2); two fission channels of one J^pi carry the labels l = 0, 1, ... (an LRF=3 file's
+  GFA and GFB of each spin group: two signed channels that interfere). A spin group without levels gets none.
+- A background R-matrix with LBK=2 (KBK > 0, ENDF-102 eq. D.77, the SAMMY parametrization) on a channel of the incident
+  pair becomes an ``external_r`` record on that channel (pair, l, s, J; frame lab, unit eV, the file's seven
+  numbers): :doc:`../theory/conventions`, "External R-function".
 - A spin group whose parity label contradicts its incident channel's l (103Rh of ENDF/B-VIII.1: AJ = 0, PJ = +1 for
   l = 0 on a 1/2- target, channel spins -1) takes the parity of l and abs(SCH); the report says so.
 
@@ -279,9 +290,14 @@ per file): 63 of the library's 72 Reich-Moore-form neutron files convert, and 61
 to 1e-4 (48 to 1e-5, 29 to 1e-6). 140Ce differs by 1.3e-4 in capture at 133 keV; 207Pb by 4.5e-2 in elastic, because FUDGE's translation of that file drops APL (its MF=32
 l-dependent radius uncertainty resets the channels' radii to AP; with AP in the phase the conversion agrees to
 1e-6); 40Ca agrees in total, elastic and capture (2e-5), and its (n,alpha) and (n,p) differ by 1-2 % below 1e-5 b,
-where FUDGE's Coulomb penetrability is not reliable; 35Cl's (n,p) agrees to 3e-7. Refused: seven fission files (LRF=3 GFA/GFB, or a fission
-pair), 88Sr (KBK=1), 63Cu (SHF=1 on a KRM=3 neutron channel: FUDGE 6.13 ignores SHF in its R-Matrix Limited
-reconstruction, so it is no reference for that file).
+where FUDGE's Coulomb penetrability is not reliable; 35Cl's (n,p) agrees to 3e-7. Refused: 63Cu (SHF=1 on a KRM=3
+neutron channel: FUDGE 6.13 ignores SHF in its R-Matrix Limited reconstruction, so it is no reference for that file).
+The fission files and 88Sr (LBK=2 backgrounds) were refused until 2026-12-20. Measured since: total, elastic,
+capture and fission agree with FUDGE to 3e-7 (231Pa, 241Pu, 400 points), 5e-6 (240Pu, 400 points) and 2e-6 (239Pu,
+40 points; LRF=7), 88Sr's total, elastic and capture to 2e-7 (400 points); the table is in ``docs/upgrade/endf.md``
+section 13.17. 238U, 235U and 233U (3194 to 6122 levels) were not measured: a file of thousands of levels is slow to
+set up, because the conversion validates the project after every level and the engine's set-up solves a symmetric
+eigenproblem of the size of each J^pi group.
 
 Write an evaluation
 -------------------

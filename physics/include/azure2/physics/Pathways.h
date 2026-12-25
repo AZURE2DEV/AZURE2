@@ -95,7 +95,8 @@ struct PathwayOptions {
  *  - beta entrance: for l = 0, 1, the pathways of entrance channels with that l to any non-beta exit; group (2l, 0);
  *  - elastic (particle, alpha' = alpha): groups (s, s');
  *  - particle exit alpha' != alpha: groups (s, s', s2'), a pathway in every group whose s' or s2' is its exit spin;
- *  - photon exit (unless options.rmatrix_capture): groups (s, 0).
+ *  - photon exit (unless options.rmatrix_capture): groups (s, 0);
+ *  - fission exit (with or without options.rmatrix_capture): groups (s, 0).
  * External pathways follow for a non-beta entrance: into each final state with a photon decay, for each group of
  * that decay, through the internal pathways (deduplicated on (block, k_in, k_out)) to each particle channel of the
  * final state of the same entrance channel spin, for each multipole the parities, the mask, the J triangle and

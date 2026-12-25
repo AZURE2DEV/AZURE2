@@ -78,6 +78,8 @@ void WriteCompoundNucleusCheck(const CompoundSystem &compound, const LevelInputs
         out << std::setw(30) << "Pair Type: " << "Particle,Gamma" << std::endl;
       else if (pair->GetPType() == 20)
         out << std::setw(30) << "Pair Type: " << "Beta Decay" << std::endl;
+      else if (pair->GetPType() == 30)
+        out << std::setw(30) << "Pair Type: " << "Fission" << std::endl;
       else
         out << std::setw(30) << "Pair Type: Unknown" << std::endl;
     }
@@ -332,6 +334,8 @@ void WriteParametersOut(const CompoundSystem &compound, const LevelState &state,
             out << "  Fermi Beta Decay ";
           else if (theChannel->GetRadType() == 'G')
             out << "   G-T Beta Decay  ";
+          else if (theChannel->GetRadType() == 'X')
+            out << "  fission " << std::setw(2) << theChannel->GetL();
           else
             out << "  L = " << std::setw(2) << theChannel->GetRadType() << theChannel->GetL();
           out.precision(1);

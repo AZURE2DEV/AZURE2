@@ -36,13 +36,14 @@ PPair::PPair(const azure2::io::LevelRow &nucLine, const PairFunctionSettings &se
 
   // The compound nucleus the pair forms.  A particle pair is light + heavy
   // (Z1+Z2, M1+M2).  A gamma pair (pType 10) is the nucleus itself with a
-  // photon (M1 = 0).  A beta pair (pType 20) is the parent (Z2, M2) emitting
+  // photon (M1 = 0), and so is a fission pair (pType 30: no two-body partner, Z1 = M1 = 0).  A beta pair (pType 20)
+  // is the parent (Z2, M2) emitting
   // an electron of charge Z1 = -1 (or a positron, +1), so the daughter the
   // levels belong to has Z2 - Z1 and the same mass number.
   if (pair_ptype_ == 20) {
     nucleus_z_ = pair_z_[1] - pair_z_[0];
     nucleus_a_ = (int)std::floor(pair_m_[1] + 0.5);
-  } else if (pair_ptype_ == 10) {
+  } else if (pair_ptype_ == 10 || pair_ptype_ == 30) {
     nucleus_z_ = pair_z_[1];
     nucleus_a_ = (int)std::floor(pair_m_[1] + 0.5);
   } else {
@@ -92,7 +93,8 @@ int PPair::GetPi(int particle) const {
 }
 
 /*!
- * Returns the integer particle pair type.  Pair types currently used in AZURE are 0: particle,particle and 10: particle,gamma.
+ * Returns the integer particle pair type: 0 particle + particle, 10 photon + final level, 20 lepton + parent (beta
+ * decay), 30 fission (the compound nucleus with a placeholder partner: P = 1, S - B = 0, phase 0, always open).
  */
 
 int PPair::GetPType() const {

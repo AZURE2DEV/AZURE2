@@ -14,6 +14,7 @@
 #include "CalculationPlan.h"
 #include "Config.h"
 #include "PointFold.h"
+#include "Segment.h"
 #include "WorkingCopy.h"
 #include "Unit.h"
 
@@ -134,7 +135,12 @@ void Unit::RatioWeightRoute(int &component, bool &ayCrossSection) const {
 
 void Unit::FoldSubPoints(const WorkingCopy &data, const Config &configure, azure2::Results &results) {
   if (!this->FoldsRatio()) {
-    FoldPoint(*this, data, configure, results);
+    // The point of a transmission or yield on sub-points takes its value from the model pass, which transforms the
+    // sub-point values and folds them (ModelPass.cpp, BaseKernel); a fold of its own would be read by nothing and would
+    // repeat the Doppler step of every sub-point the kernel reads.
+    const Segment *segment = data.Data().GetSegmentFromKey(this->GetSegmentKey());
+    if (!(segment && segment->IsTransformed() && Segment::HasSubPointIntegration(data, this)))
+      FoldPoint(*this, data, configure, results);
     this->IntegrateTargetEffectComponents(data, configure, results);
     return;
   }

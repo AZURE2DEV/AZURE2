@@ -544,6 +544,34 @@ data xs_40_preshifted: dsdo_cm(1->1)
 data ay_60: ay(1->1)
 data ay_60_preshifted: ay(1->1)
 data xs_90: dsdo_cm(1->1)
+== tests/external_r/models/none_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/outside_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/refuse_brune.azr
+project: <levels> cannot be set up
+exit 1
+== tests/external_r/models/rext_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/rext_shift1.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/zero_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/fission/models/fission.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+== tests/fission/models/fission_brune.azr
+project: <levels> cannot be set up
+exit 1
+== tests/fission/models/fission_transform.azr
+project: <levels> cannot be set up
+exit 1
 == tests/formal_ec_final_state/models/A_orig.azr
 extrapolation x1: sigma(1->2)
 extrapolation x2: dsdo_cm(1->1)

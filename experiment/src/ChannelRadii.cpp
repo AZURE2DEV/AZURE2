@@ -66,7 +66,7 @@ void BuildChannelRadii(Context &c) {
     const PairInfo *info = c.Pair(key);
     if (info && info->kind != 0) {
       c.Error(codes::kChannelRadiusPairKind, r, "pair",
-              "pair " + std::to_string(key) + " (" + PairLabel(*info) + ") is a " + (info->kind == 10 ? "photon" : "beta") +
+              "pair " + std::to_string(key) + " (" + PairLabel(*info) + ") is a " + PairKindWord(info->kind) +
                   " pair; a channel radius belongs to a channel of a particle pair");
       continue;
     }

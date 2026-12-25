@@ -437,12 +437,17 @@ def from_session(session, x=None, *, energy_range_eV=(1e-5, 2e7)):
     if kinds.get("dataset"):
         lost.append(f"the {len(kinds['dataset'])} data set(s) of the fit" +
                     (f" and their {', '.join(apparatus)}" if apparatus else ""))
+    if kinds.get("external_r"):
+        lost.append(f"the {len(kinds['external_r'])} external_r record(s) (external R-functions): this writer writes "
+                    "LRF=7 KRM=4 without a background R-matrix (KBK=0)")
     thm = (project.thm() or {}).get("experiments", {})
     if thm:
         lost.append(f"the Trojan-horse experiment(s) {', '.join(sorted(thm))} (the <thm> records)")
     for p in pairs:
         if p["pair_kind"] == "beta":
             lost.append(f"pair {p['key']}: a beta-decay pair has no place in ENDF-6")
+        if p["pair_kind"] == "fission":
+            lost.append(f"pair {p['key']}: a fission pair is not written by this writer (LRF=7, KRM=4 has no fission)")
         if p["pair_kind"] == "particle" and p["light_excitation"]:
             lost.append(f"pair {p['key']}: the light particle's excitation ({p['light_excitation']} MeV) is in Q only")
     values = _full_values(session, x)

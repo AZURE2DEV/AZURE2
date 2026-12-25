@@ -32,6 +32,7 @@ phys::PartitionKind PartitionKindOf(int pType, int pairKey) {
     case 0: return phys::PartitionKind::Particle;
     case 10: return phys::PartitionKind::Photon;
     case 20: return phys::PartitionKind::Beta;
+    case 30: return phys::PartitionKind::Fission;
   }
   throw std::runtime_error("BuildSystemOfCompound: pair " + std::to_string(pairKey) + " has pair type " +
                            std::to_string(pType) + ", which the System has no partition kind for");
@@ -44,6 +45,7 @@ phys::ChannelKind ChannelKindOf(char radType) {
     case 'M': return phys::ChannelKind::Magnetic;
     case 'F': return phys::ChannelKind::Fermi;
     case 'G': return phys::ChannelKind::GamowTeller;
+    case 'X': return phys::ChannelKind::Fission;
   }
   throw std::runtime_error(std::string("BuildSystemOfCompound: radiation type '") + radType +
                            "', which the System has no channel kind for");

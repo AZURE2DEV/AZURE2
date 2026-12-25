@@ -58,13 +58,13 @@ class PPair {
   int GetZ(int) const;
   /// Parity of particle 1 or 2, \f$\pm1\f$.
   int GetPi(int) const;
-  /// Pair type: 0 particle+particle, 10 particle+gamma.
+  /// Pair type: 0 particle+particle, 10 particle+gamma, 20 beta decay, 30 fission (P = 1, S - B = 0, no phase).
   int GetPType() const;
   /// The pair's key as written in the input file -- its 1-based position, and
   /// what an AChannel's pair number refers to.
   int GetPairKey() const;
   /// Charge number of the compound nucleus this pair forms, inferred from the
-  /// pair columns: Z1+Z2 for a particle pair, Z2 for a gamma pair, Z2-Z1 for a
+  /// pair columns: Z1+Z2 for a particle pair, Z2 for a gamma or fission pair, Z2-Z1 for a
   /// beta pair (Z1 = -1 for beta-minus).
   int GetNucleusZ() const;
   /// Mass number of the compound nucleus: round(M1+M2) for a particle pair,

@@ -20,7 +20,7 @@ namespace experiment {
 /// One pair of <levels> (the columns of its first row; the engine's PPair).
 struct PairInfo {
   int key = 0;   ///< the pair key of <levels>
-  int kind = 0;  ///< 0 particle pair, 10 photon (capture to a level of the compound nucleus), 20 beta
+  int kind = 0;  ///< 0 particle pair, 10 photon (capture to a level of the compound nucleus), 20 beta, 30 fission
   int lightZ = 0, lightA = 0;  ///< the light particle (a photon: 0, 0; a beta: Z = -1 or +1, A = 0)
   int heavyZ = 0, heavyA = 0;  ///< the heavy particle (photon pair: the compound nucleus)
   double lightExcitation = 0.0;  ///< MeV
@@ -80,8 +80,11 @@ struct LevelTables {
 
 /// "15N", "4He": mass number and element symbol.
 std::string NuclideLabel(int Z, int A);
-/// The light particle as a label writes it: g (photon pair), b- / b+ (beta pair), n p d t h a, else the nuclide.
+/// The light particle as a label writes it: g (photon pair), b- / b+ (beta pair), f (fission pair), n p d t h a,
+/// else the nuclide.
 std::string LightParticleLabel(int kind, int Z, int A);
+/// The pair kind in words: particle (0), photon (10), beta (20), fission (30).
+std::string PairKindWord(int kind);
 /// The pair as a label writes it: "p+15N", "a[3.0]+12C[4.439]" (the excitations as written when known).
 std::string PairLabel(const PairInfo &pair);
 /// The label of the reaction from pair `in` to pair `out`, "15N(p,a)12C" (states as PairLabel writes them), or with

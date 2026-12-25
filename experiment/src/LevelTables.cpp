@@ -11,8 +11,13 @@ namespace experiment {
 
 std::string NuclideLabel(int Z, int A) { return std::to_string(A) + physics::ElementSymbol(Z); }
 
+std::string PairKindWord(int kind) {
+  return kind == 0 ? "particle" : kind == 10 ? "photon" : kind == 20 ? "beta" : "fission";
+}
+
 std::string LightParticleLabel(int kind, int Z, int A) {
   if (kind == 10) return "g";
+  if (kind == 30) return "f";
   if (kind == 20) return Z < 0 ? "b-" : "b+";
   if (Z == 0 && A == 1) return "n";
   if (Z == 1 && A == 1) return "p";
@@ -50,6 +55,7 @@ bool StateMatches(bool excited, const Number &written, double e) {
 
 bool LightMatches(const Particle &p, const PairInfo &pair) {
   if (p.light == "g") return pair.kind == 10;
+  if (p.light == "f") return pair.kind == 30;
   if (p.light == "b-") return pair.kind == 20 && pair.lightZ < 0;
   if (p.light == "b+") return pair.kind == 20 && pair.lightZ > 0;
   return pair.kind == 0 && p.Z == pair.lightZ && p.A == pair.lightA &&

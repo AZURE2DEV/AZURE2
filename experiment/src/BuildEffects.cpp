@@ -184,6 +184,7 @@ void TargetInto(Context &c, const ValidatedRecord &t, const ValidatedRecord &use
         c.Error(codes::kOutOfRange, t, "doppler", "free_gas: the effective temperature must be > 0 K, not " + n.value.text);
       e.doppler = true;
       e.dopplerTemperature = n.value.value;
+      if (const Value *rows = t.Get("doppler_rows")) e.dopplerRows = rows->number.value;
       if (n.mode == NuisanceMode::Fit || n.hasPrior || n.hasGridMax) {
         e.dopplerFit = true;
         e.dopplerVaryText = n.mode == NuisanceMode::Fit ? "1" : "0";
