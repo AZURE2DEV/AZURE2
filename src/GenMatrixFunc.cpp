@@ -49,7 +49,7 @@ void GenMatrixFunc::CalculateBareCrossSection(Site *point, azure2::Results &resu
   const int exitPairNum = compound()->GetPairNumFromKey(point->GetExitKey());
   const azure2::EntrancePathways &P = compound()->Pathways().Entrance(aa);
   if (compound()->GetPair(compound()->GetPairNumFromKey(point->GetExitKey()))->GetPType() == 10 &&
-      (configure().paramMask & Config::USE_RMC_FORMALISM)) {
+      compound()->ModeOfPair(aa).rmc) {
     const int decayNum = P.ExitOf(aa);
     if (!decayNum) throw std::runtime_error(NoPathwayMessage(aa, aa));
     const azure2::ExitRow &elastic = P.exits[decayNum - 1];

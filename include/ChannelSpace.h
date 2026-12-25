@@ -128,10 +128,11 @@ const LevelDerivatives &CurrentLevelDerivatives(Memo &memo, const JGroup *jg, co
  * Brings `f` up to date with the parameters of J-group `jg` (number `j` of
  * `state`; active levels `levels`, 1-based original numbers).  Returns true if it was rebuilt.  The
  * standard level matrix is rebuilt on every call (it costs what comparing
- * would); the Brune and Park ones only when a parameter they depend on changed.
+ * would); the Brune and Park ones only when a parameter they depend on changed.  `rmc`: the Reich-Moore approximation
+ * of the group's compound nucleus (NucleusMode::rmc).
  */
 bool Update(const JGroup *jg, const LevelState &state, int j, const std::vector<int> &levels, const Config &configure,
-            FormalLevels &f);
+            bool rmc, FormalLevels &f);
 
 /*!
  * What the channel-space route keeps between the energies of one thread's tasks: per J group the formal-basis

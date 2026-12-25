@@ -143,7 +143,8 @@ void BindConvert(py::module_ &m) {
         OptionsOfRun(text, {}, options);
         return py::make_tuple(std::string(), diagnostics,
                               WithOptions(json ? azure2::experiment::DescribeJson(c, record)
-                                               : azure2::experiment::DescribeText(c, record), json, options));
+                                               : azure2::experiment::DescribeText(c, record), json, options,
+                                          c.built.nucleusModes));
       },
       PrecisionGuard(), py::arg("text"), py::arg("file_name"), py::arg("json"), py::arg("project_dir") = "", py::arg("record") = "",
       "Describe a format-3 project text (AZURE2 --describe [--json]; data files relative to project_dir, '' = the "

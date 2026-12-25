@@ -39,11 +39,12 @@ double ChannelWidth(const CompoundSystem *compound, const LevelState &state, con
 
 }  // namespace
 
-void BreitWignerCrossSection(const CompoundSystem *compound, const LevelState &state, const Config &configure,
-                             Site *point, azure2::Results &results) {
+void BreitWignerCrossSection(const CompoundSystem *compound, const LevelState &state, Site *point,
+                             azure2::Results &results) {
   const int aa = compound->GetPairNumFromKey(point->GetEntranceKey());
   const int exitPair = compound->GetPairNumFromKey(point->GetExitKey());
   const PPair *entrance = compound->GetPair(aa);
+  const NucleusMode &mode = compound->Mode(entrance->GetNucleus());  // use_mlbw or use_slbw, use_shift of the nucleus
   const bool total = point->IsTotal(), elastic = exitPair == aa;
   const double e = point->GetCMEnergy() + entrance->GetSepE() + entrance->GetExE();  // E_x of the compound nucleus
   const double i1i2 = entrance->GetI1I2Factor();
@@ -75,7 +76,7 @@ void BreitWignerCrossSection(const CompoundSystem *compound, const LevelState &s
         }
         const double gamma = state.Gamma(j, la, c);
         level.e_prime = state.E(j, la);
-        if (configure.useShift && gamma != 0.0) {
+        if (mode.shift && gamma != 0.0) {
           // eq. D.9: the shift factor at |E_lambda c| by the positive-energy formula (ENDF-102 p. 348)
           const double atLevel = std::fabs(state.E(j, la) - entrance->GetSepE() - entrance->GetExE());
           const double shiftAtLevel = ParticleChannelValues(*entrance, channel->GetL(),
@@ -90,7 +91,7 @@ void BreitWignerCrossSection(const CompoundSystem *compound, const LevelState &s
       }
       const std::complex<double> phase = point->GetExpHardSpherePhase(j, c);
       if (elastic || total)
-        sum += g * (configure.useMLBW ? azure2::physics::mlbw_elastic(e, phase, levels)
+        sum += g * (mode.mlbw ? azure2::physics::mlbw_elastic(e, phase, levels)
                                       : azure2::physics::slbw_elastic(e, phase, levels));
       if (!elastic || total)
         for (std::size_t k = 0; k < levels.size(); k++)
@@ -126,14 +127,38 @@ std::string ObservableProblem(const azure2::experiment::ReactionSpec &r) {
   return "an observable of an unknown kind";
 }
 
+// Whether the reaction of a data set or an extrapolation has a term whose entrance pair forms a Breit-Wigner nucleus.
+bool InBreitWignerNucleus(const CompoundSystem &compound, const azure2::experiment::ReactionSpec &r) {
+  auto of = [&compound](int key) {
+    const PPair *pair = compound.GetPairFromKey(key);
+    return pair && compound.Mode(pair->GetNucleus()).BreitWigner();
+  };
+  bool any = of(r.entranceKey);
+  for (const azure2::experiment::ComponentSpec &c : r.components) any = any || of(c.entranceKey);
+  return any;
+}
+
 }  // namespace
 
 int RefuseOutsideBreitWigner(const CompoundSystem &compound, const LevelInputs &inputs, const Config &configure) {
-  if (!configure.useMLBW && !configure.useSLBW) return 0;
-  const char *mode = configure.useMLBW ? "use_mlbw=1 (multilevel Breit-Wigner)" : "use_slbw=1 (single-level Breit-Wigner)";
+  if (!compound.Modes().AnyBreitWigner()) return 0;
+  // the nuclei in the mode, for the message: the project's option, or the nucleus_mode records' nuclei
+  std::string mode;
+  for (int n = 1; n <= compound.NumNuclei(); n++) {
+    const NucleusMode &m = compound.Mode(n);
+    if (!m.BreitWigner()) continue;
+    const std::string one = m.mlbw ? "use_mlbw=1 (multilevel Breit-Wigner)" : "use_slbw=1 (single-level Breit-Wigner)";
+    if (!compound.Modes().Mixed()) {
+      mode = one;
+      break;
+    }
+    mode += (mode.empty() ? "" : ", ") + one + " of the nucleus " + compound.NucleusLabel(n);
+  }
+  auto inMode = [&compound](int nucleus) { return compound.Mode(nucleus).BreitWigner(); };
   std::ostringstream why;
   for (int p = 1; p <= compound.NumPairs() && why.str().empty(); p++) {
     const PPair *pair = compound.GetPair(p);
+    if (!inMode(pair->GetNucleus())) continue;
     if (pair->GetPType() == 20) why << "pair " << pair->GetPairKey() << " is a beta-decay pair";
     if (pair->GetPType() == 0 && pair->GetZ(1) * pair->GetZ(2) != 0)
       why << "pair " << pair->GetPairKey() << " is a charged-particle pair (Coulomb penetrabilities and phases are "
@@ -141,6 +166,7 @@ int RefuseOutsideBreitWigner(const CompoundSystem &compound, const LevelInputs &
   }
   for (int j = 1; j <= compound.NumJGroups() && why.str().empty(); j++) {
     const JGroup *group = compound.GetJGroup(j);
+    if (!inMode(group->GetNucleus())) continue;
     for (int la = 1; la <= group->NumLevels() && why.str().empty(); la++) {
       if (group->GetLevel(la)->IsECLevel())
         why << "the J=" << group->GetJ() << " level at " << inputs.E(j, la) << " MeV is a final state of external "
@@ -160,7 +186,14 @@ int RefuseOutsideBreitWigner(const CompoundSystem &compound, const LevelInputs &
   }
   if (why.str().empty() && configure.project) {
     const auto &built = configure.project->built;
-    if (!built.externalR.empty()) why << "<externalR> holds external_r records";
+    // an external_r record on a channel of a nucleus in the mode; the records after it have no rule per nucleus and
+    // are refused with any nucleus in the mode
+    bool externalR = false;
+    for (int j = 1; j <= compound.NumJGroups(); j++)
+      for (int c = 1; c <= compound.GetJGroup(j)->NumChannels() && inMode(compound.GetJGroup(j)->GetNucleus()); c++)
+        externalR = externalR || compound.GetJGroup(j)->GetChannel(c)->GetExternalR();
+    if (externalR || (!built.externalR.empty() && !compound.Modes().Mixed()))
+      why << "<externalR> holds external_r records";
     if (why.str().empty() && !built.gammaDecays.empty()) why << "<gammaDecays> holds gamma_decay records";
     if (why.str().empty() && !built.modelData.empty()) why << "<modelData> holds datum records (level-matrix quantities)";
     if (why.str().empty() && !built.isospin.Empty()) why << "<isospin> holds isospin records";
@@ -168,7 +201,8 @@ int RefuseOutsideBreitWigner(const CompoundSystem &compound, const LevelInputs &
       why << "the reaction rate is not computed in this mode";
     if (why.str().empty() && (configure.paramMask & Config::CALCULATE_WITH_DATA)) {
       for (const auto &item : built.data.datasets.items) {
-        const std::string problem = item.spec.active ? ObservableProblem(item.spec.reaction) : "";
+        const bool in = item.spec.active && InBreitWignerNucleus(compound, item.spec.reaction);
+        const std::string problem = in ? ObservableProblem(item.spec.reaction) : "";
         if (!problem.empty()) {
           why << "data set " << item.spec.key << " is " << problem;
           break;
@@ -176,7 +210,8 @@ int RefuseOutsideBreitWigner(const CompoundSystem &compound, const LevelInputs &
       }
     } else if (why.str().empty()) {
       for (const auto &item : built.extrapolations.extrapolations.items) {
-        const std::string problem = item.spec.active ? ObservableProblem(item.spec.reaction) : "";
+        const bool in = item.spec.active && InBreitWignerNucleus(compound, item.spec.reaction);
+        const std::string problem = in ? ObservableProblem(item.spec.reaction) : "";
         if (!problem.empty()) {
           why << "extrapolation " << item.spec.key << " is " << problem;
           break;

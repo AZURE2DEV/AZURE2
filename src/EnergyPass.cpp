@@ -50,11 +50,12 @@ void SolveAtOneEnergy(const CompoundSystem *compound, const LevelState &state, c
                       Results &results, Site *const *units, int n, const int *tGroups, int *progress) {
   if (progress) *progress = 0;
   if (n <= 0) return;
-  // The Breit-Wigner mode (BreitWigner.h): each unit from the levels and its channel rows, no level matrix.
-  if (configure.useMLBW || configure.useSLBW) {
+  // The Breit-Wigner mode (BreitWigner.h): each unit from the levels and its channel rows, no level matrix.  The
+  // units of one call share their compound nucleus (EnergyTask::nucleus), whose mode this is.
+  if (compound->ModeOfPair(compound->GetPairNumFromKey(units[0]->GetEntranceKey())).BreitWigner()) {
     for (int k = 0; k < n; k++) {
       if (progress) *progress = k;
-      BreitWignerCrossSection(compound, state, configure, units[k], results);
+      BreitWignerCrossSection(compound, state, units[k], results);
     }
     return;
   }

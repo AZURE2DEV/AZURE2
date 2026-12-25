@@ -73,7 +73,7 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
   bar.rmc.clear();
   // Reich-Moore capture: the absorption less the particle exits (RmcCaptureTBar); every other observable reads the
   // T-matrix of its own exit as without --use-rmc, with the photon widths inside the level matrix (LevelMatrixAdjoint).
-  if ((configure().paramMask & Config::USE_RMC_FORMALISM) &&
+  if (compound()->ModeOfPair(compound()->GetPairNumFromKey(point->GetEntranceKey())).rmc &&
       compound()->GetPair(compound()->GetPairNumFromKey(point->GetExitKey()))->GetPType() == 10) {
     if (xsComponent != 0 || ayCrossSection || point->IsDifferential() || point->IsPhase() || point->IsAnalyzingPower() ||
         angles->IsCoefficient() || point->GetScreeningParam() > 0)

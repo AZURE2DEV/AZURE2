@@ -2,6 +2,7 @@
 #include "RunPreparation.h"
 
 #include "Config.h"
+#include "NucleusModes.h"
 #include "ProjectSetup.h"
 #include "RunDiagnostics.h"
 #include "azure2/experiment/ProjectReader.h"
@@ -65,6 +66,10 @@ bool checkExternalCapture(Config &configure, const std::vector<std::pair<int, in
     }
   }
   in.clear();
+  // External capture is one calculation for the run: it is dropped with use_rmc and refused with use_shift=0 below,
+  // which nucleus_mode records that change a nucleus's mode would make a rule per nucleus (not built: refused).
+  if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && NucleusModeRecordsChangeMode(configure))
+    return RefuseWithMixedNucleusModes(configure, "external capture (an external-capture flag of a level)") == 0;
   if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && (configure.paramMask & Config::USE_RMC_FORMALISM)) {
     configure.outStream << "WARNING: External capture is not compatible with Reich-Moore.  Ignoring external capture." << std::endl;
     configure.paramMask &= ~Config::USE_EXTERNAL_CAPTURE;

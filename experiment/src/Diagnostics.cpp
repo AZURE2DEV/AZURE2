@@ -130,6 +130,13 @@ const std::vector<DiagnosticCode> &DiagnosticCodes() {
       {kBoundaryConditionTwice, E, "two boundary_condition records for one selection of channels (pair, l, s, J)"},
       {kBoundaryConditionPairKind, E, "a boundary_condition record on a photon, beta or fission pair (B_c belongs to a particle channel)"},
       {kBoundaryConditionThm, E, "boundary_condition records in a project with a THM data set (not implemented)"},
+      {kNucleusModeNucleus, E,
+       "a nucleus_mode record whose nucleus is not a compound nucleus of the project (no pair of <levels> forms it)"},
+      {kNucleusModeTwice, E, "two nucleus_mode records for one compound nucleus"},
+      {kNucleusModeOptions, E,
+       "a nucleus_mode record whose options, with the project's for those it does not state, cannot hold together "
+       "(use_mlbw=1 with use_rmc=1; use_rmc=1, use_shift=0 or a Breit-Wigner mode with use_brune=1; a Breit-Wigner "
+       "mode with transform=1)"},
       {kIsospinRecord, E, "a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number"},
       {kIsospinPair, E, "a pair of an <isospin> record that is not a particle pair, or a threshold pair that does not form the record's nucleus"},
       {kPotentialRelativistic, E, "a potential record in a project with relativistic kinematics"},

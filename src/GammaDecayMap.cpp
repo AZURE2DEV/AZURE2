@@ -112,7 +112,7 @@ std::shared_ptr<const GammaDecaySet> GammaDecaySet::Read(const CompoundSystem &c
     return nullptr;
   };
   set->park_ = (configure.paramMask & Config::USE_PARK_FORMALISM);
-  set->rmc_ = (configure.paramMask & Config::USE_RMC_FORMALISM);
+  set->rmc_ = compound.Modes().Project().rmc;  // one mode with these records (CompoundSystem::Fill refuses others)
   const bool formal = !(configure.paramMask & Config::USE_BRUNE_FORMALISM);
   const bool transform = (configure.paramMask & Config::TRANSFORM_PARAMETERS);
   const bool external = (configure.paramMask & Config::USE_EXTERNAL_CAPTURE);

@@ -136,7 +136,7 @@ bool CompoundSystem::TransformIn(const Config &configure, LevelState &state, Lev
     const SystemOfCompound &structure = this->SystemStructure();
     const phys::System &system = structure.system;
     const SystemOfCompoundMap &map = structure.map;
-    const phys::ChannelFunctions cf = EngineChannelFunctions(*this, map, configure);
+    const phys::ChannelFunctions cf = EngineChannelFunctions(*this, map);
 
     // 1. Observed widths, ANCs and amplitudes -> Brune or Park amplitudes (Eqs. 2.1-2.3).
     for (std::size_t b = 0; b < system.num_blocks(); b++) {
@@ -313,7 +313,7 @@ void CompoundSystem::TransformToBrune(const Config &configure, Messages messages
     // the fit values.  A level not in the R-matrix keeps its values.
     const phys::FormalToBruneOptions options;  // the engine's 1e-6 MeV and 1000 iterations
     const SystemOfCompound &structure = this->SystemStructure();
-    const phys::ChannelFunctions cf = EngineChannelFunctions(*this, structure.map, configure);
+    const phys::ChannelFunctions cf = EngineChannelFunctions(*this, structure.map);
     for (std::size_t b = 0; b < structure.system.num_blocks(); b++) {
       const int j = structure.map.groupOfBlock[b];
       const JGroup *theJGroup = this->GetJGroup(j);
@@ -352,7 +352,7 @@ void CompoundSystem::ObservedWidths(const Config &configure, const LevelState &s
   const bool external = (configure.paramMask & Config::USE_EXTERNAL_CAPTURE);
   const bool ignoreZero = (configure.paramMask & Config::IGNORE_ZERO_WIDTHS);
   const SystemOfCompound &all = this->SystemAllGroups();
-  const phys::ChannelFunctions cf = EngineChannelFunctions(*this, all.map, configure);
+  const phys::ChannelFunctions cf = EngineChannelFunctions(*this, all.map);
   for (std::size_t b = 0; b < all.system.num_blocks(); b++) {
     const int j = all.map.groupOfBlock[b];
     const JGroup *theJGroup = this->GetJGroup(j);

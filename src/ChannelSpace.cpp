@@ -407,10 +407,9 @@ bool GeneralizedEigen(std::vector<ldouble> &K, std::vector<ldouble> &N, int n, s
 }  // namespace
 
 bool Update(const JGroup *jg, const LevelState &state, int j, const std::vector<int> &levels, const Config &configure,
-            FormalLevels &f) {
+            bool rmc, FormalLevels &f) {
   const bool park = (configure.paramMask & Config::USE_PARK_FORMALISM);
   const bool brune = !park && (configure.paramMask & Config::USE_BRUNE_FORMALISM);
-  const bool rmc = (configure.paramMask & Config::USE_RMC_FORMALISM);
   const int mode = park ? 2 : brune ? 1 : 0;
   const int n = (int)levels.size();
   const int nch = jg->NumChannels();

@@ -287,6 +287,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
   // point: a group of another nucleus in the file has thresholds on a
   // different energy axis, and its rows stay empty (every consumer skips it).
   const int nucleus = entrancePair->GetNucleus();
+  const NucleusMode &mode = compound->Mode(nucleus);  // use_shift, use_rmc of this nucleus (NucleusModes.h)
   std::vector<std::pair<ChannelTable::Key, ChannelTable::Row>> ownRows;
   // ownRows: the distinct rows this point used, from the tables or computed; rows->used receives them once.
   auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double phaseRadius,
@@ -316,14 +317,14 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
             // Exactly at the channel's threshold (the entrance channel of a scattering length):
             // the E -> 0 limit, P = 0 and S_l(0) from the zero-energy Coulomb solutions, in
             // place of the Whittaker log-derivative at zero binding, which is ill-conditioned.
-            const double s0 = configure.useShift ? ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) : 0.0;
+            const double s0 = mode.shift ? ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) : 0.0;
             loElement = complex(s0 - theChannel->GetBoundaryCondition(), 0.0);  // use_shift=0: S = B = 0
           } else {
             // P, S, exp(-i phi), exp(i(sigma_l - sigma_0)) of (pair, l, E_c): from the stage's channel table, or
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
             const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
                                                      theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy);
-            loElement = complex((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
+            loElement = complex((mode.shift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
             sqrtP = sqrt(row.P), expCP = row.expCP, expHSP = row.expHSP;
           }
           // An external R-function (external_r) folded into the row: L/D, sqrt(P)/|D|, e^{-i phi} D*/|D| with
@@ -342,7 +343,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
           this->AddLoElement(j, ch, loElement);
           // A photon channel into a final level above this energy (an unbound final state, E < E_x) is closed.
           double sqrtPene = !(localEnergy > 0.0) ? 0.
-                            : (configure.paramMask & Config::USE_RMC_FORMALISM) ? 1. : pow(localEnergy / hbarc, (double)lValue + 0.5);
+                            : mode.rmc ? 1. : pow(localEnergy / hbarc, (double)lValue + 0.5);
           this->AddSqrtPenetrability(j, ch, sqrtPene);
           this->AddExpCoulombPhase(j, ch, 1.0);
           this->AddExpHardSpherePhase(j, ch, 1.0);

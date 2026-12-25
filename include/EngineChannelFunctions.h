@@ -39,11 +39,12 @@ azure2::physics::ChannelValues ParticleChannelValues(const PPair &pair, int l, i
  * and P, evaluated on one ChannelFunc in that order (P = ChannelFunc::Penetrability above threshold and
  * mu a / (hbar^2 W^2) from WhitFunc below it, 0 at threshold); photon channels (E_gamma/hbar c)^(2L+1) (1 with
  * --use-rmc), or the static-moment factor and E2 scale; beta channels 1 (docs/upgrade/cnuc_split.md section 7).
+ * use_rmc and use_shift (S = dS/dE = 0 without it) are those of the block's compound nucleus (CompoundSystem::Modes).
  * The CompoundSystem must outlive the returned function; it is read, not modified.
  */
-azure2::physics::ChannelFunctions EngineChannelFunctions(const CompoundSystem &compound, const SystemOfCompoundMap &map,
-                                                           const Config &configure);
-/// The same, with the setting it reads from the Config given directly: --use-rmc.
+azure2::physics::ChannelFunctions EngineChannelFunctions(const CompoundSystem &compound, const SystemOfCompoundMap &map);
+/// The same for every block with the Reich-Moore setting given directly and the shift function on: for the set-up
+/// objects of a project with one mode (the gamma_decay map, the external-capture final states, the isospin ties).
 azure2::physics::ChannelFunctions EngineChannelFunctions(const CompoundSystem &compound, const SystemOfCompoundMap &map,
                                                            bool rmc);
 

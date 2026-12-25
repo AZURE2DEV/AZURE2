@@ -35,6 +35,8 @@ Sections
      - ``external_r``
    * - ``<boundaryConditions>``
      - ``boundary_condition``
+   * - ``<nucleusModes>``
+     - ``nucleus_mode``
    * - ``<isospin>``
      - ``isospin_reference``, ``isospin_shift``, ``isospin_level``, ``isospin_mix``, ``isospin_factor``, ``isospin_pair``
 
@@ -970,6 +972,40 @@ Boundary condition, in ``<boundaryConditions>``.  A fixed boundary value B_c for
      - ``<number>``
      - required
      - the boundary value B_c of these channels (dimensionless; -l is the usual choice)
+
+nucleus_mode
+~~~~~~~~~~~~
+
+Calculation mode of a compound nucleus, in ``<nucleusModes>``.  The options of the calculation of one compound nucleus of a project that holds several (the isotopes of an element): use_rmc, use_shift, use_mlbw and use_slbw for the levels, channels and reactions of that nucleus, in place of the <config> values.  An option the record does not state is the project's.  The level basis and the input (use_brune, transform) are the project's for every nucleus, and the nucleus's options must hold together with them as the <config> options must.  At most one record per nucleus.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``nucleus``
+     - ``<A><Symbol>``
+     - required
+     - the compound nucleus (target plus projectile), e.g. 59Ni for n + 58Ni
+   * - ``use_rmc``
+     - ``0|1``
+     - optional
+     - the Reich-Moore approximation for capture in this nucleus; absent: the project's use_rmc
+   * - ``use_shift``
+     - ``0|1``
+     - optional
+     - the shift function in this nucleus's level matrix (0: S - B = 0); absent: the project's use_shift
+   * - ``use_mlbw``
+     - ``0|1``
+     - optional
+     - multilevel Breit-Wigner cross sections (ENDF LRF=2); absent: the project's use_mlbw
+   * - ``use_slbw``
+     - ``0|1``
+     - optional
+     - single-level Breit-Wigner cross sections (ENDF LRF=1); absent: the project's use_slbw
 
 isospin_reference
 ~~~~~~~~~~~~~~~~~
@@ -2622,6 +2658,15 @@ Diagnostic codes
    * - ``E_BOUNDARY_CONDITION_THM``
      - error
      - boundary_condition records in a project with a THM data set (not implemented)
+   * - ``E_NUCLEUS_MODE_NUCLEUS``
+     - error
+     - a nucleus_mode record whose nucleus is not a compound nucleus of the project (no pair of <levels> forms it)
+   * - ``E_NUCLEUS_MODE_TWICE``
+     - error
+     - two nucleus_mode records for one compound nucleus
+   * - ``E_NUCLEUS_MODE_OPTIONS``
+     - error
+     - a nucleus_mode record whose options, with the project's for those it does not state, cannot hold together (use_mlbw=1 with use_rmc=1; use_rmc=1, use_shift=0 or a Breit-Wigner mode with use_brune=1; a Breit-Wigner mode with transform=1)
    * - ``E_ISOSPIN_RECORD``
      - error
      - a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number
