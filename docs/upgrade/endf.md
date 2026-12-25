@@ -1537,3 +1537,74 @@ The same project without its records (B = S at the lowest level) differs from SA
 to 30, 28, 52, 90th percentile 1.2 to 4.9.
 Of the 458 ENDF/B-VIII.1 neutron files of that survey, 63Cu is the only KRM=3 record with SHF=1 (17 LRF=7 KRM=3
 records read); no file mixes SHF=0 and SHF=1.
+
+### 13.20 Several isotopes in one project (as built, 2026-12-25)
+
+An ENDF-6 resonance file holds one nuclide; a sample (a natural element, a compound) holds several, and the engine
+computes several compound nuclei in one project (`tests/natural_target`, `tests/sample_mixture_doppler`: the
+`isotope` lines of a `target` record, a reaction that sums the nuclei's terms). `to_project` made one project per
+file. `pyazr.endf.to_project_element(evaluations, path, *, separation_energy="ame2020", overwrite=False)`
+(`pyazr/endf/element.py`) makes one project of several files and returns `(Project, conversions)`, one `Conversion`
+per evaluation in the order given.
+
+**How.** No text is merged and nothing is renumbered afterwards. `to_project` and `to_project_reich_moore` take
+`into=`, an open project: they add their pairs, levels and records to it with the engine's edits (`add_pair`,
+`add_level`, `add`) instead of starting an empty one, do not set `<config>` and do not save. The engine gives each
+pair the next free key and each level the next free level ID, and puts a level in the J^pi group of its own compound
+nucleus (the nucleus of its pairs), so the second file's 1/2+ levels do not join the first's. Record names:
+`channel_radius` and `boundary_condition` records already carry the pair key (`radius_p{key}_l{l}_{n}`,
+`bnd_p{key}_l{l}_{n}`); `external_r` records (`rext_{n}`) are counted on from those the project has. The
+project-wide options of a conversion moved into one function, `reich_moore.project_mode(record)`, which the element
+function compares before it converts anything and sets once. A one-file conversion is unchanged (the tests of
+sections 13.4, 13.16-13.19 pass as before).
+
+**Refused** (`FormatRefused` with what, allowed, fix; the files named; nothing written, the project being saved
+only at the end):
+
+| case | why |
+|---|---|
+| evaluations with different `project_mode`: `use_rmc=1` with `use_mlbw=1` / `use_slbw=1`, either with the Brune basis of LRF=7 KRM=4, `use_mlbw` with `use_slbw`, `use_shift=0` (SHF=0) with `use_shift=1` (SHF=1) | the options are `<config>` lines, one set per project; the engine has no calculation mode per compound nucleus |
+| a target nuclide or a compound nucleus given twice | the levels of the two evaluations would be one R-matrix |
+| an edit the engine refuses (`FormatError`: a record name, a pair or a level an earlier evaluation holds) | reported as a refusal that names the evaluation |
+| the levels of a compound nucleus in the project are not as many as its conversion wrote | a guard against levels of two evaluations read as one (none seen) |
+| the path exists (without `overwrite`) | as `to_project` |
+
+The first row is a limit of the engine, not of the reader, and it meets real elements: in ENDF/B-VIII.1 natural
+nickel is 58Ni, 60Ni in LRF=3 and 61Ni, 62Ni, 64Ni in LRF=2 (read here: 493, 480, 57, 79, 63 levels; the mixed
+conversion itself was not run, each LRF=3 file taking two minutes to read), and natural copper is 63Cu with SHF=1
+and 65Cu with SHF=0 (run: refused, `use_shift=1` against `use_shift=0`). A calculation mode per compound nucleus
+in the engine would lift it; not built.
+
+**Verified** (`tests/pyazr/endf_element_test.py`, about 30 s, run with the compiled engine module of the worktree).
+The reference of each comparison is the same evaluation converted alone, whose agreement with FUDGE and the
+engine's own transformation is the subject of the earlier tests.
+
+| project | nuclides | merged against alone, 20 energies each | other |
+|---|---|---|---|
+| Reich-Moore, two file paths | 29Si, 30Si | total, elastic, capture: 0 (limit 1e-9) | keys 1-2 and 3-4, 33 + 30 levels, no shared level ID, `use_rmc=1` once |
+| Reich-Moore, records (`convention="fudge"`) | 30Si, 73As, 86Kr | 0 | against FUDGE 4.8e-8, 1.4e-8, 4.0e-8 (limit 1e-4); `channel_radius` records on pair key 5 |
+| Reich-Moore with backgrounds | 29Si, 88Sr | 0 | against FUDGE 1.0e-8, 1.4e-7; seven `external_r` records on n+88Sr |
+| MLBW | 20Ne, 232U | total, elastic, capture, fission: 0 | fission pair key 4 |
+| Brune basis (KRM=4) | 3He + 4He, p + 12C (`from_session` of T1) | nuclear elastic, MT=600: 0 | compound nuclei 7Be, 13N |
+
+The differences are exactly 0: a compound nucleus is computed from its own lines, whatever else the project holds.
+A sample target with both silicon isotopes (0.08 atoms/b, abundances 0.4 and 0.6) gives the transmission
+exp(-n sum w sigma_total) of the one-isotope projects (difference 0, T from 0.667 to 0.910); with the abundances
+exchanged it differs by 0.11. Each refusal of the table but the two guards (an engine-refused edit, the level
+count) is tested; no input was found that reaches those two.
+
+Once, by hand, on whole ENDF/B-VIII.1 files given as Materials: natural silicon (28Si, 29Si, 30Si: 55 + 33 + 30
+levels, keys 1-6, converted in 0.7 s) and chlorine (35Cl: 272 levels with its (n,p) pair, MT=600; 37Cl: 157 levels;
+12.3 s against 6.5 s for the two alone): every cross section merged against alone 0 at 20 energies from 1 eV to
+0.98 EH, and the transmission of natural silicon (0.1 atoms/b, abundances 0.92223, 0.04685, 0.03092) against the
+three one-isotope totals 0 (T from 0.246 to 0.958, 1 keV to 1.2 MeV).
+
+**Cost.** The conversion validates the whole project after every level (section 13.16), so its time grows with the
+square of the levels in the project: six test nuclides of 981 levels took 40.6 s in one project against 12.3 s one
+by one. An element of several thousand levels needs the levels written in one edit; not built.
+
+**Not done.** No command-line form (`python -m pyazr endf to-project` takes one file) and no screen; no target or
+abundance is written (AME or IUPAC abundances are the user's to give); MF=2 with several isotopes in one file
+(NIS > 1) still gives one isotope per `resonances(isotope=)` call, which can be passed here one by one; Doppler,
+resolution and self-shielding on the merged project are the engine's (`tests/sample_mixture_doppler`), not tested
+here.
