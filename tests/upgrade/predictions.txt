@@ -382,6 +382,8 @@ extrapolation x: sigma(1->1)
 == tests/doppler_low_energy/models/spread.azr
 extrapolation: set-up failed
 exit 1
+== tests/doppler_low_energy/models/spread_ev.azr
+extrapolation x: sigma(1->2)
 == tests/doppler_low_energy/models/step.azr
 extrapolation x: sigma(1->2)
 == tests/doppler_low_energy/models/trans.azr

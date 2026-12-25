@@ -170,7 +170,7 @@ void DopplerSupport(const KernelParameters &p, const SupportPoint &s, double &hi
   DopplerWindow(p, high, s.cmFactor, unused, hi);
   DopplerWindow(p, low, s.cmFactor, lo, unused);
   high = std::max(high, hi);
-  // Under a time-of-flight kernel (SupportPoint::udr), and at a neutral point with no other resolution kernel
+  // Under a time-of-flight kernel (SupportPoint::udr), and at a neutral point
   // (belowFloorNeutral, set by EffectSupport), the floor is relative to the point: a thermal or eV neutron point has
   // its whole window below the 1 keV of the other kernels (KernelUdr.cpp, UdrSupport), and one just above 1 keV
   // reaches under it.  The kernel is the exact free gas, valid down to E' = 0.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # A folded point whose kernel reaches no energy above the floor of the sub-point grids (TargetEffect::
-# minIntegrationEnergy, 1 keV c.m. above the entrance threshold) is refused at the set-up, never folded to 0.
+# minIntegrationEnergy, 1 keV c.m. above the entrance threshold) is refused at the set-up, never folded to 0; a
+# neutral entrance pair (no Coulomb barrier) has no such floor and is folded at any energy.
 #
 # Found 2026-11-28: n + 16O elastic at 25 meV and 1 eV with a beam spread (any sigma from 1e-9 to 1e-6 MeV) or with
 # free-gas Doppler broadening at 300 K ran to the end (exit 0) with a folded cross section of 0 (Doppler at 25 meV:
@@ -15,12 +16,13 @@
 # The models are written here, in the work directory, from n16o.azr (no .azr of their own in the tree).
 #   (a) at 3 and 10 keV (above the floor) both folded runs give the bare cross section within 1e-5 (a kernel far
 #       narrower than the structure of sigma: the fold is the identity there);
-#   (b) at 25 meV and 1 eV (data/thermal.dat) the spread is refused (exit 1) with the message naming the point and the
-#       floor, and writes no AZUREOut file; the Doppler alone is computed since 2026-12-15 (b'), equal to the exact
-#       free gas of a constant cross section;
-#   (c) the bare project at 25 meV and 1 eV runs (exit 0) with a non-zero cross section (the refusal is of the fold,
-#       not of the energies).
-# Without the refusal (b) fails: exit 0 and a folded cross section of 0.
+#   (b) at 25 meV and 1 eV (data/thermal.dat) the spread is computed and equals the bare cross section (a neutral
+#       entrance pair has no floor: every kernel's support takes a floor relative to the point; it was refused
+#       before, and folded to 0 before 2026-11-28); the Doppler alone (b') equals the exact free gas of a constant
+#       cross section;
+#   (c) the bare project at 25 meV and 1 eV runs (exit 0) with a non-zero cross section;
+#   (d) THM data below the compound nucleus's ground state are refused, the floor named.  The floor of a charged
+#       entrance pair (1 keV above its threshold) is checked on the kernels' supports in experiment/tests/kernels_test.
 #
 #   ./tests/fold_below_floor/check.sh path/to/AZURE2
 
@@ -100,24 +102,26 @@ for m in spread doppler; do
   fi
 done
 
-# (b)
-for m in spread; do
-  run "${m}_thermal" "$m.azr" thermal.dat
-  log="$WORK/${m}_thermal/run.log"
-  if [ "$rc" = 1 ] && grep -q "^ERROR: segment #1, the point at E_lab = 2.53e-08 MeV: the energies its target, beam or detector effect reaches (up to E_cm = .* MeV) lie at or below the floor of the folded points' grids, E_cm = 0.001 MeV" "$log" &&
-     [ ! -e "$WORK/${m}_thermal/$OUT" ]; then
-    ok "$m at 25 meV: refused at the set-up, no output"
+# (b) a neutral entrance pair has no floor: the spread at 25 meV and 1 eV is computed, and for this constant cross
+#     section (to 1e-6 over the kernel) it is the bare one.  Before the neutral floor was lifted it was refused.
+run bare_thermal bare.azr thermal.dat
+run spread_thermal spread.azr thermal.dat
+if [ "$rc" = 0 ] && [ -s "$WORK/spread_thermal/$OUT" ] && [ -s "$WORK/bare_thermal/$OUT" ]; then
+  worst="$(paste <(sigma bare_thermal) <(sigma spread_thermal) |
+           awk '{ d = ($1 - $2) / $1; if (d < 0) d = -d; if (d > w) w = d; n++ } END { if (n != 2) print "count"; else print w + 0 }')"
+  if [[ "$worst" =~ ^[0-9.eE+-]+$ ]] && awk -v w="$worst" 'BEGIN { exit !(w ~ /^ *[-+]?\.?[0-9]/ && w + 0 <= 1e-5) }'; then
+    ok "spread at 25 meV and 1 eV: computed, the bare cross section within $worst"
   else
-    errors="$(grep ERROR "$log")"
-    bad "$m at 25 meV: exit $rc, $(grep -c . "$WORK/${m}_thermal/$OUT" 2>/dev/null || echo no) output lines; ${errors:0:200}"
+    bad "spread at 25 meV and 1 eV: worst relative difference to the bare cross section $worst"
   fi
-done
+else
+  bad "spread at 25 meV and 1 eV: exit $rc, $(grep -m1 ERROR "$WORK/spread_thermal/run.log" | cut -c1-200)"
+fi
 
 # (b') since 2026-12-15 free-gas Doppler alone at a neutron point below the floor is computed (its window takes a
 #      floor relative to the point, tests/doppler_low_energy): for a constant cross section the exact free gas is
 #      sigma_D/sigma = (1 + 1/(2 y^2)) erf(y) + exp(-y^2)/(y sqrt(pi)), y^2 = E_lab M/(m kT) (n + 16O elastic is
 #      constant to 1e-6 over the window): 1.032 at 25 meV, 1.0008 at 1 eV, to 2e-4
-run bare_thermal bare.azr thermal.dat
 run doppler_thermal doppler.azr thermal.dat
 if [ "$rc" = 0 ] && [ -s "$WORK/doppler_thermal/$OUT" ] && [ -s "$WORK/bare_thermal/$OUT" ]; then
   line="$(paste <(awk 'NF >= 4 { print $4 }' "$WORK/bare_thermal/$OUT") <(sigma doppler_thermal) \
@@ -171,16 +175,10 @@ else
   bad "bare at 25 meV and 1 eV: exit $rc, sigma $(sigma bare_thermal 2>/dev/null | tr '\n' ' ')"
 fi
 
-# (d) the refusal names the floor as it is: 1 keV above the entrance threshold for a direct data set (above), 1 keV
-#     above the compound nucleus's ground state for THM data, whose energy axis goes below the entrance threshold
+# (d) the refusal names the floor as it is: 1 keV above the compound nucleus's ground state for THM data, whose energy axis goes below the entrance threshold
 #     (Segment::IntegrationFloor).  tests/7Li_p_a (p + 7Li, THM resolution 30 keV) with one point at E_cm = -18 MeV,
 #     below the 8Be ground state (the p threshold is 17.25 MeV above it), its energy window widened to take it.  Before 2026-11-28 the THM refusal said
 #     "1 keV above the entrance threshold".
-if grep -q "1 keV above the entrance threshold" "$WORK/spread_thermal/run.log"; then
-  ok "direct data: the floor named 1 keV above the entrance threshold"
-else
-  bad "direct data: the refusal does not name the floor as 1 keV above the entrance threshold"
-fi
 d="$WORK/thm"; mkdir -p "$d/output" "$d/checks" "$d/data"
 awk 'BEGIN { printf "%.10e 0.0 1.0 0.1\n", -18.0 * 1.1428571429 }' > "$d/data/below.dat"
 edited "$HERE/../7Li_p_a/7Li_p_a.azr" "$d/m.azr" sed -e "s#data/tumino_thm.dat#data/below.dat#" \

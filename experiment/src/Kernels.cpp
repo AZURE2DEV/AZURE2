@@ -184,20 +184,22 @@ void ResolutionReadRange(const EffectKernels &k, const KernelParameters &p, cons
 }
 
 void EffectSupport(const EffectKernels &k, const KernelParameters &p, const SupportPoint &s, double &high, double &low) {
-  // a neutral, non-THM point folded by Doppler alone or with a time-of-flight kernel: the Doppler window takes a floor
-  // relative to the point, so a window at eV energies, or one that reaches under 1 keV from above, is not cut there
+  // a neutral, non-THM point (no Coulomb barrier, whose functions the 1 keV floor of the grids keeps away from the
+  // threshold): every kernel's support takes a floor relative to the point, so a window at eV energies, or one that
+  // reaches under 1 keV from above, is not cut there (a neutron resolution fold in the resolved-resonance range)
   SupportPoint t = s;
-  t.belowFloorNeutral = s.z1 * s.z2 == 0 && !s.thm && (!k.resolution || s.udr);
+  t.belowFloorNeutral = s.z1 * s.z2 == 0 && !s.thm;
+  if (t.belowFloorNeutral) t.minimumEnergy = std::min(s.minimumEnergy, 1.0e-6 * s.energy);
   if (k.resolution) {
     // the grid spans the parameters' layout values, so that a fitted width never folds beyond its nodes
     KernelParameters layout = p;
     if (p.layoutValues) layout.values = p.layoutValues;
-    k.resolution->support(layout, s, high, low);
+    k.resolution->support(layout, t, high, low);
   } else {
     high = s.energy;
     low = s.energy;
-    // the Doppler window of such a point is taken around the point itself, not around the floor
-    if (low < s.minimumEnergy && !(k.broadening && t.belowFloorNeutral)) low = s.minimumEnergy;
+    // the Doppler window of a neutral point is taken around the point itself, not around the floor
+    if (low < t.minimumEnergy) low = t.minimumEnergy;
   }
   if (k.broadening) k.broadening->support(p, t, high, low);
 }

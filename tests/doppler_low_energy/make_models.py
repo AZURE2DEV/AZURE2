@@ -7,7 +7,8 @@ target of kind none).  Formal amplitudes gamma_n = sqrt(Gamma_n/2P(E_r)), gamma_
 
   cap, el        free-gas Doppler, 300 K
   cap_bare       the same without the effect (the unbroadened curve, for the size of the broadening)
-  spread         a Gaussian beam spread of 0.01 eV lab with the Doppler: still refused below 1 keV
+  spread         a Gaussian beam spread of 0.01 eV lab with the Doppler: refused (at 25.3 meV the kernel reaches zero energy)
+  spread_ev      the same from 0.1 eV up: computed (a neutral pair has no 1 keV floor)
   trans          transmission through a sample (kind sample, 1e-4 atoms/b) with the Doppler, the levels' Gamma_gamma
                  set to 0 so that sigma_tot = sigma_el (the transmission of a model with capture needs the optical
                  theorem with use_rmc: tests/rmc_total)
@@ -78,5 +79,7 @@ if __name__ == "__main__":
     project("cap_bare", extrapolation("238U(n,g)239U", "sigma", "b"))
     project("spread", extrapolation("238U(n,g)239U", "sigma", "b", "D").replace("    target D\n", "    target D\n    beam B\n"),
             DOPPLER + SPREAD)
+    project("spread_ev", extrapolation("238U(n,g)239U", "sigma", "b", "D", ENERGIES[1:])
+            .replace("    target D\n", "    target D\n    beam B\n"), DOPPLER + SPREAD)
     project("trans", extrapolation("238U(n,n)238U", "transmission", "1", "S"), SAMPLE, RES_NO_CAPTURE)
     project("step", extrapolation("238U(n,g)239U", "sigma", "b", "D", STEP_ENERGIES), DOPPLER, RES_STEP)

@@ -47,17 +47,21 @@ The spreading function is a Gaussian:
    g(E - E_0) = \frac{1}{\sqrt{2\pi}\,\sigma_b}
    \exp\left(-\frac{(E - E_0)^2}{2\sigma_b^2}\right)
 
-The folds are computed on nodes that start 1 keV (c.m.) above the entrance
-threshold (a time-of-flight resolution, ``udr``, reaches below it, and so does
-free-gas Doppler broadening at a neutron point below 1 keV, alone or with a
-``udr`` kernel, since 2026-12-15); nothing else below that energy enters such a
+The folds of a charged entrance pair are computed on nodes that start 1 keV
+(c.m.) above the entrance threshold; nothing below that energy enters such a
 folded point.  A point whose target, beam or detector effect reaches no energy
-above 1 keV (a neutron point at thermal or eV energies with a beam spread or a
-target layer) is refused at the set-up with a message naming the point: take the
-effect off that data set.  Builds before 2026-11-28 ran such a point to the end with a folded
-cross section of 0.  A point whose kernel only reaches below 1 keV in its tail
-is averaged over the part above, except a free-gas Doppler window at a neutron
-point, which is not cut (since 2026-12-15).
+above 1 keV is refused at the set-up with a message naming the point: take the
+effect off that data set.  A point whose kernel only reaches below 1 keV in its
+tail is averaged over the part above.  A neutral entrance pair (neutrons) has
+no such floor: its kernels (beam spread, rectangular or triangular resolution,
+``udr``, target layer, free-gas Doppler window) reach down to
+:math:`10^{-6}` of the point's energy, so a resolution or sample fold in the
+resolved-resonance range, at eV energies and at thermal points, is computed
+(``tests/doppler_low_energy``, ``tests/fold_below_floor``).  One case is
+refused: a beam, resolution or target kernel so wide that it reaches zero
+energy (a 10 meV spread at a 25 meV point), where the fold is not accurate.  Earlier builds
+refused a neutron point below 1 keV with a beam spread or a target layer, and
+cut the kernel of a point just above 1 keV at that energy.
 
 The prior of a fitted number
 ----------------------------
@@ -695,8 +699,8 @@ Notes:
   (``tests/doppler_low_energy``, against SAMMY's free-gas integral), and the
   window of a point a few eV above 1 keV reaches under it. Before 2026-12-15
   such a point was refused, and the window above was cut at 1 keV (capture
-  2 % low 0.2 eV above the floor next to a narrow 238U-like level). With a Gaussian beam spread or a
-  target layer as well, it still is.  The window spans :math:`\pm 5` standard deviations of the kernel in velocity
+  2 % low 0.2 eV above the floor next to a narrow 238U-like level). A Gaussian beam spread or a
+  target layer as well is folded the same way.  The window spans :math:`\pm 5` standard deviations of the kernel in velocity
   (:math:`\pm 2.4` eV for 238U at 1 keV and 300 K); where its edge falls on a narrow strong level the left-out tail
   is a few :math:`10^{-4}` of the broadened value (3.7e-4 2.4 eV from a level 365 times the local cross section).
 * The analytic gradient (``--use-gradient``) covers it, with or without a
