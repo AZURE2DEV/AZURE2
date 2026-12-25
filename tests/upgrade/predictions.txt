@@ -877,10 +877,16 @@ extrapolation cap: sigma(1->2)
 == tests/norm_groups/norm_groups.azr
 data xs_40_s08: dsdo_cm(1->1)
 data xs_90_s09: dsdo_cm(1->1)
+== tests/phase_radius/models/flat_table_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
 == tests/phase_radius/models/none_shift0.azr
 extrapolation el: sigma(1->1)
 extrapolation cap: sigma(1->2)
 == tests/phase_radius/models/same_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/phase_radius/models/table_shift0.azr
 extrapolation el: sigma(1->1)
 extrapolation cap: sigma(1->2)
 == tests/phase_radius/models/two_shift0.azr

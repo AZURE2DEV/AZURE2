@@ -166,6 +166,7 @@ class LRF7:
     source: str = ""
     lrf: int = 7
     notes: tuple = ()
+    radius_table: tuple = ()
 
     @property
     def entrance(self):
@@ -246,7 +247,7 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u", co
     ``energy_range`` (0-based) as an :class:`LRF7` (LRF=3 as KRM=3, IFG=0: :func:`pyazr.endf.reich_moore.read_lrf3`;
     LRF=1, 2 likewise, for the Breit-Wigner mode: :func:`pyazr.endf.breit_wigner.read_lrf12`).
     Refused (:class:`pyazr.FormatRefused`), each with what, allowed and fix: no MF=2, a range that is not LRF=7, 3, 2, 1
-    or has NRO=1, KRM other than 3 and 4, KRL=1, IFG other than 0 and 1, a fission pair outside KRM=3 or with PNT=1,
+    or has NRO=1 (but for LRF=1, 2 with NAPS=0: ``radius_table``), KRM other than 3 and 4, KRL=1, IFG other than 0 and 1, a fission pair outside KRM=3 or with PNT=1,
     KPS > 0, KBK > 0 outside KRM=3 or with LBK other than 2;
     with KRM=4 a photon pair, APE != APT, two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with KRM=3 a
     first pair that is not gamma + compound nucleus, a second photon pair, PNT=-1 on a particle channel, SHF=0 on
@@ -294,15 +295,26 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u", co
                       "LRU=1 with LRF=7 (R-Matrix Limited, pp. 71-74), LRF=3 (Reich-Moore, pp. 67-68) or LRF=1, 2 "
                       "(Breit-Wigner, pp. 66-67)",
                       "AZURE2 reads R-matrix parameters only; Material.curves() gives the file's cross sections")
+    radius_table = ()
     if rng.n1 != 0:
-        raise _refuse(source, "NRO=1: an energy-dependent scattering radius (p. 63)", "NRO=0",
-                      "AZURE2 has one radius per channel; give the radius as a constant in the evaluation")
+        # NRO=1 (p. 63): a TAB1 of the scattering radius AP(E) before the subsection.  Read for Breit-Wigner with
+        # NAPS=0 (P and S at eq. D.14's radius, the phase at AP(E)): a phase radius against energy in AZURE2.
+        if rng.l2 not in (1, 2) or rng.n2 != 0:
+            raise _refuse(source, f"NRO=1 (an energy-dependent scattering radius, p. 63) with LRF={rng.l2}, "
+                          f"NAPS={rng.n2}", "NRO=0; or NRO=1 with LRF=1 or 2 and NAPS=0 (the phase alone at AP(E))",
+                          "AZURE2 takes P and S at one radius per channel; give AP as a constant in the evaluation")
+        tab = c.tab1()
+        if any(law != 2 for law in tab.interpolation) or len(tab.x) < 2 or any(b <= a for a, b in zip(tab.x, tab.x[1:])):
+            raise _refuse(source, f"NRO=1: AP(E) with interpolation law(s) {sorted(set(tab.interpolation))}, {len(tab.x)} "
+                          "point(s)", "linear-linear interpolation (INT=2) over two or more ascending energies",
+                          "AZURE2's phase_radius_table is linear between its points")
+        radius_table = tuple(zip(tab.x, tab.y))
     if rng.l2 == 3:
         from .reich_moore import read_lrf3
         return read_lrf3(c, source, head, iso, rng, formula_mass, convention)
     if rng.l2 in (1, 2):
         from .breit_wigner import read_lrf12
-        return read_lrf12(c, source, head, iso, rng, formula_mass)
+        return read_lrf12(c, source, head, iso, rng, formula_mass, radius_table)
     sub = c.cont()
     ifg, krm, njs, krl = sub.l1, sub.l2, sub.n1, sub.n2
     if krm not in (3, 4):
