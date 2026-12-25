@@ -22,8 +22,9 @@ neither the manual nor a run shows it.
   the level matrix, p. 356, p. 74). The design writes the capture cross sections pointwise in MF=3/MT=102 and the
   primary photons in MF=6 from the engine, and keeps MF=2 to the particle channels: exact for AZURE2's model. THM
   records, target effects, normalizations, the data and the hybrid potential have no ENDF place (they stay in the
-  project; the MF=1 text names them). ENDF's background R-matrix (KBK>0), tabulated phases (KPS>0), separate
-  effective and true radii, SHF=0 and fission channels cannot be read into AZURE2: refused with what, allowed, fix.
+  project; the MF=1 text names them). ENDF's tabulated phases (KPS>0) and the background R-matrix of LBK=1 and 3
+  cannot be read into AZURE2: refused with what, allowed, fix. Fission channels (pair type 30) and the LBK=2 background
+  (`external_r`) are read since section 13.17; separate radii and SHF=0 since section 13.16.
 - **Measured: digits.** T1 and T2 written as LRF=7 text and read back into the engine: the classic ENDF number form
   (7 significant digits) moves chi^2 by -0.031 of 482 (T1) and -0.69 of 10905 (T2), and the model by up to 4e-4;
   the form with the letter E (6 digits) by +0.17 and +4.4; the widest form 11 columns hold (fixed point where it
@@ -191,13 +192,17 @@ Brune set with no formal equivalent (`M` not positive definite: the engine's own
 | LRF=7 holds | reader |
 |---|---|
 | KRM=4, IFG=1 or 0, KBK=0, KPS=0, SHF=1, APE=APT, one radius per pair | converts: ER, GAM to E_x and c.m. gamma; BND to the engine's B (door 2); a project in the Brune basis |
-| KRM=3 (eliminated capture) | converts to `use_rmc=1`: one photon pair carries the eliminated widths (only their sum matters) |
+| KRM=3 (eliminated capture), IFG=0 or 1, the first pair gamma + compound nucleus, SHF=0 | converts to a formal project with `use_rmc=1`, `use_brune=0`, `use_shift=0`, `transform=0`: one photon pair carries the eliminated widths (only their sum matters); APE != APT and per-channel radii as `channel_radius` records with `phase_radius` (section 13.16) |
+| LRF=3 (Reich-Moore), NRO=0, NAPS=0 or 1 | read as KRM=3, IFG=0 (FUDGE's channels) and converted as KRM=3 (section 13.16); GFA, GFB as two fission channels (section 13.17) |
+| KRM=3 with SHF=1 or PNT=-1 on a particle channel, a second photon pair, or a first pair that is not a photon pair | refused |
 | KRM=1, 2 (SLBW, MLBW inside LRF=7) | refused |
-| KBK>0: background R-matrix (LBK 1, 2, 3) | refused: what (the option), allowed (KBK=0), fix (distant poles in the evaluation, or SAMMY) |
+| KBK>0: background R-matrix with LBK=2 on a channel of the incident pair, KRM=3 | converts to `external_r` records (section 13.17) |
+| KBK>0 with LBK=1 (tabulated complex) or LBK=3 (SAMMY's form with an imaginary term), on another pair's channel, or with KRM=4 | refused: what (the option), allowed (LBK=2), fix (distant poles in the evaluation, or SAMMY) |
 | KPS>0: tabulated phase shifts | refused |
-| APE != APT, or channels of one pair with different radii, NRO=1 | refused (AZURE2 has one radius per pair for P, S and phi) |
-| SHF=0 on a particle channel, PNT=-1 on a particle channel | refused |
-| a fission pair (MT=18) | refused |
+| KRM=4: APE != APT, or channels of one pair with different radii; NRO=1 | refused (the Brune basis of a start model takes one radius per pair for P, S and phi); NRO=1 (energy-dependent radius) for every KRM and for LRF=3 |
+| KRM=4: SHF=0 on a particle channel, PNT=-1 on a particle channel | refused |
+| a fission pair (MT=18) with KRM=3 and PNT=-1 or 0, an LRF=3 fission width (GFA, GFB) | converts to a fission pair (pair type 30, section 13.17) |
+| a fission pair with KRM=4 or PNT=1 | refused (a fission channel is formal, P = 1) |
 | KRL=1 | decision 4 |
 | NIS>1, NER>1 | the user picks the isotope and range; one project each |
 | the compound nucleus' separation energies | not in the file: from AME2020 (`pyazr.sources.masses`), the file's Q values kept, the file's masses for the kinematics; the difference is reported (section 6.2) |
@@ -797,7 +802,8 @@ option `use_coulomb_table` (and `use_gsl_coul` until it was retired, 2026-11-16)
   (`src/CNucLevelParameters.cpp`, another agent's file) for a `PPair`; that function could call the door's.
 - `to_project` asks door 2 for a Brune tolerance of 1e-11 MeV (the engine's report uses 1e-6 MeV): with 1e-6 the
   write-then-read of T1 moved the model by 7.6e-5.
-- IFG=0 is converted by `to_project` (section 13.7); KRM=3 is refused (section 13.7: the door it needs).
+- IFG=0 is converted by `to_project` (section 13.7); KRM=3 and LRF=3 are converted to a formal `use_rmc=1` project,
+  not a start model in the Brune basis (section 13.16).
 - The coupling order of SCH is not in the manual; read as AZURE2's (light particle first). No ENDF-6 section can
   settle it: unpolarized cross sections and distributions do not depend on it (section 13.9, measured).
 
@@ -869,8 +875,8 @@ CHECKR 8.24, FIZCON 8.19, PSYCHE 8.11 (`opt/`), on T1, T2, 13N as written:
   "sign(GAM) x |GAM|/2P": its square root is meant, Gamma = 2 gamma^2 P, eq. D.45 p. 356), P the engine's
   `penetrability` row at the channel's c.m. energy |ER| m_B/(m_A+m_B) + Q (eq. D.82, p. 364; |ER| for a negative
   ER, p. 73); a width on a channel closed there is refused. T2 written as IFG=0 gives the levels of the IFG=1 file to
-  6.9e-7. **KRM=3** stays refused: AZURE2's `use_rmc` holds eliminated photon widths, but a start model is in the
-  Brune basis, and the Brune transformation of the eliminated widths needs a door the engine lacks: door 2
+  6.9e-7. **KRM=3** (until section 13.16, which converts it to a formal `use_rmc=1` project instead): AZURE2's
+  `use_rmc` holds eliminated photon widths, but a start model is in the Brune basis, and the Brune transformation of the eliminated widths needs a door the engine lacks: door 2
   (`observed_levels_of_block`) with, per level, the formal eliminated width Gamma_gamma (MeV, P = 1) as an
   argument, returning the observed Gamma_gamma of each level (the eigenvector transformation of the particle
   channels applied to the photon amplitudes). No library file of `work/endf/evals` exercises either: the only one,
@@ -1299,3 +1305,109 @@ the test (MASS and Q_MASSES gone).
   16 shift offsets) made the engine warn W_PARAMETER_SETTING_UNKNOWN in each session of the writer (208 lines in a
   13N write). The rows whose name starts with a removed record's name and a dot are dropped with the records
   (`<parameterSettings>` and `<mcmc>`); the door check of 13N opens with none (16 before). The test checks the rows.
+
+### 13.16 Reich-Moore files: LRF=3 and LRF=7 KRM=3 (as built)
+
+`pyazr/endf/reich_moore.py`: `read_lrf3` (an LRF=3 subsection as an `LRF7` record, KRM=3, IFG=0, `lrf=3`) and
+`to_project_reich_moore` (called by `to_project` for KRM=3). The project is formal: `use_rmc=1`, `use_brune=0`,
+`use_shift=0`, `transform=0`, S - B = 0 on every particle channel (SHF=0), every level and amplitude fixed. The rules,
+each measured against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1 (the user guide's "Reich-Moore files"
+lists them for users):
+
+- E_x = S + ER m_B/(m_A + m_B), masses AWRI x m_n (non-relativistic). The eliminated width: one photon pair to the
+  compound nucleus (J_f = 0 or 1/2, separation energy 0), gamma^2 = Gamma_gamma/2 (c.m.) with P = 1.
+- ZA against the mass: where the material's ZA names another mass number than AWRI x m_n rounds to (ENDF/B-VIII.1
+  154Sm, MAT 6255: ZA 62154, AWRI 153.6685 = 155.0 u), the kinematics follow the file's mass (the cross sections are
+  the file's), the AME2020 separation energy is the ZA nuclide's, and a warning and a note say so. The project still
+  labels the target by its mass (155Sm): the engine names a nuclide from Z and the rounded mass.
+- LRF=3 as FUDGE's ENDF -> GNDS translation (`ENDF_ITYPE_0_Misc.py`, LRF=3 branch): s from the sign of AJ, AJ = 0 is
+  s = l, an unreachable J taken with s = I - 1/2, the missing (J, s) of each l added as groups without levels, the
+  last AWRI of the l-lists, AP = 0 replaced by APL(l=0), target parity + (LRF=3 holds none).
+- Radii: APE = APL(l) (AP where 0), APT = AP (NAPS=1) or eq. D.14 (NAPS=0) with the target mass in u, as FUDGE's
+  `reconstructResonances` (`targetMass_amu`) and SAMMY compute it; the manual prints AWRI (`formula_mass="awri"`):
+  86Kr 4e-8 from FUDGE with u, 1.7e-3 with AWRI. NAPS=1 with APL != AP, APL in P as well: 56Fe 1e-2 from FUDGE;
+  AP in P: 4e-6. The pair's radius is the most common APT; the others are `channel_radius` records by l (by s, J
+  where needed), with `phase_radius` where APE != APT.
+- IFG=0: P at |ER m_B/(m_A + m_B) + Q| (signed ER; SAMMY `mnew3.f90`, FUDGE's |E - threshold|), not section 13.7's
+  |ER| m_B/(m_A + m_B) + Q, which KRM=4 keeps. The report counts the widths the two rules give differently (40Ca: 5;
+  its first (n,alpha) level ER = -458.7 keV, l = 2, Q = 1.748 MeV: amplitude ratio 781.70, mpmath).
+- A group without levels: one zero-width level at 10 x EH (no `includeAllJPi`, which adds unlisted J^pi). Levels of
+  one J^pi at the identical ER in two groups: the second moved by `COINCIDENT_STEP_MEV` = 1e-12 MeV, because
+  `io::LevelGrouper` joins lines at the identical energy into one level (207Pb: 2e-4 in capture joined, 1e-5 apart;
+  52Cr: 6e-3 joined, 1e-5 apart).
+- A group label that contradicts l (103Rh, MAT 4525: AJ = 0, PJ = +1, l = 0 on a 1/2- target, SCH = -1): parity from
+  l, |SCH|, reported. ZB = 0 written for a charged residual (SAMMY's files): Z from ZA, reported.
+- Refused: NRO=1, NAPS=2, KPS > 0, KBK > 0 with LBK 1 or 3 (fission and LBK=2: section 13.17), KRM=3 with SHF=1 or
+  PNT=-1 on a particle channel
+  (63Cu: SHF=1; FUDGE 6.13's R-Matrix Limited reconstruction sets L = iP whatever SHF says, its
+  `getChannelConstantsBc`, so it is no reference there).
+
+Measured on the 72 Reich-Moore-form neutron files of ENDF/B-VIII.1 (FUDGE's grid thinned to at most about 400
+points per file, E >= 1 eV): 63 of 72 convert; 61 agree in total, elastic and capture to 1e-4 (48 to 1e-5, 29
+to 1e-6; 103Rh 8e-7, 35Cl 6e-6 and its (n,p) 3e-7). 140Ce 1.3e-4 (capture, 133 keV); 207Pb 4.5e-2 (elastic: FUDGE's
+translation resets the channels' radii to AP where MF=32 gives l-dependent radius uncertainties, dropping APL; with
+AP in the phase 1e-6); 40Ca total, elastic, capture 1.6e-5, (n,alpha) and (n,p) 1-2 % below 1e-5 b (FUDGE's
+Coulomb penetrability, the ENDF data base's known disagreement). Refused: 231Pa, 233U, 235U, 238U, 240Pu, 241Pu
+(LRF=3 fission widths), 239Pu (fission pair), 88Sr (KBK=1), 63Cu (SHF=1); all but 63Cu convert since section 13.17. `tests/pyazr/endf_reich_moore_test.py`: 30Si, 29Si, 73As, 86Kr at 40
+points each (3e-8, 1e-8, 1e-8, 4e-8), the 40Ca rule, coincident levels, refusals; each check fails on a broken
+conversion (photon width Gamma instead of Gamma/2, no lab -> c.m. on Gamma_gamma, E_x from the lab ER, no level for
+an empty group, eq. D.14 with AWRI, phase radius = penetrability radius, the manual's IFG=0 rule, no move of
+coincident levels, no fission refusal).
+
+### 13.17 Fission channels and the external R-function (as built)
+
+Two engine features, both in the formal basis only (`use_brune=0`, `transform=0`; refused at set-up otherwise), so
+that section 13.16's refusals of fission files and of 88Sr could be lifted (approved by R. deBoer, 2026-12-20).
+Physics and the derivation: `docs/source/theory/conventions.rst`, "Fission channels" and "External R-function".
+
+- **Fission pair** (pair type 30; `PartitionKind::Fission`, `ChannelKind::Fission`, radiation type `X`; pyazr
+  `kind="fission"`; light particle `f` in reactions; written as a photon pair to the compound nucleus). The channel
+  row is L = i, sqrt(P) = 1, no phases (`src/ChannelTables.cpp`); amplitudes are formal, Gamma = 2 gamma^2. The
+  Reich-Moore capture (`use_rmc=1`) is the deficit after every exit that is not a photon pair (`GenMatrixFunc.cpp`,
+  `AMatrixFuncTBar.cpp`). The builder refuses a fission entrance and any observable of a fission exit but the
+  angle-integrated cross section (`experiment/src/BuildFission.cpp`, `E_REACTION_NOT_ALLOWED`). A channel's l is a
+  label: AZURE2 sums exits by (J, l, l'), so two fission channels of one J^pi need distinct labels. The design docs
+  are silent on fission; this is the smallest design that keeps the level matrix and the exit sums as they are.
+- **Reader**: LRF=3 GFA and GFB become channels of one fission pair (MT=18, PNT=-1) with labels 0 and 1 in each spin
+  group with levels; LRF=7 pairs with MT 18-21 or 38 and PNT -1 or 0 are fission pairs. Labels count up per J^pi
+  over the file's spin groups (an LRF=3 J^pi reached by two channel spins gets labels 0-3: the groups stay
+  uncoupled, as in the file). Amplitude for IFG=0: sign(GF) sqrt(|GF|/2), then the lab -> c.m. scale of every width.
+  Refused: a fission pair with KRM=4 or PNT=1.
+- **`external_r`** (section `<externalR>`; `experiment/src/ExternalR.cpp`, `physics/ExternalR.h`): pair (with
+  `pair_key` when labels repeat), l, optional s and J (selected as `channel_radius` selects), frame (lab | cm), unit
+  (eV | keV | MeV), e_down, e_up, r_con, r_lin, r_q, s_con, s_lin (missing coefficients 0). Diagnostics
+  `E_EXTERNAL_R_PAIR_KIND` (not a particle pair), `E_EXTERNAL_R_RANGE` (e_up <= e_down), `E_EXTERNAL_R_TWICE` (two
+  records on one channel), `E_EXTERNAL_R_THM` (the entrance pair of a THM data set). The engine
+  (`CompoundSystem::ApplyExternalR`) sets the energy factor (lab: (m1 + m2)/m2 on the c.m. energy, refused with
+  `relativistic=1`), refuses use_brune/transform, and the fold L/D, sqrt(P)/|D|, exp(-i phi) D*/|D| with
+  D = 1 - R_ext L is applied to the row in `Site::CalcEDependentValues` and in the API's block matrices. External
+  capture from a channel with R_ext is refused (`RefuseCaptureAcrossRadii`).
+- **Reader**: an LBK=2 background (CONT [0, 0, LCH, 2, 0, 0], LIST [ED, EU, 0, 0, 5, 0 / R0, R1, R2, S0, S1]) on a
+  channel of the incident pair becomes an `external_r` record (frame lab, unit eV, the file's numbers); the record's
+  own writer (`LRF7.rows`) writes it back, the project writer (`from_session`, KRM=4) lists external_r records and a
+  fission pair as lost. LBK=1 (tabulated complex, two TAB1) and LBK=3 (SAMMY's form plus an imaginary term SAMMY ignores),
+  KPS > 0, and a background on another pair's channel stay refused.
+
+Tests: `tests/fission` and `tests/external_r` (check.sh against independent truths; their READMEs), the GUI round trip
+of `tests/fission/models/fission.azr` in `tests/gui/gui_levels_test.cpp` (a), and `tests/pyazr/endf_reich_moore_test.py`
+(f) 241Pu and (g) 88Sr at 40 points against FUDGE, each with a mutation that must fail (the GFB sign of every second
+level flipped: 4.3; 88Sr without its backgrounds: 1.0).
+
+Measured against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1, E >= 1 eV, up to 400 points of FUDGE's grid
+(max relative difference over total, elastic, capture, fission):
+
+| file | form | levels | points | total | elastic | capture | fission |
+|---|---|---|---|---|---|---|---|
+| 231Pa | LRF=3, GFA/GFB | 136 | 400 | 2.7e-7 | 2.8e-7 | 2.8e-7 | 3.2e-7 |
+| 241Pu | LRF=3, GFA/GFB | 243 | 400 | 6.0e-8 | 3.8e-8 | 8.1e-8 | 6.8e-8 |
+| 240Pu | LRF=3, GFA/GFB | 434 | 400 | 2.7e-6 | 5.4e-6 | 2.8e-6 | 2.7e-6 |
+| 239Pu | LRF=7, MT=18 pairs | 2085 | 40 | 1.1e-6 | 1.7e-6 | 2.0e-6 | 2.2e-6 |
+| 88Sr | LRF=7, LBK=2 in 7 groups | 443 | 400 | 2.0e-7 | 2.1e-7 | 2.0e-7 | - |
+
+Not measured (2026-12-20, login-node limit of 10 minutes a run): 238U (3345 levels; 40 points did not finish in
+590 s), 235U (3194) and 233U (6122). Their set-up is the cost: the conversion validates the whole project after each
+level (quadratic; the measurement above accepted the edits unvalidated, which writes the same text, and let the
+engine validate the result), and the engine's observed-width transformation solves a symmetric eigenproblem of the
+size of each J^pi group at set-up and at the end (239Pu: 415 s for one point). `AZUREParams::IndexOfName` copied the
+parameter list once per index (cubic set-up; fixed in the same branch). 240Pu's 5e-6 is FUDGE's own: the
+independent numpy reconstruction of the ENDF agentic-fit entry differs from FUDGE by 5.7e-6 there.

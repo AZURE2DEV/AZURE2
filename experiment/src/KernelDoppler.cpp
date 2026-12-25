@@ -2,10 +2,10 @@
 // effect's resolution kernel.
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <utility>
 #include <vector>
 
+#include "azure2/experiment/DopplerMemo.h"
 #include "azure2/experiment/Kernels.h"
 #include "azure2/experiment/LinearForm.h"
 
@@ -39,7 +39,12 @@ namespace {
  * linear in E between nodes: the weights w with sigma_D(eCM) = sum w.second * value(node w.first), 4-point
  * Gauss-Legendre on pieces no wider than u0/4.  The window (layout temperature) and the pieces (layout base)
  * do not move with T: only the kernel values do, so sigma_D is smooth in a fitted T; dwdT, if given, receives dw/dT
- * (per K) on the same nodes.
+ * (per K) on the same nodes.  The weights read the nodes [first, end] alone (the run from the first node above the
+ * window to the first at or below it), each interval's share of a node depending on the interval and the window
+ * alone; with p.dopplerMemo the shares are looked up by the window and the run (a run inside a longer one kept for
+ * the same window is read from it) and computed only when the memo does not have them (DopplerMemo.h).  The term
+ * exp(-(v+w)^2/u^2) is skipped where it is 0 in double precision (its exponent beyond 746), which leaves every number
+ * as it was.
  */
 void DopplerWeights(const KernelParameters &p, const KernelPoint &point, const KernelNodes &nodes, double eCM,
                     std::vector<std::pair<int, double>> &w, std::vector<std::pair<int, double>> *dwdT) {
@@ -69,45 +74,88 @@ void DopplerWeights(const KernelParameters &p, const KernelPoint &point, const K
     }
     first = a;
   }
-  std::map<int, double> acc, dacc;
-  // d(norm k)/dT = norm [-k/u + dk/du] du/dT, du/dT = u/(2T)
-  const double dudT = (T > 0.0) ? 0.5 * u / T : 0.0;
-  const double u2 = u * u, u3 = u2 * u;
-  for (int j = first; j <= last; j++) {
-    const double Ea = energy(j), Eb = energy(j + 1);
-    if (Ea <= lo) break;
-    if (Eb >= hi) continue;
-    const double a = std::min(Ea, hi), b = std::max(Eb, lo);
-    if (!(a > b) || !(Ea > Eb)) continue;
-    const double wa = std::sqrt(a / c), wb = std::sqrt(b / c);
-    const int pieces = std::max(1, static_cast<int>(std::ceil((wa - wb) / (0.25 * u0))));
-    const double hw = (wa - wb) / pieces;
-    double toA = 0.0, toB = 0.0, dToA = 0.0, dToB = 0.0;
-    for (int q = 0; q < pieces; q++) {
-      const double mid = wb + (q + 0.5) * hw, half = 0.5 * hw;
-      for (int g = 0; g < 4; g++) {
-        const double x = mid + half * gx[g];
-        const double k = (std::exp(-(v - x) * (v - x) / (u * u)) - std::exp(-(v + x) * (v + x) / (u * u))) * x * x;
-        const double frac = (Ea - c * x * x) / (Ea - Eb);  // 0 at node j, 1 at node j + 1
-        toA += half * gw[g] * k * (1.0 - frac);
-        toB += half * gw[g] * k * frac;
-        if (dwdT) {
-          const double dm2 = (v - x) * (v - x), dp2 = (v + x) * (v + x);
-          const double dk = -k / u + x * x * 2.0 * (dm2 * std::exp(-dm2 / u2) - dp2 * std::exp(-dp2 / u2)) / u3;
-          dToA += half * gw[g] * dk * (1.0 - frac);
-          dToB += half * gw[g] * dk * frac;
+  int end = n;  // the last node read: the first interval whose upper node lies at or below lo ends the loop
+  for (int j = first; j < n; j++)
+    if (energy(j) <= lo) {
+      end = j;
+      break;
+    }
+  DopplerMemo::Key key;
+  key.energy = eCM;
+  key.cmFactor = c;
+  key.temperature = T;
+  key.layout = p.dopplerLayout;
+  key.layoutBase = p.dopplerLayoutBase;
+  key.nodes = nodes.energy + (first - 1);
+  key.count = end - first + 1;
+  // what each interval of the run gives its two nodes: from the memo, or computed (and kept)
+  DopplerMemo::Run run;
+  if (!(p.dopplerMemo && p.dopplerMemo->Find(key, dwdT != nullptr, run))) {
+    const std::size_t m = static_cast<std::size_t>(key.count);
+    run.up.assign(m, 0.0);
+    run.down.assign(m, 0.0);
+    run.reaches.assign(m, 0);
+    if (dwdT) {
+      run.dUp.assign(m, 0.0);
+      run.dDown.assign(m, 0.0);
+    }
+    // d(norm k)/dT = norm [-k/u + dk/du] du/dT, du/dT = u/(2T)
+    const double dudT = (T > 0.0) ? 0.5 * u / T : 0.0;
+    const double u2 = u * u, u3 = u2 * u;
+    for (int j = first; j <= last; j++) {
+      const double Ea = energy(j), Eb = energy(j + 1);
+      if (Ea <= lo) break;
+      if (Eb >= hi) continue;
+      const double a = std::min(Ea, hi), b = std::max(Eb, lo);
+      if (!(a > b) || !(Ea > Eb)) continue;
+      const double wa = std::sqrt(a / c), wb = std::sqrt(b / c);
+      const int pieces = std::max(1, static_cast<int>(std::ceil((wa - wb) / (0.25 * u0))));
+      const double hw = (wa - wb) / pieces;
+      double toA = 0.0, toB = 0.0, dToA = 0.0, dToB = 0.0;
+      for (int q = 0; q < pieces; q++) {
+        const double mid = wb + (q + 0.5) * hw, half = 0.5 * hw;
+        for (int g = 0; g < 4; g++) {
+          const double x = mid + half * gx[g];
+          const double plus = (v + x) * (v + x) / (u * u);
+          const double ePlus = plus < 746.0 ? std::exp(-plus) : 0.0;  // exp(-746) is below half the least subnormal
+          const double k = (std::exp(-(v - x) * (v - x) / (u * u)) - ePlus) * x * x;
+          const double frac = (Ea - c * x * x) / (Ea - Eb);  // 0 at node j, 1 at node j + 1
+          toA += half * gw[g] * k * (1.0 - frac);
+          toB += half * gw[g] * k * frac;
+          if (dwdT) {
+            const double dm2 = (v - x) * (v - x), dp2 = (v + x) * (v + x);
+            const double dk = -k / u + x * x * 2.0 * (dm2 * std::exp(-dm2 / u2) - dp2 * ePlus) / u3;
+            dToA += half * gw[g] * dk * (1.0 - frac);
+            dToB += half * gw[g] * dk * frac;
+          }
         }
       }
+      const std::size_t i = static_cast<std::size_t>(j - first);
+      run.reaches[i] = 1;
+      run.up[i] = norm * toA;
+      run.down[i + 1] = norm * toB;
+      if (dwdT) {
+        run.dUp[i] = norm * dToA * dudT;
+        run.dDown[i + 1] = norm * dToB * dudT;
+      }
     }
-    acc[j] += norm * toA;
-    acc[j + 1] += norm * toB;
+    if (p.dopplerMemo) p.dopplerMemo->Store(key, run);
+  }
+  // node i: the share of the interval above it, then of the one below it (the order in which a sweep down the
+  // intervals adds them); a node no interval reached gets no weight (as a map's absent key)
+  for (int i = 0; i < key.count; i++) {
+    const bool above = i > 0 && run.reaches[i - 1], below = i + 1 < key.count && run.reaches[i];
+    if (!above && !below) continue;
+    double s = 0.0, ds = 0.0;
+    if (above) s += run.down[i];
+    if (below) s += run.up[i];
+    w.emplace_back(first + i, s);
     if (dwdT) {
-      dacc[j] += norm * dToA * dudT;
-      dacc[j + 1] += norm * dToB * dudT;
+      if (above) ds += run.dDown[i];
+      if (below) ds += run.dUp[i];
+      dwdT->emplace_back(first + i, ds);
     }
   }
-  w.assign(acc.begin(), acc.end());
-  if (dwdT) dwdT->assign(dacc.begin(), dacc.end());
 }
 
 /// The broadened values at the energies e[0..m): out[r] = sum of the weights at e[r] times the node values.

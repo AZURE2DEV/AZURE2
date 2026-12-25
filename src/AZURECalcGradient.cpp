@@ -197,8 +197,8 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
   if (eg && !Objective::Engine().AddGradient(ObjectiveContext{lc, ls, inputs_, ld, results, p, configure()}, pmap, sdp, accum))
     eg = false;
   if (eg) {
-    // The diagonal priors (DiagonalPriors.h): the norms' in the loop below, those of screening, Doppler temperature and
-    // sample thickness after the scatter; density and apparatus priors are in the central differences of the whole
+    // The diagonal priors (DiagonalPriors.h): the norms' in the loop below, those of screening, Doppler temperature,
+    // sample thickness and its spread after the scatter; density and apparatus priors are in the central differences of the whole
     // chi^2 below.
     const DiagonalPriors priors = DiagonalPriorsOf(*ld, pmap);
     // The normalizations first, assigned: the scatter after them adds a term's part on a norm (GradAccum::direct).
@@ -220,7 +220,8 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
     accum.Scatter(pmap, grad);     // energies + reduced widths, abundances, screening, the terms' direct parts
     AddNuisanceGradient(p, grad);  // nuisance penalty
     for (const DiagonalPrior &e : priors)
-      if ((e.source == PriorSource::kScreening || e.source == PriorSource::kDoppler || e.source == PriorSource::kThickness) &&
+      if ((e.source == PriorSource::kScreening || e.source == PriorSource::kDoppler || e.source == PriorSource::kThickness ||
+           e.source == PriorSource::kThicknessSpread) &&
           e.index < (int)grad.size())
         grad[e.index] += GaussianPriorGradient(p[e.index], e.centre, e.sigma);
   }
@@ -280,8 +281,13 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
     // THM-only chi^2 below differentiates it completely.  An electron-screening
     // potential is analytic (the screening factor of the classic points; a THM
     // segment carries none).
-    if (eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness))
+    if (eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness ||
+               kind == ParamKind::ThicknessSpread))
       continue;  // analytic (dev: Doppler weights, the transmission / yield transform)
+    // An isotopic abundance: the weighted terms' cotangents and the abundance term (priors, the sum), both in the
+    // scatter above.  Its central difference of the whole chi^2 (step 1e-6, absolute) replaced them until 2026-12-21:
+    // 0.15 % off for a trace abundance under a thick sample.  THM points are outside the adjoint: with them, as before.
+    if (eg && !haveTHM && kind == ParamKind::Abundance) continue;
     if (eg && (IsRMatrixParameter(kind) || kind == ParamKind::Norm || kind == ParamKind::ThmCoherent)) {
       if (!haveTHM) continue;  // fully analytic
       if (thmAnalytic && kind != ParamKind::Norm) continue;  // THM part added above
@@ -364,7 +370,9 @@ std::vector<double> AZURECalc::GradientBy(const std::vector<double> &p, const Gr
         if (idx < nMn && fixedMask[idx]) continue;
         ParamKind kind = pmap.Desc(idx).kind;
         if (!(eg && !haveTHM && (IsRMatrixParameter(kind) || kind == ParamKind::Norm)) &&
-            !(eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness))) nfd++;
+            !(eg && (kind == ParamKind::Screening || kind == ParamKind::Doppler || kind == ParamKind::Thickness ||
+                     kind == ParamKind::ThicknessSpread)) &&
+            !(eg && !haveTHM && kind == ParamKind::Abundance)) nfd++;
       }
       std::cerr << "[grad-timing] call " << c << ": setup+adjoint " << ms(tg0, tg1) << " ms (analytic " << (eg ? "ok" : "BAILED")
                 << "), finite-difference part " << ms(tg1, tg2) << " ms for " << nfd << " parameters" << std::endl;

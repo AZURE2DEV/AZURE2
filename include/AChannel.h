@@ -1,6 +1,8 @@
 #ifndef ACHANNEL_H
 #define ACHANNEL_H
 
+#include "azure2/physics/ExternalR.h"
+
 namespace azure2 {
 namespace io {
 class LevelRow;
@@ -33,21 +35,32 @@ class AChannel {
   /// Boundary condition \f$B_c\f$, fixed at the energy of the group's lowest level by the compound system's last
   /// part (CompoundSystem::CalcBoundaryConditions); std::logic_error before it set it.
   double GetBoundaryCondition() const;
-  /// Radiation type: 'P' particle, 'E'/'M' electric/magnetic multipole, 'F'/'G' beta decay.
+  /// Radiation type: 'P' particle, 'E'/'M' electric/magnetic multipole, 'F'/'G' beta decay, 'X' fission (pair type 30).
   char GetRadType() const;
   void SetBoundaryCondition(double);
   /// Set the channel's radius a_c (fm) and, from it and the pair's reduced mass (u), its Wigner limit.
   /// Deferred until the PPair is known; a zero radius leaves the limit zero.
   void SetRadius(double channelRadius, double reducedMass);
   /// The channel radius a_c (fm) at which every quantity of this channel is taken: penetrability, shift function
-  /// and its derivatives, hard-sphere phase, boundary condition, Wigner limit, the bound-state integrals.  Set at
-  /// set-up (CompoundSystem's build); std::logic_error before it.
+  /// and its derivatives, hard-sphere phase (unless a phase radius is set), boundary condition, Wigner limit, the
+  /// bound-state integrals.  Set at set-up (CompoundSystem's build); std::logic_error before it.
   double GetRadius() const;
+  /// A radius of the hard-sphere phase alone (fm), when it differs from a_c: ENDF's APE != APT (the "effective"
+  /// radius of SAMMY); the penetrability, shift and everything else stay at a_c (`phase_radius` of channel_radius).
+  void SetPhaseRadius(double phaseRadius) { phase_radius_ = phaseRadius; }
+  /// The radius of the hard-sphere phase: the phase radius if one is set, else a_c.
+  double GetPhaseRadius() const { return phase_radius_ > 0.0 ? phase_radius_ : GetRadius(); }
+  /// Whether the hard-sphere phase is taken at a radius of its own.
+  bool HasPhaseRadius() const { return phase_radius_ > 0.0 && phase_radius_ != radius_; }
   /// Wigner limit on the *reduced width* \f$\gamma^2\f$ in MeV, i.e.
   /// \f$3\hbar^2 / (2 m_{red} a^2)\f$ (Teichmann-Wigner, with the 3/2 factor)
   /// -- not a bound on the partial width.
   /// Zero until SetRadius has been called.
   double GetWignerLimit() const;
+  /// The channel's external R-function (an `external_r` record; physics/ExternalR.h), added to R_cc at every
+  /// energy by folding it into the channel's row (Site::CalcEDependentValues); nullptr when it has none.
+  const azure2::physics::ExternalR *GetExternalR() const { return has_external_r_ ? &external_r_ : nullptr; }
+  void SetExternalR(const azure2::physics::ExternalR &x) { external_r_ = x, has_external_r_ = true; }
 
  private:
   int l_;
@@ -59,6 +72,9 @@ class AChannel {
   double wigner_limit_;
   double radius_ = 0.0;
   bool hasRadius_ = false;  ///< set by SetRadius; GetRadius refuses before
+  double phase_radius_ = 0.0;  ///< 0: the hard-sphere phase at radius_
+  azure2::physics::ExternalR external_r_;
+  bool has_external_r_ = false;
 };
 
 #endif

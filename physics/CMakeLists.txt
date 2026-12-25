@@ -30,6 +30,7 @@ add_library(azure2_physics STATIC
   src/CoulombScattering.cpp
   src/Derivatives.cpp
   src/Elements.cpp
+  src/ExternalR.cpp
   src/ExternalCapture.cpp
   src/HybridPotential.cpp
   src/JpiBlock.cpp

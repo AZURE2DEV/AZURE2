@@ -35,7 +35,7 @@ std::string Flag(bool on) { return on ? "1" : "0"; }
 // The compound nucleus (Z, A) of a row's pair (PPair's constructor; LevelTablesOfRows groups by it).
 std::pair<int, int> CompoundOf(const io::LevelRow &r) {
   if (r.pType() == 20) return {r.z2() - r.z1(), (int)std::floor(r.m2() + 0.5)};
-  if (r.pType() == 10) return {r.z2(), (int)std::floor(r.m2() + 0.5)};
+  if (r.pType() == 10 || r.pType() == 30) return {r.z2(), (int)std::floor(r.m2() + 0.5)};
   return {r.z1() + r.z2(), (int)std::floor(r.m1() + r.m2() + 0.5)};
 }
 
@@ -290,10 +290,11 @@ LevelEdit AddPair(const io::Document &doc, const NewPair &n, int &key) {
   Rows t;
   std::string why;
   if (!ReadRows(doc, t, why)) return Refused(Unreadable(why));
-  if (n.kind != 0 && n.kind != 10 && n.kind != 20)
-    return Refused({"the pair kind " + std::to_string(n.kind), "particle (0), photon (10) or beta (20)",
+  if (n.kind != 0 && n.kind != 10 && n.kind != 20 && n.kind != 30)
+    return Refused({"the pair kind " + std::to_string(n.kind), "particle (0), photon (10), beta (20) or fission (30)",
                     "give one of them"});
-  const bool particle = n.kind == 0, photon = n.kind == 10;
+  // A fission pair is written as a photon pair is: the compound nucleus with a partner of no mass and no charge (spin 0).
+  const bool particle = n.kind == 0, photon = n.kind == 10 || n.kind == 30;
   for (double x : {n.massLight, n.massHeavy, n.gLight, n.gHeavy, n.lightExcitation, n.heavyExcitation,
                    n.separationEnergy, n.radius, n.bindingEnergy})
     if (!std::isfinite(x))
@@ -346,7 +347,7 @@ LevelEdit AddPair(const io::Document &doc, const NewPair &n, int &key) {
   auto spin = [](int twoJ) { return ShortestNumberText(0.5 * twoJ); };
   const std::vector<std::string> columns = {
       "0", "1", "0", "1", aa, std::to_string(key), "0", "0", "0", "0", "1", "0",
-      photon ? "1" : spin(n.twoJLight), photon ? "1" : std::to_string(n.parityLight), spin(n.twoJHeavy),
+      n.kind == 30 ? "0" : photon ? "1" : spin(n.twoJLight), photon ? "1" : std::to_string(n.parityLight), spin(n.twoJHeavy),
       std::to_string(n.parityHeavy), ShortestNumberText(n.heavyExcitation), photon ? "0" : ShortestNumberText(n.massLight),
       ShortestNumberText(n.massHeavy), photon ? "0" : std::to_string(n.zLight), std::to_string(n.zHeavy), entranceSepE,
       ShortestNumberText(n.separationEnergy), "0", "0", "0.0", std::to_string(n.kind), ShortestNumberText(n.radius),
@@ -446,6 +447,8 @@ AllowedChannelList AllowedChannels(const io::Document &doc, int twoJ, int parity
           if (twoL % 2 == 0 && p.lightParity * p.heavyParity * (l % 2 ? -1 : 1) == parity && l <= limits.lMax)
             out.channels.push_back({p.key, l, twoS});
         }
+    } else if (p.kind == 30) {
+      out.channels.push_back({p.key, 0, 0});  // one fission channel; a second is added with l = 1 (its label)
     } else if (p.kind == 20) {
       if (p.heavyParity == parity && p.twoJHeavy == twoJ) {
         out.channels.push_back({p.key, 1, 0});
@@ -503,7 +506,7 @@ LevelEdit SetChannel(const io::Document &doc, const LevelAddress &address, const
     listed += (listed.empty() ? "" : "; ") + ChannelText(c);
     if (c.pairKey != channel.pairKey || c.l != channel.l || c.twoS != channel.twoS) continue;
     if (change.widthIsAmplitude && t.row[r].pType() != 0)
-      return Refused({"width_is_amplitude on a photon or beta channel",
+      return Refused({"width_is_amplitude on a photon, beta or fission channel",
                       "the flag is for a particle channel (a photon or beta channel has no reduced-width amplitude "
                       "input)",
                       "set width_is_amplitude on a channel of a particle pair"});
@@ -547,10 +550,10 @@ LevelEdit SetPair(const io::Document &doc, int pairKey, const PairChange &change
       return Refused({"the " + std::string(x.what) + " " + ShortestNumberText(*x.value) + " MeV is out of range",
                       "it is a number >= 0 (MeV, 0 for the ground state)", "give it in MeV"});
   if (change.radius && t.row[first].pType() != 0)
-    return Refused({"a channel radius for a photon or beta pair", "a channel radius belongs to a particle pair",
+    return Refused({"a channel radius for a photon, beta or fission pair", "a channel radius belongs to a particle pair",
                     "set radius on a particle pair"});
   if (change.bindingEnergy && t.row[first].pType() != 0)
-    return Refused({"a THM binding energy for a photon or beta pair",
+    return Refused({"a THM binding energy for a photon, beta or fission pair",
                     "a photon or beta pair cannot be the entrance pair of a THM experiment, so it has no THM binding "
                     "energy",
                     "set binding_energy on a particle pair"});

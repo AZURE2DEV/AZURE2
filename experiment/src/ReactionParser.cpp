@@ -2,7 +2,7 @@
 //   expression := term { + term } | term / term
 //   term       := [<number> *] <reaction> [@ <angle> <unit> <frame>]
 //   reaction   := <A><Symbol>[<state>](<particle>,<particle>)<A><Symbol>[<state>]
-// with light particles n p d t h a g e- b- b+ (aliases a0 p0 n0 d0 t0 h0 g0 for the ground state; ordinals a1 refused),
+// with light particles n p d t h a g e- b- b+ f (f: fission, the compound nucleus as residual; aliases a0 p0 n0 d0 t0 h0 g0 for the ground state; ordinals a1 refused),
 // a particle excitation <particle>[<E>], the target's state absent, [0] or [<E_x in MeV>] (an entrance pair with an
 // excited heavy particle), and the residual state absent, [0], [<E_x in MeV>] or [total] (photons).
 // The pair matching against <levels> is step 3's (it needs the project's pairs).

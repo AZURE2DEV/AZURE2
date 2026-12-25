@@ -290,6 +290,8 @@ class TargetEffect {
   const std::string &GetDopplerErrorText() const { return dopplerErrorText_; }
   /// Effective temperature, K, as the line gives it (the present value is a working copy's, TargetEffectValues).
   double GetDopplerTemperature() const { return dopplerTemperature_; }
+  /// Target field doppler_rows: the rows per Doppler width of a fold on broadened values (TermGridFold.h); 0 = every node.
+  double GetDopplerRows() const { return dopplerRows_; }
   /*!
    * Fitted temperature (`doppler T vary sigma [Tmax]`): T is the fit parameter `doppler_<n>` (n = the effect
    * number, as screening_<n>), with a Gaussian prior ((T - T0)/sigma)^2 about the line's T0 when sigma > 0.  The
@@ -299,6 +301,13 @@ class TargetEffect {
    * neither moves during a fit.
    */
   bool HasDopplerFit() const { return dopplerFit_; }
+  /// The shared temperature record of the line's target (TargetEffectSpec::dopplerGroup), "" without one: the lines
+  /// of one group have one temperature parameter, <record>.value (WorkingCopy::SetUpTargetEffects).
+  const std::string &GetDopplerGroup() const { return dopplerGroup_; }
+  /// The name of the temperature parameter in format 3: <record>.value or <target>.doppler.
+  std::string DopplerParameterName() const {
+    return dopplerGroup_.empty() ? targetName_ + ".doppler" : dopplerGroup_ + ".value";
+  }
   bool IsDopplerVaried() const { return dopplerVary_; }
   /// The temperature the pieces, the layout temperature and the lower limit are laid out for (K): a fitted line's
   /// prior centre or its temperature (azure2/experiment/LayoutBase.h), else the line's temperature.
@@ -379,6 +388,7 @@ class TargetEffect {
   bool dopplerError_ = false;
   std::string dopplerErrorText_;
   double dopplerTemperature_ = 0.0;  ///< K, current
+  double dopplerRows_ = 0.0;         ///< GetDopplerRows
   bool dopplerFit_ = false;          ///< `doppler T vary sigma [Tmax]`
   bool dopplerVary_ = false;
   double dopplerLayoutBase_ = 0.0;   ///< K, GetDopplerLayoutBase
@@ -435,6 +445,7 @@ class TargetEffect {
   double densityCentre_ = 0.0;    ///< atoms/cm^2, the prior's centre: as written, else the value read
   double densitySigma_ = 0.0;     ///< atoms/cm^2, prior width (0 = none)
   std::string densityGroup_;
+  std::string dopplerGroup_;  ///< GetDopplerGroup
   double layoutDensity_ = 0.0;    ///< density the sub-point grids span; 0 = the current density
 
   // Energy straggling: sigma = c_s sqrt(dE_cm) (c.m. coefficient), or Bohr's formula when c_s = 0.

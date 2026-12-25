@@ -26,7 +26,7 @@ struct Light {
   int Z, A;
 };
 const Light kLight[] = {{"n", 0, 1}, {"p", 1, 1}, {"d", 1, 2}, {"t", 1, 3}, {"h", 2, 3},
-                        {"a", 2, 4}, {"g", 0, 0}, {"e-", -1, 0}, {"b-", -1, 0}, {"b+", 1, 0}};
+                        {"a", 2, 4}, {"g", 0, 0}, {"e-", -1, 0}, {"b-", -1, 0}, {"b+", 1, 0}, {"f", 0, 0}};
 
 bool ParseUnitToken(const std::string &dimension, TokenCursor &cur, ParseContext &ctx, const Unit *&out,
                     const std::string &what) {
@@ -98,7 +98,10 @@ bool ParseNuisance(const ValueSpec &spec, TokenCursor &cur, ParseContext &ctx, V
   const io::Token &first = cur.Peek();
   Number probe;
   const bool modeWord = first.text == "fixed" || first.text == "fit" || first.text == "profiled";
-  if (!spec.refKinds.empty() && !modeWord && !ParseNumberText(first.text, probe)) {
+  // a unit of the value's dimension first is a value left out ('free_gas K fixed': E_NOT_A_NUMBER), not a record's name
+  const Unit *unitFirst = spec.dimension.empty() ? nullptr : FindUnit(first.text);
+  const bool unitWord = unitFirst && spec.dimension == unitFirst->dimension;
+  if (!spec.refKinds.empty() && !modeWord && !unitWord && !ParseNumberText(first.text, probe)) {
     if (!IsName(first.text)) {
       ctx.Error(codes::kBadName, first.col, first.text, {},
                 ctx.Where() + ": '" + first.text + "' is neither a number nor the name of a " +
@@ -123,7 +126,14 @@ bool ParseNuisance(const ValueSpec &spec, TokenCursor &cur, ParseContext &ctx, V
   }
   if (!ParseNumberToken(cur, ctx, n.value, "the value", false)) return false;
   n.hasValue = true;
-  if (!spec.dimension.empty() && !ParseUnitToken(spec.dimension, cur, ctx, n.unit, "the value")) return false;
+  if (spec.percentOrModeless && !cur.AtEnd() && cur.Peek().text == "%") {
+    n.unit = FindUnit("%");  // per cent of the quantity the field names
+    cur.Next();
+  } else if (!spec.dimension.empty() && !ParseUnitToken(spec.dimension, cur, ctx, n.unit, "the value")) {
+    return false;
+  }
+  // the mode left out where the spec allows it: fixed, no prior (a token that is no mode is the caller's to refuse)
+  if (spec.percentOrModeless && (cur.AtEnd() || (cur.Peek().text != "fixed" && cur.Peek().text != "fit"))) return true;
   if (cur.AtEnd()) {
     ctx.Error(codes::kNuisanceMode, cur.endCol, "", {"fixed", "fit"},
               ctx.Where() + ": the mode is missing after the value: write 'fixed' or 'fit' (there is no default mode)");

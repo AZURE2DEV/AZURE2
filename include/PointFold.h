@@ -57,6 +57,13 @@ const std::vector<double> *KeptWeights(const Unit &point, const azure2::Results 
 /// gradient); 0 without a Doppler step.
 double FoldTemperatureDerivative(const Unit &point, const WorkingCopy &data, const Config &,
                                  const std::vector<double> &values);
+/// The standard deviation in c.m. energy (MeV) of the point Doppler kernel at c.m. energy eCM, at the temperature the
+/// windows are laid out for (it does not move with a fitted temperature); 0 without a Doppler step.
+double FoldDopplerSigma(const Unit &point, const WorkingCopy &data, const Config &, double eCM);
+
+/// The first and last sub-point (1-based) the effect's resolution kernel reads for `point`, on values already
+/// broadened (experiment ResolutionReadRange): a premap row outside them is never read.
+void FoldReadRange(const Unit &point, const WorkingCopy &data, const Config &, int &first, int &last);
 /// The Doppler weights at c.m. energy eCM on the point's sub-points (1-based), and dw/dT if asked: the linear map the
 /// transform of a transmission or yield applies before its own transform.  Empty without a Doppler step.
 void FoldBroadeningWeights(const Unit &point, const WorkingCopy &data, const Config &, double eCM,

@@ -192,6 +192,29 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed: each nuclide on its
   own sub-point grid, broadened with its own mass, T = exp(−n Σ w_k σ_k^D) at common lab energies, then the
   resolution (`tests/sample_mixture_doppler`); older builds refuse it ("its terms do not share ...").
+- **`doppler_rows <N>`** on a target with a `doppler` line, for a transmission or yield under a resolution: the
+  Doppler-broadened values are computed at N energies per Doppler width (the standard deviation of the kernel in
+  energy, of the heaviest nuclide) and taken linearly in between, instead of at every node of the energy grid. Use it
+  when an evaluation is slow because of Doppler weights (narrow resonances at eV energies: thousands of nodes per
+  point, each a row). The result changes as 1/N²: double N until the result stops moving on the scale of the data
+  errors (a 238U sample at 30-40 eV: 0.13 of an error at N = 8, 0.008 at 32, for 60 and 17 times less work). Left
+  out: the nodes, exact. Builds without the field refuse the line.
+- **`areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|% [fixed|fit [prior <centre> <width>[%]]]`** on a
+  `kind sample` target: the sample is not uniformly thick, and a transmission averages exp(−n′σ) over the distribution
+  of n′ at each energy (after Doppler, before the resolution). Gaussian = rms, cut at zero thickness (⟨T⟩ = exp(−nσ +
+  (dσ)²/2) Φ(n/d − dσ)/Φ(n/d); the uncut form alone blows up in black resonances); uniform = half-width, ⟨T⟩ =
+  exp(−nσ) sinh(hσ)/(hσ). The effect is ≈ (dσ)²/2: nothing for thin samples, 12 % at nσ = 9 for 5.4 %. Fixed without a
+  mode word; `fit [prior c w]` makes the width the parameter `<target>.areal_density_spread` (kind `thickness_spread`,
+  one per sample; value and prior in atoms/b, or as a fraction of n for `%`, where the prior is written in percentage
+  points: `gaussian 5.4 % fit prior 5.4 1.0`), limits 0 .. n/3 (gaussian) or n (uniform); the start must be > 0 (the
+  derivative vanishes at 0); with n fitted too, write the width in `%` and give it a prior (the two are correlated).
+  Refused: rms > n/3, half-width > n, the sample of a `neutron_yield`, a target that is not a sample. Take the value
+  from the paper's sample table; "not given" is an evaluator question. Tests: `tests/sample_thickness_spread`, `tests/sample_spread_fit`.
+- **One temperature for several targets**: a `temperature <name>` record in `<targets>`
+  (`value 300 K fit prior 300 5`) and `doppler free_gas <name>` on each target that shares it. One parameter
+  `<name>.value`, one prior, whatever the number of samples; with `fixed` identical to the number on each target.
+  Use it when samples were measured at one temperature: own fitted temperatures count the prior once per target.
+  A target may keep its own; older builds refuse the record kind. Test: `tests/shared_doppler_temperature`.
 - **`doppler free_gas T K fixed`** on the target broadens σ first, then applies the transmission or yield, then the
   resolution (SAMMY's order). Full width Δ_D = √(4 m E kT/M): 63 eV for n + ¹²C at 300 K and 0.46 MeV. It matters
   for resonances a few hundred eV wide or narrower. A target may carry `doppler` alone. Refused: T ≤ 0, a photon or

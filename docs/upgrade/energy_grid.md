@@ -1625,3 +1625,277 @@ for the two nuclei alone (33 points, 400 quadrature points, 4 threads).
 grids: refused at the set-up (`TermFoldsWithBase`); a neutron sample has none. A yield on a sample of several nuclei
 stays refused (`ConfigureTransform`). Test: `tests/sample_mixture_doppler`; `tests/transmission_yield` (c2).
 
+## 15. The spread of a sample's areal density in a transmission (2026-12-21)
+
+**What it is physically.** A transmission sample is not uniformly thick: its areal density n' (atoms/b) varies over
+the beam spot (Olsen et al.'s 238U samples: 0.74 % to 5.4 % of n, ORNL/TM-5256 Table V). Every neutron crosses one
+n', so at one energy the measured transmission is
+
+    <T>(E) = int p(n') exp(-n' s(E)) dn',   s(E) = sum_k w_k sigma_k^D(E)  (b)
+
+s the Doppler-broadened, abundance-weighted total cross section and p the distribution of n' around the sample's
+areal density n. The average is over the sample at ONE energy: after the Doppler broadening of sigma, before the
+resolution fold. It matters where n s is large: <T>/T - 1 ~ (d s)^2/2 for an rms d.
+
+**Where it plugs in.** A transmission is the tree's `Transform` node (`experiment/src/Expression.cpp`): at each row
+(the point; its sub-points; the Doppler-mapped rows; the common rows of a mixture, section 14) it forms s and applies
+F(n, s) = exp(-n s), and the kernel then folds the rows. Every path -- one nucleus or several, Doppler or not, a
+kernel or not, value, chi^2 gradient and Jacobian, CLI and pyazr -- applies F through `ApplyF` and its derivatives
+through `backProp`, and there is no other exp(-n s) in the engine. The average is therefore F itself:
+`node::SpreadTransmission(spread, n, s, &dTds, &dTdn)` (`experiment/src/ThicknessSpread.cpp`) in place of
+`node::Transmission` when the transform's `TransformSpec::spread` is active. Nothing changes in the grids, the maps,
+the kernels or the gradient's plumbing, and the order of operations is the transform's own. The spread travels as
+plain data: the target's field -> `ReactionSpec::thicknessSpread` (`BuildEffects.cpp`, `SampleThickness`) ->
+`TransformSpec::spread` (`Prediction.cpp`, `BuildTransform`).
+
+**The record.** One field of a `target` of kind `sample`:
+
+    areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%
+
+`gaussian`: the rms d; `uniform`: the half-width h (n' uniform on n - h .. n + h, rms h/sqrt 3). `%` is per cent of
+the areal density in use (the fitted one where it is fitted: the width then scales with n). A structured value with
+keyword alternatives and a unit word, as `straggling coefficient` and `stopping table` have. A value of 0 is no spread
+(the old arithmetic, bit for bit).
+
+**The formulas, and the cut at zero thickness.**
+
+- Uniform: <T> = exp(-n s) sinh(h s)/(h s), computed as [exp(-(n - h) s) - exp(-(n + h) s)]/(2 h s) above h s = 0.1
+  (no overflow) and by its series below. Needs h <= n.
+- Gaussian: the closed form of the uncut Gaussian, exp(-n s + (d s)^2/2), cannot be used as it stands. It grows
+  without bound once d^2 s > n -- the contribution of the tail at negative thickness, which transmits more than the
+  beam -- and passes 1 at n s = 2 (n/d)^2 (686 for d/n = 5.4 %; a thick 238U sample reaches n s of thousands in its
+  low resonances). The engine uses the Gaussian cut at n' >= 0 and renormalised, exactly:
+
+      <T> = exp(-n s + (d s)^2/2) Phi(z)/Phi(a),   a = n/d,  z = a - d s
+
+  (Phi the normal cumulative), evaluated for z < 0 as lambda M(z), lambda = phi(a)/Phi(a), M(z) = Phi(z)/phi(z) (the
+  scaled complementary error function; its asymptotic series below z = -14), so nothing overflows. It equals the
+  uncut form to 1 - Phi(z) while d s << n/d, and tends to lambda/(d s) beyond (the thinnest spots of the sample).
+  n and d are the parameters of the uncut Gaussian: the mean of the cut one is n + d lambda, 3.4e-5 n above n at
+  d/n = 1/4 and 1.5e-3 n at 1/3, where 1.3e-3 of the area is cut off. A Gaussian with d > n/3 is refused
+  (`kMaxGaussianSpread`), a uniform with h > n too (`E_OUT_OF_RANGE`), on the written values. If a fitted n moves
+  under an absolute width, the Gaussian stays the exact cut one; a uniform with h > n gives NaN (a failed point).
+
+**Derivatives** (analytic, in `SpreadTransmission`; the backward pass is the tree's, unchanged). Gaussian:
+dT/ds = -d (z T + lambda); dT/dn at fixed d = -s T + (lambda/d)(1 - T); dT/dd at fixed n = d s^2 T - lambda s -
+(lambda a/d)(1 - T). Uniform, with D = exp(-n s) d[sinh x/x]/dx at x = h s: dT/ds = -n T + h D, dT/dn = -s T,
+dT/dh = s D. A relative width w = r n: dT/dn = dT/dn|w + r dT/dw. Level parameters, abundances and the Doppler
+temperature get theirs through dT/ds, the thickness through dT/dn.
+
+**A fit parameter since section 17.** In the first version the spread was a constant of the transform and the
+grammar had no `fixed|fit` token; section 17 makes the width a parameter. Without `fit` or a prior nothing of this
+section changed (bit for bit).
+
+**Refused, never ignored.** The field on a sample used by a `neutron_yield` (`E_FIELD_NOT_APPLICABLE`; the average of
+Y0 = (s/s_t)(1 - exp(-n s_t)) is (s/s_t)(1 - <T>(s_t)), but its small-n s_t branch needs its own series, and the
+multiple-scattering terms a thick, uneven sample needs are not in Y0), or by any other quantity; on a target that is
+not a sample (the schema's condition); `Tree::Transform` throws on a yield with a spread.
+
+**Alternatives not taken.** The uncut closed form (wrong in black resonances). A quadrature over n' in the engine
+(general, but several exponentials per row, no closed derivative, and no more accurate for these two shapes; the
+tests do it, independently). The average as a kernel or a new stage of `TransformStage` (the kernels are linear maps
+over energy; this is nonlinear in sigma and local in energy). A sum of transmissions of samples of different n in the
+project (not expressible; a transmission is not a term of a sum). A `Nuisance`-typed field (`<value> <unit> fixed`)
+was not taken in the first version because its grammar advertises `fit` and a prior; section 17 takes it.
+
+**Tests.** `experiment/tests/thickness_spread_test.cpp` (the function against a Gauss-Legendre quadrature over n' for
+d/n 1e-3 .. 1/3 and n s 1e-6 .. 3e4, 5e-14; its three derivatives against five-point differences, 3e-8; the tree's
+value and backward pass). `tests/sample_thickness_spread` (the engine against closed forms and a quadrature built
+from spread-free runs, 5e-11; a black resonance; the order against a fold done in the test, 3e-5 to 8e-5 where the
+other order is off by 0.8 to 1.9 %; a mixture; the gradient; the refusals; byte identity without the field).
+`tests/pyazr/thickness_spread_test.py` (the Jacobian's columns).
+
+## 16. One Doppler temperature for several targets (2026-12-21)
+
+**What was missing.** A target owns its effective temperature (`doppler free_gas <nuisance K>`, project_format3.md
+§3.7). A transmission analysis has several samples -- seven here, each a target with its own areal density and
+composition -- at one room temperature known as 300 +- 5 K. Written on each target, a fitted temperature is seven
+parameters and seven priors; nothing ties them.
+
+**The form.** The one format 3 already has for a number shared by records (project_format3.md §3.6, decision F6: a
+data set's `norm` is the nuisance or the name of a `normalization` record):
+
+    temperature T_room                      # in <targets>
+        value 300 K fit prior 300 5         # the nuisance of a target's own temperature, grid_max included
+
+    target S1
+        ...
+        doppler free_gas T_room             # where the nuisance would stand
+
+`Schema.cpp`: the record kind `temperature` (`TemperatureKind`, one required field `value`, `Nuis("temperature")`),
+and `refKinds = {"temperature"}` on the temperature part of the `doppler` form, the mechanism of `norm` (the
+parser's `ParseNuisance` and the validation's `CollectRefs` already serve a part of a form). No new diagnostic code:
+`E_UNKNOWN_REFERENCE`, `E_REFERENCE_KIND`, `E_TOO_MANY_TOKENS` (a mode after the name), `E_UNIT_NOT_ALLOWED`,
+`E_OUT_OF_RANGE` (a value not above 0 K, a `grid_max` not above the value: `BuildEffects.cpp` `SharedTemperatures`,
+once per record). One line of the parser did change: a unit of the value's dimension in the value's place
+(`doppler free_gas K fixed`, the value left out) is not read as a record's name, so it stays `E_NOT_A_NUMBER`
+(`tests/doppler_fgm` (e) expects it; without the line the message became `E_TOO_MANY_TOKENS` after a record "K").
+A `temperature` record named `K` can therefore not be named; `norm` (dimensionless) is not touched.
+
+**Where it plugs in.** The engine had the grouping already, one level down: one Doppler parameter per
+`<targetInt>` line, shared by the copies of the line's effect (`DataSet::dopplerEffects_`, `dopplerCopies_`); the
+hand-over writes the parameter into every copy (`WorkingCopy::FillDopplerFromParams`), the gradient and the Jacobian
+add each point's dsigma_D/dT into the parameter of its effect (`DataSet::DopplerParamOfEffect`), the prior and the
+limits are read from the first copy's effect. So a shared temperature is a wider group and nothing else:
+
+- `experiment::TargetEffectSpec::dopplerGroup` = the record's name; `BuildEffects.cpp` `TargetInto` takes the
+  record's nuisance for every target naming it (the same value, prior, grid_max in each effect);
+- `TargetEffect::GetDopplerGroup`, and in `WorkingCopy::SetUpTargetEffects` (`src/TargetSetup.cpp`) an effect joins
+  the parameter of the first effect with its group, else that of its line as before;
+- the name: `<record>.value` (`TargetEffect::DopplerParameterName`; `src/DataParameters.cpp`), as a shared
+  normalization's `<record>.value`; its write-back `parameterSources["<record>.value"] = {record, "value"}`.
+
+No line of the evaluation, the adjoint, the priors or the fitters changed: the column of the shared temperature is
+the sum of the per-target columns because every point adds into the one parameter of its effect's group. The
+Doppler maps are computed per point from its effect's temperature (`TargetEffectValues::dopplerTemperature`), as
+for own temperatures of equal value: nothing is cached across effects, before or after. The sub-point grids and the
+Gauss-Legendre pieces are laid out per effect from the record's numbers (`ChooseLayoutBase`), the same in each.
+`fixed` without a prior or a grid_max is no parameter, as on a target: bit for bit the own fixed temperature.
+
+**What it lifts.** A target with a free temperature of its own must be used through one combination of beam,
+detector and quadrature (`E_FOLD_CONFLICT`: the engine's parameter was the line's). A target naming a record may be
+folded several ways: its effects are of one group. The refusal stays for an own temperature (and for screening),
+with the record named in its message.
+
+**Decided here** (the notes are silent): the record lives in `<targets>` (it is named by targets, as the shared
+records of `<data>` are named by data sets), after `target` in the section's list; its one field is `value`, as a
+`normalization`'s; the parameter's kind stays `Doppler` (kind 9: no new kind, row, chi^2 term or output column);
+`ParameterRecord::effect` of a shared temperature is its first effect; a record nobody names is accepted without a
+diagnostic and is no parameter, which is what an unused `normalization` record does (checked in the test); a
+`grid_max` not above the value is refused at the build for a record (on a target the engine refuses it at set-up).
+
+**Not done.** A shared screening potential or areal-density scale (the same mechanism would serve). Temperatures
+tied by a relation other than equality. The old-format converter writes no `temperature` record (an old project has
+no such group). The Qt program and the browser editor read the kind and the `or_refers_to` of the part from the
+schema, as for `norm`; neither was built or run here.
+
+**Tests.** `tests/shared_doppler_temperature` (fixed: byte-identical to own temperatures, also mixed and with an
+unused record; fitted: one row, one prior (4 against 12), the gradient against finite differences 8e-9 and against
+the sum of the own derivatives minus the two priors; a target through two folds; a fit recovering 330 K from 300 K;
+the refusals; byte identity of record-free projects with the build before). `tests/pyazr/shared_temperature_test.py`
+(the Jacobian column = the sum of the three own columns, exactly, = central differences 7e-11 with the grids held;
+the prior row; save_fit's write-back). `experiment_build`, `experiment_schema` (the specs, the fixture).
+
+## 17. The width of that distribution as a fit parameter (2026-12-22)
+
+**What was missing.** The spread of section 15 is rarely known better than the thickness itself (a quoted "0.74 % to
+5.4 %" is a range), and it acts where the areal density acts least: in the black resonances. Fixed, its uncertainty
+is nowhere in the fit. The function already returned dT/dw.
+
+**The form.** The width part of the field is the nuisance grammar of the areal density it sits under
+(`areal_density <value> <unit> fixed|fit [prior <centre> <width>[%]]`), with two allowances:
+
+    areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|% [fixed|fit [prior <centre> <width>[%]]]
+
+    areal_density_spread gaussian 5.4 % fit prior 5.4 1.0
+
+- `%` stands in the unit's place (per cent of the areal density in use, as before);
+- the mode may be left out, which is `fixed`: the form of section 15 keeps its meaning and its output. This is the
+  one nuisance of format 3 with a default mode (`ValueSpec::percentOrModeless`, set on this part only; the schema's
+  JSON says `"mode_optional": true` and lists `%` among the units).
+
+The prior's centre and width are in the value's unit: with `%`, percentage points (`prior 5.4 1.0` is 5.4 +- 1.0 per
+cent of n); `<width>%` is per cent of the centre, as for every nuisance. `fixed prior ...` is a fixed parameter
+without a penalty, as for the areal density. `grid_max` is refused (`E_OUT_OF_RANGE`): the limits below are the
+shape's, and no grid depends on the width.
+
+**The parameter.** One per `sample` target whose field says `fit` or has a prior and that a loaded transmission
+names: `<target>.areal_density_spread`, kind 17 `thickness_spread` (parameter_kinds.md), shared by every transmission
+on the target (the field is the target's; `tests/sample_spread_fit` (c)). Its value is in the unit of
+`ThicknessSpread::value`: atoms/b, or the fraction r of the areal density for a width written in `%` (0.054 for
+`5.4 %`). The parameter files, `Parameter.value` and the prior's centre and sigma in pyazr are in that unit;
+`save_fit` writes the fitted value back into the field in the unit it was written in (per cent, atoms/b, atoms/cm2),
+mode and prior kept (`Project::parameterSources`).
+
+**Limits and the start.** MINUIT limits [0, the shape's validity limit]: Gaussian rms n/3, uniform half-width n
+(1/3 and 1 for a fraction). For a width in atoms/b the limit uses the n WRITTEN in the project: if the areal density
+is fitted as well and moves below the written one, a Gaussian above n/3 is still the exact cut form, and a uniform
+half-width above the fitted n is a NaN point (section 15); write the width in `%` when both are fitted. A start above
+the limit is refused as before. A start of exactly 0 with `fit` or a prior is refused (`E_OUT_OF_RANGE`, with the
+reason): <T> is even in the width, so dT/dw = 0 at 0 and a fit by gradient stays there; start at an estimate. During
+a fit the width may reach 0: the value is then exp(-n s) and the derivative 0 (the hand-over clamps a value below 0,
+which only a parameter file could hold, to 0).
+
+**Where it plugs in.** The route of the sample thickness for the derivative, the module pattern of the angle offset
+(`src/AngleScales.cpp`) for the parameter:
+
+- the tree: `TransformSpec::spreadWidth`, a `ParamRef` of kind `ThicknessSpread` beside the thickness's; the
+  transform reads the width from `Inputs::params` (`SpreadAt` in `experiment/src/Expression.cpp`) and `backProp`
+  adds g c dT/dw to `Cotangents::params`. A relative width needs nothing more: dT/dn already carries r dT/dw
+  (section 15), and dT/dr = n dT/dw is what `SpreadTransmission` returns for a fraction;
+- `experiment::SampleSpreadSpec` (`SetupSpecs.h`; `BuildEffects.cpp` `SpreadOfSample`) -> `SampleSpreadParam`
+  (`include/SampleSpreads.h`, `src/SampleSpreads.cpp`): the set-up (`WorkingCopy::SetUpSampleSpreads`), the
+  parameter and its limits (`AddSampleSpreadParams`, last in the vector, after the angle offsets), the hand-over
+  into `SegmentState::spread` (`WorkingCopy::FillSampleSpreadsFromParams`), the label, the index map
+  (`ParamIndexMap::AppendThicknessSpread`);
+- the point's inputs take the value from the segment's state (`PointInputs`, `src/ModelPass.cpp`); the adjoint and
+  the Jacobian collect the cotangent as they collect the thickness's (`AddParamCotangents`,
+  `GradAccum::thicknessSpread`, kind `'w'` of `GradEnergyTasks`);
+- the prior: `PriorSource::kThicknessSpread` (`DiagonalPriors`), the objective's term "thickness-spread priors",
+  `Total-Thickness-Spread-Chi-Squared` in `chiSquared.out`;
+- the binding: the record's fields `spread_sample`, `spread_shape`, `spread_relative`, `spread_segments`.
+
+Neither `src/AMatrixFunc.cpp` nor `src/WorkingCopy.cpp` was edited. An extrapolation on a sample with a fitted width
+is calculated at the width written in the project (as at its written areal density: test segments have no
+nuisance parameters); a parameter file's row applies to the data sets.
+
+**Alternatives not taken.** A row of `ApparatusRows()` (kind 12, the recipe for a number of an apparatus record):
+its derivative is a central difference of the whole chi^2, and the analytic dT/dw was there. The width as a second
+number of the thickness kind (kind 10): that kind is one parameter per segment or thickness group with the
+transform's n as its value; a width is one per target and has its own limits and prior. A required mode (`fixed`
+written out, as every other nuisance): existing projects with the field would stop reading. An unbounded width with
+the NaN of an invalid uniform as the wall: MINUIT's limits are the project's mechanism. One width shared by several
+targets: not asked for (a `temperature`-like record would do it).
+
+**Tests.** `experiment_thickness_spread` (the tree with the width as a parameter: value, backward, d/dw against
+differences of the tree; 0 at 0). `tests/sample_spread_fit` (fixed = no mode, byte for byte, and byte-identical to
+the build before; the gradient check on eight projects, Gaussian and uniform, `%` and absolute, alone and with the
+areal densities, temperatures and abundances free, under Doppler and Doppler + a resolution; recovery of a known
+width by MIGRAD and by LM, two data sets on one parameter, n and the width together; the prior's term by hand; the
+round trip through `param.sav`; the limits; eleven refusals). `tests/pyazr/spread_fit_test.py` (the records and
+bounds; the Jacobian's column against extrapolated central differences, 4e-10; `save_fit` verified and reopened: the
+same vector and chi-squared). `inference_parameter_kinds`, `inference_parameter_index_map`,
+`tests/pyazr/parameter_kinds_test.py` (the kind's row, its place, its name rebuilt from the record).
+
+## 18. Fewer Doppler rows under a resolution: `doppler_rows` (2026-12-23)
+
+**The cost.** Under a resolution kernel a transmission or yield needs the Doppler-broadened cross section at every
+row of its transform, and a row is one Doppler integral over its window on the nodes of each term
+(`FoldBroadeningRows`). The rows were the nodes: the point's own sub-points (the base kernel's premap, `ModelPass.cpp`)
+or, for terms on grids of their own, the union of their nodes (`TermGridKernel`, section 14). The nodes resolve the
+UNBROADENED cross section. For 238U with 235U, 234U and 236U at 30-40 eV, 300 K, under a time-of-flight resolution
+that is 3,000 to 8,800 rows per data point, each reading nearly every node of the 238U term (the Doppler window is as
+wide as the kernel's support): 8 to 47 million weights and about 10 CPU-seconds per point, at every evaluation. The
+Doppler memo cannot help (the weights of three such points fill it) and the maps cannot be kept (36 GB for 201
+points).
+
+**What the field does.** The broadened cross section is smooth on the scale of the Doppler width, whatever the
+unbroadened one does. `doppler_rows <N>` on the target replaces the rows by a uniform grid between the same first and
+last row with a spacing of sigma_E/N, sigma_E the standard deviation in energy of the narrowest term's Doppler kernel
+at the lowest row (`FoldDopplerSigma`: the kernel's window over twice `kConvolutionRange`, at the temperature the
+windows are laid out for, so the rows do not move with a fitted temperature). The kernel then integrates the
+transformed values linearly between rows, as it did between nodes (`FoldValuesOn`). When N rows per width would be
+more rows than the nodes, the nodes are kept. A point whose terms share the base grid (one nucleus) gets the same
+kernel when the field is given (`MakeTermGridFold`); without the field nothing changes for any project.
+
+**The error.** Linear interpolation of a function smooth on the scale sigma_E: second order in 1/N. Measured on the
+238U case above (201 points, eight threads; the largest change of a model value in units of the data error):
+
+      N     wall     chi^2     largest change
+      4     3.6 s   2418.60    0.50
+      8     6.4 s   2420.80    0.13
+     16    11.0 s   2421.45    0.032
+     32    22.6 s   2421.62    0.008
+     64    42.3 s   2421.67    0.002
+    nodes  397 s    2421.69
+
+A thick sample sharpens the transmission beyond the Doppler width (T = exp(-n sigma_D) falls from 1 to 0 over a
+fraction of it on the flank of a black resonance), so N is the user's to converge, not a constant of the program.
+
+**Checks.** `tests/sample_mixture_doppler` (h): 4 and 8 rows per width against the nodes (8e-5, 3e-5, falling), more
+rows asked than nodes (identical, several nuclei and one), under a time-of-flight channel, the gradient against
+finite differences with the field, the refusal without a `doppler` line.
+
+**Not done.** No error estimate inside the run (the rows are laid out before any value exists). The rows are uniform
+in energy over one point's support; a point spanning a large range of energy gets the spacing of its lowest row
+throughout. Doppler alone, without a resolution, has one row per point and is not concerned.

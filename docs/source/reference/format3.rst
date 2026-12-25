@@ -20,7 +20,7 @@ Sections
    * - ``<data>``
      - ``dataset``, ``normalization``, ``energy_scale``, ``angle_scale``
    * - ``<targets>``
-     - ``target``, ``beam``, ``detector``
+     - ``target``, ``temperature``, ``beam``, ``detector``
    * - ``<extrapolations>``
      - ``extrapolation``
    * - ``<modelData>``
@@ -31,6 +31,8 @@ Sections
      - ``gamma_decay``
    * - ``<channelRadii>``
      - ``channel_radius``
+   * - ``<externalR>``
+     - ``external_r``
    * - ``<isospin>``
      - ``isospin_reference``, ``isospin_shift``, ``isospin_level``, ``isospin_mix``, ``isospin_factor``, ``isospin_pair``
 
@@ -524,6 +526,10 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - ``<name> areal_density <value> <areal_density unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - only when areal_density is given; optional; repeatable
      - the areal density in one epoch (K5)
+   * - ``areal_density_spread``
+     - ``gaussian <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]] | uniform <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]]``
+     - only when kind is sample; optional
+     - the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; its width fixed (also without a mode) or fit
    * - ``stopping``
      - ``formula "<expression in x>" [<name>=<number> ...] <stopping unit> [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | evaluation [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | table <path> MeV|keV eV/1e15atoms/cm2|MeV*cm2/g [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]]``
      - only when kind is layer or infinite; required
@@ -549,9 +555,13 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - only when isotope is given; optional
      - constraint on the sum of the abundances
    * - ``doppler``
-     - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>``
      - optional
-     - free-gas Doppler broadening
+     - free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record
+   * - ``doppler_rows``
+     - ``<number > 0>``
+     - only when doppler is given; optional
+     - for a transmission or yield under a resolution: the Doppler-broadened values are computed at this many energies per Doppler width (the standard deviation of the kernel in energy) and taken linearly between them; left out: at every node of the energy grid (exact)
    * - ``scattering``
      - ``none|single|multiple``
      - only when kind is sample; optional (default ``none``)
@@ -568,6 +578,24 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - ``<value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional
      - the screening potential U_e
+
+temperature
+~~~~~~~~~~~
+
+Shared temperature, in ``<targets>``.  One effective temperature of the free-gas Doppler broadening shared by the targets that name it (doppler free_gas <name>): one parameter <name>.value, one prior.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``value``
+     - ``<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - required
+     - the temperature nuisance
 
 beam
 ~~~~
@@ -810,7 +838,7 @@ Radiative decay of a level, in ``<gammaDecays>``.  A level's radiative partial w
 channel_radius
 ~~~~~~~~~~~~~~
 
-Channel radius, in ``<channelRadii>``.  A radius of their own for some channels of one particle pair, in place of the pair's radius of <levels>: every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition and Wigner limit.  A channel no record names keeps its pair's radius.
+Channel radius, in ``<channelRadii>``.  A radius of their own for some channels of one particle pair, in place of the pair's radius of <levels>: every channel of the pair with this l, or only those with the channel spin s or the total J given.  The most specific record that names a channel gives its radius (l, s and J; then l and one of them; then l alone).  Everything taken at the channel radius follows: penetrability, shift, hard-sphere phase, boundary condition and Wigner limit; with phase_radius the hard-sphere phase alone is taken at that radius (ENDF's APE != APT, SAMMY's effective radius).  A channel no record names keeps its pair's radius.
 
 .. list-table::
    :header-rows: 1
@@ -836,6 +864,10 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<number> <length unit>``
      - required
      - the channel radius a_c of these channels
+   * - ``phase_radius``
+     - ``<number> <length unit>``
+     - optional
+     - the radius of their hard-sphere phase alone; absent: radius
    * - ``s``
      - ``<J>``
      - optional
@@ -844,6 +876,76 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<J>``
      - optional
      - only the channels of this total angular momentum; absent: every J
+
+external_r
+~~~~~~~~~~
+
+External R-function, in ``<externalR>``.  A smooth real function added to the diagonal R-matrix element of some channels of one particle pair, the levels outside the evaluated range (ENDF-102 eq. D.77, LRF=7 KBK with LBK=2; SAMMY's R-external): R_ext(E) = r_con + r_lin E + r_q E^2 - s_lin (e_up - e_down) - (s_con + s_lin E) ln[(e_up - E)/(E - e_down)], E the energy in \`unit\` and \`frame\` (lab: the light particle's lab energy on the heavy one at rest), the coefficients in the matching units.  Outside (e_down, e_up) a nonzero s_con or s_lin gives NaN.  The channels are chosen as by channel_radius (l, then s and J; the most specific record).  Formal basis only (use_brune=0, transform=0).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``pair``
+     - ``<particle>+<nucleus>[<E_x>]``
+     - required
+     - the particle pair of <levels> by its label (section 3.5)
+   * - ``pair_key``
+     - ``<integer >= 1>``
+     - optional
+     - the <levels> pair key, only where the label names two pairs
+   * - ``l``
+     - ``<integer >= 0>``
+     - required
+     - the l of the channels
+   * - ``s``
+     - ``<J>``
+     - optional
+     - only the channels with this channel spin; absent: every s
+   * - ``J``
+     - ``<J>``
+     - optional
+     - only the channels of this total angular momentum; absent: every J
+   * - ``frame``
+     - ``lab|cm``
+     - required
+     - the frame of E: lab (ENDF) or cm (the channel's c.m. energy)
+   * - ``unit``
+     - ``eV|keV|MeV``
+     - required
+     - the unit of E, e_down and e_up (ENDF: eV)
+   * - ``e_down``
+     - ``<number>``
+     - required
+     - the lower singularity of the logarithm (in \`unit\`)
+   * - ``e_up``
+     - ``<number>``
+     - required
+     - the upper singularity of the logarithm (in \`unit\`), above e_down
+   * - ``r_con``
+     - ``<number>``
+     - optional (default ``0``)
+     - the constant term (dimensionless)
+   * - ``r_lin``
+     - ``<number>``
+     - optional (default ``0``)
+     - the linear term (per unit of E, \`unit\`)
+   * - ``r_q``
+     - ``<number>``
+     - optional (default ``0``)
+     - the quadratic term (per unit of E squared)
+   * - ``s_con``
+     - ``<number>``
+     - optional (default ``0``)
+     - the constant strength of the logarithm (dimensionless)
+   * - ``s_lin``
+     - ``<number>``
+     - optional (default ``0``)
+     - the linear strength of the logarithm (per unit of E, \`unit\`)
 
 isospin_reference
 ~~~~~~~~~~~~~~~~~
@@ -2485,6 +2587,18 @@ Diagnostic codes
    * - ``E_CHANNEL_RADIUS_THM``
      - error
      - a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)
+   * - ``E_EXTERNAL_R_TWICE``
+     - error
+     - two external_r records for one selection of channels (pair, l, s, J)
+   * - ``E_EXTERNAL_R_PAIR_KIND``
+     - error
+     - an external_r record on a photon, beta or fission pair (R_ext belongs to a particle channel)
+   * - ``E_EXTERNAL_R_RANGE``
+     - error
+     - an external_r record with e_up <= e_down
+   * - ``E_EXTERNAL_R_THM``
+     - error
+     - an external_r record on the entrance pair of a THM data set (not implemented)
    * - ``E_ISOSPIN_RECORD``
      - error
      - a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number

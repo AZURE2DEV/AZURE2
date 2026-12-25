@@ -1023,7 +1023,7 @@ struct PhysicsCurves {
 /// One particle or photon pair of the session (<levels>' pair columns, as the engine set them up).
 struct PhysicsPair {
   int key = 0;            ///< the pair key of <levels>
-  std::string kind;       ///< "particle", "photon", "beta"
+  std::string kind;       ///< "particle", "photon", "beta", "fission"
   int z1 = 0, z2 = 0;
   double m1 = 0, m2 = 0;  ///< atomic masses (u)
   double j1 = 0, j2 = 0;

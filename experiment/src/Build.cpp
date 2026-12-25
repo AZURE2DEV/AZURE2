@@ -52,7 +52,7 @@ std::vector<std::string> ParameterNamesOf(const BuiltProject &b) {
       if (e.targetName.empty()) continue;
       if (e.screening) add(e.targetName + ".screening");
       if (e.densityFit) add(e.targetName + ".areal_density");
-      if (e.dopplerFit) add(e.targetName + ".doppler");
+      if (e.dopplerFit) add(e.dopplerGroup.empty() ? e.targetName + ".doppler" : e.dopplerGroup + ".value");
       if (e.stopping.hasScale) add(e.stopping.scaleName);
     }
   for (const auto &source : b.parameterSources) add(source.first);
@@ -704,7 +704,7 @@ bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &
   const std::string angleFrame = angleRole ? (angleRole->role == "theta_cm" ? "cm" : "lab") : "";
   ok = ReadReaction(c, r, angleFrame, d.reaction, m) && ok;
   if (!ok) return false;
-  ok = ReadObservable(c, r, angleFrame, d.reaction) && ok;
+  ok = ReadObservable(c, r, angleFrame, d.reaction) && build::FissionObservable(c, r, d.reaction) && ok;
   ok = build::ValueUnit(c, r, d.reaction, &d.columns) && ok;
   d.absolute = !LegendreExpansionNormalised(d.reaction.legendre);
   if (const Value *w = r.Get("angle_window")) {
@@ -840,7 +840,7 @@ bool BuildExtrapolation(Context &c, const ValidatedRecord &r, ExtrapolationSpec 
   const std::string angleFrame = hasAngles ? angles->grid.frame : "";
   bool ok = ReadReaction(c, r, angleFrame, x.reaction, m);
   if (!ok) return false;
-  ok = ReadObservable(c, r, angleFrame, x.reaction) && ok;
+  ok = ReadObservable(c, r, angleFrame, x.reaction) && build::FissionObservable(c, r, x.reaction) && ok;
   ok = build::ValueUnit(c, r, x.reaction, nullptr) && ok;
   if (const Value *e = r.Get("energies")) {
     ok = ReadGrid(c, r, "energies", e->grid, c.Pair(x.reaction.entranceKey), x.energies, x.minE, x.maxE, &x.gridFile) && ok;
@@ -968,7 +968,7 @@ BuiltProject Schema::Build(const ValidationResult &validated, const LevelTables 
   build::BuildAngleScales(c);
   build::BuildEffects(c);
   build::BuildPotentials(c);
-  build::BuildChannelRadii(c);
+  build::BuildChannelRadii(c), build::BuildExternalR(c);
   build::BuildIsospin(c, levels);
   if (options.setUpChecks) build::CheckFinalStates(c, levels);
   if (options.setUpChecks) build::CheckFinalStateBackgrounds(c, levels);

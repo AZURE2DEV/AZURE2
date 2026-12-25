@@ -15,6 +15,7 @@ struct ChannelRadiusEntry {
   int pair_key = 0;        ///< the pair key of <levels>
   int l = 0;               ///< orbital angular momentum
   double radius_fm = 0.0;  ///< the channels' radius (fm)
+  double phase_radius_fm = 0.0;  ///< the radius of their hard-sphere phase (fm); 0: radius_fm
   bool has_s = false;      ///< the record names one channel spin
   int two_s = 0;           ///< 2s
   bool has_J = false;      ///< the record names one total J

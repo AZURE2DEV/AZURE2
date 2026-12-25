@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "azure2/experiment/ThicknessSpread.h"
+
 namespace azure2 {
 namespace experiment {
 
@@ -123,6 +125,11 @@ struct TransformSpec {
   Kind kind = Kind::Transmission;
   int thickness = -1;  ///< sample thickness n (atoms/b), a parameter (Inputs::params)
   int fold = -1;       ///< the kernel (Inputs::folds); needed only where the stage has sub-points
+  /// Transmission only: the distribution of n over the sample; active, T at each row is the average over it
+  /// (node::SpreadTransmission) in place of exp(-n s).  Its width is the constant spread.value, or with
+  /// spreadWidth >= 0 that parameter (Inputs::params; a value of 0 is no spread, with a zero derivative).
+  ThicknessSpread spread;
+  int spreadWidth = -1;
   std::vector<TransformTerm> terms;
 };
 

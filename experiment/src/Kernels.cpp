@@ -1,5 +1,6 @@
 // The table of apparatus kernels (Kernels.h) and the fold of an effect: its broadening, then its resolution kernel.
 // A new kernel is one function in a file of its own (KernelGaussian.cpp is the pattern) and one line below.
+#include <algorithm>
 #include <limits>
 #include <vector>
 
@@ -62,6 +63,29 @@ double ThinLimit(const EffectKernels &k, Broadening broadening, const KernelPara
   return w;
 }
 
+/*!
+ * The first and last node the resolution kernel `k` reads for this point (1-based; last < first: none), from its
+ * weights on unit forms: the nodes a fold's broadening must be computed at.  A point's nodes span the support of the
+ * whole effect, the resolution interval widened at each end by the broadening's own window (the Doppler support), and
+ * the resolution kernel reads only the nodes of its interval (238U+n at a few eV: 15 % of them), so the broadening at
+ * the others is never read.  The kernels' fold and weights are one template (the nodes they read do not depend on the
+ * values), so a fold of values broadened at these nodes alone, the others 0, is the fold of values broadened at all.
+ */
+void ResolutionReads(const Kernel &k, const KernelParameters &p, const KernelPoint &point, const KernelNodes &nodes,
+                     int &first, int &last) {
+  std::vector<LinearForm> unit;
+  unit.reserve(nodes.n);
+  for (int j = 1; j <= nodes.n; j++) unit.push_back(LinearForm::Unit(j));
+  const LinearForm read = k.weights(p, point, nodes, unit.data());
+  first = nodes.n + 1;
+  last = 0;
+  for (const auto &t : read.Terms()) {
+    first = std::min(first, t.first);
+    last = std::max(last, t.first);
+  }
+  if (!read.Valid() || first < 1 || last > nodes.n) first = 1, last = nodes.n;  // every node, as before
+}
+
 template <class V>
 V FoldOf(const Kernel &k, const KernelParameters &p, const KernelPoint &point, const KernelNodes &nodes, const V *values);
 template <>
@@ -88,8 +112,9 @@ void BroadenOf(const Kernel &k, const KernelParameters &p, const KernelPoint &po
   k.broadenForm(p, point, nodes, values, e, m, out);
 }
 
-/// The broadening (SAMMY's order: first) at every node, or at the point without a resolution kernel; then the
-/// resolution kernel on the broadened values.  `broaden` is the broadening of V (its value or, d/dT, its derivative).
+/// The broadening (SAMMY's order: first) at the nodes the resolution kernel reads (ResolutionReads), or at the point
+/// without a resolution kernel; then the resolution kernel on the broadened values.  `broaden` is the broadening of V
+/// (its value or, d/dT, its derivative).
 template <class V, class Broaden>
 V Compose(const EffectKernels &k, Broadening broadening, const KernelParameters &p, const KernelPoint &point,
           const KernelNodes &nodes, const V *values, Broaden broaden) {
@@ -105,8 +130,10 @@ V Compose(const EffectKernels &k, Broadening broadening, const KernelParameters 
     broaden(&point.energy, 1, &at);
     return at;
   }
-  std::vector<V> b(n);
-  broaden(nodes.energy, n, b.data());
+  int first = 1, last = n;
+  ResolutionReads(*k.resolution, p, point, nodes, first, last);
+  std::vector<V> b(n, V(0.0));
+  if (last >= first) broaden(nodes.energy + (first - 1), last - first + 1, b.data() + (first - 1));
   return FoldOf<V>(*k.resolution, p, point, nodes, b.data());
 }
 
@@ -147,6 +174,13 @@ void BroadeningWeights(const EffectKernels &k, const KernelParameters &p, const 
     return;
   }
   k.broadening->broadeningWeights(p, point, nodes, e, w, dwdT);
+}
+
+void ResolutionReadRange(const EffectKernels &k, const KernelParameters &p, const KernelPoint &point,
+                         const KernelNodes &nodes, int &first, int &last) {
+  first = 1;
+  last = nodes.n;
+  if (k.resolution && nodes.n > 1) ResolutionReads(*k.resolution, p, point, nodes, first, last);
 }
 
 void EffectSupport(const EffectKernels &k, const KernelParameters &p, const SupportPoint &s, double &high, double &low) {

@@ -27,6 +27,8 @@
 #   (f) AZURE_GRAD_CHECK on two mixture data sets (Doppler alone; Doppler + Gaussian) with every width, both
 #       thicknesses, both 12C abundances and both temperatures free: analytic = finite differences to 1e-4 of the
 #       largest, the Jacobian path to 1e-8;
+#   (h) doppler_rows N: the broadened values at N energies per Doppler width, linear in between, against the rows at
+#       every node (4 and 8 rows, falling; more rows than nodes: identical), one nucleus too, the gradient, the refusal;
 #   (g) with REF_AZURE2 set (a build from before the change): the one-nucleus outputs are byte-identical to it, and
 #       it refuses the mixture.
 #
@@ -72,7 +74,8 @@ cmp_() { "$PY" -I "$HERE/analyze.py" "$@" 2>&1; }
 dirs() { local d out=""; for d in "$@"; do out="$out $WORK/$d"; done; echo "$out"; }
 
 for m in mix_low u_low c_low c_bare swap_low zero_low u_full_low mix_gauss mix_udr u_fine c_fine swap_gauss zero_gauss \
-         u_full_gauss mix_plain_gauss u_plain_fine c_plain_fine; do
+         u_full_gauss mix_plain_gauss u_plain_fine c_plain_fine mix_gauss_r4 mix_gauss_r8 mix_gauss_r64 mix_udr_r64 \
+         u_full_gauss_r8 u_full_gauss_r64; do
   run "$m" || { bad "$m: the run failed: $(grep -m1 ERROR "$WORK/$m/run.log" | cut -c1-200)"; }
 done
 
@@ -140,6 +143,39 @@ else
   if le "$jac" 1e-8; then ok "(f) Jacobian-path gradient = adjoint gradient ($jac of the largest)"
   else bad "(f) Jacobian-path vs adjoint gradient: $jac of the largest"; fi
 fi
+
+# (h) doppler_rows: the broadened values at N energies per Doppler width, taken linearly between them
+rows() {  # rows WHAT A B TOL -> the difference in $rows_w
+  local rest
+  read -r rows_w rest <<< "$(cmp_ same $(dirs "$2" "$3"))"
+  if le "$rows_w" "$4"; then ok "(h) $1 (max rel $rows_w; $rest)"; else bad "(h) $1: $rows_w, want <= $4 ($rest)"; fi
+}
+rows "doppler_rows 8, Doppler + Gaussian: the T of the rows at every node" mix_gauss_r8 mix_gauss 2e-4; r8="$rows_w"
+rows "doppler_rows 4: within 1e-3" mix_gauss_r4 mix_gauss 1e-3; r4="$rows_w"
+if gt "$r4" "$r8" && gt "$r8" 0; then ok "(h) the difference falls with the number of rows ($r4 at 4, $r8 at 8): the rows are in use"
+else bad "(h) the difference does not fall with the number of rows ($r4 at 4, $r8 at 8)"; fi
+rows "doppler_rows 64 would be more rows than the nodes: the rows at every node are kept" mix_gauss_r64 mix_gauss 1e-12
+rows "doppler_rows 64, Doppler + time-of-flight channel" mix_udr_r64 mix_udr 1e-6
+rows "one nucleus, doppler_rows 8" u_full_gauss_r8 u_full_gauss 2e-4
+rows "one nucleus, more rows asked than nodes: the T without the field" u_full_gauss_r64 u_full_gauss 1e-12
+mkdir -p "$WORK/rows_no_doppler"; cp "$WORK/models/rows_no_doppler.azr" "$WORK/rows_no_doppler/t.azr"
+verdict="$(cd "$WORK/rows_no_doppler" && "$AZURE2_BIN" --validate t.azr 2>&1)"
+if grep -q "doppler_rows: error E_FIELD_NOT_APPLICABLE" <<< "$verdict"; then ok "(h) doppler_rows without a doppler line is refused"
+else bad "(h) doppler_rows without a doppler line: $(tail -1 <<< "$verdict")"; fi
+mkdir -p "$WORK/grad_rows/output" "$WORK/grad_rows/checks"
+cp -r "$WORK/models/data" "$WORK/grad_rows/data"; cp "$WORK/models/grad_rows.azr" "$WORK/grad_rows/t.azr"
+(cd "$WORK/grad_rows" && AZURE_GRAD_CHECK=exit AZURE_GRAD_CHECK_N=100000 AZURE_GRAD_CHECK_ROWS=100000 \
+   $RUN "$AZURE2_BIN" fit --use-gradient --no-grid-replacement --no-gui t.azr < /dev/null > run.log 2>&1)
+read -r nrow fd jac <<< "$(awk '{ sub(/\r$/, "") }
+     /^\[grad-check\] idx / { a = f = j = ""
+       for (i = 4; i <= NF; i++) { if ($i == "analytic") a = $(i + 1); if ($i == "fd") f = $(i + 1); if ($i == "jacobian") j = $(i + 1) }
+       n++; x = a < 0 ? -a : a; if (x > m) m = x
+       d = a - f; if (d < 0) d = -d; if (d > w) w = d
+       e = a - j; if (e < 0) e = -e; if (e > v) v = e }
+     END { if (n > 0 && m > 0) printf "%d %.2e %.2e", n, w / m, v / m; else print "0 nan nan" }' "$WORK/grad_rows/run.log")"
+if [ "$nrow" = 16 ] && le "$fd" 1e-4 && le "$jac" 1e-8; then
+  ok "(h) with doppler_rows 16: gradient = finite differences for 16 parameters ($fd of the largest; Jacobian path $jac)"
+else bad "(h) with doppler_rows 16: gradient check of $nrow parameters (want 16): $fd vs finite differences, $jac vs the Jacobian path"; fi
 
 # (g) against a build from before the change (optional)
 if [ -n "${REF_AZURE2:-}" ]; then

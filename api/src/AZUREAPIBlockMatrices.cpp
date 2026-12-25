@@ -33,8 +33,9 @@
 
 namespace {
 
-/// The pair's type in PPair::GetPType: 0 particle, 10 photon, 20 beta.
+/// The pair's type in PPair::GetPType: 0 particle, 10 photon, 20 beta, 30 fission.
 constexpr int kParticlePair = 0;
+constexpr int kFissionPair = 30;
 
 }  // namespace
 
@@ -138,7 +139,9 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
       const size_t k = e * nc + ch - 1;
       r.ec[k] = ec;
       lo[ch - 1] = 0.0, expCP[ch - 1] = 1.0, expHSP[ch - 1] = 1.0, sqrtP[ch - 1] = 0.0;
-      if (pair->GetPType() != kParticlePair) continue;  // a photon or beta channel: lo = 0, as Site makes it
+      if (pair->GetPType() == kFissionPair)
+        lo[ch - 1] = r.lo[k] = std::complex<double>(0.0, 1.0), sqrtP[ch - 1] = r.P[k] = 1.0;
+      if (pair->GetPType() != kParticlePair) continue;  // photon, beta: lo = 0; fission: lo = i, as Site makes them
       particle[ch - 1] = ec > 0.0;  // U and T are given between open particle channels
       const int l = channel->GetL();
       if (ScatteringLength::AtThreshold(pair, ec, ex)) {
@@ -146,12 +149,18 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
         lo[ch - 1] = std::complex<double>(r.S[k] - channel->GetBoundaryCondition(), 0.0);
       } else {
         const ChannelTable::Row row = ChannelTable::Compute(pair, l, pair->SpinOrbitTwoJ(group->GetJ()),
-                                                            channel->GetRadius(), ec, configure());
+                                                            channel->GetRadius(), channel->GetPhaseRadius(), ec,
+                                                            configure());
         r.P[k] = row.P, r.S[k] = row.S;
         lo[ch - 1] = std::complex<double>(row.S - channel->GetBoundaryCondition(), row.P);
         sqrtP[ch - 1] = std::sqrt(row.P);
         expCP[ch - 1] = row.expCP;
         expHSP[ch - 1] = row.expHSP;
+      }
+      if (const azure2::physics::ExternalR *x = channel->GetExternalR()) {  // folded as Site folds it
+        const azure2::physics::FoldedRow f =
+            azure2::physics::fold_external_r(azure2::physics::external_r(*x, ec), lo[ch - 1], sqrtP[ch - 1], expHSP[ch - 1]);
+        lo[ch - 1] = f.lo, sqrtP[ch - 1] = f.sqrt_p, expHSP[ch - 1] = f.exp_hard_sphere;
       }
       r.lo[k] = lo[ch - 1];
       r.expCoulomb[k] = expCP[ch - 1];

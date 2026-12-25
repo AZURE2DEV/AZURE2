@@ -18,7 +18,7 @@ DataCovarianceGroups.cpp
 TargetSetup.cpp
 TargetStopping.cpp
 StoppingScale.cpp
-ApparatusParameters.cpp AngleScales.cpp
+ApparatusParameters.cpp AngleScales.cpp SampleSpreads.cpp
 MeshPlanner.cpp
 MeshSlots.cpp
 ExternalCaptureSetup.cpp

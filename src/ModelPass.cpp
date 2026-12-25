@@ -25,6 +25,7 @@
 #include "SampleScatter.h"
 #include "TargetEffect.h"
 #include "TermGridFold.h"
+#include "azure2/support/FloatingPointPrecision.h"
 
 namespace {
 
@@ -134,11 +135,17 @@ class BaseKernel : public azure2::experiment::SubPointFold {
       energies.push_back(base->GetCMEnergy());
     else
       for (int j = 1; j <= base->NumSubPoints(); j++) energies.push_back(base->GetSubPoint(data, j)->GetCMEnergy());
+    // rows the kernel never reads (the Doppler margins of the support) are left empty (ResolutionReadRange)
+    int readFirst = 1, readLast = static_cast<int>(energies.size());
+    if (stage_.fold) FoldReadRange(*base, data, configure, readFirst, readLast);
     std::vector<std::pair<int, double>> dw, dwdT;
     rowStart_.push_back(0);
     rowStartT_.push_back(0);
-    for (double e : energies) {
-      FoldBroadeningWeights(*base, data, configure, e, dw, temperature ? &dwdT : nullptr);
+    for (int row = 1; row <= static_cast<int>(energies.size()); row++) {
+      dw.clear();
+      dwdT.clear();
+      if (row >= readFirst && row <= readLast)
+        FoldBroadeningWeights(*base, data, configure, energies[row - 1], dw, temperature ? &dwdT : nullptr);
       for (const auto &t : dw) {
         col_.push_back(t.first - 1);
         w_.push_back(t.second);
@@ -245,7 +252,8 @@ struct PointInputs {
     for (std::size_t q = 0; q < np; q++) {
       const ParamRef &r = p.params[q];
       paramValue[q] = (r.kind == ParamRef::Kind::Abundance) ? data.Abundance(segment.GetNaturalSample(), r.nucleus)
-                                                            : segment.GetSampleThickness(data.State(segment));
+                      : (r.kind == ParamRef::Kind::ThicknessSpread) ? data.State(segment).spread
+                                                                    : segment.GetSampleThickness(data.State(segment));
     }
     paramValue[np] = 0.0;
     in.leaves = {leafArray.data(), nl};
@@ -371,23 +379,43 @@ double EvaluateModelPoint(WorkingCopy &data, const Segment &segment, int pointIn
 
 void EvaluateModelSegment(WorkingCopy &data, const Segment &segment, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results,
                           LeafValues leaves) {
+  const int n = segment.NumPoints();
   // A yield with scattering terms: one table for every point (the pass's, or one made here for the segment's rows).
   std::shared_ptr<const ScatterTable> table;
-  if (Scatters(segment) && segment.NumPoints() > 0) {
+  if (Scatters(segment) && n > 0) {
     double lo = HUGE_VAL, hi = -HUGE_VAL;
-    for (int pid = 1; pid <= segment.NumPoints(); pid++)
+    for (int pid = 1; pid <= n; pid++)
       if (Unit *base = segment.GetPoint(data, pid))
         for (double e : BaseKernel::RowEnergies(data, base)) lo = std::min(lo, e), hi = std::max(hi, e);
     table = ScatterTableFor(data, segment, compound, state, config, results, lo, hi);
   }
-  for (int pid = 0; pid < segment.NumPoints(); pid++) {
-    Unit *point = segment.GetPoint(data, pid + 1);
-    if (!point) throw std::logic_error("EvaluateModelSegment: segment " + std::to_string(segment.GetSegmentKey()) +
-                                       " has no point " + std::to_string(pid));
-    const double m = ComposeModelValue(data, segment, pid, compound, state, config, results, leaves, table);
-    point->SetModelValue(results, m);
-    point->CopyAngularDistsToModel(results);
+  if (table) {
+    // serial: every point reads the one table
+    for (int pid = 0; pid < n; pid++) {
+      Unit *point = segment.GetPoint(data, pid + 1);
+      if (!point) throw std::logic_error("EvaluateModelSegment: segment " + std::to_string(segment.GetSegmentKey()) +
+                                         " has no point " + std::to_string(pid));
+      const double m = ComposeModelValue(data, segment, pid, compound, state, config, results, leaves, table);
+      point->SetModelValue(results, m);
+      point->CopyAngularDistsToModel(results);
+    }
+    return;
   }
+  bool every = leaves == LeafValues::Ready;
+  for (int pid = 0; pid < n && every; pid++) every = segment.GetPoint(data, pid + 1) != nullptr;
+  if (every) {
+    // The records are in: composing a point reads them and writes the point's own values, so the points go in
+    // parallel, as in the gradient's pass (GradEnergyTasks.cpp).  What a point costs here is its kernel: for a sample
+    // of several compound nuclei the Doppler rows of every nucleus on the common energies (TermGridFold.h), which on
+    // one thread took far longer than the R-matrix calculation of the points (238U with three impurities).
+#pragma omp parallel for schedule(dynamic, 16)
+    for (int pid = 0; pid < n; pid++) {
+      const azure2::support::ExtendedPrecisionScope fpPrecision;
+      EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
+    }
+    return;
+  }
+  for (int pid = 0; pid < n; pid++) EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
 }
 
 void EvaluateModel(WorkingCopy &data, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results, LeafValues leaves) {

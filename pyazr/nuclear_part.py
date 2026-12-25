@@ -154,7 +154,7 @@ class ProjectPair:
                              "doc": "the external-capture multipole mask of a photon pair (0: none)"},
     }
     # add_pair's kinds, in the order the <levels> numbers them.
-    KINDS = {"particle": 0, "photon": 10, "beta": 20}
+    KINDS = {"particle": 0, "photon": 10, "beta": 20, "fission": 30}
 
 
 _KIND_NAMES = {number: name for name, number in ProjectPair.KINDS.items()}
@@ -395,8 +395,10 @@ class NuclearPart:
         """Add a pair; returns its key (``key``, or the next free key when None).
 
         ``kind``: ``"particle"``, ``"photon"`` (capture to a level of the compound nucleus: ``heavy`` is that
-        nucleus in the final level, ``heavy_excitation`` its E_x) or ``"beta"``.  ``light`` and ``heavy``: dicts
-        ``{J, parity, Z, mass (u), g}`` (``g`` the g-factor, default 0; a photon pair takes no ``light``).
+        nucleus in the final level, ``heavy_excitation`` its E_x), ``"beta"`` or ``"fission"`` (``heavy`` the compound
+        nucleus; its channels have P = 1 and S - B = 0, conventions.rst "Fission channels").  ``light`` and ``heavy``:
+        dicts ``{J, parity, Z, mass (u), g}`` (``g`` the g-factor, default 0; a photon or fission pair takes no
+        ``light``).
         ``separation_energy`` S (MeV), ``radius`` the channel radius (fm, a particle pair), ``light_excitation`` and
         ``heavy_excitation`` (MeV), ``external_capture`` the external-capture multipole mask, ``binding_energy`` the
         THM binding energy (MeV, see :meth:`set_pair`).  The pair opens at E_x = S + e1 + e2 of the compound
@@ -409,11 +411,12 @@ class NuclearPart:
         kinds = ProjectPair.KINDS
         if kind not in kinds:
             raise ValueError(f"kind is one of {', '.join(kinds)}, not {kind!r}")
-        if kind == "photon" and light is not None:
-            raise ValueError("a photon pair has no light partner to give: the photon is implied (light=None)")
-        if kind != "photon" and light is None:
+        if kind in ("photon", "fission") and light is not None:
+            raise ValueError(f"a {kind} pair has no light partner to give: the "
+                             f"{'photon' if kind == 'photon' else 'fission partner'} is implied (light=None)")
+        if kind not in ("photon", "fission") and light is None:
             raise ValueError(f"a {kind} pair needs light={{J, parity, Z, mass}}")
-        lt = _partner("light", light or {"J": 1, "parity": 1, "Z": 0, "mass": 0.0})
+        lt = _partner("light", light or {"J": 0 if kind == "fission" else 1, "parity": 1, "Z": 0, "mass": 0.0})
         hv = _partner("heavy", heavy)
         replacements_and_key = []
 

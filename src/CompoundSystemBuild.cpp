@@ -89,7 +89,9 @@ int CompoundSystem::FindOrAddNucleus(int z, int a) {
  * over the wave of the channel the capture goes through (the entrance channel for direct capture, the exit channel of
  * the internal pathway for channel capture), and with two radii it is not defined where the external region starts
  * (DeBoer, 2026-11-10).  A model with a transition whose two channels have different radii is refused; with one radius
- * per pair there is none.  Throws GSLException, the set-up's error.
+ * per pair there is none.  A transition whose wave has a phase radius of its own (channel_radius phase_radius) is
+ * refused too: the scattering wave outside a_c has one phase, and which radius it belongs to is not defined.  Throws
+ * GSLException, the set-up's error.
  */
 static void RefuseCaptureAcrossRadii(const CompoundSystem &compound) {
   for (int aa = 1; aa <= compound.NumPairs(); aa++) {
@@ -101,6 +103,20 @@ static void RefuseCaptureAcrossRadii(const CompoundSystem &compound) {
       const AChannel *wave = group->GetChannel(through.chp);
       const JGroup *finalGroup = compound.GetJGroup(x.final_group);
       const AChannel *final = finalGroup->GetChannel(x.final_channel);
+      if (wave->GetExternalR()) {
+        std::ostringstream m;
+        m << "ERROR: external capture from the channel l = " << wave->GetL() << ", s = " << wave->GetS() << ", J = "
+          << group->GetJ() << ", which has an external R-function (external_r): not implemented.";
+        throw GSLException(m.str());
+      }
+      if (wave->HasPhaseRadius()) {
+        std::ostringstream m;
+        m << "ERROR: external capture from the channel l = " << wave->GetL() << ", s = " << wave->GetS() << ", J = "
+          << group->GetJ() << ", whose hard-sphere phase has a radius of its own (phase_radius " << wave->GetPhaseRadius()
+          << " fm, radius " << wave->GetRadius() << " fm): the external wave has one phase.  Leave phase_radius out "
+          << "for the channels of a capture transition.";
+        throw GSLException(m.str());
+      }
       if (wave->GetRadius() == final->GetRadius()) continue;
       std::ostringstream m;
       m << "ERROR: external capture across two channel radii: the " << x.rad_type << x.mult << " capture from the channel l = "
@@ -150,6 +166,7 @@ int CompoundSystem::ApplyChannelRadii(const Config &configure) {
       }
       used[entry - entries.data()] = true;
       channel->SetRadius(entry->radius_fm, pair->GetRedMass());
+      channel->SetPhaseRadius(entry->phase_radius_fm);
     }
   }
   for (std::size_t i = 0; i < entries.size(); i++)
@@ -158,6 +175,72 @@ int CompoundSystem::ApplyChannelRadii(const Config &configure) {
                           << entries[i].Text() << ") gives no channel of the model its radius: no channel matches, or "
                              "a more specific record names every one that does."
                           << std::endl;
+  return 0;
+}
+
+/*!
+ * A fission pair (pair type 30) is set up in the formal basis with formal amplitudes, as ENDF files give them
+ * (use_brune=0, transform=0; conventions.rst, "Fission channels"): its channel has P = 1 and S - B = 0, and the Brune
+ * basis and the transformation of observed widths are not implemented for it.  Returns -1 with the reason otherwise.
+ */
+static int RefuseFissionOutsideFormal(const CompoundSystem &compound, const Config &configure) {
+  bool fission = false;
+  for (int p = 1; p <= compound.NumPairs(); p++) fission = fission || compound.GetPair(p)->GetPType() == 30;
+  if (!fission || !(configure.paramMask & (Config::USE_BRUNE_FORMALISM | Config::TRANSFORM_PARAMETERS))) return 0;
+  configure.outStream << "ERROR: a fission pair (pair type 30) needs the formal basis with formal amplitudes, "
+                      << "use_brune=0 and transform=0 (as ENDF files give them); this project has "
+                      << ((configure.paramMask & Config::USE_BRUNE_FORMALISM) ? "use_brune=1" : "transform=1") << "."
+                      << std::endl;
+  return -1;
+}
+
+/*!
+ * The external R-functions of single channels (the `external_r` records of <externalR>; physics/ExternalR.h): each
+ * particle channel a record names (the most specific, as ChannelRadiusFor) takes R_ext with the record's energy
+ * variable, E = energy_factor E_c: energy_factor = (m1 + m2) / m2 / unit for a lab record (the light particle's
+ * non-relativistic lab energy on the heavy one at rest), 1 / unit for a c.m. one.  Formal basis with formal amplitudes
+ * only (the fold into the row, Site::CalcEDependentValues, is the formal level matrix's); no lab record with
+ * relativistic=1.  Returns -1 after an error.
+ */
+int CompoundSystem::ApplyExternalR(const Config &configure) {
+  if (!configure.project || configure.project->built.externalR.empty()) return 0;
+  const std::vector<azure2::experiment::ExternalREntry> &entries = configure.project->built.externalR;
+  if (configure.paramMask & (Config::USE_BRUNE_FORMALISM | Config::TRANSFORM_PARAMETERS)) {
+    configure.outStream << "ERROR: <externalR>: an external R-function needs the formal basis with formal amplitudes, "
+                        << "use_brune=0 and transform=0 (as ENDF files give them)." << std::endl;
+    return -1;
+  }
+  std::vector<bool> used(entries.size(), false);
+  for (int j = 1; j <= NumJGroups(); j++) {
+    JGroup *group = Group(j);
+    for (int ch = 1; ch <= group->NumChannels(); ch++) {
+      AChannel *channel = group->GetChannel(ch);
+      if (channel->GetRadType() != 'P') continue;
+      const PPair *pair = GetPair(channel->GetPairNum());
+      bool ambiguous = false;
+      const azure2::experiment::ExternalREntry *e = azure2::experiment::ExternalRFor(
+          entries, pair->GetPairKey(), channel->GetL(), (int)std::lround(2.0 * channel->GetS()),
+          (int)std::lround(2.0 * group->GetJ()), &ambiguous);
+      if (!e) continue;
+      if (ambiguous || (e->lab && configure.relativistic)) {
+        configure.outStream << "ERROR: <externalR>: " << (ambiguous ? "the channel l = " : "external_r ")
+                            << (ambiguous ? std::to_string(channel->GetL()) + " of pair " + std::to_string(pair->GetPairKey())
+                                                + " is named by a record with s and one with J, and by none with both"
+                                          : e->channel.record + " is in the lab frame, which relativistic=1 does not "
+                                                                "define here; give it in the cm frame")
+                            << "." << std::endl;
+        return -1;
+      }
+      used[e - entries.data()] = true;
+      azure2::physics::ExternalR x{e->e_down, e->e_up, e->r_con, e->r_lin, e->r_q, e->s_con, e->s_lin, 1.0};
+      x.energy_factor = (e->lab ? (pair->GetM(1) + pair->GetM(2)) / pair->GetM(2) : 1.0) / e->unit_MeV;
+      channel->SetExternalR(x);
+    }
+  }
+  for (std::size_t i = 0; i < entries.size(); i++)
+    if (!used[i])
+      configure.outStream << "WARNING: external_r " << entries[i].channel.record << " (line " << entries[i].channel.line
+                          << "; " << entries[i].channel.Text() << ") names no channel of the model." << std::endl;
   return 0;
 }
 
@@ -201,8 +284,9 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
                           << Line.e1() << " MeV." << std::endl;
       return -1;
     }
-    if (Line.e1() != 0. && (Line.pType() == 10 || Line.pType() == 20)) {
-      configure.outStream << "ERROR: pair " << Line.ir() << " is a " << (Line.pType() == 10 ? "gamma" : "beta")
+    if (Line.e1() != 0. && Line.pType() != 0) {
+      configure.outStream << "ERROR: pair " << Line.ir() << " is a "
+                          << (Line.pType() == 10 ? "gamma" : Line.pType() == 20 ? "beta" : "fission")
                           << " pair (type " << Line.pType() << ") but has a light-particle excitation energy (column 32) of "
                           << Line.e1() << " MeV; only a particle pair can have one." << std::endl;
       return -1;
@@ -362,6 +446,7 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   if (configure.includeAllJPi)
     this->AddHardSphereGroups(configure, configure.hardSphereMaxL >= 0 ? configure.hardSphereMaxL : maxLValue);
   if (this->ApplyChannelRadii(configure) == -1) return -1;
+  if (RefuseFissionOutsideFormal(*this, configure) == -1 || this->ApplyExternalR(configure) == -1) return -1;
   if (RefuseForbiddenIdenticalChannels(*this, configure) == -1) return -1;
   if (CheckPotentialWaves(*this, configure) == -1) return -1;
   if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && this->NumJGroups() > 0 && this->NumPairs() > 0)

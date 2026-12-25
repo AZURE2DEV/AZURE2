@@ -66,7 +66,8 @@ void GenMatrixFunc::CalculateBareCrossSection(Site *point, azure2::Results &resu
       }
     }
     for (int dp = 1; dp <= (int)P.exits.size(); dp++) {
-      if (compound()->GetPair(P.exits[dp - 1].pair)->GetPType() == 0) {
+      // every exit but capture: the particle pairs and the fission pairs (SAMMY II B1 a.6)
+      if (compound()->GetPair(P.exits[dp - 1].pair)->GetPType() != 10) {
         for (int k = 1; k <= P.exits[dp - 1].num_groups; k++) {
           const azure2::SpinGroupRow &g = P.Group(P.exits[dp - 1], k);
           // A cross-spin UPOS group repeats pathways of the equal-spin groups.

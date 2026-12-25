@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "azure2/experiment/DopplerMemo.h"
 #include "azure2/experiment/KernelQuadrature.h"
 #include "azure2/experiment/Kernels.h"
 #include "azure2/experiment/LinearForm.h"
@@ -68,6 +69,204 @@ double Evaluate(const LinearForm &form, const std::vector<double> &values) {
   double sum = 0.0;
   for (const auto &t : form.Terms()) sum += t.second * values[t.first - 1];
   return sum;
+}
+
+/// The Doppler weights through the memo (DopplerMemo.h) are the weights computed without it, bit for bit: on a full
+/// mesh and on a point's slice of it whose window is cut short, after a changed temperature or node, with dw/dT, and
+/// with a memo too small to keep anything for long; and the memo is used (hits) where the inputs repeat.
+void DopplerMemoSame() {
+  std::printf("Doppler weights through the memo\n");
+  const Kernel &k = *KernelNamed("doppler");
+  KernelParameters p;
+  p.dopplerLayout = p.dopplerLayoutBase = 300.0;
+  KernelPoint point;
+  point.cmFactor = 238.0 / 239.0;
+  point.temperature = 300.0;
+  // nodes from 7.2 eV down to 6.2 eV, uneven, one repeated (MeV)
+  std::vector<double> energy;
+  unsigned state = 777u;
+  auto next = [&state]() {
+    state = state * 1664525u + 1013904223u;
+    return (state >> 8) / 16777216.0;
+  };
+  for (double e = 7.2e-6; e > 6.2e-6; e -= (0.5 + 4.0 * next()) * 1e-9) {
+    energy.push_back(e);
+    if (energy.size() == 90) energy.push_back(e);
+  }
+  KernelNodes full;
+  full.n = static_cast<int>(energy.size());
+  full.energy = energy.data();
+  KernelNodes slice;  // a point's nodes: the mesh from node 120 on, so windows near its top are cut short
+  slice.n = full.n - 119;
+  slice.energy = energy.data() + 119;
+  using W = std::vector<std::pair<int, double>>;
+  auto weights = [&](const KernelParameters &q, const KernelPoint &pt, const KernelNodes &nodes, double e, bool dT,
+                     W &dw) {
+    W w;
+    k.broadeningWeights(q, pt, nodes, e, w, dT ? &dw : nullptr);
+    return w;
+  };
+  DopplerMemo memo;
+  KernelParameters withMemo = p;
+  withMemo.dopplerMemo = &memo;
+  bool same = true, sameDT = true, cutDiffers = false;
+  int compared = 0;
+  for (int pass = 0; pass < 2; pass++)
+    for (const KernelNodes *nodes : {&full, &slice})
+      for (int r = 1; r <= nodes->n; r++) {
+        const int g = r + static_cast<int>(nodes->energy - energy.data());  // the node's number on the mesh
+        if (g % 3 != 1) continue;  // the slice meets the mesh's energies
+        const double e = energy[g - 1] * (g % 2 ? 1.0 : 1.0 + 3e-5);
+        const bool dT = (g / 3) % 2 == 1;
+        W dw0, dw1;
+        const W w0 = weights(p, point, *nodes, e, dT, dw0), w1 = weights(withMemo, point, *nodes, e, dT, dw1);
+        if (w0 != w1 || w0.empty()) same = false;
+        if (dT && dw0 != dw1) sameDT = false;
+        if (nodes == &slice && r < 20) {
+          W unused;
+          W onMesh = weights(p, point, full, e, false, unused);
+          for (auto &t : onMesh) t.first -= 119;
+          if (onMesh != w0) cutDiffers = true;
+        }
+        compared++;
+      }
+  Check("the weights are the ones computed without the memo (" + std::to_string(compared) + " energies)", same);
+  Check("and their dw/dT", sameDT);
+  Check("a window cut short by the point's support has other weights", cutDiffers);
+  Check("the second pass and the slice inside the mesh are found (hits " + std::to_string(memo.Hits()) + ", misses " +
+            std::to_string(memo.Misses()) + ")",
+        memo.Hits() > memo.Misses());
+  // A window cut short by the slice is read from the whole window kept for the mesh (one entry per window), and the
+  // whole window stored after the cut one replaces it.
+  for (int order = 0; order < 2; order++) {  // the energies of the mesh's nodes 120..160 = the slice's 1..41
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    const KernelNodes *firstNodes = order ? &slice : &full, *secondNodes = order ? &full : &slice;
+    bool sameHere = true;
+    for (const KernelNodes *nodes : {firstNodes, secondNodes, firstNodes})
+      for (int r = 120; r <= 160; r++) {
+        W dw0, dw1;
+        sameHere = sameHere &&
+                   weights(p, point, *nodes, energy[r - 1], r % 2, dw0) ==
+                       weights(q, point, *nodes, energy[r - 1], r % 2, dw1) &&
+                   dw0 == dw1;
+      }
+    Check(std::string(order ? "cut windows first, then the whole ones" : "whole windows first, then cut ones") +
+              ": the same weights (hits " + std::to_string(m.Hits()) + ", misses " + std::to_string(m.Misses()) + ")",
+          sameHere && m.Misses() <= (order ? 82u : 41u));
+  }
+  {
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 100; r <= 160; r++) weights(q, point, full, energy[r - 1], true, dw);  // whole windows, with d/dT
+    const std::size_t missesBefore = m.Misses();
+    bool sameCut = true, anyCut = false;
+    for (int r = 1; r <= 41; r++) {  // the slice's nodes 1..41 are the mesh's 120..160
+      W dw0, dw1, unused;
+      const W w0 = weights(p, point, slice, energy[118 + r], true, dw0);
+      W onMesh = weights(p, point, full, energy[118 + r], false, unused);
+      for (auto &t : onMesh) t.first -= 119;
+      anyCut = anyCut || onMesh != w0;
+      sameCut = sameCut && weights(q, point, slice, energy[118 + r], true, dw1) == w0 && dw0 == dw1;
+    }
+    Check("a cut window is found in the whole window kept (misses " + std::to_string(m.Misses() - missesBefore) +
+              " after the mesh's), its weights and dw/dT those computed on the slice",
+          sameCut && anyCut && m.Misses() == missesBefore);
+  }
+  {
+    // a mesh's energies are round in binary (low bits 0): its windows still spread over the shards
+    std::vector<double> round;
+    for (double x : energy) round.push_back(std::ldexp(std::nearbyint(std::ldexp(x, 40)), -40));
+    round.erase(std::unique(round.begin(), round.end()), round.end());
+    KernelNodes roundNodes;
+    roundNodes.n = static_cast<int>(round.size());
+    roundNodes.energy = round.data();
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 1; r <= roundNodes.n; r += 2) weights(q, point, roundNodes, round[r - 1], false, dw);
+    Check("windows at energies round in binary spread over the shards (" + std::to_string(m.ShardsInUse()) + " of " +
+              std::to_string(DopplerMemo::kShards) + " for " + std::to_string(m.Entries()) + " entries)",
+          m.ShardsInUse() >= static_cast<std::size_t>(DopplerMemo::kShards) / 2);
+  }
+  // a changed temperature, a changed node and a full memo: computed again, never found
+  const double e = energy[200];
+  W dw0, dw1;
+  KernelPoint warmer = point;
+  warmer.temperature = 310.0;
+  Check("a changed temperature is not found",
+        weights(p, warmer, full, e, true, dw0) == weights(withMemo, warmer, full, e, true, dw1) && dw0 == dw1);
+  std::vector<double> moved = energy;
+  moved[201] = std::nextafter(moved[201], 0.0);
+  KernelNodes movedNodes = full;
+  movedNodes.energy = moved.data();
+  Check("a node moved by one ulp is not found",
+        weights(p, point, movedNodes, e, false, dw0) == weights(withMemo, point, movedNodes, e, false, dw1) &&
+            weights(p, point, movedNodes, e, false, dw0) != weights(p, point, full, e, false, dw1));
+  DopplerMemo small;  // about one entry per generation: generations dropped again and again
+  small.SetCapacity(DopplerMemo::kShards * 1000);
+  KernelParameters withSmall = p;
+  withSmall.dopplerMemo = &small;
+  bool smallSame = true;
+  for (int pass = 0; pass < 2; pass++)
+    for (int r = 1; r <= full.n; r += 5)
+      smallSame = smallSame && weights(p, point, full, energy[r - 1], false, dw0) ==
+                                   weights(withSmall, point, full, energy[r - 1], false, dw1);
+  Check("a memo emptied again and again gives the same weights (" + std::to_string(small.Entries()) + " entries kept)",
+        smallSame && small.Entries() < static_cast<std::size_t>(1 + (full.n - 1) / 5));
+  // the broadened values on the nodes, as a fold reads them
+  std::vector<double> sigma, out0(full.n), out1(full.n);
+  for (double x : energy) sigma.push_back(1.0 + 1.0 / (1.0 + std::pow((x - 6.7e-6) / 2e-8, 2)));
+  k.broaden(p, point, full, sigma.data(), energy.data(), full.n, out0.data());
+  k.broaden(withMemo, point, full, sigma.data(), energy.data(), full.n, out1.data());
+  Check("the broadened values are the same bit for bit", out0 == out1);
+}
+
+/// Doppler before a resolution kernel: the fold broadens only at the nodes the kernel reads (ResolutionReadRange), and
+/// is the fold of values broadened at every node, bit for bit -- on values, on forms and for d/dT.
+void DopplerBeforeResolution() {
+  std::printf("Doppler before a resolution kernel: broadened only where the kernel reads\n");
+  const double sigmaLab = 2e-9;  // MeV: a resolution narrower than the Doppler window (238U+n at a few eV)
+  KernelParameters p;
+  p.sigma.at = ConstantSigma;
+  p.sigma.owner = &sigmaLab;
+  p.gaussian = true;
+  p.dopplerLayout = p.dopplerLayoutBase = 300.0;
+  KernelPoint point;
+  point.cmFactor = 238.0 / 239.0;
+  point.energy = 6.7e-6;
+  point.labEnergy = point.nominalLabEnergy = point.energy / point.cmFactor;
+  point.temperature = 300.0;
+  Grid g(7.2e-6, 6.2e-6, 600, 1.0);
+  EffectKernels ek;
+  ek.resolution = KernelNamed("gaussian");
+  ek.broadening = KernelNamed("doppler");
+  std::vector<double> sigma;
+  for (double x : g.energy) sigma.push_back(1.0 + 1.0 / (1.0 + std::pow((x - 6.7e-6) / 2e-8, 2)));
+  int first = 0, last = 0;
+  ResolutionReadRange(ek, p, point, g.nodes, first, last);
+  Check("the kernel reads part of the nodes (" + std::to_string(first) + ".." + std::to_string(last) + " of " +
+            std::to_string(g.nodes.n) + ")",
+        first > 1 && last < g.nodes.n && first <= last);
+  const int n = g.nodes.n;
+  std::vector<double> all(n), allDT(n);
+  ek.broadening->broaden(p, point, g.nodes, sigma.data(), g.energy.data(), n, all.data());
+  ek.broadening->broadenDT(p, point, g.nodes, sigma.data(), g.energy.data(), n, allDT.data());
+  Check("the fold = the kernel on values broadened at every node, bit for bit",
+        Fold(ek, Broadening::kApply, p, point, g.nodes, sigma.data()) ==
+            ek.resolution->fold(p, point, g.nodes, all.data()));
+  Check("d/dT likewise", FoldTemperatureDerivative(ek, Broadening::kApply, p, point, g.nodes, sigma.data()) ==
+                             ek.resolution->fold(p, point, g.nodes, allDT.data()));
+  std::vector<LinearForm> unit, allForms(n);
+  for (int j = 1; j <= n; j++) unit.push_back(LinearForm::Unit(j));
+  ek.broadening->broadenForm(p, point, g.nodes, unit.data(), g.energy.data(), n, allForms.data());
+  const LinearForm want = ek.resolution->weights(p, point, g.nodes, allForms.data());
+  const LinearForm got = FoldForm(ek, Broadening::kApply, p, point, g.nodes, unit.data());
+  Check("the weights likewise", got.Terms() == want.Terms());
 }
 
 /// LinearForm against plain arithmetic: the same expression built on doubles and on forms, in the shapes the
@@ -636,6 +835,8 @@ int main() {
   WindowSearch();
   DepthPanels();
   FineCore();
+  DopplerMemoSame();
+  DopplerBeforeResolution();
 
   std::printf("%s\n", failures ? "FAILED" : "all passed");
   return failures ? 1 : 0;

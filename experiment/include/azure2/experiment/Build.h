@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "azure2/experiment/ChannelRadii.h"
+#include "azure2/experiment/ExternalREntry.h"
 #include "azure2/experiment/Isospin.h"
 #include "azure2/experiment/Diagnostics.h"
 #include "azure2/experiment/GammaDecay.h"
@@ -81,6 +82,9 @@ struct BuiltProject {
   /// The `channel_radius` records of <channelRadii>, in record order (BuildChannelRadii): the channels that take a
   /// radius of their own.  Which channel takes which is the set-up's (ChannelRadiusFor), which knows the channels.
   std::vector<ChannelRadiusEntry> channelRadii;
+  /// The `external_r` records of <externalR>, in record order (BuildExternalR); which channel takes which is the
+  /// set-up's (ExternalRFor).
+  std::vector<ExternalREntry> externalR;
   /// The records of <isospin> (BuildIsospin): the isospin levels across compound nuclei, resolved against the pairs
   /// and level IDs of <levels>.  Which level lines, channels and parameters they tie is the set-up's (IsospinSet).
   IsospinSpec isospin;

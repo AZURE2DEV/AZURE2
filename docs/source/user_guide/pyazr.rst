@@ -183,7 +183,11 @@ output; during every call of a session (its set-up included), every call of an `
 sampler's every step) and during a rate, pyazr points that output at a
 temporary file and hands the lines to Python's logger ``pyazr.engine`` (``pyazr/engine_text.py``): ERROR and WARNING
 lines at level WARNING (shown on standard error by Python's default handler), the others at INFO.  The cost is
-some tens of microseconds per call.  To see them all::
+some tens of microseconds per call.  The temporary file is made anew for each call, in the directory Python's
+``tempfile`` chooses (``TMPDIR``).  When that directory vanishes during a long run -- a cluster node that removes
+what is old in ``/tmp`` removes a batch job's own ``TMPDIR`` too, because these unnamed files do not renew its date
+-- the next call chooses a directory again and says so in one warning; where no temporary file can be made at all the
+engine's lines go to standard output.  To see them all::
 
    import logging
    logging.basicConfig(level=logging.INFO)
@@ -393,6 +397,8 @@ prior and
 ``layout_max`` the layout temperature its grids span). Unlike a density its gradient entry and Jacobian column are
 analytic, through the Doppler weights. ``ev.terms["Doppler priors"]`` is its prior, a term of the objective.  The
 field is edited as any record field (``project.set("D0", doppler="free_gas 300 K fit grid_max 900")``).
+Targets that name a ``temperature`` record (``doppler free_gas <record>``) share one such parameter,
+``<record>.value`` (the same kind; ``Parameter.effect`` is the first of their effects), with one prior row.
 
 A fitted sample thickness (``areal_density n atoms/b fit [prior n sigma]`` on a ``target`` record of kind ``sample``,
 named by ``transmission`` or ``neutron_yield`` data sets, :doc:`segments`) is a parameter ``<target>.areal_density``
@@ -741,7 +747,8 @@ To snapshot a fit, use ``save_fit()``:
 ``save_fit(path, x=None, param_sav=True, verify=True, norms="fitted", close_session=False)`` converts the fit to the
 physical values a ``<levels>`` row holds and writes them into the rows they come from (fixed widths included, at the
 physical value the fit had: a fixed Brune amplitude keeps its amplitude, not its width; a level by the engine's
-(group, level), a channel by its pair key, l and s -- ``pyazr.snapshot.place_level_values()``), writes the fitted
+(group, level), a channel by its pair key, l and s -- ``pyazr.snapshot.place_level_values()``; with the option
+``transform`` off, where the rows hold formal energies and reduced-width amplitudes, it writes those instead), writes the fitted
 free nuisances (normalizations, energy-scale terms, fitted densities, temperatures, thicknesses, abundances) into the
 records they come from, writes the companion ``param.sav`` carrying every parameter, and then reopens what it wrote
 and checks it against the fit (``verify``: the physical values transformed back, the reduced-width amplitudes the file

@@ -193,7 +193,7 @@ void Site::ChannelKeys(WorkingCopy *data, const CompoundSystem *compound, std::v
       double localEnergy = inEnergy - thePair->GetSepE() - thePair->GetExE();
       if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) continue;
       keys.push_back({theChannel->GetPairNum(), theChannel->GetL(), thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                      theChannel->GetRadius(), localEnergy});
+                      theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy});
     }
   }
 }
@@ -289,12 +289,13 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
   const int nucleus = entrancePair->GetNucleus();
   std::vector<std::pair<ChannelTable::Key, ChannelTable::Row>> ownRows;
   // ownRows: the distinct rows this point used, from the tables or computed; rows->used receives them once.
-  auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double e) -> ChannelTable::Row {
-    const ChannelTable::Key key{pairNum, l, two_j, radius, e};
+  auto channelRow = [&](int pairNum, const PPair *pair, int l, int two_j, double radius, double phaseRadius,
+                        double e) -> ChannelTable::Row {
+    const ChannelTable::Key key{pairNum, l, two_j, radius, phaseRadius, e};
     for (const auto &kr : ownRows)
       if (kr.first == key) return kr.second;
     const ChannelTable::Row *r = rows ? rows->Find(key) : nullptr;
-    ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, e, configure));
+    ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, phaseRadius, e, configure));
     return ownRows.back().second;
   };
   for (int j = 1; j <= compound->NumJGroups(); j++) {
@@ -309,27 +310,33 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
         if (rowsOf) {
           // the table is rowsOf's (the same ChannelRowsKey): nothing to compute
         } else if (thePair->GetPType() == 0) {
+          complex loElement, expCP(1.0, 0.0), expHSP(1.0, 0.0);
+          double sqrtP = 0.0;
           if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) {
             // Exactly at the channel's threshold (the entrance channel of a scattering length):
             // the E -> 0 limit, P = 0 and S_l(0) from the zero-energy Coulomb solutions, in
             // place of the Whittaker log-derivative at zero binding, which is ill-conditioned.
             const double s0 = configure.useShift ? ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) : 0.0;
-            complex loElement(s0 - theChannel->GetBoundaryCondition(), 0.0);  // use_shift=0: S = B = 0
-            this->AddLoElement(j, ch, loElement);
-            this->AddSqrtPenetrability(j, ch, 0.0);
-            this->AddExpCoulombPhase(j, ch, 1.0);
-            this->AddExpHardSpherePhase(j, ch, 1.0);
+            loElement = complex(s0 - theChannel->GetBoundaryCondition(), 0.0);  // use_shift=0: S = B = 0
           } else {
             // P, S, exp(-i phi), exp(i(sigma_l - sigma_0)) of (pair, l, E_c): from the stage's channel table, or
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
             const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                                                     theChannel->GetRadius(), localEnergy);
-            complex loElement((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
-            this->AddLoElement(j, ch, loElement);
-            this->AddSqrtPenetrability(j, ch, sqrt(row.P));
-            this->AddExpCoulombPhase(j, ch, row.expCP);
-            this->AddExpHardSpherePhase(j, ch, row.expHSP);
+                                                     theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy);
+            loElement = complex((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
+            sqrtP = sqrt(row.P), expCP = row.expCP, expHSP = row.expHSP;
           }
+          // An external R-function (external_r) folded into the row: L/D, sqrt(P)/|D|, e^{-i phi} D*/|D| with
+          // D = 1 - R_ext L, which gives the collision matrix of R_levels + R_ext (physics/ExternalR.h).
+          if (const azure2::physics::ExternalR *x = theChannel->GetExternalR()) {
+            const azure2::physics::FoldedRow f =
+                azure2::physics::fold_external_r(azure2::physics::external_r(*x, localEnergy), loElement, sqrtP, expHSP);
+            loElement = f.lo, sqrtP = f.sqrt_p, expHSP = f.exp_hard_sphere;
+          }
+          this->AddLoElement(j, ch, loElement);
+          this->AddSqrtPenetrability(j, ch, sqrtP);
+          this->AddExpCoulombPhase(j, ch, expCP);
+          this->AddExpHardSpherePhase(j, ch, expHSP);
         } else if (thePair->GetPType() == 10) {
           complex loElement = complex(0.0, 0.0);
           this->AddLoElement(j, ch, loElement);
@@ -346,6 +353,12 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
           double endPointE = thePair->GetSepE() - inEnergy;
           double sqrtPene = (1. + endPointE / azure2::physics::kElectronMass_MeV <= 1.) ? 0. : sqrt(fermiFunc(1. + endPointE / azure2::physics::kElectronMass_MeV, exitPair->GetZ(1) + exitPair->GetZ(2), thePair->GetPairRadius()));
           this->AddSqrtPenetrability(j, ch, sqrtPene);
+          this->AddExpCoulombPhase(j, ch, 1.0);
+          this->AddExpHardSpherePhase(j, ch, 1.0);
+        } else if (thePair->GetPType() == 30) {
+          // A fission channel (ENDF-102 D.1.3, SAMMY II B1.1): P = 1, S - B = 0, so L = i; no threshold, no phase.
+          this->AddLoElement(j, ch, complex(0.0, 1.0));
+          this->AddSqrtPenetrability(j, ch, 1.0);
           this->AddExpCoulombPhase(j, ch, 1.0);
           this->AddExpHardSpherePhase(j, ch, 1.0);
         }

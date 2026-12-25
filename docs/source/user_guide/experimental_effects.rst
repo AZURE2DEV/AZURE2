@@ -679,6 +679,26 @@ Notes:
   is broadened with its own mass before the sum in the exponent
   (:doc:`segments`, "Sample Transmission and Self-Shielded Yield";
   ``tests/sample_mixture_doppler``).
+* A spread of the sample's thickness over the beam spot (the target's field
+  ``areal_density_spread``, format 3) is averaged by a transmission after the
+  Doppler step and before the resolution: Doppler, the average of
+  :math:`e^{-n'\sigma_D}` over :math:`n'`, then the resolution kernel
+  (:doc:`segments`, "Spread of the Sample Thickness").
+* Under a resolution, a transmission or yield reads the broadened cross
+  section at every node of its energy grid, and each of those rows is a
+  Doppler integral over its window. Where the grid is much finer than the
+  Doppler width (narrow resonances at eV energies: thousands of rows and tens
+  of millions of weights per data point for 238U with impurities) the target's
+  field ``doppler_rows <N>`` (format 3) computes the broadened values at
+  :math:`N` equally spaced energies per Doppler width instead (the standard
+  deviation of the kernel in energy, :math:`\sqrt{2 E k T m/M}`, of the
+  heaviest nuclide) and takes them linearly in between. The result is no
+  longer that of the full grid: the difference falls as :math:`1/N^2`, so
+  choose :math:`N` by doubling it until the result stops moving (for a 238U
+  sample of 0.012 atoms/b at 30-40 eV: 0.13 of a data error at most with
+  :math:`N = 8`, 0.008 with 32, for 60 and 17 times less work). Left out, or
+  where :math:`N` rows per width would be more than the nodes, the rows are
+  the nodes (``tests/sample_mixture_doppler``, (h)).
 * Any particle entrance pair (``pType`` 0) may be broadened: neutrons, and
   charged beams on a gas target. A segment whose entrance pair is a photon or
   beta-decay pair is refused with an ERROR.
@@ -752,6 +772,54 @@ it), and the Fitting tab lists the parameter under *Doppler Temperatures*
 the target record's ``doppler`` field, edited with ``pyazr.Project.set`` (:doc:`pyazr`). ``tests/doppler_fgm``
 recovers 450 K from 300 K (MIGRAD and ``--use-lm``) and checks the gradient, the
 prior and the refusals.
+
+**One temperature for several targets.** Samples measured in one room have one
+effective temperature, known once (say 300 +- 5 K), and each is a target record
+of its own (its areal density, its composition). Written on every target, a
+fitted temperature would be one parameter and one prior per target. In a
+format-3 project a ``temperature`` record of ``<targets>`` holds it once, and a
+target names the record where it would write the number, as a data set's
+``norm`` names a ``normalization`` record:
+
+.. code-block:: text
+
+   temperature T_room
+       value 300 K fit prior 300 5
+
+   target S1
+       kind sample
+       active 238U
+       areal_density 0.0124 atoms/b fixed
+       doppler free_gas T_room
+
+   target S2
+       kind sample
+       active 238U
+       areal_density 0.0038 atoms/b fixed
+       doppler free_gas T_room
+
+The record's ``value`` is written as a target's own temperature is (``fixed``,
+or ``fit`` with an optional ``prior`` and ``grid_max``). Every target naming it
+is broadened at that temperature, and with ``fit`` (or a prior, or a
+``grid_max``) the temperature is **one** parameter, ``T_room.value``, of kind
+``doppler``: one row in ``param.par`` / ``param.sav``, one prior in
+``Total-Doppler-Chi-Squared``, and a gradient entry and Jacobian column that
+are the sums over the data sets of all its targets. A fitted value is written
+back into the record (``save_fit``). With ``fixed`` the results are those of
+each target carrying the number itself. A project may mix the two: targets that
+name a record beside targets with their own temperature, and several records.
+A target that names a record may be used by data sets folded differently (with
+and without a beam spread, say), which a target with its own fitted temperature
+may not (``E_FOLD_CONFLICT``). Refused: a name no ``temperature`` record has
+(``E_UNKNOWN_REFERENCE``) or that of a record of another kind
+(``E_REFERENCE_KIND``), a mode or a prior after the name (they are the
+record's, ``E_TOO_MANY_TOKENS``), a unit that is not a temperature
+(``E_UNIT_NOT_ALLOWED``), a value that is not above 0 K or a ``grid_max`` not
+above the value (``E_OUT_OF_RANGE``). A unit where the value belongs
+(``doppler free_gas K fixed``) is a value left out (``E_NOT_A_NUMBER``), not a
+record's name. A record that no target names is
+accepted and does nothing, as a ``normalization`` record no data set names.
+Checks: ``tests/shared_doppler_temperature`` and ``pyazr_shared_temperature``.
 
 Electron Screening
 ^^^^^^^^^^^^^^^^^^

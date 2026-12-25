@@ -125,7 +125,9 @@ int Tree::Ratio(int num, int den, int jNum, int jDen) {
 int Tree::Transform(const TransformSpec &spec) {
   if (spec.thickness < 0) throw std::invalid_argument("experiment::Tree: Transform needs a thickness parameter");
   if (spec.terms.empty()) throw std::invalid_argument("experiment::Tree: Transform without terms");
-  numParams_ = std::max(numParams_, spec.thickness + 1);
+  if ((spec.spread.Active() || spec.spreadWidth >= 0) && spec.kind != TransformSpec::Kind::Transmission)
+    throw std::invalid_argument("experiment::Tree: a spread of the sample thickness belongs to a transmission");
+  numParams_ = std::max(numParams_, std::max(spec.thickness, spec.spreadWidth) + 1);
   for (const TransformTerm &t : spec.terms) {
     if (t.input < 0) throw std::invalid_argument("experiment::Tree: Transform term without a leaf input");
     if (t.total && spec.kind != TransformSpec::Kind::Yield)
@@ -155,15 +157,25 @@ inline void TermWeight(const TransformTerm &t, const Inputs &in, std::size_t i, 
   weight = (t.abundance >= 0) ? scale * in.params[t.abundance] : scale;
 }
 
+/// The spread of the sample's areal density at the present parameters: the transform's, its width the parameter's
+/// value where it is one (TransformSpec::spreadWidth).
+inline ThicknessSpread SpreadAt(const TransformSpec &t, const Inputs &in) {
+  ThicknessSpread spread = t.spread;
+  if (t.spreadWidth >= 0) spread.value = in.params[t.spreadWidth];
+  return spread;
+}
+
 /// F of the term values v (TransformedValue in src/ModelPass.cpp's `transform`), plus a yield's scattering terms at
 /// row r where the stage has them (SubPointFold::scattered).
-inline double ApplyF(const TransformSpec &t, const double *w, const double *v, double n, const SubPointFold *fold = nullptr,
-                     std::size_t i = 0, std::size_t r = 0) {
+inline double ApplyF(const TransformSpec &t, const ThicknessSpread &spread, const double *w, const double *v, double n,
+                     const SubPointFold *fold = nullptr, std::size_t i = 0, std::size_t r = 0) {
   double sum = 0.0, total = 0.0;
   for (std::size_t q = 0; q < t.terms.size(); q++) (t.terms[q].total ? total : sum) += w[q] * v[q];
-  if (t.kind != TransformSpec::Kind::Yield) return node::Transmission(n, sum);
-  const double y0 = node::YieldY0(n, sum, total);
-  return fold ? y0 + fold->scattered(i, r, n, total) : y0;
+  if (t.kind == TransformSpec::Kind::Yield) {
+    const double y0 = node::YieldY0(n, sum, total);
+    return fold ? y0 + fold->scattered(i, r, n, total) : y0;
+  }
+  return spread.Active() ? node::SpreadTransmission(spread, n, sum) : node::Transmission(n, sum);
 }
 
 /// Row r of a sparse map applied to x (s = 0; s += w x, in the row's order).
@@ -178,6 +190,7 @@ inline double RowDot(const SparseRows &m, std::size_t r, const double *x) {
 double Tree::TransformValue(const TransformSpec &t, const Inputs &in, std::size_t i, Workspace &ws) const {
   const std::size_t nt = t.terms.size();
   const double n = in.params[t.thickness];
+  const ThicknessSpread spread = SpreadAt(t, in);
   std::vector<double> &w = ws.c;
   std::vector<double> &v = ws.v;
   w.resize(nt);
@@ -190,7 +203,7 @@ double Tree::TransformValue(const TransformSpec &t, const Inputs &in, std::size_
   const SubPointFold *scatter = st.scatter ? fold : nullptr;
   if (!st.subPoints) {
     for (std::size_t q = 0; q < nt; q++) v[q] = in.leaves[t.terms[q].input][i];
-    return ApplyF(t, w.data(), v.data(), n, scatter, i, 0);
+    return ApplyF(t, spread, w.data(), v.data(), n, scatter, i, 0);
   }
   const std::size_t nsp = st.nsp;
   for (std::size_t q = 0; q < nt && !st.leafMaps; q++)
@@ -206,19 +219,19 @@ double Tree::TransformValue(const TransformSpec &t, const Inputs &in, std::size_
     };
     if (!st.fold) {
       rowValues(0);
-      return ApplyF(t, w.data(), v.data(), n, scatter, i, 0);
+      return ApplyF(t, spread, w.data(), v.data(), n, scatter, i, 0);
     }
     f.resize(rows);
     for (std::size_t r = 0; r < rows; r++) {
       rowValues(r);
-      f[r] = ApplyF(t, w.data(), v.data(), n, scatter, i, r);
+      f[r] = ApplyF(t, spread, w.data(), v.data(), n, scatter, i, r);
     }
     return fold->fold(i, f.data(), rows);
   }
   f.resize(nsp);
   for (std::size_t j = 0; j < nsp; j++) {
     for (std::size_t q = 0; q < nt; q++) v[q] = in.subLeaves[t.terms[q].input].at(i)[j];
-    f[j] = ApplyF(t, w.data(), v.data(), n, scatter, i, j);
+    f[j] = ApplyF(t, spread, w.data(), v.data(), n, scatter, i, j);
   }
   return fold->fold(i, f.data(), nsp);
 }
@@ -228,20 +241,25 @@ bool Tree::TransformBackward(const TransformSpec &t, const Inputs &in, std::size
   if (g == 0.0) return true;
   const std::size_t nt = t.terms.size();
   const double n = in.params[t.thickness];
+  const ThicknessSpread spread = SpreadAt(t, in);
   const bool yield = t.kind == TransformSpec::Kind::Yield;
   std::vector<double> scale(nt), w(nt), v(nt);
   for (std::size_t q = 0; q < nt; q++) TermWeight(t.terms[q], in, i, scale[q], w[q]);
 
   // AZUREGrad's backProp: at kernel weight c and term values v, every term's cotangent (fitBar c) dF/d(its sum)
-  // times its weight, the abundances (fitBar c dF/ds) scale v, the thickness (fitBar c) dF/dn.
+  // times its weight, the abundances (fitBar c dF/ds) scale v, the thickness (fitBar c) dF/dn, a fitted width of
+  // the thickness's spread (fitBar c) dF/dw (0 at w = 0, where F is the plain transmission: <T> is even in w).
   auto backProp = [&](double c, auto deliver) {
-    double sum = 0.0, total = 0.0, dS = 0.0, dT = 0.0, dN = 0.0;
+    double sum = 0.0, total = 0.0, dS = 0.0, dT = 0.0, dN = 0.0, dW = 0.0;
     for (std::size_t q = 0; q < nt; q++) (t.terms[q].total ? total : sum) += w[q] * v[q];
     if (yield)
       node::YieldY0(n, sum, total, &dS, &dT, &dN);
+    else if (spread.Active())
+      node::SpreadTransmission(spread, n, sum, &dS, &dN, &dW);
     else
       node::Transmission(n, sum, &dS, &dN);
     if (cot.params) cot.params[t.thickness] += g * c * dN;
+    if (cot.params && t.spreadWidth >= 0) cot.params[t.spreadWidth] += g * c * dW;
     for (std::size_t q = 0; q < nt; q++) {
       const TransformTerm &term = t.terms[q];
       const double d = g * c * (term.total ? dT : dS);
