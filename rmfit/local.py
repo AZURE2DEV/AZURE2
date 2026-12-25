@@ -866,11 +866,25 @@ def polish(ev: Evaluator, x0, free: Optional[np.ndarray] = None,
         bounds = default_bounds(ev, x0, policy)
     for line in getattr(bounds, "notes", None) or []:
         (log or print)("WARNING window: " + line)
+    xerr = bool(getattr(ev, "has_x_errors", False))
+    if xerr:
+        # x errors: V_x frozen at this polish's start point, not at whatever the session evaluated first (the project's
+        # start values); refreshed again at the result below (Evaluator.refresh_x_errors, 2026-12-18)
+        ev.refresh_x_errors(bounds.clip(x0))
     rep = start_clip_report(ev, x0, bounds)
     if rep is not None:
         (log or print)(rep["text"])
     res = _polish(ev, x0, free=free, bounds=bounds, policy=policy, max_nfev=max_nfev, ftol=ftol, xtol=xtol, gtol=gtol,
                   x_scale=x_scale, verbose=verbose, log=log)
+    if xerr and res.status != "crashed" and np.all(np.isfinite(res.x)):
+        try:
+            sc = ev.score_at(res.x)
+            (log or print)(f"  x errors ({ev.x_error_points} points) refreshed at the result: {res.objective:.3f} -> "
+                           f"{sc.objective:.3f} (self-consistent)")
+            res = dataclasses.replace(res, objective=float(sc.objective), chi2=float(sc.chi2), penalty=float(sc.penalty),
+                                      prior=float(getattr(sc, "prior", 0.0) or 0.0))
+        except EvalError as err:
+            (log or print)(f"  x errors: refresh at the result failed ({err}); the objective is at the start's V_x")
     if rep is not None:
         try:
             res.clipped = {k: v for k, v in rep.items() if k != "text"}

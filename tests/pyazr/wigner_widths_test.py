@@ -35,7 +35,11 @@ On T1, T2, T3 (tests/upgrade) and tests/13N, in Brune's, the formal and Park's p
     at three displaced points (free widths x 1.2; free energies x (1 + 1e-3); both), with theta2 = |value| /
     wigner_width and a photon's wu = |value| / weisskopf formed with it (pyazr3.md section 13.5: a fixed row read
     Parameter.value, the value as the session was made, before); in Park's basis a fixed width does not move when only
-    the free widths do.
+    the free widths do;
+(l) a channel entered as an amplitude (width_is_amplitude; 13N 3/2- 3.5032 proton, + and - amplitude): the same
+    objective, value (the observed width in eV, signed as the amplitude) and theta2 as the same channel entered as a
+    width, at x0 and with the free widths x 1.2; transform keeps the amplitude there.  Before pyazr 3.0.0.dev13 value
+    was the amplitude, and theta2 4.2e-7 against 0.046.
 
 Run from anywhere:  python3 tests/pyazr/wigner_widths_test.py
 """
@@ -309,6 +313,56 @@ try:
             worst = max(worst, abs(got[p.free_index] / (2 * P * p.wigner_limit * 1e6) - 1))
         check(f"(g) spin-orbit pair: {n} entries = 2 P gamma_W^2 with P of channel_functions at the level's J "
               f"({worst:.1e})", n > 0 and worst <= 1e-15, f"{len(got)} entries, {n} on a spin-orbit pair")
+
+    # (l) a channel entered as an amplitude (width_is_amplitude): value is the observed width in eV, as when entered as
+    # a width.  tests/13N, the 3/2- 3.5032 proton channel (55.2 keV), written once as its width and once as the
+    # session's own amplitude for it (+ and -): the same objective, and value and theta2 the same as the width row's
+    # at x0 and at the free widths x 1.2; transform keeps the amplitude (MeV^1/2) there.
+    work = os.path.join(tmp, "amplitude")
+    shutil.copytree(os.path.join(ROOT, "tests", "13N"), work, ignore=shutil.ignore_patterns("output", "expected"))
+    os.makedirs(os.path.join(work, "output"), exist_ok=True)
+    base = os.path.join(work, "13N.azr")
+
+    def channel_row(session, x):
+        return next(c for c in session.dimensionless_widths(x).particles
+                    if c.jpi == "3/2-" and c.pair == 1 and abs(c.level_energy - 3.5032) < 1e-3)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        s = pyazr.Session(base)
+    with s:
+        x0 = np.asarray(s.parameters.x0, float)
+        c0 = channel_row(s, x0)
+        widths = np.array([p.kind == "width" for p in s.parameters.free], bool)
+        xs = {"x0": x0, "widths x 1.2": np.where(widths, x0 * 1.2, x0)}
+        flip = x0.copy()
+        flip[c0.free_index] = -flip[c0.free_index]
+        xs["amplitude -"] = flip
+        ref = {k: (s.evaluate(x).objective, channel_row(s, x)) for k, x in xs.items()}
+    for sign in (1, -1):
+        amp = os.path.join(work, f"13N_amp{'p' if sign > 0 else 'm'}.azr")
+        shutil.copy(base, amp)
+        project = pyazr.Project.open(amp)
+        level = next(l for l in project.levels() if abs(l.energy - 3.5032) < 1e-3)
+        project.set_channel(level, 1, c0.L, c0.S, width=sign * c0.gamma, width_is_amplitude=True)
+        project.save()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            s = pyazr.Session(amp)
+        with s:
+            row = next(p for p in s.parameters.of_kind("width") if p.index == c0.index)
+            for label, x in xs.items():
+                if sign < 0 and label != "amplitude -":   # the - file's own x0 is the flipped point
+                    continue
+                want_obj, want = ref[label]
+                got_obj, got = s.evaluate(x).objective, channel_row(s, x)
+                check(f"(l) 13N 3/2- 3.5032 p entered as amplitude {sign * c0.gamma:+.6f} MeV^1/2, {label}: objective, "
+                      f"value {got.value:.9g} eV and theta2 {got.theta2:.6g} = the width row's ({want.value:.9g}, "
+                      f"{want.theta2:.6g}); transform {float(s.transform(x)[c0.index]):.6g} MeV^1/2",
+                      row.width_is_amplitude and got_obj == want_obj
+                      and abs(got.value / want.value - 1) <= 1e-12 and abs(got.theta2 / want.theta2 - 1) <= 1e-12
+                      and float(s.transform(x)[c0.index]) == float(x[c0.free_index]),
+                      f"objective {got_obj!r} / {want_obj!r}, value {got.value!r} / {want.value!r}")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

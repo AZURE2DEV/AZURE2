@@ -57,5 +57,33 @@ check("2:S0 does not hide an S1 channel", not R.zero_ok_match(zo2, ("3-", 10.52,
 check("2:S0 hides an S0 channel", R.zero_ok_match(zo2, ("3-", 10.52, 2, 3, 5e4, 0.0)))
 check("7:S1:L2 needs both", R.zero_ok_match(zo2, ("2+", 11.0, 7, 2, 5e4, 1.0)) and not R.zero_ok_match(zo2, ("2+", 11.0, 7, 0, 5e4, 1.0)))
 check("... and named in the section", any("pair 2: no data" in ln for ln in dict(rv2.sections)["Excess chi2 by Ex window"]))
+# two compound nuclei on one Ex axis (a mirror fit): windows and level support split by the segment's entrance pair
+class Seg:
+    def __init__(s_, key, ent): s_.key = key; s_.entrance_key = ent
+ex2 = np.concatenate([np.linspace(6.0, 7.0, 101), np.linspace(6.0, 7.0, 101)])
+key2 = np.array([1] * 101 + [2] * 101)
+r2 = rng.normal(size=ex2.size); r2[:101] += 6.0 * np.exp(-0.5 * ((ex2[:101] - 6.5) / 0.04) ** 2)   # misfit in nucleus A only
+nm2 = np.array(["dA"] * 101 + ["dB"] * 101)
+tab2 = R.PointTable(key=key2, name=nm2, ecm=ex2, ex=ex2, ang=np.full(ex2.size, 90.0), fit=r2, data=np.zeros(ex2.size),
+                    err=np.ones(ex2.size), norm=np.ones(ex2.size))
+lvA = R.Level("1/2+", 6.45, 0.05, nucleus="13X"); lvB = R.Level("5/2+", 6.47, 1e-9, nucleus="13Y")
+rv3 = R.Review(tab2, [lvA, lvB], [Seg(1, 1), Seg(2, 2)], aaa=False, nuclei={1: "13X", 2: "13Y"})
+rv3.excess_windows()
+w = [f for f in rv3.findings if f.code == "excess-window"]
+check("mirror: the window is labelled with its nucleus", w and w[0].message.startswith("13X Ex 6.40-6.60"), [f.message[:40] for f in w])
+check("mirror: only nucleus A's data and levels in it", w and "dB" not in w[0].evidence and "5/2+" not in w[0].evidence, w and w[0].evidence)
+check("mirror: no window of nucleus B flagged", not any(f.message.startswith("13Y") for f in w))
+rv3.level_support()
+row = [ln for ln in dict(rv3.sections)["Levels inside the data range"] if ln.startswith("| 5/2+")]
+check("mirror: level support counts only its own nucleus's points", row and "dA" not in row[0] and "dB" in row[0], row)
+# zero-width column: [] = checked and none ("none"), None = not checked ("n/a") -- 2026-12-18, an empty list printed n/a
+def zcol(zero_open):
+    rvz = R.Review(tab, lev, None, aaa=False, zero_open=zero_open)
+    rvz.excess_windows()
+    row = [ln for ln in dict(rvz.sections)["Excess chi2 by Ex window"] if ln.startswith("| 10.40-10.60")]
+    return row[0].split("|")[8].strip() if row else None
+check("zero-width column: checked, none -> 'none'", zcol([]) == "none", zcol([]))
+check("zero-width column: not checked -> 'n/a'", zcol(None) == "n/a", zcol(None))
+check("zero_open_channels: unreadable model -> None", R.zero_open_channels(os.path.join(d, "missing.azr")) is None)
 print("PASS" if not fails else f"FAIL {fails}")
 sys.exit(1 if fails else 0)

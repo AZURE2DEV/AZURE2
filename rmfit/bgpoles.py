@@ -203,3 +203,26 @@ def perturb_poles(x, keys, level_energy: Dict[str, float], bg_energy: float, rng
         if f:
             flipped.append(keys[j])
     return xp, flipped, len(cols)
+
+
+def engine_channel_rows(session, x=None) -> list:
+    """``[(jpi, Ex, pair, L, S, width eV (signed), Gamma_W eV or None, is_photon, fixed)]`` of every width parameter of a
+    pyazr 3 session at the fit vector ``x`` (default ``parameters.x0``: the project with its parameter file applied when
+    the session was opened with one), from the engine's observed-level record: Ex is the level's physical (fitted)
+    energy, the width the observed one (an amplitude row converted, a fixed row as the run holds it), Gamma_W the
+    engine's ``2 P gamma_W^2`` at that energy (None: a photon, or a channel closed there).  For the excess map's
+    open-channels-at-width-0 column (2026-12-18: read from the .azr's seeds, a campaign's map named 15 channels that were
+    nonzero in the fit, at unfitted energies)."""
+    import numpy as np
+    x = session.parameters.x0 if x is None else np.asarray(x, float)
+    rec = session._observed_levels(x)
+    out = []
+    for p in session.parameters.of_kind("width"):
+        r = rec.get((p.jgroup, p.level, p.channel))
+        if r is None or p.radiation_type == "G":
+            continue          # 'G': an entrance-photon pair (THM-like), whose W column holds the amplitude, not a width
+        photon = p.radiation_type in ("E", "M")
+        gw = None if photon else session._wigner_width(p, rec)
+        out.append((str(p.jpi), float(r[3]), int(p.pair_key), p.L if photon else int(p.L),
+                    float(p.S if p.S is not None else 0.0), float(r[5]) * 1e6, gw, bool(photon), bool(p.fixed)))
+    return out

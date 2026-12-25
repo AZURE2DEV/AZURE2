@@ -22,6 +22,8 @@
 #include "PointFold.h"
 #include "Predictions.h"
 #include "TargetEffect.h"
+#include "TermGridFold.h"
+#include "azure2/support/FloatingPointPrecision.h"
 
 namespace {
 
@@ -106,8 +108,8 @@ const char *TermRole(const Prediction &p, const Segment &segment, int term) {
  * every term's sub-point values broadened on the common grid, the broadened values transformed, the kernel applied
  * without its own Doppler step), and FoldValues on a local vector, never on the sub-points.
  * For the backward pass of a fitted temperature, the map's derivative d/dT goes beside it, its cotangent into
- * parameter slot `temperatureSlot`.  WorkingCopy::CheckTransformedSegments makes sure every term shares the base point's
- * sub-point grid.
+ * parameter slot `temperatureSlot`.  For terms that all read the base point's sub-point grid; terms on grids of their
+ * own (another compound nucleus) take the kernel of TermGridFold.h.
  */
 class BaseKernel : public azure2::experiment::SubPointFold {
  public:
@@ -126,11 +128,17 @@ class BaseKernel : public azure2::experiment::SubPointFold {
       energies.push_back(base->GetCMEnergy());
     else
       for (int j = 1; j <= base->NumSubPoints(); j++) energies.push_back(base->GetSubPoint(data, j)->GetCMEnergy());
+    // rows the kernel never reads (the Doppler margins of the support) are left empty (ResolutionReadRange)
+    int readFirst = 1, readLast = static_cast<int>(energies.size());
+    if (stage_.fold) FoldReadRange(*base, data, configure, readFirst, readLast);
     std::vector<std::pair<int, double>> dw, dwdT;
     rowStart_.push_back(0);
     rowStartT_.push_back(0);
-    for (double e : energies) {
-      FoldBroadeningWeights(*base, data, configure, e, dw, temperature ? &dwdT : nullptr);
+    for (int row = 1; row <= static_cast<int>(energies.size()); row++) {
+      dw.clear();
+      dwdT.clear();
+      if (row >= readFirst && row <= readLast)
+        FoldBroadeningWeights(*base, data, configure, energies[row - 1], dw, temperature ? &dwdT : nullptr);
       for (const auto &t : dw) {
         col_.push_back(t.first - 1);
         w_.push_back(t.second);
@@ -214,14 +222,18 @@ struct PointInputs {
     for (std::size_t q = 0; q < np; q++) {
       const ParamRef &r = p.params[q];
       paramValue[q] = (r.kind == ParamRef::Kind::Abundance) ? data.Abundance(segment.GetNaturalSample(), r.nucleus)
-                                                            : segment.GetSampleThickness(data.State(segment));
+                      : (r.kind == ParamRef::Kind::ThicknessSpread) ? data.State(segment).spread
+                                                                    : segment.GetSampleThickness(data.State(segment));
     }
     paramValue[np] = 0.0;
     in.leaves = {leafArray.data(), nl};
     in.factors = {factorArray.data(), nf};
     in.params = paramValue.data();
     if (p.tree.Transforms().empty()) return;
-    kernel = std::make_unique<BaseKernel>(data, basePoint, configure, static_cast<int>(np));
+    // terms on sub-point grids of their own (a sample of several compound nuclei): a map per leaf (TermGridFold.h)
+    if (Segment::HasSubPointIntegration(data, basePoint))
+      kernel = azure2::MakeTermGridFold(data, basePoint, point.data(), nl, configure, static_cast<int>(np));
+    if (!kernel) kernel = std::make_unique<BaseKernel>(data, basePoint, configure, static_cast<int>(np));
     folds[0] = kernel.get();
     in.folds = {folds, 1};
     if (!Segment::HasSubPointIntegration(data, basePoint)) return;
@@ -242,7 +254,7 @@ struct PointInputs {
   std::vector<double> subValues;
   std::vector<std::size_t> subOffsets;
   std::vector<azure2::experiment::SubPointArray> subArray;
-  std::unique_ptr<BaseKernel> kernel;
+  std::unique_ptr<azure2::experiment::SubPointFold> kernel;
   const azure2::experiment::SubPointFold *folds[1] = {nullptr};
   azure2::experiment::Inputs in;
 };
@@ -313,8 +325,22 @@ double EvaluateModelPoint(WorkingCopy &data, const Segment &segment, int pointIn
 
 void EvaluateModelSegment(WorkingCopy &data, const Segment &segment, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results,
                           LeafValues leaves) {
-  for (int pid = 0; pid < segment.NumPoints(); pid++)
-    EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
+  const int n = segment.NumPoints();
+  bool every = leaves == LeafValues::Ready;
+  for (int pid = 0; pid < n && every; pid++) every = segment.GetPoint(data, pid + 1) != nullptr;
+  if (every) {
+    // The records are in: composing a point reads them and writes the point's own values, so the points go in
+    // parallel, as in the gradient's pass (GradEnergyTasks.cpp).  What a point costs here is its kernel: for a sample
+    // of several compound nuclei the Doppler rows of every nucleus on the common energies (TermGridFold.h), which on
+    // one thread took far longer than the R-matrix calculation of the points (238U with three impurities).
+#pragma omp parallel for schedule(dynamic, 16)
+    for (int pid = 0; pid < n; pid++) {
+      const azure2::support::ExtendedPrecisionScope fpPrecision;
+      EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
+    }
+    return;
+  }
+  for (int pid = 0; pid < n; pid++) EvaluateModelPoint(data, segment, pid, compound, state, config, results, leaves);
 }
 
 void EvaluateModel(WorkingCopy &data, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results, LeafValues leaves) {
@@ -332,7 +358,8 @@ bool ModelPointBackward(WorkingCopy &data, const Segment &segment, int pointInde
   out.leaves.assign(nl, ModelCotangents::Leaf());
   out.params.assign(np + 1, 0.0);
   out.subPoints = !inputs.subArray.empty();
-  out.dopplerOrder = out.subPoints && inputs.kernel->stage(0).premap.rowStart != nullptr;
+  const azure2::experiment::TransformStage stage = out.subPoints ? inputs.kernel->stage(0) : azure2::experiment::TransformStage{};
+  out.dopplerOrder = stage.premap.rowStart != nullptr || stage.leafMaps != nullptr;
   out.refs = &p.params;
   // the sub-point cotangents laid out as the inputs' sub-point values (one run per leaf), then handed out per leaf
   std::vector<double> subCotangents(inputs.subValues.size(), 0.0);

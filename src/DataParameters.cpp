@@ -448,7 +448,7 @@ void WorkingCopy::FillMnParams(AZUREParams &params) {
   // The layout is the data set's; laid out again by a later call (pyazr) only if it moved (ReviseDataSet).
   struct Layout {
     int abundance, norm, shift, shiftSqrt, shiftFn, screening, density, doppler, thickness, thmCoherent, apparatus,
-        angleScale;
+        angleScale, sampleSpread;
   } layout;
   // The isotopic abundances first, right after the level block CompoundSystem::FillMnParams wrote (AbundanceSamples.h).
   layout.abundance = (int)p.Params().size();
@@ -539,7 +539,9 @@ void WorkingCopy::FillMnParams(AZUREParams &params) {
   layout.doppler = (int)p.Params().size();
   for (int k = 1; k <= Data().NumDopplerParams(); k++) {
     const TargetEffect *te = Data().GetDopplerTargetEffect(k);
-    const std::string varname = EffectParameterName(*te, "doppler", ".doppler", Data().GetDopplerEffect(k));
+    const std::string varname = te->GetDopplerGroup().empty()
+                                    ? EffectParameterName(*te, "doppler", ".doppler", Data().GetDopplerEffect(k))
+                                    : te->DopplerParameterName();  // a shared temperature record: <record>.value
     const double t = EffectValues(Data().DopplerCopies(k).front()).dopplerTemperature;
     params.Add(varname, t, (te->GetDopplerSigma() > 0.0) ? 0.1 * te->GetDopplerSigma() : 0.01 * t,
                ParameterRecord::OfEffect(ParamKind::Doppler, Data().GetDopplerEffect(k)));
@@ -575,13 +577,16 @@ void WorkingCopy::FillMnParams(AZUREParams &params) {
   // Offsets of the detection angle, one per angle_scale record a data set names: the last block (AngleScales.h).
   layout.angleScale = Data().NumAngleScaleParams() == 0 ? -1 : (int)p.Params().size();
   AddAngleScaleParams(*this, params);
+  // Widths of the distribution of a sample's areal density, one per sample with a fitted spread (SampleSpreads.h).
+  layout.sampleSpread = Data().NumSampleSpreadParams() == 0 ? -1 : (int)p.Params().size();
+  AddSampleSpreadParams(*this, params);
   const DataSet &d = Data();
   if (d.abundanceParamOffset_ != layout.abundance || d.normParamOffset_ != layout.norm || d.energyShiftParamOffset_ != layout.shift ||
       d.energyShiftSqrtParamOffset_ != layout.shiftSqrt || d.energyShiftFnParamOffset_ != layout.shiftFn ||
       d.screeningParamOffset_ != layout.screening || d.densityParamOffset_ != layout.density ||
       d.dopplerParamOffset_ != layout.doppler || d.thicknessParamOffset_ != layout.thickness ||
       d.thmCoherentParamOffset_ != layout.thmCoherent || d.apparatusParamOffset_ != layout.apparatus ||
-      d.angleScaleParamOffset_ != layout.angleScale)
+      d.angleScaleParamOffset_ != layout.angleScale || d.sampleSpreadParamOffset_ != layout.sampleSpread)
     ReviseDataSet([&layout](DataSet &next) {
       next.abundanceParamOffset_ = layout.abundance;
       next.normParamOffset_ = layout.norm;
@@ -595,6 +600,7 @@ void WorkingCopy::FillMnParams(AZUREParams &params) {
       next.thmCoherentParamOffset_ = layout.thmCoherent;
       next.apparatusParamOffset_ = layout.apparatus;
       next.angleScaleParamOffset_ = layout.angleScale;
+      next.sampleSpreadParamOffset_ = layout.sampleSpread;
     });
 }
 

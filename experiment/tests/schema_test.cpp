@@ -173,6 +173,13 @@ int main(int argc, char **argv) {
     check("section 3.5: scaled term", r && r->Get("reaction")->reaction.Tree() == "Sum(20Ne(n,n)20Ne, Scale(0.5, 20Ne(n,a)17O))");
     r = e.result.Find("epoch_run2");
     check("section 3.7: target@epoch", r && r->Get("target")->word == "C13B" && r->Get("target")->epoch == "run2");
+    r = e.result.Find("T_room");
+    const ValidatedRecord *thin = e.result.Find("sampleThin");
+    const Value *named = thin && thin->Get("doppler") ? thin->Get("doppler")->Get("temperature") : nullptr;
+    check("a temperature record in <targets>, named by a target's doppler field",
+          r && r->kind == "temperature" && r->section == "targets" && r->Get("value")->nuisance.mode == NuisanceMode::Fit &&
+              r->Get("value")->nuisance.priorWidth.text == "5" && named && named->type == ValueType::Reference &&
+              named->word == "T_room");
     r = e.result.Find("S_points");
     check("grid range points log", r && r->Get("energies")->grid.hasPoints && r->Get("energies")->grid.points == 200 &&
                                        r->Get("energies")->grid.log && r->Get("energies")->grid.frame == "cm");

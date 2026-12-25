@@ -58,6 +58,12 @@ open(out + '/doppler.azr', 'w').write(proj('    target         TD\n    quadratur
                                           '    doppler        free_gas 300 K fixed\n'))
 open(out + '/data/points.dat', 'w').write('3.0e-3 0 3.8 0.1\n1.0e-2 0 3.8 0.1\n')
 open(out + '/data/thermal.dat', 'w').write('2.53e-8 0 3.8 0.1\n1.0e-6 0 3.8 0.1\n')
+scale = 'energy_scale S\n    function "a0*x" MeV\n    param a0 %s fixed\n\n'
+for name, a0 in (('doppler_s0', '0'), ('doppler_s2', '0.2')):
+    open(out + '/' + name + '.azr', 'w').write(
+        proj('    target         TD\n    quadrature     points 20\n    shift          S\n', 'target TD\n    kind           none\n'
+             '    isotope        16O 1 fixed\n    doppler        free_gas 300 K fixed\n').replace('<data>\n', '<data>\n' + scale % a0, 1))
+open(out + '/data/thermal_up.dat', 'w').write('%.10e 0 3.8 0.1\n%.10e 0 3.8 0.1\n' % (2.53e-8 * 1.2, 1.0e-6 * 1.2))
 PY
 
 # run NAME MODEL [DATA]: the model in $WORK/NAME (its data file data/points.dat, or DATA in its place); sets $rc
@@ -133,6 +139,28 @@ print(n, "%.2e" % worst)')"
   fi
 else
   bad "doppler at 25 meV and 1 eV: exit $rc, $(grep -m1 ERROR "$WORK/doppler_thermal/run.log" | cut -c1-200)"
+fi
+
+# (b'') the same Doppler points with an energy shift (found 2026-12-20): the shifted fold's planned and moved supports
+#       were clipped at the 1 keV integration floor, above the window itself, so the fold was 0 with nothing said (a
+#       project with resonances was refused for 1e6 mesh nodes).  A shift fixed at 0 changes nothing, and a shift of
+#       0.2 E gives the Doppler-broadened cross section at 1.2 E (the unshifted run on data/thermal_up.dat).
+run doppler_s0 doppler_s0.azr thermal.dat; rc0=$rc
+run doppler_s2 doppler_s2.azr thermal.dat; rc2=$rc
+run doppler_up doppler.azr thermal_up.dat
+if [ "$rc0" = 0 ] && [ "$rc2" = 0 ] && [ "$rc" = 0 ]; then
+  for pair in "doppler_thermal doppler_s0 1e-12" "doppler_up doppler_s2 1e-9"; do
+    read -r want got tol <<< "$pair"
+    worst="$(paste <(sigma "$want") <(sigma "$got") |
+             awk '{ d = $1 > 0 ? ($1 - $2) / $1 : 1; if (d < 0) d = -d; if (d > w) w = d; n++ } END { if (n != 2) print "count"; else print w + 0 }')"
+    if [[ "$worst" =~ ^[0-9.eE+-]+$ ]] && awk -v w="$worst" -v t="$tol" 'BEGIN { exit !(w ~ /^ *[-+]?\.?[0-9]/ && w + 0 <= t + 0) }'; then
+      ok "$got at 25 meV and 1 eV: = $want within $worst"
+    else
+      bad "$got at 25 meV and 1 eV: worst relative difference to $want $worst (sigma $(sigma "$got" | tr '\n' ' '))"
+    fi
+  done
+else
+  bad "doppler with an energy shift at 25 meV and 1 eV: exit $rc0, $rc2, $rc; $(grep -m1 ERROR "$WORK/doppler_s0/run.log" | cut -c1-200)"
 fi
 
 # (c)

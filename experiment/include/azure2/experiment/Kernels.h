@@ -76,6 +76,8 @@ struct EnergyFunction {
 
 /// The parameters of an effect as its kernels read them: what the data set's target, beam and detector records
 /// hold (energies lab, as read; each kernel converts them with the point's factor).
+class DopplerMemo;
+
 struct KernelParameters {
   // Gaussian beam spread (constant or a formula), also inside the target kernel.
   bool gaussian = false;
@@ -103,6 +105,8 @@ struct KernelParameters {
   // Free-gas Doppler broadening.
   double dopplerLayoutBase = 0.0;  ///< K: the temperature the Gauss-Legendre pieces are laid out for (LayoutBase.h)
   double dopplerLayout = 0.0;      ///< K: the temperature the grid and the windows span
+  /// The run's memo of Doppler weights (DopplerMemo.h); null: computed every time.
+  DopplerMemo *dopplerMemo = nullptr;
   /// The values of a table kernel's own parameters (Kernel::parameters, in that order, in their engine units).
   const double *values = nullptr;
   int numValues = 0;
@@ -229,6 +233,10 @@ double FoldTemperatureDerivative(const EffectKernels &, Broadening, const Kernel
 /// The broadening's weights at energy e (empty without a broadening).
 void BroadeningWeights(const EffectKernels &, const KernelParameters &, const KernelPoint &, const KernelNodes &,
                        double e, std::vector<std::pair<int, double>> &w, std::vector<std::pair<int, double>> *dwdT);
+/// The first and last node (1-based) the effect's resolution kernel reads (every node without one): the nodes a
+/// broadening before it must be computed at (Kernels.cpp, ResolutionReads).
+void ResolutionReadRange(const EffectKernels &, const KernelParameters &, const KernelPoint &, const KernelNodes &,
+                         int &first, int &last);
 /// The c.m. interval [low, high] the nodes of a point must span for the effect: the resolution kernel's support (the
 /// point itself without one), widened by the broadening's.
 void EffectSupport(const EffectKernels &, const KernelParameters &, const SupportPoint &, double &high, double &low);

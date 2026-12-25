@@ -52,7 +52,7 @@ else:
     print("  (AZURE2_BIN not set: the CLI comparison is skipped)")
 
 check("sections", s["sections"] == {"data": ["dataset", "normalization", "energy_scale", "angle_scale"],
-                                    "targets": ["target", "beam", "detector"],
+                                    "targets": ["target", "temperature", "beam", "detector"],
                                     "extrapolations": ["extrapolation"], "modelData": ["datum"],
                                     "potentials": ["potential"], "gammaDecays": ["gamma_decay"], "channelRadii": ["channel_radius"],
                                     "externalR": ["external_r"], "boundaryConditions": ["boundary_condition"],
