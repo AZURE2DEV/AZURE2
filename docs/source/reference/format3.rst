@@ -556,6 +556,10 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>``
      - optional
      - free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record
+   * - ``doppler_rows``
+     - ``<number > 0>``
+     - only when doppler is given; optional
+     - for a transmission or yield under a resolution: the Doppler-broadened values are computed at this many energies per Doppler width (the standard deviation of the kernel in energy) and taken linearly between them; left out: at every node of the energy grid (exact)
    * - ``screening``
      - ``<value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional

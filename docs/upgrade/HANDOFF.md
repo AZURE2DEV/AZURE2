@@ -2,6 +2,20 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-23 — `perf/doppler-rows`: fewer Doppler rows under a resolution
+
+Asked for by the 238U+n transmission analysis: one evaluation of its 14,980 points costs about 10 CPU-seconds per
+point in Doppler weights (the PI's approval 2026-12-23). From dev aba30f16.
+
+- **What:** the target field `doppler_rows <N>` (`energy_grid.md` section 18): under a resolution the broadened
+  values are computed at N energies per Doppler width and taken linearly between them, instead of at every node
+  (`TermGridKernel`, which now also serves a single grid when the field is given). Without the field every output is
+  as before.
+- **Checks:** `tests/sample_mixture_doppler` (h).
+- **Open:** N is the user's to converge (no error estimate in the run); the Qt program shows the field from the schema
+  but was not built or run here; a point pass that composes the points on one thread is a separate branch
+  (`perf/many-level-setup`).
+
 ## 2026-12-22 — `feat/thickness-spread-fit`: the width of a sample's thickness distribution as a fit parameter
 
 Asked for by the same transmission analysis (the spread of its samples is known as a range, not a number). From

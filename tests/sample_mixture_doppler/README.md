@@ -20,6 +20,7 @@ Doppler widths differ by √(238/12) = 4.5. The sample is 0.6 ²³⁸U + 0.4 ¹�
 | (d) | A resolution on top, against a fold done in `analyze.py` of the product of one-nucleus Doppler curves on a 0.1 eV grid: Gaussian spread 3 eV (2e-4); the Gaussian without Doppler (2e-4); a 100 ns time-of-flight channel at 20 m (1e-3). | 2.6e-5; 1.1e-5; 2.9e-4 (a one-nucleus project differs from the same average by 2.9e-4 too: the table's 0.2 ns line is not in the average) |
 | (e) | Limits: ¹²C abundance 0 = the ²³⁸U sample (1e-10 Doppler alone; 1e-4 under the Gaussian, whose rows are the union of both nuclei's nodes); the terms in the other order, ¹²C active (1e-10; 1e-6). | 0; 6.1e-6; 0; 0 |
 | (f) | `AZURE_GRAD_CHECK` with 10 widths, 2 thicknesses, 2 abundances and 2 temperatures free on a Doppler and a Doppler + Gaussian data set: analytic vs finite differences (1e-4 of the largest), Jacobian path (1e-8). | 4.7e-6; 2.7e-14 |
+| (h) | `doppler_rows N` (the broadened values at N energies per Doppler width): 4 and 8 rows against the rows at every node, falling with N; more rows asked than nodes gives the same output (several nuclei and one); under a time-of-flight channel; the gradient; refused without a `doppler` line. | 8.3e-5 at 4, 3.3e-5 at 8; 0 at 64; 4.6e-8 (channel); one nucleus 5.6e-5 at 8 |
 | (g) | With `REF_AZURE2` (a build from before the change): the one-nucleus outputs are byte-identical, and that build refuses the mixture. | 5 files identical |
 
 The level energies are fixed in (f): the difference step of `AZURE_GRAD_CHECK` is wider than an eV level, so its
