@@ -1542,7 +1542,7 @@ to 30, 28, 52, 90th percentile 1.2 to 4.9.
 Of the 458 ENDF/B-VIII.1 neutron files of that survey, 63Cu is the only KRM=3 record with SHF=1 (17 LRF=7 KRM=3
 records read); no file mixes SHF=0 and SHF=1.
 
-### 13.20 Several isotopes in one project (as built, 2026-12-25)
+### 13.21 Several isotopes in one project (as built, 2026-12-25)
 
 An ENDF-6 resonance file holds one nuclide; a sample (a natural element, a compound) holds several, and the engine
 computes several compound nuclei in one project (`tests/natural_target`, `tests/sample_mixture_doppler`: the
