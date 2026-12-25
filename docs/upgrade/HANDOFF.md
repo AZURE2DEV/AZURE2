@@ -2,6 +2,25 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-25 — `feat/orela-resolution`: SAMMY's analytic ORELA resolution function as a UDR table
+
+From `dev` a9dc6eed. No C++ changed.
+
+- **What:** `pyazr/resolution_orela.py` (`OrelaResolution`, `WaterModerator`, `TantalumTarget`, `Ne110Detector`,
+  `LithiumGlassDetector`, `from_sammy_cards`): the convolution of burst, source, detector and channel from SAMMY's
+  `ORRES` parameters, written by `write_udr` in the UDR format the `udr` field folds (`burst 0 ns channel 0 ns centred
+  yes`). Design, equations and every measured number: `orela_resolution.md`; user guide: `experimental_effects.rst`.
+- **Checks:** `pyazr_resolution_orela` (closed forms, an FFT convolution, the engine's own channel 9.2e-5, a numpy fold
+  of the unfolded cross section 1.3e-4). Against SAMMY's SAMORT listing of its test `tr021` (read in place, not in the
+  repository): water moderator + lithium glass 4.3e-8 of the peak.
+- **Open:** the tantalum target is NOT confirmed against SAMMY: the manual's formula (the default) is 9 % of the peak
+  from SAMMY's listing, `u_height="sammy"` 1e-7 beyond the last breakpoint and 0.5 % below it
+  (`orela_resolution.md` section 4). SAMMY's built-in NE110 cross section is not included (licence; the points are
+  required). No fitted resolution parameter through a table.
+- **Found, not changed:** the engine's rectangular `channel` of a `udr` field is one table step wider than asked
+  (`TargetEffect::BuildUdrKernel` counts both end nodes): 9.1e-3 on this test's model with the 0.2 ns spike table of
+  `tests/udr_low_energy`, the step over the channel width in general.
+
 ## 2026-12-22 — `feat/thickness-spread-fit`: the width of a sample's thickness distribution as a fit parameter
 
 Asked for by the same transmission analysis (the spread of its samples is known as a range, not a number). From
