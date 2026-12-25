@@ -46,6 +46,7 @@ std::tuple<int, int, int, int> IdentityKey(const ParamDesc &d) {
     case ParamKind::IsospinShift: return std::make_tuple(kind, d.nucleus, -1, -1);
     case ParamKind::IsospinMix: return std::make_tuple(kind, d.jGroup, d.level, d.channel);
     case ParamKind::AngleShift: return std::make_tuple(kind, d.angleScale, -1, -1);
+    case ParamKind::ThicknessSpread: return std::make_tuple(kind, d.spread, -1, -1);
   }
   return std::make_tuple(kind, -1, -1, -1);
 }
@@ -59,6 +60,7 @@ bool IsApparatusBandParameter(ParamKind kind) {
     case ParamKind::Density:
     case ParamKind::Doppler:
     case ParamKind::Thickness:
+    case ParamKind::ThicknessSpread:
     case ParamKind::Apparatus: return true;
     default: return false;
   }

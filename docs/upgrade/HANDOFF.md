@@ -2,6 +2,98 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-22 — `feat/thickness-spread-fit`: the width of a sample's thickness distribution as a fit parameter
+
+Asked for by the same transmission analysis (the spread of its samples is known as a range, not a number). From
+`feat/shared-doppler-temperature` 9bdf1feb.
+
+- **What:** `areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|% [fixed|fit [prior <centre>
+  <width>[%]]]` (`energy_grid.md` section 17). With `fit` or a prior the width is the parameter
+  `<target>.areal_density_spread`, kind 17 `thickness_spread` (one per sample, shared by its transmissions, last in
+  the vector), in atoms/b or as a fraction of n for `%`; limits 0 .. the shape's (n/3, n); a Gaussian prior
+  (`Total-Thickness-Spread-Chi-Squared`, the objective's "thickness-spread priors"). The derivative is analytic on
+  the thickness's route (the tree's `ParamRef::Kind::ThicknessSpread`, dT/dw of `node::SpreadTransmission`); the
+  parameter's module is `src/SampleSpreads.cpp`, after `src/AngleScales.cpp`. Without `fit` or a prior nothing
+  changed (outputs byte-identical to 9bdf1feb: `tests/sample_spread_fit` (a), `tests/sample_thickness_spread` (g),
+  `tests/shared_doppler_temperature` (ref), `tests/transmission_yield` (m)).
+- **Changed for existing input:** `areal_density_spread gaussian 5 % fit` was refused (`E_TOO_MANY_TOKENS`) and is
+  now a fit; a width in a unit that is not an areal density is refused with `E_UNIT_NOT_ALLOWED` (the unit
+  parser's code) where it was `E_NOT_IN_LIST`. `tests/sample_thickness_spread` (f) follows (one refusal removed,
+  one code changed). The width's mode may be left out (= fixed): the one nuisance with a default mode, kept so
+  that the field as written since 2026-12-21 reads as before.
+- **Checks:** `tests/sample_spread_fit`, `pyazr_spread_fit` (the derivative against differences, recovery fits, the
+  prior by hand, round trips, limits, refusals; a derivative twice too large fails both), `experiment_thickness_spread`,
+  `inference_parameter_kinds`, `inference_parameter_index_map`, `pyazr_parameter_kinds`.
+- **Open:** a start of exactly 0 with `fit` is refused (no slope at 0), not handled by a one-sided step. For a width
+  in atoms/b the upper limit is from the written n, not the fitted one (use `%` when n is fitted). An extrapolation
+  uses the written width. No width shared between targets. rmfit's `build_keys` does not know the kind (it stops
+  with "unknown parameter kind", as it did for `screening` before 2026-11-05). The ensemble sampler, MINOS and the
+  covariance band were not run with the kind (`SamplerRun.cpp` and `CovarianceBand.cpp` list it). The Qt program
+  got the kind's title (`FittingTab.cpp`) but was not built or run here; the browser editor reads the form from
+  the schema (`mode_optional`, `%` among the units) and was not run.
+
+## 2026-12-21 — `feat/shared-doppler-temperature`: one Doppler temperature for several targets
+
+Asked for by the same transmission analysis (seven samples, each a target, one room temperature 300 +- 5 K); the
+PI's approval 2026-12-21. From `feat/sample-thickness-spread` ca18283d.
+
+- **What:** a record kind `temperature <name>` in `<targets>` (`value <nuisance K>`) and `doppler free_gas <name>`
+  on a target, the pattern of `normalization` and `norm` (`energy_grid.md` section 16, `project_format3.md` §3.7).
+  The targets naming a record have ONE parameter `<name>.value` (kind `doppler`), one prior, one row in the
+  parameter files; a target may keep its own temperature. `TargetEffectSpec::dopplerGroup` ->
+  `TargetEffect::GetDopplerGroup`; `WorkingCopy::SetUpTargetEffects` groups the Doppler parameter by it where it
+  grouped by `<targetInt>` line. Nothing of the evaluation, the adjoint, the priors or the fitters changed. A fixed
+  record is no parameter: bit for bit the number on each target. A target naming a record may be folded several
+  ways (two effects, one group), which an own free temperature may not (`E_FOLD_CONFLICT`, unchanged).
+- **Checks:** `tests/shared_doppler_temperature` (fixed = own, byte for byte; one row and one prior, 4 against 12;
+  the gradient against differences and against the sum of the own derivatives; a recovered 330 K; the refusals;
+  record-free projects byte-identical to ca18283d), `pyazr_shared_temperature` (the Jacobian column = the sum of
+  the own columns = central differences with the grids held; save_fit's write-back), `experiment_build`,
+  `experiment_schema` (`section_examples.azr` has a record and two targets naming it), `api_front`.
+- **Open:** the Qt program and the browser editor take the kind and the part's `or_refers_to` from the schema, as
+  for `norm`; neither was built or run with it. No shared screening or areal-density scale. `save_fit(verify=True)`
+  refuses the test's formal Reich-Moore project with or without the record ("level ... re-reads to different
+  parameters"): not looked into, `pyazr_shared_temperature` writes with `verify=False` and reopens the file itself.
+
+## 2026-12-21 — `feat/sample-thickness-spread`: the spread of a sample's areal density in a transmission
+
+Asked for by the same transmission analysis (the samples' thickness varies by 0.74 % to 5.4 % of n, ORNL/TM-5256
+Table V); the PI's approval 2026-12-21. From `feat/sample-mixture-doppler` a97f08e4.
+
+- **What:** the field `areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|%` of a `sample` target
+  (`energy_grid.md` section 15). A transmission averages exp(-n' s) over the distribution of n' at each row of its
+  transform -- after the Doppler maps, before the kernel -- by `node::SpreadTransmission`
+  (`experiment/src/ThicknessSpread.cpp`) in place of `node::Transmission`; the Gaussian is cut at zero thickness
+  (the uncut closed form grows without bound in black resonances). `ReactionSpec::thicknessSpread` ->
+  `TransformSpec::spread`; the backward pass is the tree's with the new dT/ds and dT/dn. Without the field, or with a
+  value of 0, the old branch runs (outputs byte-identical to a97f08e4: `tests/sample_thickness_spread` (a), (g)).
+- **Checks:** `experiment_thickness_spread` (the function and its derivatives against a quadrature and differences),
+  `tests/sample_thickness_spread` (closed forms and a quadrature from spread-free runs, the order of operations
+  against a fold done in the test, a mixture, the gradient, the refusals), `pyazr_thickness_spread` (the Jacobian).
+- **Open:** the spread is not a fit parameter (dT/dw is computed; the parameter's plumbing is not written); a
+  `neutron_yield` with the field is refused; only two shapes (no measured thickness profile); the Qt program shows the
+  field from the schema but was not built or run here.
+
+## 2026-12-21 — `feat/sample-mixture-doppler`: a sample of several nuclei under Doppler broadening and a resolution
+
+Asked for by a transmission analysis whose samples hold impurities (a second isotope at 20 %); the PI's approval
+2026-12-21. From dev eb073633.
+
+- **What:** a transmission on a `sample` target with several `isotope` lines (reaction `A(n,n)A + B(n,n)B`) under a
+  sub-point effect, refused until now ("its terms do not share the base point's sub-point grid"), is computed:
+  each nucleus on its own sub-point grid and broadened with its own mass, the transform at common lab energies, then
+  the resolution kernel (`energy_grid.md` section 14). `experiment::TransformStage::leafMaps` (a map per leaf),
+  `src/TermGridFold.cpp` (the rows and the maps), `FoldValuesOn` / `FoldWeightsOn` / `FoldBroadeningRows` /
+  `FoldNodesOf` in `src/PointFold.cpp`; `WorkingCopy::CheckTransformedSegments` shrinks to the two refusals left.
+  One-nucleus projects take the old branch (outputs byte-identical to eb073633: `tests/sample_mixture_doppler` (g),
+  `tests/transmission_yield` (m)). No new key.
+- **Checks:** `tests/sample_mixture_doppler` (against one-nucleus runs, a free-gas integral with the right and the
+  wrong mass, folds done in the test, limits, the gradient); `tests/transmission_yield` (c2) in place of its
+  refusal of a natural sum under a spread.
+- **Open:** the cost (each leaf's Doppler map at every row of the union; `FoldUdr` is a second per point with or
+  without a mixture); a yield on a sample of several nuclei is still refused; no pyazr test of its own (pyazr reaches
+  the same model pass); the gradient check's difference step is too wide for eV levels' energies (one nucleus too).
+
 ## 2026-12-15 — `feature/line-window-group`: the line shape of the final J^pi group (`line_shape group`)
 
 Asked for by the 3H(d,g)5He work (the D+T session: the JET LaBr3 spectrum of Rebai et al. 2024 cannot decide the

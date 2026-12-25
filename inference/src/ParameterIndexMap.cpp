@@ -94,6 +94,12 @@ int ParamIndexMap::AppendAngleScale(int k) {
   return angleScaleIndex_[k] = Append(d);
 }
 
+int ParamIndexMap::AppendThicknessSpread(int k, int segment) {
+  ParamDesc d{ParamKind::ThicknessSpread, -1, -1, -1, segment, false};
+  d.spread = k;
+  return spreadIndex_[k] = Append(d);
+}
+
 void ParamIndexMap::Pack(const std::vector<bool> &fixed) {
   const int nFull = (int)desc_.size();
   fullToPacked_.assign(nFull, -1);

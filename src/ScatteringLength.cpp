@@ -12,6 +12,7 @@
 #include <gsl/gsl_sf_bessel.h>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
@@ -23,6 +24,11 @@ double CoulombX(const PPair *pair, double radius) {
   if (z1z2 <= 0.0) return 0.0;
   // x^2 = 8 Z1 Z2 e^2 mu a / hbar^2 = 8 Z1 Z2 alpha (mu c^2) a / (hbar c)
   return sqrt(8.0 * z1z2 * fstruc * pair->GetRedMass() * uconv * radius / hbarc);
+}
+
+bool AtThreshold(const PPair *pair, double ec, double energy) {
+  if (pair->GetZ(1) != 0 && pair->GetZ(2) != 0) return std::fabs(ec) <= kThresholdTolerance;
+  return std::fabs(ec) <= kThresholdUlps * std::numeric_limits<double>::epsilon() * std::fabs(energy);
 }
 
 double ZeroEnergyShift(const PPair *pair, int l, double radius) {

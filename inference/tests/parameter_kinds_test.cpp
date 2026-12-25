@@ -12,7 +12,7 @@ using namespace azure2::inference;
 
 int main() {
   const std::vector<ParamKindRow> &table = ParamKindTable();
-  check("seventeen kinds", table.size() == 17);
+  check("eighteen kinds", table.size() == 18);
   bool ordered = true, filled = true;
   std::set<std::string> keys;
   for (std::size_t i = 0; i < table.size(); i++) {
@@ -36,7 +36,7 @@ int main() {
                          (int)ParamKind::Thickness == 10 && (int)ParamKind::ThmCoherent == 11 &&
                          (int)ParamKind::Apparatus == 12 && (int)ParamKind::RadiativeDecay == 13 &&
                          (int)ParamKind::IsospinShift == 14 && (int)ParamKind::IsospinMix == 15 &&
-                         (int)ParamKind::AngleShift == 16);
+                         (int)ParamKind::AngleShift == 16 && (int)ParamKind::ThicknessSpread == 17);
   // A level parameter and a normalization are freed by a parameter file's nonzero value; the others by the project.
   check("own priors: every kind but energy, width and cbkg",
         !KindRow(ParamKind::LevelEnergy).ownPrior && !KindRow(ParamKind::Gamma).ownPrior &&
@@ -46,7 +46,9 @@ int main() {
         KindRow(ParamKind::AngleShift).segmentField && KindRow(ParamKind::AngleShift).ownPrior &&
             KindRow(ParamKind::AngleShift).varyFromProject && KindRow(ParamKind::Norm).segmentField && KindRow(ParamKind::EnergyShift).segmentField &&
             KindRow(ParamKind::EnergyShiftSqrt).segmentField && KindRow(ParamKind::EnergyShiftFn).segmentField &&
-            KindRow(ParamKind::Thickness).segmentField && !KindRow(ParamKind::Abundance).segmentField &&
+            KindRow(ParamKind::Thickness).segmentField && KindRow(ParamKind::ThicknessSpread).segmentField &&
+            KindRow(ParamKind::ThicknessSpread).ownPrior && KindRow(ParamKind::ThicknessSpread).varyFromProject &&
+            !KindRow(ParamKind::Abundance).segmentField &&
             !KindRow(ParamKind::Screening).segmentField && !KindRow(ParamKind::Gamma).segmentField);
   check("level slots: energy, width, radiative", IsLevelSlot(ParamKind::LevelEnergy) && IsLevelSlot(ParamKind::Gamma) &&
                                                      IsLevelSlot(ParamKind::RadiativeDecay) &&

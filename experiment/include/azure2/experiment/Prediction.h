@@ -84,6 +84,7 @@ struct ParamRef {
   enum class Kind {
     Abundance,  ///< the abundance of compound nucleus `nucleus` in the setup's sample
     Thickness,  ///< the sample thickness n (atoms/b) of a transmission or yield
+    ThicknessSpread,  ///< the fitted width of the distribution of n (ThicknessSpread::fitted): atoms/b, or a fraction of n
   };
   Kind kind = Kind::Abundance;
   int nucleus = 0;
@@ -134,7 +135,8 @@ Prediction BuildPrediction(const PredictionSetup &setup);
 
 /// The tree as one line of text (data_model.md section 3): leaves "sigma(1->2)", "dsdo_cm(1->2)", ...; "sum(a, b)",
 /// "c*J0/J1*a" (a SUM term: its factor and the frame factor J_0/J_1), "abundance(<sample>, <nucleus>)*a",
-/// "ratio(a, b)*J1/J0", "transmission(n=<n>, a)", "yield(n=<n>, a, b)"; the Coulomb leaves "rutherford(1->1)",
+/// "ratio(a, b)*J1/J0", "transmission(n=<n>, a)" (with a spread of n "transmission(n=<n>, gaussian rms <d>, a)" or
+/// "... uniform +-<h> ...", "<d>%" for a width in per cent of n), "yield(n=<n>, a, b)"; the Coulomb leaves "rutherford(1->1)",
 /// "mott(1->1)"; a factor on the value "c*S(1)*a" (c omitted when 1, S(k) the S-factor conversion of term k; "S*(k;
 /// g=<g>/MeV)" the modified S factor's).
 std::string PredictionText(const Prediction &prediction);

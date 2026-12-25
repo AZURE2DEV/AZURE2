@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "azure2/experiment/ThicknessSpread.h"
+
 namespace azure2 {
 namespace experiment {
 
@@ -68,6 +70,10 @@ struct SparseRows {
  *   base unit's kernel (SubPointFold::fold); with fold = false there must be one row and F_0 is the model value (a
  *   Doppler line with no kernel after the Doppler step).
  * - premapDT (optional, same rows): d(premap)/dT for a fitted temperature, parameter dopplerParam (backward only).
+ * - leafMaps (optional, in place of premap): the terms sit on sub-point grids of their own (a sample of several
+ *   compound nuclei: each nucleus has its own nodes and its own Doppler width), and leafMaps[k] maps the sub-point
+ *   values of leaf input k, however many it has, to the stage's rows, the same lab energies for every leaf (all maps
+ *   have the same number of rows; nsp is not read).  leafMapsDT[k] (optional) is its d/dT.
  */
 struct TransformStage {
   bool subPoints = false;
@@ -76,6 +82,8 @@ struct TransformStage {
   bool fold = true;
   SparseRows premapDT;
   int dopplerParam = -1;
+  const SparseRows *leafMaps = nullptr;
+  const SparseRows *leafMapsDT = nullptr;
 };
 
 /*!
@@ -110,6 +118,11 @@ struct TransformSpec {
   Kind kind = Kind::Transmission;
   int thickness = -1;  ///< sample thickness n (atoms/b), a parameter (Inputs::params)
   int fold = -1;       ///< the kernel (Inputs::folds); needed only where the stage has sub-points
+  /// Transmission only: the distribution of n over the sample; active, T at each row is the average over it
+  /// (node::SpreadTransmission) in place of exp(-n s).  Its width is the constant spread.value, or with
+  /// spreadWidth >= 0 that parameter (Inputs::params; a value of 0 is no spread, with a zero derivative).
+  ThicknessSpread spread;
+  int spreadWidth = -1;
   std::vector<TransformTerm> terms;
 };
 

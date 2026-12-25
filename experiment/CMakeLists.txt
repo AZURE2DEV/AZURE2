@@ -51,6 +51,7 @@ add_library(azure2_experiment STATIC
   src/Kernels.cpp
   src/KernelBeamProfile.cpp
   src/KernelDoppler.cpp
+  src/DopplerMemo.cpp
   src/KernelGaussian.cpp
   src/KernelRectangular.cpp
   src/KernelTriangular.cpp
@@ -60,6 +61,7 @@ add_library(azure2_experiment STATIC
   src/LayerChecks.cpp
   src/LayoutBase.cpp
   src/StoppingChecks.cpp
+  src/ThicknessSpread.cpp
   src/ThmSectionLines.cpp
   src/SpinOrbitChecks.cpp
   src/PotentialChecks.cpp
@@ -76,6 +78,7 @@ add_library(azure2_experiment STATIC
   src/ReactionParser.cpp
   src/Schema.cpp
   src/SchemaJson.cpp
+  src/SchemaText.cpp
   src/Units.cpp
   src/Validate.cpp
   src/ValueParsers.cpp
@@ -111,7 +114,7 @@ endif()
 # (Sources named in full: repo_consistency checks that every tests/*_test.cpp is named here.)
 foreach(_src expression_test.cpp frames_test.cpp schema_test.cpp diagnostics_test.cpp quantities_test.cpp
              parsers_test.cpp build_test.cpp prediction_test.cpp grids_test.cpp measurement_test.cpp kernels_test.cpp
-             layout_base_test.cpp isospin_test.cpp angle_offset_test.cpp)
+             layout_base_test.cpp isospin_test.cpp angle_offset_test.cpp thickness_spread_test.cpp)
   string(REPLACE "_test.cpp" "" _t ${_src})
   add_executable(experiment_${_t}_test tests/${_src})
   target_link_libraries(experiment_${_t}_test PRIVATE azure2_experiment_reader)

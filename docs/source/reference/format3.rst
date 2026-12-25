@@ -20,7 +20,7 @@ Sections
    * - ``<data>``
      - ``dataset``, ``normalization``, ``energy_scale``, ``angle_scale``
    * - ``<targets>``
-     - ``target``, ``beam``, ``detector``
+     - ``target``, ``temperature``, ``beam``, ``detector``
    * - ``<extrapolations>``
      - ``extrapolation``
    * - ``<modelData>``
@@ -528,6 +528,10 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - ``<name> areal_density <value> <areal_density unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - only when areal_density is given; optional; repeatable
      - the areal density in one epoch (K5)
+   * - ``areal_density_spread``
+     - ``gaussian <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]] | uniform <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]]``
+     - only when kind is sample; optional
+     - the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; its width fixed (also without a mode) or fit
    * - ``stopping``
      - ``formula "<expression in x>" [<name>=<number> ...] <stopping unit> [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | evaluation [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | table <path> MeV|keV eV/1e15atoms/cm2|MeV*cm2/g [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]]``
      - only when kind is layer or infinite; required
@@ -553,13 +557,31 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - only when isotope is given; optional
      - constraint on the sum of the abundances
    * - ``doppler``
-     - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - ``free_gas <value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>] | <name of a temperature>``
      - optional
-     - free-gas Doppler broadening
+     - free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record
    * - ``screening``
      - ``<value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional
      - the screening potential U_e
+
+temperature
+~~~~~~~~~~~
+
+Shared temperature, in ``<targets>``.  One effective temperature of the free-gas Doppler broadening shared by the targets that name it (doppler free_gas <name>): one parameter <name>.value, one prior.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``value``
+     - ``<value> <temperature unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
+     - required
+     - the temperature nuisance
 
 beam
 ~~~~

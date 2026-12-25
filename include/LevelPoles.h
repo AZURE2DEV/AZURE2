@@ -39,6 +39,9 @@ struct NarrowPole {
 /// weight, in ascending energy: the structures the levels' own widths do not resolve.  Empty for fewer than two
 /// levels, when no two levels with a common channel lie closer than the sum of their widths (the levels are then
 /// taken as isolated and the eigenvalues are not computed), and when the eigenvalue routine fails.
+/// A group of more than 200 levels is split into the clusters connected by that same test and each cluster is
+/// solved alone (the couplings between levels that do not overlap are left out; the whole group's eigenproblem costs
+/// n^3 at every grid placement: 238U, 1653 levels of one J^pi).  Up to 200 levels the group is one matrix, as before.
 std::vector<NarrowPole> NarrowPolesOf(const std::vector<PoleLevel> &levels);
 
 }  // namespace azure2

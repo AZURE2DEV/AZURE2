@@ -68,8 +68,10 @@ static void WriteNaturalDecomposition(WorkingCopy &data, const Config &configure
   out << "# Segment " << segment->GetSegmentKey() << ": abundance-weighted sum over compound nuclei (sample "
       << segment->GetNaturalToken() << ")" << std::endl;
   if (segment->IsTransmission())
-    out << "# transmission of n = " << segment->GetSampleThickness(data.State(*segment)) << " atoms/b: the total column is exp(-n s), the"
-        << " nucleus columns the abundance-weighted cross sections s_k (b), s = sum_k s_k" << std::endl;
+    out << "# transmission of n = " << segment->GetSampleThickness(data.State(*segment)) << " atoms/b: the total column is "
+        << (segment->GetReaction().thicknessSpread.Active() ? "the average of exp(-n' s) over the spread of the areal density n'"
+                                                            : "exp(-n s)")
+        << ", the nucleus columns the abundance-weighted cross sections s_k (b), s = sum_k s_k" << std::endl;
   out << "# E_" << (kinflag ? "lab" : "cm") << " [MeV]   total";
   for (size_t k = 0; k < nucleusLabels.size(); k++) out << "   " << nucleusLabels[k];
   out << std::endl;

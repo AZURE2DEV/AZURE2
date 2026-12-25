@@ -304,7 +304,8 @@ QString Readable(const azure2::front::Parameter &p, const std::map<int, QString>
                                                        {"abundance", "Abundance"},       {"screening", "Screening potential"},
                                                        {"density", "Areal density"},     {"thickness", "Thickness"},
                                                        {"doppler", "Doppler temperature"},
-                                                       {"angle_shift", "Angle offset"}};
+                                                       {"angle_shift", "Angle offset"},
+                                                       {"thickness_spread", "Thickness spread"}};
   const QString name = QString::fromStdString(p.name);
   const auto w = words.find(p.kind);
   const QString word = w != words.end() ? w->second : QString::fromStdString(p.kind);

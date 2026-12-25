@@ -182,7 +182,7 @@ std::vector<FieldDef> Concat(std::vector<std::vector<FieldDef>> lists) {
 // ---------------------------------------------------------------- structured values (sections 3.3-3.10)
 struct Forms {
   FormSpec shift, quadrature, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
-      isotope, isotopeSum, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
+      isotope, isotopeSum, thicknessSpread, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
   FormSpec branching, remainder, mixing, decaySign;
   FormSpec reference;
   FormSpec xError;
@@ -234,10 +234,18 @@ Forms MakeForms() {
                    Keyword("bohr", {}, "Bohr straggling from the entrance charges and the stopping"),
                    Keyword("coefficient", {Pos("value", PositiveWithUnit("sqrt_energy")), Pos("frame", Words({"cm"}))},
                            "sigma = c sqrt(dE) with c and dE in the c.m. frame")}};
+  ValueSpec spreadWidth = Nuis("areal_density");  // '%': per cent of the areal density in use; no mode: fixed
+  spreadWidth.percentOrModeless = true;
+  f.thicknessSpread = {{Keyword("gaussian", {Pos("rms", spreadWidth, "the rms of the areal density, at most 1/3 of it")},
+                                "a Gaussian distribution of the areal density, truncated at zero thickness"),
+                        Keyword("uniform", {Pos("half_width", spreadWidth, "at most the areal density")},
+                                "the areal density uniform within +- half_width")}};
   f.isotope = {{Unkeyed({Pos("nucleus", Spec(ValueType::Nucleus)), Pos("abundance", Nuis(""))}, "abundance weight of a target nucleus")}};
   f.isotopeSum = {{Keyword("none", {}, "no constraint on the sum of the abundances"),
                    Keyword("prior", {Pos("centre", Num()), Pos("width", PositiveNum())}, "a Gaussian prior on the sum of the abundances")}};
-  f.doppler = {{Keyword("free_gas", {Pos("temperature", Nuis("temperature"))}, "free-gas Doppler broadening of the target atoms")}};
+  ValueSpec temperature = Nuis("temperature");  // its own, or one shared by the targets naming a temperature record
+  temperature.refKinds = {"temperature"};
+  f.doppler = {{Keyword("free_gas", {Pos("temperature", temperature)}, "free-gas Doppler broadening of the target atoms")}};
   f.spread = {{Unkeyed({Pos("sigma", WithUnit("energy")), Pos("frame", Words({"lab", "cm"}))}, "a constant Gaussian sigma"),
                Keyword("formula",
                        {Pos("expression", Spec(ValueType::Formula), "x = E_lab/MeV"), Pos("unit", Spec(ValueType::Unit, "energy")),
@@ -514,6 +522,10 @@ RecordKind TargetKind() {
                            "areal density of the active nucleus"),
               Repeatable(OptionalWhen("epoch", "Epoch", Structured(f.epoch), Condition::Present("areal_density"),
                                       "the areal density in one epoch (K5)")),
+              Rare(OptionalWhen("areal_density_spread", "Areal density spread", Structured(f.thicknessSpread),
+                                Condition::Is("kind", {"sample"}),
+                                "the distribution of the areal density over the beam spot, averaged by a transmission "
+                                "at each energy before the resolution; its width fixed (also without a mode) or fit")),
               RequiredWhen("stopping", "Stopping", Structured(f.stopping), Condition::Is("kind", {"layer", "infinite"}),
                            "stopping cross section"),
               RequiredWhen("straggling", "Straggling", Structured(f.straggling), Condition::Is("kind", {"layer", "infinite"}),
@@ -527,8 +539,21 @@ RecordKind TargetKind() {
               Repeatable(Opt("isotope", "Isotope", Structured(f.isotope), "abundance weight of a target nucleus")),
               Rare(OptionalWhen("isotope_sum", "Isotope sum", Structured(f.isotopeSum), Condition::Present("isotope"),
                                 "constraint on the sum of the abundances")),
-              Rare(Opt("doppler", "Doppler", Structured(f.doppler), "free-gas Doppler broadening")),
+              Rare(Opt("doppler", "Doppler", Structured(f.doppler),
+                       "free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared "
+                       "temperature record")),
               Rare(Opt("screening", "Electron screening", Nuis("energy"), "the screening potential U_e"))};
+  return k;
+}
+
+RecordKind TemperatureKind() {
+  RecordKind k;
+  k.kind = "temperature";
+  k.sections = {"targets"};
+  k.title = "Shared temperature";
+  k.doc = "One effective temperature of the free-gas Doppler broadening shared by the targets that name it "
+          "(doppler free_gas <name>): one parameter <name>.value, one prior.";
+  k.fields = {Req("value", "Value", Nuis("temperature"), "the temperature nuisance")};
   return k;
 }
 
@@ -814,100 +839,6 @@ RecordKind IsospinPairKind() {
 
 }  // namespace
 
-std::string Grammar(const ValueSpec &spec) {
-  auto join = [](const std::vector<std::string> &v, const char *sep) {
-    std::string s;
-    for (std::size_t i = 0; i < v.size(); i++) s += (i ? sep : "") + v[i];
-    return s;
-  };
-  const std::string unit = spec.dimension.empty()            ? ""
-                           : spec.dimension == "@quantity" ? " <unit of the quantity>"
-                           : spec.dimension == "*"         ? " <unit>"
-                                                           : " <" + spec.dimension + " unit>";
-  switch (spec.type) {
-    case ValueType::Number: return spec.positive ? "<number > 0>" : "<number>";
-    case ValueType::Integer: return spec.min == LONG_MIN ? "<integer>" : "<integer >= " + std::to_string(spec.min) + ">";
-    case ValueType::Unit: return unit.empty() ? "<unit>" : unit.substr(1);
-    case ValueType::NumberWithUnit: return "<number>" + unit;
-    case ValueType::Range: return "<lo> <hi>" + unit;
-    case ValueType::Nuisance: {
-      std::string g = "<value>" + (spec.dimension == "*" ? std::string(" [<unit>]") : unit) +
-                      " fixed|fit [prior <centre> <width>[%]] [grid_max <value>]";
-      if (spec.profiled) g += " | profiled";
-      if (!spec.refKinds.empty()) g += " | <name of a " + join(spec.refKinds, " or ") + ">";
-      return g;
-    }
-    case ValueType::Enum: return spec.values.empty() ? "<one word of the field's list>" : join(spec.values, "|");
-    case ValueType::Reference: return "<name of a " + join(spec.values, " or ") + ">" + (spec.epoch ? "[@<epoch>]" : "");
-    case ValueType::Name: return "<name>";
-    case ValueType::Path: return "<path>";
-    case ValueType::Text: return "<text>";
-    case ValueType::Formula: return "\"<expression in x>\" [<name>=<number> ...]";
-    case ValueType::NumberList: return "<number> ...";
-    case ValueType::Spin: return "<J>";
-    case ValueType::SpinParity: return "<J><parity>";
-    case ValueType::SpinOperator: return "<who>:<op>[*<who>:<op>][><who>:<op>[*<who>:<op>]]";
-    case ValueType::Nucleus: return "<A><Symbol>";
-    case ValueType::Pair: return "<particle>+<nucleus>[<E_x>]";
-    case ValueType::Composition: return "<Symbol> <atoms> ...";
-    case ValueType::Reaction: return "<reaction> { + <reaction> } | <reaction> / <reaction>";
-    case ValueType::Columns: return "<role> <role> ... | from_file";
-    case ValueType::Grid:
-      return "range <lo> <hi>" + unit + " lab|cm step <s> | range <lo> <hi>" + unit + " lab|cm points <n> [log] | list <v> ..." +
-             unit + " lab|cm | file <path>" + unit + " lab|cm | adaptive <lo> <hi>" + unit +
-             " lab|cm tolerance <t> max_points <n> start_step <s>" + (spec.none ? " | none" : "");
-    case ValueType::Form: {
-      std::vector<std::string> alts;
-      for (const Alternative &a : spec.form->alternatives) {
-        std::string s = a.keyword;
-        for (const PartSpec &p : a.parts) {
-          std::string part = p.keyword ? p.name + " " + Grammar(p.spec) : Grammar(p.spec);
-          if (p.optional) part = "[" + part + "]";
-          s += (s.empty() ? "" : " ") + part;
-        }
-        alts.push_back(s);
-      }
-      return join(alts, " | ");
-    }
-  }
-  return "";
-}
-
-const char *ConditionKindName(Condition::Kind k) {
-  switch (k) {
-    case Condition::Always: return "always";
-    case Condition::FieldIs: return "field_is";
-    case Condition::FieldPresent: return "field_present";
-    case Condition::UnitDimension: return "unit_dimension";
-    case Condition::RatioReaction: return "ratio_reaction";
-    case Condition::AngleAxis: return "angle_axis";
-    case Condition::GammaExit: return "gamma_exit";
-    case Condition::ThmExperiment: return "thm_experiment";
-    case Condition::Fold: return "fold";
-  }
-  return "?";
-}
-
-std::string Describe(const Condition &c) {
-  std::string values;
-  for (std::size_t i = 0; i < c.values.size(); i++) values += (i ? " or " : "") + c.values[i];
-  const char *no = c.negate ? " not" : "";
-  switch (c.kind) {
-    case Condition::Always: return c.negate ? "never" : "always";
-    case Condition::FieldIs: return c.field + " is" + no + " " + values;
-    case Condition::FieldPresent: return c.field + " is" + (c.negate ? " not" : "") + " given";
-    case Condition::UnitDimension: return "the unit is" + std::string(no) + " " + values;
-    case Condition::RatioReaction: return "the reaction is" + std::string(no) + " a ratio";
-    case Condition::AngleAxis: return "the record has" + std::string(c.negate ? " no" : " an") + " angle axis (a theta column or an angle grid)";
-    case Condition::GammaExit: return "the reaction has" + std::string(c.negate ? " no" : " a") + " photon exit";
-    case Condition::ThmExperiment: return "thm" + std::string(c.negate ? " does not name" : " names") + " an experiment of <thm>";
-    case Condition::Fold:
-      return std::string("the record is") + no + " folded (a target layer or infinite target, a Doppler-broadening target, a beam, "
-             "or a detector resolution)";
-  }
-  return "";
-}
-
 const FieldDef *RecordKind::Find(const std::string &key) const {
   for (const FieldDef &f : fields)
     if (f.key == key) return &f;
@@ -917,7 +848,7 @@ const FieldDef *RecordKind::Find(const std::string &key) const {
 const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sections() {
   static const std::vector<std::pair<std::string, std::vector<std::string>>> sections = {
       {"data", {"dataset", "normalization", "energy_scale", "angle_scale"}},
-      {"targets", {"target", "beam", "detector"}},
+      {"targets", {"target", "temperature", "beam", "detector"}},
       {"extrapolations", {"extrapolation"}},
       {"modelData", {"datum"}},
       {"potentials", {"potential"}},
@@ -961,7 +892,8 @@ const RecordKind *Schema::FindKind(const std::string &kind) {
 const std::vector<RecordKind> &Schema::Kinds() {
   static const std::vector<RecordKind> kinds = {DatasetKind(),       NormalizationKind(), EnergyScaleKind(),
                                                 AngleScaleKind(),
-                                                ExtrapolationKind(), TargetKind(),        BeamKind(),
+                                                ExtrapolationKind(), TargetKind(),        TemperatureKind(),
+                                                BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
                                                 GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(), BoundaryConditionKind(), IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
