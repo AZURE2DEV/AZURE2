@@ -24,6 +24,8 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     channel (flipping one channel in every level is a phase convention and changes nothing).
 (g) External R-function: ENDF/B-VIII.1 88Sr (LRF=7, KRM=3, LBK=2 in each of its seven spin groups) converted with
     one external_r record per background; the record writes the section back with its backgrounds; total, elastic and capture against FUDGE, 1e-4.  Without the backgrounds it is NOT FUDGE.
+(z) A record whose ZA names another mass number than its mass (ENDF/B-VIII.1 154Sm: AWRI of mass number 155): one
+    warning and note, the AME2020 separation energy of the ZA nuclide, the cross sections unchanged.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_reich_moore_test.py
 """
 import dataclasses
@@ -281,6 +283,30 @@ bare = dataclasses.replace(rec, groups=tuple(dataclasses.replace(g, kbk=0, backg
 _, _, worst = compare("88Sr", bare, tag="_bare")
 check(f"88Sr without its backgrounds: max rel. diff {max(worst.values()):.1e} > {TOL:g}", max(worst.values()) > TOL,
       worst)
+
+# ------------------------------------------------------------- (z) ZA and the file's mass name two mass numbers
+print("(z) a file whose AWRI is another mass number than its ZA: told, and the separation energy follows ZA")
+from pyazr.sources import masses  # noqa: E402
+rec = records["86Kr"]
+rec_za = dataclasses.replace(rec, za=rec.za + 1.0)
+e_f = reference("n-036_Kr_086")[::8, 0]
+with warnings.catch_warnings(record=True) as told:
+    warnings.simplefilter("always")
+    conv0, _, xs0 = cross_sections("86Kr", rec, "_za0", e_f)
+    n0 = sum(1 for w in told if "names mass number" in str(w.message))
+    conv1, _, xs1 = cross_sections("86Kr", rec_za, "_za1", e_f)
+    n1 = sum(1 for w in told if "names mass number" in str(w.message))
+check("ZA = 36086 with a mass of 86: no warning, no note",
+      n0 == 0 and not any("names mass number" in n for n in conv0.notes), (n0, conv0.notes))
+check("ZA = 36087 with a mass of 86: one warning, the same text as a note",
+      n1 == 1 and sum(1 for n in conv1.notes if "names mass number 87" in n and "86Kr" in n) == 1, (n1, conv1.notes))
+s86, s87 = (masses.separation_energy((0, 1), (36, a)) for a in (86, 87))
+check(f"the separation energy is the ZA nuclide's: {conv1.separation_MeV:.6f} MeV = S_n of 87Kr + n ({s87:.6f}), "
+      f"not of 86Kr + n ({s86:.6f})", abs(conv1.separation_MeV - s87) < 1e-12
+      and abs(conv0.separation_MeV - s86) < 1e-12 and abs(s87 - s86) > 0.1,
+      (conv0.separation_MeV, conv1.separation_MeV))
+worst_f = max(float(np.max(np.abs(xs1[q] / xs0[q] - 1.0))) for q in xs0)
+check(f"the cross sections follow the file's mass: max rel. change {worst_f:.1e} (<= 1e-8)", worst_f <= 1e-8, worst_f)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")
