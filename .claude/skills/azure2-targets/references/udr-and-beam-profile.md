@@ -54,7 +54,7 @@ glass, channel widths) has no kernel of its own: `pyazr.resolution_orela` writes
 3. `project.add_detector("tof", udr=orr.udr_field("orela.udr", flight_path_m))`: burst and channel are in the table
    (`burst 0 ns channel 0 ns`), centred as SAMMY centres it.
 
-Refused: an NE110 detector without its cross-section points, the old form of the lines. The water moderator with
+An NE110 detector without cross-section points takes SAMMY's built-in table. Refused: the old form of the lines. The water moderator with
 lithium glass agrees with SAMMY's own listing to 6e-8; the tantalum target does not (the manual's formula and
 SAMMY's program differ; `TantalumTarget(u_height="sammy")` is closer): read `docs/upgrade/orela_resolution.md`
 section 4 before using tantalum parameters. The table cannot carry a fitted resolution parameter.

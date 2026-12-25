@@ -674,9 +674,12 @@ What to check before a fit:
 - **Sub-points.**  As for any UDR kernel, the data set needs a ``quadrature`` line and enough sub-points over the
   function's width.
 
-Not implemented, and refused with a message instead of approximated: SAMMY's built-in total cross section of
-NE110 (give ``cross_section``); the old form of the ``ORRES`` lines; a fitted resolution parameter (the table is of
-fixed parameters).  SAMMY's RPI/GELINA/n_TOF function is another one (its numerical form is what the UDR files of
+An ``Ne110Detector`` without ``cross_section`` takes SAMMY's built-in table of 17 points
+(``SAMMY_NE110_CROSS_SECTION``, copied from SAMMY 8.2 under its open source license,
+``pyazr/data/SAMMY-LICENSE.txt``).
+
+Not implemented, and refused with a message instead of approximated: the old form of the ``ORRES`` lines; a fitted
+resolution parameter (the table is of fixed parameters).  SAMMY's RPI/GELINA/n_TOF function is another one (its numerical form is what the UDR files of
 those facilities hold).
 
 Verified against SAMMY's own numbers for the water moderator with lithium glass (its test case ``tr021``:

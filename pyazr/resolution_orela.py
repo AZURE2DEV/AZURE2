@@ -39,8 +39,6 @@ the ``udr`` field (the engine re-centres each tabulated function on its centroid
 
 Not implemented, and refused rather than approximated:
 
-- SAMMY's built-in total cross section of NE110 (the table it uses when the ``NE110`` line gives no points): give
-  ``cross_section`` as (energy, barns) points;
 - the "old" form of the ``ORRES`` lines (a detector line directly after one ``WATER`` line, detector times in
   microseconds), in :func:`from_sammy_cards`;
 - parameter uncertainties and fit flags of the ``ORRES`` lines are read and dropped: the table is of fixed
@@ -61,13 +59,23 @@ import numpy as np
 from .errors import DomainError
 
 __all__ = ["OrelaResolution", "WaterModerator", "TantalumTarget", "Ne110Detector", "LithiumGlassDetector",
-           "from_sammy_cards", "neutron_velocity"]
+           "from_sammy_cards", "neutron_velocity", "SAMMY_NE110_CROSS_SECTION", "SAMMY_NE110_DENSITY"]
 
 NEUTRON_REST_ENERGY_EV = 939.56542052e6       # CODATA 2018
 SPEED_OF_LIGHT_MM_PER_US = 299792.458
 #: SAMMY's default moderation distance of the ORELA water moderator, Lambda0, Lambda1, Lambda2 in mm (its values when
 #: the ``WATER`` line gives Lambda0 = 0).
 WATER_DEFAULT_LAMBDA = (3.614, -0.089, 0.037)
+#: SAMMY's built-in total cross section of the NE110 detector material, (energy in eV, barns per molecule): the 17
+#: points it uses when the ``NE110`` line gives none, with its density 0.0047 molecules/(mm b).  Copied unchanged
+#: from SAMMY 8.2 (subroutine Reador, arrays Ene110 and Sne110), Copyright 2020 UT-Battelle, LLC, under the SAMMY 8.2
+#: open source license, whose text is ``pyazr/data/SAMMY-LICENSE.txt``; put into Python form for AZURE2 by
+#: R. J. deBoer, University of Notre Dame, 2026.
+SAMMY_NE110_DENSITY = 0.0047
+SAMMY_NE110_CROSS_SECTION = (
+    (10.0, 27.200), (1000.0, 27.17), (2000.0, 27.02), (5000.0, 26.60), (10000.0, 25.91), (20000.0, 24.69),
+    (50000.0, 21.77), (100000.0, 18.51), (200000.0, 14.80), (300000.0, 11.999), (400000.0, 11.24), (700000.0, 8.72),
+    (1000000.0, 7.28), (2000000.0, 4.89), (5000000.0, 3.02), (10000000.0, 2.22), (20000000.0, 2.03))
 _TAIL = 23.0                                  # an exponential tail is cut at exp(-23) = 1e-10
 _SCALE_MARKS = np.array([0.5, 1.0, 2.0, 3.5, 5.5, 8.0, 11.0, 15.0, 19.0, _TAIL])
 _GL_X, _GL_W = np.polynomial.legendre.leggauss(10)
@@ -235,16 +243,19 @@ class Ne110Detector:
     """The NE110 recoil-proton detector (component 4a): ``thickness`` delta in mm, ``density`` lambda in molecules
     per mm-barn (0.0047 for NE110) and ``cross_section``, the total cross section of the detector material as
     (energy in eV, barns) points, linear between them and continued along the first or last segment outside them
-    (as SAMMY does).  SAMMY's built-in table is not in this module: the points are required."""
+    (as SAMMY does).  Without ``cross_section``: SAMMY's built-in table, :data:`SAMMY_NE110_CROSS_SECTION`."""
     thickness: float
     cross_section: Optional[Sequence[Tuple[float, float]]] = None
-    density: float = 0.0047
+    density: float = SAMMY_NE110_DENSITY
 
     def __post_init__(self):
-        if self.cross_section is None or len(self.cross_section) < 2:
-            _refuse("NE110 detector without its total cross section (SAMMY's built-in table is not implemented)",
-                    "cross_section=[(energy_eV, barns), ...] of at least two points, ascending in energy",
-                    "give the total cross section of the detector material (CH_1.104 for NE110)")
+        if self.cross_section is None:
+            object.__setattr__(self, "cross_section", SAMMY_NE110_CROSS_SECTION)
+        if len(self.cross_section) < 2:
+            _refuse("NE110 detector with fewer than two points of its total cross section",
+                    "cross_section=[(energy_eV, barns), ...] of at least two points, ascending in energy, or none "
+                    "for SAMMY's built-in table",
+                    "give the total cross section of the detector material (CH_1.104 for NE110), or leave it out")
         e = [float(p[0]) for p in self.cross_section]
         if any(e2 <= e1 for e1, e2 in zip(e, e[1:])):
             _refuse("NE110 detector: the energies of cross_section are not ascending", "ascending energies in eV",
@@ -577,7 +588,8 @@ def from_sammy_cards(text, ne110_cross_section=None, relativistic=False, u_heigh
     """An :class:`OrelaResolution` from the ``ORRES`` lines of a SAMMY parameter or input file (card set 9; the title
     line ``ORRESolution function parameters follow`` may be there or not; a blank line ends them; lines starting
     with ``#`` are skipped).  Uncertainties and fit flags are read and dropped.  ``ne110_cross_section``: the
-    (energy_eV, barns) points for an ``NE110`` line that gives none (SAMMY's built-in table is not implemented).
+    (energy_eV, barns) points for an ``NE110`` line that gives none, in place of SAMMY's built-in table (which, as
+    in SAMMY, is used with the density 0.0047 whatever the line says).
     ``u_height``: the :class:`TantalumTarget` choice for ``TANTA`` lines."""
     lines = [ln for ln in text.splitlines() if not ln.lstrip().startswith("#")]
     cards, started = [], False
@@ -627,7 +639,8 @@ def from_sammy_cards(text, ne110_cross_section=None, relativistic=False, u_heigh
         elif key == "NE110":
             count = flags[1] * 100 + flags[2] * 10 + flags[3]
             points = [tuple(more("NE110", "a cross-section")[2][:2]) for _ in range(count)] or ne110_cross_section
-            detector = Ne110Detector(thickness=v[0], cross_section=points, density=v[2] if v[2] != 0.0 else 0.0047)
+            density = v[2] if v[2] != 0.0 and points else SAMMY_NE110_DENSITY
+            detector = Ne110Detector(thickness=v[0], cross_section=points, density=density)
         elif key == "LITHI":
             more("LITHI", "the uncertainty")
             d = tuple(more("LITHI", "the d0 d1 d2")[2][:3]) if v[0] == -1.0 else v[0]

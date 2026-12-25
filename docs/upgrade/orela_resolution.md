@@ -58,9 +58,6 @@ The UDR format represents the function without loss beyond these two discretisat
 
 ## 3. Not implemented
 
-- SAMMY's built-in total cross section of NE110 (used when the `NE110` line gives no points): the points are
-  required. This copy of SAMMY is under a licence that forbids redistribution, so its table was not copied; a user
-  supplies the cross section of CH₁.₁₀₄.
 - The "old" form of the `ORRES` lines.
 - Fitting a resolution parameter: the table is of fixed values. (SAMMY varies them by finite differences.)
 - A mixture of tantalum-target and water-moderator neutrons (not in SAMMY either).
@@ -91,6 +88,13 @@ function without it (≤ 4.5 × 10⁻⁷ of the peak).
 
 The last-but-one row includes the block interpolation, the engine's sub-point quadrature (400 points) and its
 relativistic flight time against the table's b = √(2E/m).
+
+**The NE110 table.** `SAMMY_NE110_CROSS_SECTION` is SAMMY's built-in table (17 points, 10 eV to 20 MeV, with the
+density 0.0047 molecules/(mm b)), copied unchanged from SAMMY 8.2 under its open source license
+(`pyazr/data/SAMMY-LICENSE.txt`, also among the wheel's licence files). With it, the times SAMMY prints for its test
+`tr021` with the water moderator and the NE110 detector are reproduced to the five digits printed: at 180 keV the
+total 4.7316e-3 µs and the detector 8.4167e-5 µs, at 183 keV 4.7295e-3 and 8.3482e-5 (a test). The function's shape
+with NE110 has no SAMMY listing to compare with.
 
 **Against SAMMY's numbers.** SAMMY's test case `tr021` runs its program SAMORT, which lists the total function and
 its components at 180 keV over 201.578 m (5000 points), for burst 1.775 ns, channel 7.179 ns, lithium glass
@@ -126,6 +130,5 @@ is the step over the channel width. Not changed here.
 ## 5. Open
 
 - The tantalum target against SAMMY (above).
-- The NE110 cross-section table.
 - A UDR table cannot carry a fitted parameter; fitting p, c, Λ or the detector constants would need the function in
   the engine (a kernel with its own parameters) or a table per trial value.

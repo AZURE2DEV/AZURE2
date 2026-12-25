@@ -218,6 +218,17 @@ more = ro.from_sammy_cards("BURST 1        5.000\nNE110 1003    10.000     0.5  
 check("from_sammy_cards: an NE110 line with its cross-section points, two CHANN lines",
       more == ro.OrelaResolution(burst=5.0, channel=[(1000.0, 2.0), (100000.0, 4.0)], detector=ro.Ne110Detector(
           10.0, [(1000.0, 27.0), (100000.0, 18.5), (700000.0, 7.3)], 0.0047)), more)
+built = ro.from_sammy_cards("BURST 1        1.775    .5\nWATER 1  4     0.200     0.000     0.000\n"
+                            "WATER          0.100     0.001     0.001\nNE110 1        1.000     0.5       0.0100\n"
+                            "CHANN 1   200000.000     7.179     4.000\n")
+check("from_sammy_cards: an NE110 line without points takes SAMMY's built-in table and its density",
+      built.detector == ro.Ne110Detector(1.0) and built.detector.density == ro.SAMMY_NE110_DENSITY and
+      tuple(built.detector.cross_section) == ro.SAMMY_NE110_CROSS_SECTION and len(ro.SAMMY_NE110_CROSS_SECTION) == 17)
+# the times SAMMY prints for this case (its test tr021 with the NE110 detector): total and detector, microseconds
+for energy, total, det in ((1.8e5, 4.7316e-3, 8.4167e-5), (1.83e5, 4.7295e-3, 8.3482e-5)):
+    kb = built._kernel(energy)
+    check(f"built-in NE110 table at {energy:g} eV: SAMMY's printed mean times to its five digits",
+          abs(kb.mean / total - 1) < 2e-5 and abs(kb.detector.mean / det - 1) < 2e-5, (kb.mean, kb.detector.mean))
 logd = ro.from_sammy_cards("LITHI 111     -1.000    -1.000     1.000\nLITHI          0.100     0.100     0.100\n"
                            "LITHI        166.878   -28.709     1.261\nLITHI          0.257    -0.069     0.005\n")
 y = math.log(E)
@@ -257,9 +268,7 @@ try:
 
     print("refusals")
     check("no component", refused(lambda: ro.OrelaResolution()))
-    check("NE110 without its cross section (SAMMY's built-in table is not implemented)",
-          refused(lambda: ro.Ne110Detector(10.0)) and
-          refused(lambda: ro.from_sammy_cards("NE110 1        1.000     0.5\n")))
+    check("NE110 with one point of its cross section", refused(lambda: ro.Ne110Detector(10.0, [(1000.0, 27.0)])))
     check("the old form of the ORRES lines",
           refused(lambda: ro.from_sammy_cards("WATER 1        0.280\nLITHI 111     19.000     0.010     0.005\n")))
     check("water moderator: m outside 1..10, a moderation distance that is not positive",
