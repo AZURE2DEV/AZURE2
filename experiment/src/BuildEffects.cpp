@@ -546,30 +546,59 @@ SpecList<TargetEffectSpec> Effects(Context &c, const std::vector<Member> &member
 }
 
 // The field areal_density_spread of a sample (ThicknessSpread.h) against its areal density n (atoms/b): false, with a
-// diagnostic, for a negative width, a Gaussian rms above n / 3 and a uniform half-width above n.
-bool SpreadOfSample(Context &c, const ValidatedRecord &target, double n, ThicknessSpread &spread) {
+// diagnostic, for a negative width, a Gaussian rms above n / 3 and a uniform half-width above n.  Written with `fit` or
+// a prior, the width is a fit parameter of the sample (SampleSpreadSpec; `data` the data set reading it, nullptr for
+// an extrapolation, which takes the written width): it must start above 0 and takes no grid_max.
+bool SpreadOfSample(Context &c, const ValidatedRecord &target, double n, ThicknessSpread &spread, DatasetSpec *data) {
   const Value *v = target.Get("areal_density_spread");
   const Value *width = v ? v->Get(v->word == "uniform" ? "half_width" : "rms") : nullptr;
-  const Value *unit = v ? v->Get("unit") : nullptr;
-  if (!width || !unit) return true;
+  if (!width || !width->nuisance.unit) return true;
+  const Nuisance &w = width->nuisance;
+  const std::string unit = w.unit->token;
   ThicknessSpread s;
   s.shape = v->word == "uniform" ? ThicknessSpread::Shape::Uniform : ThicknessSpread::Shape::Gaussian;
-  s.relative = unit->word == "%";
-  s.value = s.relative ? width->number.value / 100.0 : ToUnit(width->number.value, FindUnit(unit->word), "atoms/b");
+  s.relative = unit == "%";
+  auto engine = [&](double x) { return s.relative ? x / 100.0 : ToUnit(x, w.unit, "atoms/b"); };
+  s.value = engine(w.value.value);
   const bool uniform = s.shape == ThicknessSpread::Shape::Uniform;
   const double limit = uniform ? 1.0 : kMaxGaussianSpread;
   auto refuse = [&](const std::string &why) {
     c.Error(codes::kOutOfRange, target, "areal_density_spread", why);
     return false;
   };
-  if (!(s.value >= 0.0)) return refuse("the spread of the areal density must be >= 0, not " + width->number.text);
+  if (!(s.value >= 0.0)) return refuse("the spread of the areal density must be >= 0, not " + w.value.text);
   if (s.Width(n) > limit * n)
-    return refuse(uniform ? "a uniform distribution of half-width " + width->number.text + " " + unit->word +
+    return refuse(uniform ? "a uniform distribution of half-width " + w.value.text + " " + unit +
                                 " reaches below zero thickness: the half-width must not exceed the areal density"
-                          : "a Gaussian of rms " + width->number.text + " " + unit->word +
+                          : "a Gaussian of rms " + w.value.text + " " + unit +
                                 " is more than 1/3 of the areal density: the part cut off at zero thickness is no "
                                 "longer small (the transform uses the Gaussian truncated at 0; limit rms <= n/3)");
+  if (w.hasGridMax) return refuse("the spread takes no grid_max: its limits are 0 and the shape's (rms <= n/3, half-width <= n)");
+  const bool parameter = w.mode == NuisanceMode::Fit || w.hasPrior;
+  if (parameter && !(s.value > 0.0))
+    return refuse("a spread with 'fit' or a prior must start above 0: at 0 the transmission does not depend on the width "
+                  "to first order (it is even in it), so a fit by gradient never leaves 0; start at an estimate, e.g. "
+                  "the prior's centre");
   spread = s;
+  if (!parameter || !data) return true;
+  spread.fitted = true;
+  data->sampleSpread = target.name;
+  data->sampleSpreadVary = w.mode == NuisanceMode::Fit;
+  for (const SampleSpreadSpec &known : c.out_.data.sampleSpreads)
+    if (known.target == target.name) return true;
+  SampleSpreadSpec p;
+  p.target = target.name;
+  p.uniform = uniform;
+  p.relative = s.relative;
+  p.start = s.value;
+  p.vary = w.mode == NuisanceMode::Fit;
+  p.centre = PriorCentreOf(w, engine(w.priorCentre.value), "areal_density_spread");
+  p.priorWidth = !w.hasPrior ? 0.0 : w.priorPercent ? w.priorWidth.value / 100.0 * p.centre.value : engine(w.priorWidth.value);
+  p.highest = s.relative ? limit : limit * n;
+  c.out_.data.sampleSpreads.push_back(p);
+  // its write-back: the fraction as per cent (the base of '%'), a width in atoms/b in the unit written
+  c.out_.parameterSources[SampleSpreadSpec::Name(target.name)] = {target.name, "areal_density_spread", 0,
+                                                                  uniform ? "half_width" : "rms", s.relative ? "" : "atoms/b"};
   return true;
 }
 
@@ -618,7 +647,8 @@ void SampleThickness(Context &c, std::vector<Member> &members, bool isData) {
     // the engine's sample thickness and its prior width are in atoms/b (Segment)
     ReactionSpec &r = isData ? c.out_.data.datasets.items[i].spec.reaction : c.out_.extrapolations.extrapolations.items[i].spec.reaction;
     (q == "transmission" ? r.transmission : r.yieldThickness) = ToUnit(n.value.value, n.unit, "atoms/b");
-    if (q == "transmission") SpreadOfSample(c, *target, r.transmission, r.thicknessSpread);
+    if (q == "transmission")
+      SpreadOfSample(c, *target, r.transmission, r.thicknessSpread, isData && m.active ? &c.out_.data.datasets.items[i].spec : nullptr);
     if (!isData) continue;
     DatasetSpec &ds = c.out_.data.datasets.items[i].spec;
     ds.thicknessFit = n.mode == NuisanceMode::Fit || n.hasPrior;

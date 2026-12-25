@@ -43,7 +43,8 @@ enum class ParamKind {
   RadiativeDecay = 13,  ///< Gamma_gamma, a branching or a mixing ratio of a gamma_decay record, in a photon channel's slot
   IsospinShift = 14,    ///< internal Coulomb shift of the isospin levels of a compound nucleus (an isospin_shift record)
   IsospinMix = 15,      ///< amplitude of an isospin-forbidden channel of an isospin level (an isospin_mix record)
-  AngleShift = 16       ///< offset of the detection angle of the data sets naming an angle_scale record
+  AngleShift = 16,      ///< offset of the detection angle of the data sets naming an angle_scale record
+  ThicknessSpread = 17  ///< fitted width of the distribution of a sample's areal density (transmissions on the sample)
 };
 
 /// A parameter in a level's slot of the vector: its energy, a channel's amplitude, or a number of a gamma_decay record
@@ -122,8 +123,14 @@ inline const std::vector<ParamKindRow> &ParamKindTable() {
        "channel's slot of the level follows"},
       {ParamKind::AngleShift, "angle_shift", "deg", "angleScale, angleFrame", true, true, true,
        "offset d of the detection angle of the data sets that name an angle_scale record (named <record>.offset): the "
-       "lab angle theta_lab + d (frame lab) or the c.m. angle theta_cm + d (frame cm); one per record, last in the "
-       "vector"},
+       "lab angle theta_lab + d (frame lab) or the c.m. angle theta_cm + d (frame cm); one per record, after the "
+       "apparatus parameters"},
+      {ParamKind::ThicknessSpread, "thickness_spread", "atoms/barn, or 1 (a fraction of the areal density)",
+       "segment, segmentKey (the first transmission on the sample)", true, true, true,
+       "fitted width of the distribution of a sample's areal density over the beam spot (the target field "
+       "areal_density_spread with fit or a prior, named <target>.areal_density_spread): the rms of the Gaussian or the "
+       "half-width of the uniform distribution the transmissions on the sample are averaged over; one per sample, last "
+       "in the vector"},
   };
   return table;
 }
@@ -227,7 +234,8 @@ struct ParameterRecord {
     r.channel = channel;
     return r;
   }
-  /// A parameter of data segment `segment` (Norm, EnergyShift, EnergyShiftSqrt, Thickness).
+  /// A parameter of data segment `segment` (Norm, EnergyShift, EnergyShiftSqrt, Thickness; ThicknessSpread: the first
+  /// segment on its sample).
   static ParameterRecord OfSegment(ParamKind kind, int segment, int segmentKey) {
     ParameterRecord r;
     r.kind = kind;

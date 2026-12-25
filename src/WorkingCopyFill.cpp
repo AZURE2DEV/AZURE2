@@ -385,6 +385,7 @@ int WorkingCopy::Fill(const Config &configure, const CompoundSystem *compound, c
   if (this->ResolveThicknessGroups(configure) == -1) return -1;
   if (this->ResolveCovarianceGroups(configure) == -1) return -1;
   if (this->SetUpAngleScales(configure, specs) == -1) return -1;
+  if (this->SetUpSampleSpreads(configure, specs) == -1) return -1;
 
   if (ApplyPriorCentres(configure, specs) != 0) return -1;
 

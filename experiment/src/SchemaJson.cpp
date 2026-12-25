@@ -97,8 +97,11 @@ void WriteSpecDetail(JsonWriter &j, const ValueSpec &s) {
   if (!s.refKinds.empty()) j.Key("or_refers_to").StringArray(s.refKinds);
   if (!s.dimension.empty()) {
     j.Key("dimension").String(s.dimension);
-    if (s.dimension != "@quantity") j.Key("units").StringArray(UnitsOfDimension(s.dimension));
+    std::vector<std::string> units = UnitsOfDimension(s.dimension);
+    if (s.percentOrModeless) units.push_back("%");
+    if (s.dimension != "@quantity") j.Key("units").StringArray(units);
   }
+  if (s.percentOrModeless) j.Key("mode_optional").Bool(true);
   if (s.type == ValueType::Integer && s.min != LONG_MIN) j.Key("min").Integer(s.min);
   if (s.positive) j.Key("positive").Bool(true);
   if (s.profiled) j.Key("profiled").Bool(true);

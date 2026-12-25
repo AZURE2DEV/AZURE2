@@ -1682,11 +1682,9 @@ dT/ds = -d (z T + lambda); dT/dn at fixed d = -s T + (lambda/d)(1 - T); dT/dd at
 dT/dh = s D. A relative width w = r n: dT/dn = dT/dn|w + r dT/dw. Level parameters, abundances and the Doppler
 temperature get theirs through dT/ds, the thickness through dT/dn.
 
-**Not a fit parameter (first version).** The spread is a constant of the transform: no slot in the parameter vector,
-the labels, the priors, the parameter files or rmfit's kinds. The grammar has no `fixed|fit` token, so `fit` is
-refused by the reader (`E_TOO_MANY_TOKENS`). Making it a parameter is the route the sample thickness took (a
-parameter kind, `DataSet`'s thickness parameters, `AZUREGrad::AppendThickness`, `DiagonalPriors`, `ParameterLabel`,
-`DataParameters`, the binding's records); dT/dw is already returned and tested.
+**A fit parameter since section 17.** In the first version the spread was a constant of the transform and the
+grammar had no `fixed|fit` token; section 17 makes the width a parameter. Without `fit` or a prior nothing of this
+section changed (bit for bit).
 
 **Refused, never ignored.** The field on a sample used by a `neutron_yield` (`E_FIELD_NOT_APPLICABLE`; the average of
 Y0 = (s/s_t)(1 - exp(-n s_t)) is (s/s_t)(1 - <T>(s_t)), but its small-n s_t branch needs its own series, and the
@@ -1697,8 +1695,8 @@ not a sample (the schema's condition); `Tree::Transform` throws on a yield with 
 (general, but several exponentials per row, no closed derivative, and no more accurate for these two shapes; the
 tests do it, independently). The average as a kernel or a new stage of `TransformStage` (the kernels are linear maps
 over energy; this is nonlinear in sigma and local in energy). A sum of transmissions of samples of different n in the
-project (not expressible; a transmission is not a term of a sum). A `Nuisance`-typed field (`<value> <unit> fixed`):
-its grammar advertises `fit` and a prior.
+project (not expressible; a transmission is not a term of a sum). A `Nuisance`-typed field (`<value> <unit> fixed`)
+was not taken in the first version because its grammar advertises `fit` and a prior; section 17 takes it.
 
 **Tests.** `experiment/tests/thickness_spread_test.cpp` (the function against a Gauss-Legendre quadrature over n' for
 d/n 1e-3 .. 1/3 and n s 1e-6 .. 3e4, 5e-14; its three derivatives against five-point differences, 3e-8; the tree's
@@ -1778,7 +1776,88 @@ the refusals; byte identity of record-free projects with the build before). `tes
 (the Jacobian column = the sum of the three own columns, exactly, = central differences 7e-11 with the grids held;
 the prior row; save_fit's write-back). `experiment_build`, `experiment_schema` (the specs, the fixture).
 
-## 17. Fewer Doppler rows under a resolution: `doppler_rows` (2026-12-23)
+## 17. The width of that distribution as a fit parameter (2026-12-22)
+
+**What was missing.** The spread of section 15 is rarely known better than the thickness itself (a quoted "0.74 % to
+5.4 %" is a range), and it acts where the areal density acts least: in the black resonances. Fixed, its uncertainty
+is nowhere in the fit. The function already returned dT/dw.
+
+**The form.** The width part of the field is the nuisance grammar of the areal density it sits under
+(`areal_density <value> <unit> fixed|fit [prior <centre> <width>[%]]`), with two allowances:
+
+    areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|% [fixed|fit [prior <centre> <width>[%]]]
+
+    areal_density_spread gaussian 5.4 % fit prior 5.4 1.0
+
+- `%` stands in the unit's place (per cent of the areal density in use, as before);
+- the mode may be left out, which is `fixed`: the form of section 15 keeps its meaning and its output. This is the
+  one nuisance of format 3 with a default mode (`ValueSpec::percentOrModeless`, set on this part only; the schema's
+  JSON says `"mode_optional": true` and lists `%` among the units).
+
+The prior's centre and width are in the value's unit: with `%`, percentage points (`prior 5.4 1.0` is 5.4 +- 1.0 per
+cent of n); `<width>%` is per cent of the centre, as for every nuisance. `fixed prior ...` is a fixed parameter
+without a penalty, as for the areal density. `grid_max` is refused (`E_OUT_OF_RANGE`): the limits below are the
+shape's, and no grid depends on the width.
+
+**The parameter.** One per `sample` target whose field says `fit` or has a prior and that a loaded transmission
+names: `<target>.areal_density_spread`, kind 17 `thickness_spread` (parameter_kinds.md), shared by every transmission
+on the target (the field is the target's; `tests/sample_spread_fit` (c)). Its value is in the unit of
+`ThicknessSpread::value`: atoms/b, or the fraction r of the areal density for a width written in `%` (0.054 for
+`5.4 %`). The parameter files, `Parameter.value` and the prior's centre and sigma in pyazr are in that unit;
+`save_fit` writes the fitted value back into the field in the unit it was written in (per cent, atoms/b, atoms/cm2),
+mode and prior kept (`Project::parameterSources`).
+
+**Limits and the start.** MINUIT limits [0, the shape's validity limit]: Gaussian rms n/3, uniform half-width n
+(1/3 and 1 for a fraction). For a width in atoms/b the limit uses the n WRITTEN in the project: if the areal density
+is fitted as well and moves below the written one, a Gaussian above n/3 is still the exact cut form, and a uniform
+half-width above the fitted n is a NaN point (section 15); write the width in `%` when both are fitted. A start above
+the limit is refused as before. A start of exactly 0 with `fit` or a prior is refused (`E_OUT_OF_RANGE`, with the
+reason): <T> is even in the width, so dT/dw = 0 at 0 and a fit by gradient stays there; start at an estimate. During
+a fit the width may reach 0: the value is then exp(-n s) and the derivative 0 (the hand-over clamps a value below 0,
+which only a parameter file could hold, to 0).
+
+**Where it plugs in.** The route of the sample thickness for the derivative, the module pattern of the angle offset
+(`src/AngleScales.cpp`) for the parameter:
+
+- the tree: `TransformSpec::spreadWidth`, a `ParamRef` of kind `ThicknessSpread` beside the thickness's; the
+  transform reads the width from `Inputs::params` (`SpreadAt` in `experiment/src/Expression.cpp`) and `backProp`
+  adds g c dT/dw to `Cotangents::params`. A relative width needs nothing more: dT/dn already carries r dT/dw
+  (section 15), and dT/dr = n dT/dw is what `SpreadTransmission` returns for a fraction;
+- `experiment::SampleSpreadSpec` (`SetupSpecs.h`; `BuildEffects.cpp` `SpreadOfSample`) -> `SampleSpreadParam`
+  (`include/SampleSpreads.h`, `src/SampleSpreads.cpp`): the set-up (`WorkingCopy::SetUpSampleSpreads`), the
+  parameter and its limits (`AddSampleSpreadParams`, last in the vector, after the angle offsets), the hand-over
+  into `SegmentState::spread` (`WorkingCopy::FillSampleSpreadsFromParams`), the label, the index map
+  (`ParamIndexMap::AppendThicknessSpread`);
+- the point's inputs take the value from the segment's state (`PointInputs`, `src/ModelPass.cpp`); the adjoint and
+  the Jacobian collect the cotangent as they collect the thickness's (`AddParamCotangents`,
+  `GradAccum::thicknessSpread`, kind `'w'` of `GradEnergyTasks`);
+- the prior: `PriorSource::kThicknessSpread` (`DiagonalPriors`), the objective's term "thickness-spread priors",
+  `Total-Thickness-Spread-Chi-Squared` in `chiSquared.out`;
+- the binding: the record's fields `spread_sample`, `spread_shape`, `spread_relative`, `spread_segments`.
+
+Neither `src/AMatrixFunc.cpp` nor `src/WorkingCopy.cpp` was edited. An extrapolation on a sample with a fitted width
+is calculated at the width written in the project (as at its written areal density: test segments have no
+nuisance parameters); a parameter file's row applies to the data sets.
+
+**Alternatives not taken.** A row of `ApparatusRows()` (kind 12, the recipe for a number of an apparatus record):
+its derivative is a central difference of the whole chi^2, and the analytic dT/dw was there. The width as a second
+number of the thickness kind (kind 10): that kind is one parameter per segment or thickness group with the
+transform's n as its value; a width is one per target and has its own limits and prior. A required mode (`fixed`
+written out, as every other nuisance): existing projects with the field would stop reading. An unbounded width with
+the NaN of an invalid uniform as the wall: MINUIT's limits are the project's mechanism. One width shared by several
+targets: not asked for (a `temperature`-like record would do it).
+
+**Tests.** `experiment_thickness_spread` (the tree with the width as a parameter: value, backward, d/dw against
+differences of the tree; 0 at 0). `tests/sample_spread_fit` (fixed = no mode, byte for byte, and byte-identical to
+the build before; the gradient check on eight projects, Gaussian and uniform, `%` and absolute, alone and with the
+areal densities, temperatures and abundances free, under Doppler and Doppler + a resolution; recovery of a known
+width by MIGRAD and by LM, two data sets on one parameter, n and the width together; the prior's term by hand; the
+round trip through `param.sav`; the limits; eleven refusals). `tests/pyazr/spread_fit_test.py` (the records and
+bounds; the Jacobian's column against extrapolated central differences, 4e-10; `save_fit` verified and reopened: the
+same vector and chi-squared). `inference_parameter_kinds`, `inference_parameter_index_map`,
+`tests/pyazr/parameter_kinds_test.py` (the kind's row, its place, its name rebuilt from the record).
+
+## 18. Fewer Doppler rows under a resolution: `doppler_rows` (2026-12-23)
 
 **The cost.** Under a resolution kernel a transmission or yield needs the Doppler-broadened cross section at every
 row of its transform, and a row is one Doppler integral over its window on the nodes of each term

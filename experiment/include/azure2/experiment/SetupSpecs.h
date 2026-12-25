@@ -206,6 +206,10 @@ struct DatasetSpec {
   /// The angle_scale record whose offset the rows' detection angles take (angle_shift; "" = none): its entry of
   /// DataSpecs::angleScales.  The rows are selected by angle_window on the angles as given, once at set-up.
   std::string angleScale;
+  /// The sample target whose fitted areal-density spread this transmission's transform reads ("" = none, or a constant
+  /// spread): its entry of DataSpecs::sampleSpreads (reaction.thicknessSpread.fitted is then set).
+  std::string sampleSpread;
+  bool sampleSpreadVary = false;  ///< that parameter is free (for the description of the data set)
   // Unobserved primary, observed secondary transition (UPOS).
   bool upos = false;
   int secondaryDecayL = 0;
@@ -433,6 +437,23 @@ struct AngleScaleSpec {
   PriorCentre centre;        ///< deg; not written: 0
 };
 
+/// The spread of a sample's areal density as a fit parameter (the target field areal_density_spread written with `fit`
+/// or a prior; kind thickness_spread, docs/upgrade/energy_grid.md section 17): one parameter per sample target, shared
+/// by the transmission data sets on it.  The value is the rms (Gaussian) or half-width (uniform) in atoms/b, or as a
+/// fraction of the areal density in use where the field is written in per cent.
+struct SampleSpreadSpec {
+  /// The parameter's name of sample `target`.
+  static std::string Name(const std::string &target) { return target + ".areal_density_spread"; }
+  std::string target;        ///< the sample's name; the parameter is Name(target)
+  bool uniform = false;      ///< the shape: uniform (half-width) or Gaussian (rms)
+  bool relative = false;     ///< a fraction of the areal density (else atoms/b)
+  double start = 0.0;        ///< > 0
+  bool vary = false;
+  double priorWidth = 0.0;   ///< the value's unit; 0 = no prior
+  PriorCentre centre;        ///< not written: the start
+  double highest = 0.0;      ///< the upper limit of the parameter (the lower is 0): the shape's validity limit
+};
+
 /// The data sets of a project and what they link to, as WorkingCopy::Fill consumes them.
 struct DataSpecs {
   SpecList<DatasetSpec> datasets;
@@ -441,6 +462,7 @@ struct DataSpecs {
   std::string priorCentreError;
   SpecList<TargetEffectSpec> targetEffects;
   std::vector<AngleScaleSpec> angleScales;  ///< the angle_scale records, in file order
+  std::vector<SampleSpreadSpec> sampleSpreads;  ///< the samples with a fitted spread, in the order of their first data set
 };
 
 /// The extrapolations of a project and what they link to, as WorkingCopy::MakePoints consumes them.

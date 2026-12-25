@@ -7,7 +7,7 @@ Update this file at the end of every work session: what changed, what is next, w
 Asked for by the 238U+n transmission analysis: one evaluation of its 14,980 points costs about 10 CPU-seconds per
 point in Doppler weights (the PI's approval 2026-12-23). From dev aba30f16.
 
-- **What:** the target field `doppler_rows <N>` (`energy_grid.md` section 17): under a resolution the broadened
+- **What:** the target field `doppler_rows <N>` (`energy_grid.md` section 18): under a resolution the broadened
   values are computed at N energies per Doppler width and taken linearly between them, instead of at every node
   (`TermGridKernel`, which now also serves a single grid when the field is given). Without the field every output is
   as before.
@@ -15,6 +15,36 @@ point in Doppler weights (the PI's approval 2026-12-23). From dev aba30f16.
 - **Open:** N is the user's to converge (no error estimate in the run); the Qt program shows the field from the schema
   but was not built or run here; a point pass that composes the points on one thread is a separate branch
   (`perf/many-level-setup`).
+
+## 2026-12-22 — `feat/thickness-spread-fit`: the width of a sample's thickness distribution as a fit parameter
+
+Asked for by the same transmission analysis (the spread of its samples is known as a range, not a number). From
+`feat/shared-doppler-temperature` 9bdf1feb.
+
+- **What:** `areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|% [fixed|fit [prior <centre>
+  <width>[%]]]` (`energy_grid.md` section 17). With `fit` or a prior the width is the parameter
+  `<target>.areal_density_spread`, kind 17 `thickness_spread` (one per sample, shared by its transmissions, last in
+  the vector), in atoms/b or as a fraction of n for `%`; limits 0 .. the shape's (n/3, n); a Gaussian prior
+  (`Total-Thickness-Spread-Chi-Squared`, the objective's "thickness-spread priors"). The derivative is analytic on
+  the thickness's route (the tree's `ParamRef::Kind::ThicknessSpread`, dT/dw of `node::SpreadTransmission`); the
+  parameter's module is `src/SampleSpreads.cpp`, after `src/AngleScales.cpp`. Without `fit` or a prior nothing
+  changed (outputs byte-identical to 9bdf1feb: `tests/sample_spread_fit` (a), `tests/sample_thickness_spread` (g),
+  `tests/shared_doppler_temperature` (ref), `tests/transmission_yield` (m)).
+- **Changed for existing input:** `areal_density_spread gaussian 5 % fit` was refused (`E_TOO_MANY_TOKENS`) and is
+  now a fit; a width in a unit that is not an areal density is refused with `E_UNIT_NOT_ALLOWED` (the unit
+  parser's code) where it was `E_NOT_IN_LIST`. `tests/sample_thickness_spread` (f) follows (one refusal removed,
+  one code changed). The width's mode may be left out (= fixed): the one nuisance with a default mode, kept so
+  that the field as written since 2026-12-21 reads as before.
+- **Checks:** `tests/sample_spread_fit`, `pyazr_spread_fit` (the derivative against differences, recovery fits, the
+  prior by hand, round trips, limits, refusals; a derivative twice too large fails both), `experiment_thickness_spread`,
+  `inference_parameter_kinds`, `inference_parameter_index_map`, `pyazr_parameter_kinds`.
+- **Open:** a start of exactly 0 with `fit` is refused (no slope at 0), not handled by a one-sided step. For a width
+  in atoms/b the upper limit is from the written n, not the fitted one (use `%` when n is fitted). An extrapolation
+  uses the written width. No width shared between targets. rmfit's `build_keys` does not know the kind (it stops
+  with "unknown parameter kind", as it did for `screening` before 2026-11-05). The ensemble sampler, MINOS and the
+  covariance band were not run with the kind (`SamplerRun.cpp` and `CovarianceBand.cpp` list it). The Qt program
+  got the kind's title (`FittingTab.cpp`) but was not built or run here; the browser editor reads the form from
+  the schema (`mode_optional`, `%` among the units) and was not run.
 
 ## 2026-12-21 — `feat/shared-doppler-temperature`: one Doppler temperature for several targets
 

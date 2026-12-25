@@ -989,6 +989,15 @@ add_test(NAME pyazr_thickness_spread
                  ${CMAKE_CURRENT_SOURCE_DIR}/thickness_spread_test.py)
 set_tests_properties(pyazr_thickness_spread PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# The fitted width of that distribution (areal_density_spread ... fit [prior]; parameter kind thickness_spread): the
+# records and bounds, the Jacobian's column and the chi^2 gradient against central differences (Gaussian and uniform,
+# in % and in atoms/b, alone and with the areal density free), recovery fits, the prior's term, save_fit and the
+# reopened vector, refusals (tests/sample_spread_fit models, format 3).
+add_test(NAME pyazr_spread_fit
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/spread_fit_test.py)
+set_tests_properties(pyazr_spread_fit PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # A Doppler temperature shared by several targets (a temperature record named by 'doppler free_gas <record>'): one
 # parameter and one prior row, its Jacobian column = the sum of the per-target columns = central differences with the
 # grids held, the write-back into the record (tests/shared_doppler_temperature models, format 3).
@@ -1348,6 +1357,11 @@ set_tests_properties(pyazr_surrogate PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" 
 add_test(NAME pyazr_session_lock COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/session_lock_test.py)
 set_tests_properties(pyazr_session_lock PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1")
 
+# The capture of the engine's text when the temporary directory vanishes under a long run (a batch job's TMPDIR,
+# removed by the node's cleanup of /tmp): the next calls hold their lines elsewhere and leave no descriptor open; where
+# no temporary file can be made the block still runs.  No engine needed.
+add_test(NAME pyazr_engine_text_tmpdir COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/engine_text_tmpdir_test.py)
+
 # The x87 precision of a thread does not reach the results: T1 in a threading.Thread whose precision is lowered to 53
 # bits (as a Windows thread starts) and in the main thread lowered, bit for bit the main thread's; the control words
 # of the threads printed (support/include/azure2/support/FloatingPointPrecision.h).  Two threads: the regions' scopes.
@@ -1498,7 +1512,7 @@ set_tests_properties(pyazr_x_errors PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2;AZ
 # Not run by the CI (the owner, 2026-11-29: the CI already takes long): the workflows leave out the label `local`.
 # `ctest -LE slow` on a workstation runs them.
 foreach(local_test pyazr_widths_out_of_reach pyazr_project_save pyazr_save_fit_paths pyazr_x_errors
-                   pyazr_thickness_spread pyazr_shared_temperature)
+                   pyazr_thickness_spread pyazr_shared_temperature pyazr_spread_fit)
   if(TEST ${local_test})
     set_property(TEST ${local_test} APPEND PROPERTY LABELS local)
   endif()

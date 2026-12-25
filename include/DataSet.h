@@ -12,6 +12,7 @@
 #include "CalculationPlan.h"
 #include "DataCovariance.h"
 #include "MeshPlanner.h"
+#include "SampleSpreads.h"
 #include "Segment.h"
 #include "TargetEffect.h"
 #include "ThmGroup.h"
@@ -185,6 +186,15 @@ class DataSet {
   const AngleScaleParam &GetAngleScaleParam(int k) const { return angleScaleParams_[k - 1]; }
   AngleScaleParam &GetAngleScaleParam(int k) { return angleScaleParams_[k - 1]; }
   int AngleScaleParamOffset() const { return angleScaleParamOffset_; }
+  /*!
+   * Widths of the distribution of a sample's areal density (SampleSpreads.h, kind `thickness_spread`): one per sample
+   * target with a fitted areal_density_spread that a loaded transmission reads, after the angle offsets (the last block).
+   */
+  int NumSampleSpreadParams() const { return (int)sampleSpreadParams_.size(); }
+  /// Thickness-spread parameter k (1-based).
+  const SampleSpreadParam &GetSampleSpreadParam(int k) const { return sampleSpreadParams_[k - 1]; }
+  SampleSpreadParam &GetSampleSpreadParam(int k) { return sampleSpreadParams_[k - 1]; }
+  int SampleSpreadParamOffset() const { return sampleSpreadParamOffset_; }
   int ScreeningParamOffset() const { return screeningParamOffset_; }
   int DensityParamOffset() const { return densityParamOffset_; }
   int DopplerParamOffset() const { return dopplerParamOffset_; }
@@ -244,6 +254,8 @@ class DataSet {
   std::vector<ApparatusParam> apparatusParams_;  // NumApparatusParams
   int angleScaleParamOffset_ = -1;
   std::vector<AngleScaleParam> angleScaleParams_;  // NumAngleScaleParams
+  int sampleSpreadParamOffset_ = -1;
+  std::vector<SampleSpreadParam> sampleSpreadParams_;  // NumSampleSpreadParams
   int dopplerParamOffset_ = -1;
   std::vector<int> dopplerEffects_;               // line number holding each Doppler parameter, in order
   std::vector<std::vector<int>> dopplerCopies_;   // per Doppler parameter: the target effects (copies) of its line
