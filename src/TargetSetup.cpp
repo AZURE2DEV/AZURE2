@@ -623,8 +623,10 @@ int WorkingCopy::SetUpTargetEffects(const Config &configure, const CompoundSyste
       // A neutral point's resolution or target kernel (not a time-of-flight table, which has its own low edge) that
       // reaches zero energy: its support was cut at the relative floor, 1e-6 of the point's energy, and the nodes of
       // such a support do not resolve the 1/v rise below the point (a 10 meV spread at 25 meV: 7 % high, with Doppler
-      // 4 times).  Refused, not computed wrongly: such a kernel is as wide as the energy itself.
-      if (bohrZ1 * bohrZ2 == 0 && !support.thm && !support.udr && targetEffect->Kernels().resolution) {
+      // 4 times).  Refused, not computed wrongly: such a kernel is as wide as the energy itself.  A yield on a layer
+      // has its own refusals on the finished grid (CheckLayerYields: the stopping, and a beam that stops in the layer).
+      if (bohrZ1 * bohrZ2 == 0 && !support.thm && !support.udr && targetEffect->Kernels().resolution &&
+          !targetEffect->IsLayerYield()) {
         azure2::experiment::EffectKernels alone;
         alone.resolution = targetEffect->Kernels().resolution;
         double high = 0.0, low = 0.0;
