@@ -102,6 +102,7 @@ void GradAccum::Init(const CompoundSystem *compound, const LevelState &state) {
   screening.clear();
   doppler.clear();
   thickness.clear();
+  thicknessSpread.clear();
 }
 
 /*!
@@ -116,6 +117,7 @@ void GradAccum::Zero() {
   std::fill(screening.begin(), screening.end(), 0.0);
   std::fill(doppler.begin(), doppler.end(), 0.0);
   std::fill(thickness.begin(), thickness.end(), 0.0);
+  std::fill(thicknessSpread.begin(), thicknessSpread.end(), 0.0);
   if (formalUsed) {
     for (auto &row : fe) std::fill(row.begin(), row.end(), 0.0);
     for (auto &lev : fgamma)
@@ -150,6 +152,8 @@ void GradAccum::Add(const GradAccum &o) {
   for (int k = 0; k < (int)o.doppler.size(); k++) doppler[k] += o.doppler[k];
   if (o.thickness.size() > thickness.size()) thickness.resize(o.thickness.size(), 0.0);
   for (int k = 0; k < (int)o.thickness.size(); k++) thickness[k] += o.thickness[k];
+  if (o.thicknessSpread.size() > thicknessSpread.size()) thicknessSpread.resize(o.thicknessSpread.size(), 0.0);
+  for (int k = 0; k < (int)o.thicknessSpread.size(); k++) thicknessSpread[k] += o.thicknessSpread[k];
   for (size_t j = 0; j < o.lmUsed.size() && j < lmUsed.size(); j++)
     if (o.lmUsed[j]) {
       if (lmK[j].size() != o.lmK[j].size()) {
@@ -209,6 +213,10 @@ void GradAccum::Scatter(const ParamIndexMap &map, vector_r &gradFull) const {
   for (int k = 0; k < (int)thickness.size(); k++) {
     int ti = map.ThicknessIndex(k + 1);
     if (ti >= 0 && ti < (int)gradFull.size()) gradFull[ti] += thickness[k];
+  }
+  for (int k = 0; k < (int)thicknessSpread.size(); k++) {
+    int wi = map.ThicknessSpreadIndex(k + 1);
+    if (wi >= 0 && wi < (int)gradFull.size()) gradFull[wi] += thicknessSpread[k];
   }
   // Isospin levels (IsospinTies.h): a derived slot is a linear function of free slots, so its gradient passes on to
   // them (chain rule); its own entry is cleared (it is fixed).  Last, after everything else has reached the slots.
@@ -302,7 +310,8 @@ ParamIndexMap BuildParamIndexMap(const CompoundSystem *compound, const WorkingCo
     for (int k = 0; k < set.NumThmCoherentParams(); k++) map.AppendThmCoherent(k + 1);
   }
   AppendApparatusParams(map, data);  // the apparatus parameters (ApparatusParameters.cpp)
-  AppendAngleScaleParams(map, data);  // the angle offsets, last (AngleScales.cpp)
+  AppendAngleScaleParams(map, data);  // the angle offsets (AngleScales.cpp)
+  AppendSampleSpreadParams(map, data);  // the widths of the samples' areal-density distributions, last (SampleSpreads.cpp)
   // --- Apply the fixed mask and build packed<->full lookups. ---
   map.Pack(fixed);
   return map;
@@ -477,7 +486,8 @@ bool GradTargetEffectAdjoint(WorkingCopy &data, Unit *point, azure2::Results &re
 }
 
 // The parameters' share of a point's model cotangents (ModelPass.h): each weighted term's abundance, a transform's
-// sample thickness (segment_<key>_thickness, its group leader's for a follower) and a fitted Doppler temperature.
+// sample thickness (segment_<key>_thickness, its group leader's for a follower), the fitted width of the thickness's
+// distribution (SampleSpreads.h) and a fitted Doppler temperature.
 void AddParamCotangents(const azure2::ModelCotangents &c, const Segment *segment, Unit *base, const WorkingCopy &data, int i,
                         const CompoundSystem *compound, GradAccum &accum) {
   using azure2::experiment::ParamRef;
@@ -486,6 +496,8 @@ void AddParamCotangents(const azure2::ModelCotangents &c, const Segment *segment
     const ParamRef &r = (*c.refs)[q];
     if (r.kind == ParamRef::Kind::Abundance) {
       accum.AddAbundance(data.Data().Abundances().Ordinal(segment->GetNaturalSample(), r.nucleus), c.params[q]);
+    } else if (r.kind == ParamRef::Kind::ThicknessSpread) {
+      accum.AddThicknessSpread(segment->GetSampleSpread(), c.params[q]);
     } else {
       const int k = data.Data().ThicknessParamOfSegment(i);
       if (k > 0) accum.AddThickness(k, c.params[q]);

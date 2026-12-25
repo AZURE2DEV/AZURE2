@@ -33,7 +33,8 @@ enum class PriorSource {
   kApparatus,  ///< T8, an apparatus parameter (group: its row of ApparatusRows())
   kAngleScale, ///< T8, the offset of an angle_scale record (deg)
   kAbundance,  ///< T7, the prior of one nucleus in one sample
-  kNuisance    ///< T5, a <parameterSettings> nuisance prior
+  kNuisance,   ///< T5, a <parameterSettings> nuisance prior
+  kThicknessSpread  ///< T8, the fitted width of the distribution of a sample's areal density
 };
 
 /// Any group, in PriorsChi2.

@@ -52,7 +52,7 @@ class ChannelTable {
   };
 
   /// The one formula of a row: an open channel from CoulFunc, a closed one (ChannelFunc::IsClosed) from
-  /// ChannelFunc::Shift with P = 0.  Not for |E_c| <= ScatteringLength::kThresholdTolerance (Unit's own case).
+  /// ChannelFunc::Shift with P = 0.  Not for a channel at its threshold (ScatteringLength::AtThreshold; Unit's own case).
   /// P, S and the Coulomb phase at `radius`; the hard-sphere phase at `phase_radius` (= radius unless the channel has
   /// a phase radius of its own).
   static Row Compute(const PPair *pair, int l, int two_j, double radius, double phase_radius, double energy,

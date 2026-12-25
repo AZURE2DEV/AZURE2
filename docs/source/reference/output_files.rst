@@ -180,10 +180,18 @@ vector:
      - ``<record>.offset``
      - deg
      - the offset :math:`d` of the detection angle of the data sets that name an ``angle_scale`` record
-       (``angle_shift``, :doc:`data_formats`), one per record, last in the vector: the lab
+       (``angle_shift``, :doc:`data_formats`), one per record, after the apparatus parameters: the lab
        angle of the detected particle is :math:`\theta_\mathrm{lab} + d` (``frame lab``) or the c.m. angle
        :math:`\theta_\mathrm{cm} + d` (``frame cm``).  Its prior adds ``Total-Angle-Scale-Chi-Squared`` to
        ``chiSquared.out``.
+   * - ``thickness_spread``
+     - ``<target>.areal_density_spread``
+     - atoms/barn, or 1 (a fraction of the areal density) when the width is written in ``%``
+     - the width of the distribution of a ``sample`` target's areal density over the beam spot (the rms of the
+       Gaussian or the half-width of the uniform distribution; the target's ``areal_density_spread ... fit``,
+       :doc:`../user_guide/segments`), one per sample, shared by the transmissions measured on it, last in the
+       vector.  Limits: 0 and the shape's (rms :math:`n/3`, half-width :math:`n`).  Its prior adds
+       ``Total-Thickness-Spread-Chi-Squared`` to ``chiSquared.out``.
 
 param.fit
 ^^^^^^^^^

@@ -138,6 +138,8 @@ bool Cotangents(const CompoundSystem *compound, const LevelState &state, Working
         if (scratch.doppler[i] != 0.0) pass.params[k].push_back({'d', (int)i, scratch.doppler[i]});
       for (std::size_t i = 0; i < scratch.thickness.size(); i++)
         if (scratch.thickness[i] != 0.0) pass.params[k].push_back({'t', (int)i, scratch.thickness[i]});
+      for (std::size_t i = 0; i < scratch.thicknessSpread.size(); i++)
+        if (scratch.thicknessSpread[i] != 0.0) pass.params[k].push_back({'w', (int)i, scratch.thicknessSpread[i]});
     }
   }
   for (int k = 0; k < n; k++)
@@ -655,6 +657,7 @@ bool EnergyTaskGradient(const CompoundSystem *compound, const LevelState &state,
     for (const ParamCotangent &q : list) {
       if (q.kind == 'a') accum.AddAbundance(q.index + 1, q.value);
       else if (q.kind == 'd') accum.AddDoppler(q.index + 1, q.value);
+      else if (q.kind == 'w') accum.AddThicknessSpread(q.index + 1, q.value);
       else accum.AddThickness(q.index + 1, q.value);
     }
   return true;
@@ -757,7 +760,8 @@ bool EnergyTaskRows(const CompoundSystem *compound, const LevelState &state, Wor
   for (int k = 0; k < n; k++)
     for (const ParamCotangent &q : pass.params[k]) {
       const int full = q.kind == 'a' ? pmap.AbundanceIndex(q.index + 1)
-                       : q.kind == 'd' ? pmap.DopplerIndex(q.index + 1) : pmap.ThicknessIndex(q.index + 1);
+                       : q.kind == 'd' ? pmap.DopplerIndex(q.index + 1)
+                       : q.kind == 'w' ? pmap.ThicknessSpreadIndex(q.index + 1) : pmap.ThicknessIndex(q.index + 1);
       if (full < 0 || full >= pmap.NumFull()) continue;
       const int packed = pmap.FullToPacked(full);
       if (packed >= 0 && packed < nCols) rows[(size_t)k * nCols + packed] += q.value;

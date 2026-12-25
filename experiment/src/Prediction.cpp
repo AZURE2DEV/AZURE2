@@ -153,6 +153,11 @@ void BuildTransform(const PredictionSetup &s, Prediction &p, TransformSpec::Kind
   p.params.push_back({ParamRef::Kind::Thickness, 0});
   spec.thickness = static_cast<int>(p.params.size()) - 1;
   spec.fold = 0;  // the base unit's kernel, supplied by the engine at the point
+  spec.spread = s.reaction.thicknessSpread;
+  if (spec.spread.fitted) {
+    p.params.push_back({ParamRef::Kind::ThicknessSpread, 0});
+    spec.spreadWidth = static_cast<int>(p.params.size()) - 1;
+  }
   bool hasTotal = false;
   for (int t = 0; t < static_cast<int>(s.terms.size()); t++) {
     TransformTerm term;
@@ -267,7 +272,10 @@ std::string NodeText(const Prediction &p, int k) {
         sum += (n++ ? ", " : "") + t + p.leaves[term.input].text;
       }
       if (n > 1) sum = "sum(" + sum + ")";
-      const std::string head = (spec.kind == TransformSpec::Kind::Yield ? "yield(n=" : "transmission(n=") + Number(p.thickness);
+      std::string head = (spec.kind == TransformSpec::Kind::Yield ? "yield(n=" : "transmission(n=") + Number(p.thickness);
+      if (spec.spread.Active())
+        head += std::string(spec.spread.shape == ThicknessSpread::Shape::Uniform ? ", uniform +-" : ", gaussian rms ") +
+                Number(spec.spread.relative ? 100.0 * spec.spread.value : spec.spread.value) + (spec.spread.relative ? "%" : "");
       return head + ", " + sum + (total.empty() ? "" : ", " + total) + ")";
     }
   }

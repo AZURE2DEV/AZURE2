@@ -294,6 +294,10 @@ class Segment {
   int GetAngleScale() const { return angleScale_; }
   bool HasAngleScale() const { return angleScale_ > 0; }
   void SetAngleScale(int k) { angleScale_ = k; }
+  /// The thickness-spread parameter its transmission's transform reads (1-based, DataSet::GetSampleSpreadParam), 0 if
+  /// the spread is a constant or absent; set by WorkingCopy::SetUpSampleSpreads.  The value: SegmentState::spread.
+  int GetSampleSpread() const { return sampleSpread_; }
+  void SetSampleSpread(int k) { sampleSpread_ = k; }
   /// The angle offset (deg) ConvertRowToCM adds to the lab angle of term t's rows: the segment's offset where the
   /// offset is in the lab and the rows are given at a lab angle (experiment::AngleIsLab), else 0 (AngleScales.cpp).
   double LabAngleOffsetOf(const WorkingCopy &data, int t, const PPair *entrancePair, const PPair *exitPair) const;
@@ -670,6 +674,7 @@ class Segment {
   std::string thicknessGroup_;
   std::string angleScaleName_;  // GetAngleScaleName
   int angleScale_ = 0;          // GetAngleScale
+  int sampleSpread_ = 0;        // GetSampleSpread
   azure2::experiment::ParameterNames parameterNames_;
   int thicknessLeaderPos_ = -1;  // IsThicknessGroupFollower
   bool isCoefficients_ = false;

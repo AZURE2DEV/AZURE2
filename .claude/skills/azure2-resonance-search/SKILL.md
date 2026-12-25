@@ -1,6 +1,6 @@
 ---
 name: azure2-resonance-search
-description: Gated search for missing or misassigned levels in an AZURE2 R-matrix fit. Rank the regions where the fit misses the data (coherent residual runs, data-only peak finder, blurred broad-structure map), list the hypotheses, screen them, test level adds, removals, moves and sign flips refitted against the base (level_test.py: Delta chi2, AIC, BIC, F test, held-out data), and judge on all the data. Use for "is a level missing", residual maps, level adds or removals. Campaigns: rmfit-campaign; level edits: azure2-fit; trust: azure2-check.
+description: Gated search for missing or misassigned levels in an AZURE2 R-matrix fit. Rank the regions where the fit misses the data (coherent residual runs, data-only peak finder, blurred broad-structure map), list the hypotheses, screen them, test level adds, removals, moves and sign flips refitted against the base (level_test.py: Delta chi2, AIC, BIC, F test, held-out data; level_screen.py: many sites x J^pi screened, joint fit, prune), and judge on all the data. Use for "is a level missing", residual maps, level adds or removals. Campaigns: rmfit-campaign; level edits: azure2-fit; trust: azure2-check.
 ---
 
 # Searching for missing or misassigned levels
@@ -14,7 +14,8 @@ interference pattern means: `azure2-setup` (`references/` there) and `azure2-fit
 
 The scripts in `scripts/` use pyazr only (`$AZURE2_SRC` is the repository checkout that holds `pyazr/`, with the
 engine built); the campaign commands of §4 and §5 are rmfit's (`rmfit-campaign`). `scripts/selftest.py` runs every
-script on `tests/upgrade/T3` with its 2⁻ level at 19.0006 MeV removed and finds it again (14 s at one thread).
+script on `tests/upgrade/T3` with its 2⁻ level at 19.0006 MeV removed and finds it again (about a minute at one
+thread).
 
 ```bash
 export PYTHONPATH=$AZURE2_SRC OMP_NUM_THREADS=1
@@ -222,6 +223,48 @@ from 32.8 to 34 877. A `sign` variant that refits to the base's objective shows 
 compare signs with the flipped width held (`azure2-fit`, interference). Accept by the rules of `azure2-evaluation`
 (F-test p < 0.01 and BIC lower, held-out data not worse, the level physical: `azure2-check`).
 
+**Many sites at once, without rmfit**: `scripts/level_screen.py` runs the whole loop of excess map, screen, joint fit
+and prune on a fitted project, each stage a command that reads the previous one's JSON:
+
+```bash
+python3 $S/level_screen.py fit.azr map --bin 0.1 --out map.json                 # excess sum(r^2 - 1) per E_x bin
+python3 $S/level_screen.py fit.azr screen --from map.json --top 5 --jpi 1/2+,3/2-,5/2+ --jobs 8 --out screen.json
+python3 $S/level_screen.py fit.azr joint --from screen.json --out joint.json   # selected levels together + control
+python3 $S/level_screen.py fit.azr prune --from joint.json --noise 300 --out prune.json
+```
+
+- **map** sums each point's excess r² − 1 into E_x bins; per bin it lists the levels already there and the three data
+  sets that carry the excess, and warns when a set's fitted norm sits more than `--norm-warn` (0.3) from 1, since
+  an excess in such a set may be a scale problem, not a level.
+- **screen** adds one candidate per site × J^π × seed: two energies (centre ∓ a quarter bin) times each fraction
+  θ² of `--seed-theta2` (0.005, 0.1) of every open channel's Wigner width Γ_W = 2P γ_W² at the seed. Closed and
+  photon channels are 0 and fixed; a J^π the model already has keeps that group's channels. A fixed width in eV is
+  the wrong seed: in a high-l channel it is far above the Wigner limit and the fit spends its budget coming back
+  down. So a fraction above 1 is capped, the seed is scored before it is fitted and shrunk while its objective is far
+  above the base (`--seed-max-rise`, `--seed-shrink`, `--seed-shrinks`), and a fit that still ends at or above the
+  base is repeated with a smaller seed (`--seed-retries`). The table prints θ² and the seeded width beside the
+  fitted Γ; the JSON row keeps every seed tried. A seed within 3 keV of a level of the same J^π, in the project
+  file or in the current fit, is moved off it. Only the candidate's
+  parameters are fitted, its energy within ±`--energy-range` (0.25 MeV). Each fit is written, re-scored in a
+  fresh session and judged on the gain inside its **data window**, ±max(3Γ, `--min-window` 50 keV, 3 × the coarsest
+  point spacing of the gaining sets capped at 200 keV), the window of the level-test rule. Statuses: *selected*
+  (window gain ≥ `--min-gain` 25 and ≥ `--min-fraction` 0.5 of the total), *rejected* (gain mostly a re-polish
+  outside the window), *failed seed* (ended at or above the base with every seed tried: a seed failure, not
+  decided, never a rejection; for a J^π the model lacks, check first what the empty group alone does to the
+  objective), *no open channel*.
+- **joint** adds the best selected candidate per site and J^π with its screened channels and refits them together
+  with every existing level within `--release` (0.25 MeV), for `--max-nfev` (100) evaluations. A control gets the
+  same release and budget with no new level; the gain is reported over the control, never over the incumbent.
+- **prune** removes each added level in turn from the joint fit and refits with the same release and budget. The
+  removal cost is that fit's objective minus the objective of the joint fit refitted the same way with the level
+  kept. A cost below `--noise`, the polish-path noise you measured, is "not decided".
+- On T3 with the 2⁻ level removed (objective 89 939), the worst bin is 19.0–19.1 MeV. The screen selects 2⁻ at
+  19.0003 MeV with Γ = 0.18 MeV, a window gain of 80 267 out of 89 126. The joint fit gains 89 031 over its control.
+  Prune keeps the 2⁻ (cost 87 544) and drops the 1⁺ decoy (−57). On the full model, a quiet site selects nothing.
+- Normalizations and energy shifts stay fixed in every stage, so a gain is never bought by a shared nuisance. The
+  script ranks and prunes; J^π far from the optimum (§4d), the verdict (§6) and the full free refit (§7) are
+  still yours.
+
 **With rmfit** (hundreds of parameters, a cluster):
 
 ```bash
@@ -299,7 +342,7 @@ sign).
 ## Pointers
 
 - Scripts: `dump_residuals.py`, `rank_map.py`, `peakfind.py`, `eval_peaks.py`, `blur_map.py`, `make_broad_only.py`,
-  `blur_compare.py`, `blur_figure.py`, `level_test.py`; `selftest.py`.
+  `blur_compare.py`, `blur_figure.py`, `level_test.py`, `level_screen.py`; `selftest.py`.
 - `references/locators.md`: measured recall of the peak finder, blur validity numbers, open improvements.
 - `references/width-floor-recipe.md`: the recipe for a structure that is visible but that no search finds.
 - Campaign commands (`levelscan`, `structure add`, `round`, `relocate`): rmfit-campaign.

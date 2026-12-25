@@ -136,7 +136,8 @@ int NumParameters(const CompoundSystem *compound, WorkingCopy *data) {
     n += data->Data().NumDopplerParams();    // fitted Doppler temperatures
     n += data->Data().NumThicknessParams();  // fitted sample thicknesses
     n += data->Data().NumApparatusParams();   // apparatus parameters (stopping scales, kernel widths)
-    n += data->Data().NumAngleScaleParams();  // angle offsets, last (AngleScales.h)
+    n += data->Data().NumAngleScaleParams();  // angle offsets (AngleScales.h)
+    n += data->Data().NumSampleSpreadParams();  // widths of the samples' thickness distributions, last (SampleSpreads.h)
   }
   return n;
 }
@@ -239,6 +240,8 @@ std::string Parameter(const CompoundSystem *compound, const LevelInputs &inputs,
     if (index == minuitIndex) {
       std::ostringstream out;
       out << "free-gas Doppler temperature (K) of experimental effect " << data->Data().GetDopplerEffect(k);
+      const std::string &group = data->Data().GetDopplerTargetEffect(k)->GetDopplerGroup();
+      if (!group.empty()) out << " (temperature record " << group << ", shared by its targets)";
       return out.str();
     }
     index++;
@@ -265,6 +268,10 @@ std::string Parameter(const CompoundSystem *compound, const LevelInputs &inputs,
   }
   for (int k = 1; k <= data->Data().NumAngleScaleParams(); k++) {
     if (index == minuitIndex) return AngleScaleLabel(data->Data(), k);
+    index++;
+  }
+  for (int k = 1; k <= data->Data().NumSampleSpreadParams(); k++) {
+    if (index == minuitIndex) return SampleSpreadLabel(data->Data(), k);
     index++;
   }
 

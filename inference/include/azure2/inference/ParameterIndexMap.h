@@ -27,6 +27,7 @@ struct ParamDesc {
   int thickness = -1;  ///< 1-based thickness parameter, Thickness only, else -1
   int apparatus = -1;  ///< 1-based apparatus parameter, Apparatus only, else -1
   int angleScale = -1;  ///< 1-based angle_scale parameter, AngleShift only, else -1
+  int spread = -1;      ///< 1-based thickness-spread parameter, ThicknessSpread only, else -1
 };
 
 /// A derived entry of the full vector as a linear function of free entries: d(slot)/d(source) = coefficient (the
@@ -86,6 +87,8 @@ class ParamIndexMap {
   int AngleScaleIndex(int k) const { return Find(angleScaleIndex_, k); }
   /// Full index of the 1-based sample-thickness parameter k, or -1.
   int ThicknessIndex(int k) const { return Find(thicknessIndex_, k); }
+  /// Full index of the 1-based thickness-spread parameter k, or -1.
+  int ThicknessSpreadIndex(int k) const { return Find(spreadIndex_, k); }
 
   /// Number of entries in the full (unfiltered) parameter vector.
   int NumFull() const { return (int)desc_.size(); }
@@ -133,6 +136,8 @@ class ParamIndexMap {
   int AppendThmCoherent(int k);
   int AppendApparatus(int k);
   int AppendAngleScale(int k);
+  /// Thickness-spread parameter k, of the sample whose first segment is `segment`.
+  int AppendThicknessSpread(int k, int segment);
   /// Last: the fixed flag of every entry (by full index; a vector shorter than the map leaves the rest free) and
   /// the packed <-> full lookups.
   void Pack(const std::vector<bool> &fixed);
@@ -162,6 +167,7 @@ class ParamIndexMap {
   std::map<int, int> thicknessIndex_;                    ///< thickness parameter k -> full idx
   std::map<int, int> apparatusIndex_;                    ///< apparatus parameter k -> full idx
   std::map<int, int> angleScaleIndex_;                   ///< angle-offset parameter k -> full idx
+  std::map<int, int> spreadIndex_;                       ///< thickness-spread parameter k -> full idx
   std::vector<int> fullToPacked_;
   std::vector<int> packedToFull_;
   int numPacked_ = 0;

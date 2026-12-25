@@ -132,9 +132,11 @@ FitPlacement PlaceFitValues(AZUREAPI &api, const std::string &projectText, const
       }
     if (k != free.size()) throw std::invalid_argument("PlaceFitValues: more values than free parameters");
   }
-  // the physical value of every parameter (a fixed one included), as Session.transform
+  // the value of every parameter (a fixed one included) as <levels> states it: the physical one, as Session.transform;
+  // with the option transform off the rows hold the formal parameters themselves, and physical widths written there
+  // would be read back as amplitudes
   vector_r want = full;
-  {
+  if (api.configure().paramMask & Config::TRANSFORM_PARAMETERS) {
     const vector_r rmatrix = api.TransformAllRWAParameters(full, true);
     for (std::size_t i = 0; i < rmatrix.size() && i < want.size(); i++) want[i] = rmatrix[i];
   }

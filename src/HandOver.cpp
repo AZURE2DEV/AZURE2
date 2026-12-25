@@ -185,6 +185,7 @@ void WorkingCopy::FillEnergyShiftsFromParamsImpl(const vector_r &p, const Compou
   this->FillDopplerFromParams(p, configure);
   // Fitted sample thicknesses: the n of the transmission / yield transforms.
   this->FillThicknessFromParams(p);
+  this->FillSampleSpreadsFromParams(p);  // and the widths of their distributions over the sample
   int i = Data().GetEnergyShiftParamOffset();
   int j = Data().GetEnergyShiftSqrtParamOffset();
 
