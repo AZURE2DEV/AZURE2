@@ -45,6 +45,9 @@ struct ValueSpec {
   bool profiled = false;    ///< Nuisance: 'profiled' allowed (where, the validator decides)
   bool none = false;        ///< Grid: 'none' allowed
   std::vector<std::string> refKinds;  ///< Nuisance: a name of a record of these kinds may stand instead
+  /// Nuisance: '%' may stand in the unit's place (per cent of a quantity the field's doc names), and the mode may be
+  /// left out (fixed, no prior): the spread of a sample's areal density, whose first form had neither.
+  bool percentOrModeless = false;
   const FormSpec *form = nullptr;     ///< Form
 };
 

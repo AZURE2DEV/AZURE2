@@ -34,7 +34,7 @@ from .engine import EvalError, Evaluator
 from .keys import ParamKey
 from .structure import channel_threshold
 from .local import BoundsPolicy, default_bounds, gn_step
-from .structure import JPI_GROUPS, LevelCandidate, channel_wigner_ev, jpi_parse, lowest_L, resolve_jpis  # noqa: F401 (JPI_GROUPS: explicit use only)
+from .structure import JPI_GROUPS, LevelCandidate, channel_wigner_ev, channel_width_ev, jpi_parse, lowest_L, resolve_jpis  # noqa: F401 (JPI_GROUPS: explicit use only)
 
 
 @dataclass
@@ -298,7 +298,9 @@ def template_variant(base_azr: str, path: str, ex: float, jpis: Optional[Sequenc
         part_order = [(c["pair"], c["L"], round(float(c["S"]), 3)) for c, ph in zip(chans, photon) if not ph]
         priors = []
         for lv in existing:
-            gm = {(c.pair, c.L, round(float(c.S), 3)): float(c.gamma) for c in lv.channels}
+            # signed partial widths in eV (an amplitude row converted, its sign kept): mixed rows partition alike
+            gm = {(c.pair, c.L, round(float(c.S), 3)): float(np.sign(float(c.gamma)) * (channel_width_ev(c, float(lv.energy)) or 0.0))
+                  for c in lv.channels}
             v = np.array([gm.get(k, 0.0) for k in part_order], float)
             if np.abs(v).sum() <= 0:
                 continue

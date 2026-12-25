@@ -64,6 +64,8 @@ struct GradAccum {
   std::vector<double> doppler;
   // thickness[k-1]          -> d/dn (atoms/barn) of sample-thickness parameter k (grows on first use)
   std::vector<double> thickness;
+  // thicknessSpread[k-1]    -> d/dw of thickness-spread parameter k (SampleSpreads.h; grows on first use)
+  std::vector<double> thicknessSpread;
   /*!
    * Cotangents of the formal energies and widths of the Brune and Park level
    * matrices, fe[j-1][k] and fgamma[j-1][k][ch-1] for formal level k
@@ -137,6 +139,12 @@ struct GradAccum {
     if (k < 1) return;
     if (k > (int)thickness.size()) thickness.resize(k, 0.0);
     thickness[k - 1] += v;
+  }
+  /// Add a contribution to d/dw of thickness-spread parameter k (1-based, Segment::GetSampleSpread).
+  void AddThicknessSpread(int k, double v) {
+    if (k < 1) return;
+    if (k > (int)thicknessSpread.size()) thicknessSpread.resize(k, 0.0);
+    thicknessSpread[k - 1] += v;
   }
   /// Scatter into the flat (full) gradient vector using the index map.
   void Scatter(const ParamIndexMap &map, vector_r &gradFull) const;

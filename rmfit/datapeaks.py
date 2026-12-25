@@ -279,12 +279,13 @@ def model_widths(model_path: str) -> List[Tuple[str, float, float, bool]]:
     """(jpi, Ex MeV, total width keV = sum of |partial widths| of the particle channels as written, energy fixed) of the
     model's active, switched-on levels."""
     from .backend import AzrModel
+    from .structure import channel_width_ev
     out = []
     for lv in AzrModel.from_file(model_path).active_levels:
         ch = list(lv.channels)
         if ch and all(bool(c.channel_fixed) and float(c.gamma) == 0.0 for c in ch):
             continue
-        tot = sum(abs(float(c.gamma)) for c in ch if not getattr(c, "is_photon", False)) * 1e-3
+        tot = sum((channel_width_ev(c, float(lv.energy)) or 0.0) for c in ch if not getattr(c, "is_photon", False)) * 1e-3
         out.append((lv.jpi, float(lv.energy), float(tot), bool(getattr(lv, "fixed", False))))
     return out
 

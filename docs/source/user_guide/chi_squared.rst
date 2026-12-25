@@ -265,11 +265,16 @@ The file separates the two contributions::
   (:doc:`experimental_effects`), is the sum of :math:`((N - N_0)/\sigma)^2`.
 - **Total-Doppler-Chi-Squared**, when a fitted Doppler temperature has a prior
   (``doppler T vary sigma``, :doc:`experimental_effects`), is the sum of
-  :math:`((T - T_0)/\sigma)^2`.
+  :math:`((T - T_0)/\sigma)^2`: one term per temperature parameter, so one for
+  all the targets that name a ``temperature`` record.
 - **Total-Thickness-Chi-Squared**, when a fitted sample thickness has a prior
   (``transmission n vary sigma`` or ``yield n vary sigma``,
   :doc:`segments`), is the sum of :math:`((n - n_0)/\sigma)^2` (a
   ``thicknessgroup`` counts once, with its first segment's prior).
+- **Total-Thickness-Spread-Chi-Squared**, when a fitted width of a sample's
+  thickness distribution has a prior (``areal_density_spread ... fit prior``,
+  :doc:`segments`), is the sum of :math:`((d - d_0)/\sigma)^2`, one term per
+  sample.
 - **Total-Angle-Scale-Chi-Squared**, when a fitted angle offset has a prior
   (an ``angle_scale`` record, :doc:`../reference/data_formats`), is the sum of
   :math:`((d - c)/w)^2`, one term per record.

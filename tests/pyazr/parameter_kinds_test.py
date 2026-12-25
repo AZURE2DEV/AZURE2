@@ -77,6 +77,8 @@ def name_from_record(r, project):
         return f"{r['isospin_record']}.amplitude"
     if k == "angle_shift":  # <record>.offset (AngleScaleParam::Name)
         return f"{r['angle_scale']}.offset"
+    if k == "thickness_spread":  # <target>.areal_density_spread (experiment::SampleSpreadSpec::Name)
+        return f"{r['spread_sample']}.areal_density_spread"
     if k == "apparatus":  # the owner's values joined by '.' (ApparatusDeclaration::Name)
         return ".".join(v for _, v in r["owner"])
     if k == "cbkg":
@@ -131,7 +133,7 @@ def check_project(label, path, cwd, want_kinds):
                 effects.setdefault((r["kind"], r["effect"]), set()).add(names[i])
         bad += [e for e, n in effects.items() if len(n) != 1]
         check(f"{label}: all {n} names rebuilt from their records", not bad, bad[:5])
-        seg = [r for r in records if r["kind"] in ("norm", "shift", "shift_sqrt", "shift_fn", "thickness")]
+        seg = [r for r in records if r["kind"] in ("norm", "shift", "shift_sqrt", "shift_fn", "thickness", "thickness_spread")]
         check(f"{label}: a segment parameter carries its segment and key ({len(seg)})",
               all(r["segment"] >= 1 and r["segment_key"] >= 1 for r in seg))
         eff = [r for r in records if r["kind"] in ("screening", "density", "doppler", "apparatus")]
@@ -177,18 +179,18 @@ check("no numeric type codes", all("code" not in k for k in kinds), kinds[0])
 keys = [k["key"] for k in kinds]
 check("keys", keys == ["energy", "width", "norm", "shift", "shift_sqrt", "shift_fn", "abundance", "screening",
                        "density", "doppler", "thickness", "cbkg", "apparatus", "radiative", "isospin_shift",
-                       "isospin_mix", "angle_shift"], keys)
+                       "isospin_mix", "angle_shift", "thickness_spread"], keys)
 check("every row has a unit, owner and doc", all(k["unit"] and k["owner"] and k["doc"] for k in kinds))
-check("own_prior: the nuisance kinds 2..10 and 12..16",
+check("own_prior: the nuisance kinds 2..10 and 12..17",
       [k["key"] for k in kinds if k["own_prior"]] == keys[2:11] + ["apparatus", "radiative", "isospin_shift", "isospin_mix",
-                                                                   "angle_shift"])
-check("segment_field: norm, the shifts, thickness, the angle offset",
+                                                                   "angle_shift", "thickness_spread"])
+check("segment_field: norm, the shifts, thickness, the angle offset, the thickness spread",
       [k["key"] for k in kinds if k["segment_field"]] == ["norm", "shift", "shift_sqrt", "shift_fn", "thickness",
-                                                          "angle_shift"])
-check("vary_from_project: the shifts, screening, density, Doppler, thickness, apparatus parameters",
+                                                          "angle_shift", "thickness_spread"])
+check("vary_from_project: the shifts, screening, density, Doppler, thickness, apparatus parameters and later kinds",
       [k["key"] for k in kinds if k["vary_from_project"]] ==
       ["shift", "shift_sqrt", "shift_fn", "screening", "density", "doppler", "thickness", "apparatus", "radiative",
-       "isospin_shift", "isospin_mix", "angle_shift"])
+       "isospin_shift", "isospin_mix", "angle_shift", "thickness_spread"])
 
 seen = set()
 with tempfile.TemporaryDirectory() as tmp:
@@ -288,6 +290,16 @@ with tempfile.TemporaryDirectory() as tmp:
         # the prior alone is (0.3/0.5)^2 = 0.36; the data move too
         check("angle_shift: the objective moves with the offset, beyond its prior, and comes back",
               np.isfinite(f1) and abs(f1 - f0 - 0.36) > 1e-3 and f2 == f0, (f0, f1, f2))
+
+    print("tests/sample_spread_fit jn_A: the widths of two samples' areal-density distributions, fitted")
+    gen = os.path.join(tmp, "spread")
+    os.makedirs(gen)
+    load_module("spread_fit_models", os.path.join(ROOT, "tests", "sample_spread_fit", "make_models.py")).mixture_models(gen)
+    for sub in ("output", "checks"):
+        os.makedirs(os.path.join(gen, sub))
+    kinds_ts = check_project("sample_spread_fit", os.path.join(gen, "jn_A.azr"), gen, {"thickness_spread", "thickness"})
+    check("thickness_spread: one parameter per sample", kinds_ts.get("thickness_spread") == 2, kinds_ts)
+    seen |= set(kinds_ts)
 
 check("the projects hold every kind", seen == set(keys), sorted(set(keys) - seen))
 

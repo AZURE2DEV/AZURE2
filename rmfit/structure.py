@@ -185,6 +185,38 @@ def channel_wigner_ev(c, energy: float, L: Optional[int] = None) -> Optional[flo
         return None
 
 
+def channel_width_ev(c, energy: float) -> Optional[float]:
+    """Partial width (eV, >= 0) of the level-channel row ``c`` at the level's excitation energy ``energy``, whichever
+    way the row is entered: the width column as written for a width row (eV), or ``2 P_L(E) gamma^2`` for an amplitude
+    row (``c.amplitude``: the column is a reduced-width amplitude in MeV^1/2), computed offline as ``channel_wigner_ev *
+    gamma^2 / gamma_W^2``.  That is an ESTIMATE: the engine's observed width also carries the level's shift-function
+    factor (13N 3/2- 3.503: 59.3 keV against the engine's 55.2; on a larger campaign 70 and 646 keV against 41 and 496) -- where a session is at hand use its observed widths (review._engine_observed_widths,
+    Evaluator.observed_widths).  Good enough for a total-width scale (datapeaks) or a partition prior (levelscan).
+    0.0 for an amplitude row of a channel closed at ``energy`` (its column is not a width); None when it cannot be
+    computed.  2026-12-18: rmfit read amplitude rows as eV, so broad levels showed as 1.4 eV in the excess map."""
+    g = float(c.gamma)
+    if not bool(getattr(c, "amplitude", False)):
+        return abs(g)
+    if g == 0.0:
+        return 0.0
+    if bool(getattr(c, "is_photon", False)):
+        return None                       # the engine refuses amplitude photon rows
+    gw = channel_wigner_ev(c, energy)
+    if gw is None:
+        return None
+    if gw == 0.0:
+        return 0.0
+    try:
+        if PYAZR3:
+            from pyazr.physics import wigner_limit
+            wl = float(wigner_limit(c.M1, c.M2, c.channel_radius))
+        else:
+            return None                   # pyazr 2 projects carry no amplitude flag
+    except Exception:
+        return None
+    return gw * g * g / wl if wl > 0 else None
+
+
 def omitted_open_channels(existing, named, energy: float, seed_ev: float = 1.0,
                           dead_channel_ev: float = 1.0, margin: float = 10.0) -> List[dict]:
     """The group's particle channels NOT in ``named`` that are open and comfortably alive

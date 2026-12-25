@@ -18,7 +18,7 @@ DataCovarianceGroups.cpp
 TargetSetup.cpp
 TargetStopping.cpp
 StoppingScale.cpp
-ApparatusParameters.cpp AngleScales.cpp
+ApparatusParameters.cpp AngleScales.cpp SampleSpreads.cpp
 MeshPlanner.cpp
 MeshSlots.cpp
 ExternalCaptureSetup.cpp
@@ -30,6 +30,7 @@ RunDiagnostics.cpp
 WorkingCopyUnits.cpp NodeTable.cpp DataSet.cpp
 PointPass.cpp
 PointFold.cpp
+TermGridFold.cpp
 TargetLayer.cpp
 ChannelTables.cpp ChannelRowFill.cpp BreitWigner.cpp
 UnitLegendre.cpp
