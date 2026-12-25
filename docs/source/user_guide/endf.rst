@@ -249,6 +249,9 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
 ``use_brune=0``, ``use_shift=0``, ``transform=0`` (S - B = 0 on every particle channel, as the files' SHF=0 means).
 
 - Level energies: E_x = S + ER m_B/(m_A + m_B) (real masses, AWRI times the neutron mass; non-relativistic).
+- A file whose AWRI rounds to another mass number than its ZA names (ENDF/B-VIII.1 154Sm) is converted with a warning:
+  the kinematics follow the file's mass, the separation energy from AME2020 is that of the ZA nuclide, and the
+  project labels the target by its mass.
 - The eliminated capture width is the channel of one photon pair to the compound nucleus with P = 1:
   gamma^2 = Gamma_gamma/2 on the c.m. scale (only the sum over a level's photon channels enters).
 - An LRF=3 subsection becomes one neutron channel per (l, J, s), as FUDGE's translation makes it: the channel spin
