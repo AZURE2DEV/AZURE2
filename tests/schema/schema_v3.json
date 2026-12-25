@@ -2753,7 +2753,7 @@
      "required": false,
      "rare": true,
      "dimension": "length",
-     "units": ["fm", "m"],
+     "units": ["fm", "m", "cm", "mm"],
      "positive": true,
      "doc": "the radius of their hard-sphere phase alone; absent: radius"
     },
