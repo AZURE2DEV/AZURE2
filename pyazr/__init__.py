@@ -17,9 +17,8 @@ The engine runs in this interpreter (the compiled module ``pyazr._azure2``); a p
   unit, start, bounds, owner), from the engine's records (``Session.parameters``): ``of_kind``, ``of_level``,
   ``put``, ``take``, ``read``, ``write``.
 - :mod:`pyazr.covariance` -- a data covariance file from named parts; :mod:`pyazr.rate` -- the engine's reaction rate.
-- :mod:`pyazr.stopping`, :func:`whittaker_wave` -- physics functions; :mod:`pyazr.sources` -- the libraries
-  (``nds``: EXFOR and ENSDF; ``masses``: AME2020; ``exfor_coulomb``, ``exfor_sfactor``: EXFOR rules).
-- :mod:`pyazr.resolution_orela` -- SAMMY's ORELA time-of-flight resolution function as a table for a ``udr`` field.
+- :mod:`pyazr.stopping`, :func:`whittaker_wave` -- physics functions; :mod:`pyazr.resolution_orela` -- ORELA ``udr``
+  table; :mod:`pyazr.sources` -- libraries (``nds``: EXFOR, ENSDF; ``masses``; ``exfor_coulomb``, ``exfor_sfactor``).
 
 Ask the package about itself (plain data, ``json.dumps`` takes it): :func:`describe` (version, build, Coulomb
 table, data in use, threads), :func:`kinds` (record kinds, data kinds, parameter kinds, session options, bound
