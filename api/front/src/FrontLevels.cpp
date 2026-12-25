@@ -89,6 +89,10 @@ ChannelQuantities ChannelAtLevel(const LevelRow &row, double radius_fm, bool rel
       SetKind(q, "photon", "Γ", "eV", "partial gamma width");
     return q;
   }
+  if (r.pType() == 30) {
+    SetKind(q, "fission", "γ", "MeV^1/2", "reduced-width amplitude of a fission channel (Γ = 2γ², P = 1)");
+    return q;
+  }
   if (r.pType() != 0) {
     q.error = "pair type " + std::to_string(r.pType()) + " is none the engine knows";
     return q;

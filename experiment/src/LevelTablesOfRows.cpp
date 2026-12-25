@@ -16,7 +16,7 @@ PairInfo PairInfoOfRow(const io::LevelRow &r) {
   PairInfo p;
   p.key = r.ir();
   p.kind = r.pType();
-  if (p.kind != 10) {
+  if (p.kind != 10 && p.kind != 30) {
     p.lightZ = r.z1();
     p.lightA = (int)std::lround(r.m1());
   }
@@ -43,7 +43,7 @@ namespace {
 // The compound nucleus (Z, A) a row's pair forms (PPair's constructor).
 std::pair<int, int> CompoundOf(const io::LevelRow &r) {
   if (r.pType() == 20) return {r.z2() - r.z1(), (int)std::floor(r.m2() + 0.5)};
-  if (r.pType() == 10) return {r.z2(), (int)std::floor(r.m2() + 0.5)};
+  if (r.pType() == 10 || r.pType() == 30) return {r.z2(), (int)std::floor(r.m2() + 0.5)};
   return {r.z1() + r.z2(), (int)std::floor(r.m1() + r.m2() + 0.5)};
 }
 
@@ -123,7 +123,8 @@ LevelTables LevelTablesOfRows(const std::vector<io::LevelRow> &rows) {
         const PairInfo &p = *PairByKey(channels[g][w.first - 1].pairKey, t.pairs);
         const bool open = p.kind == 0 && info.energy > p.threshold;
         const bool photon = p.kind == 10 && std::fabs(info.energy - p.heavyExcitation) >= 1e-3;
-        if (open || photon) info.width += std::fabs(w.second.first) * 1e-6;
+        const bool fission = p.kind == 30;  // always open
+        if (open || photon || fission) info.width += std::fabs(w.second.first) * 1e-6;
       }
       t.levels.push_back(info);
     }

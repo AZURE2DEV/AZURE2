@@ -128,7 +128,10 @@ std::vector<ExitPathways> reaction_pathways(const System &system, std::size_t al
                 }
               }
             }
-    } else if (exitPartition.kind == PartitionKind::Photon && !options.rmatrix_capture) {
+    } else if (exitPartition.kind == PartitionKind::Fission ||
+               (exitPartition.kind == PartitionKind::Photon && !options.rmatrix_capture)) {
+      // Capture and fission alike: one group per entrance channel spin, every channel of the exit partition an
+      // exit (a fission channel's l is a label, its spin 0: |U_cf|^2 summed over the fission channels, ENDF-102 D.28).
       for (int ts = std::abs(entrance.two_j[0] - entrance.two_j[1]); ts <= entrance.two_j[0] + entrance.two_j[1]; ts += 2)
         for (std::size_t b = 0; b < system.blocks().size(); b++) {
           const JpiBlock &block = system.block(b);

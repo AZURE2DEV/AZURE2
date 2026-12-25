@@ -586,7 +586,7 @@ bool AMatrixFunc::RmcCaptureTBar(Site *point, double fitBar, TMatrixCotangent &b
   azure2::physics::PartialWaveSums sums;
   for (int dp = 1; dp <= (int)P.exits.size(); dp++) {
     const azure2::ExitRow &x = P.exits[dp - 1];
-    if (compound()->GetPair(x.pair)->GetPType() != 0) continue;
+    if (compound()->GetPair(x.pair)->GetPType() == 10) continue;  // as the forward sum: particle and fission exits
     for (int k = 1; k <= x.num_groups; k++) {
       const azure2::SpinGroupRow &g = P.Group(x, k);
       if (g.CrossSpin()) continue;  // repeats pathways of the equal-spin groups (as the forward sum)

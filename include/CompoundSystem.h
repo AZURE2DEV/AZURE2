@@ -218,6 +218,8 @@ class CompoundSystem {
   int AddHardSphereGroups(const Config &, int maxL);
   /// The `channel_radius` records onto the channels they name (CompoundSystemBuild.cpp); -1 after an error.
   int ApplyChannelRadii(const Config &);
+  /// The `external_r` records onto the channels they name (CompoundSystemBuild.cpp); -1 after an error.
+  int ApplyExternalR(const Config &);
   /// Read the external-capture file into the ECLevel vector and check each
   /// final state against the nuclear file.
   int ParseExternalCapture(const Config &, std::map<int, int> &, const std::vector<azure2::io::LevelRow> &rows);

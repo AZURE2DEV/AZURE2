@@ -53,13 +53,15 @@ struct Nucleus {
 enum class PartitionKind {
   Particle,  ///< two nuclei (or nucleon and nucleus)
   Photon,    ///< photon + final state of the compound nucleus (radiative capture)
-  Beta       ///< lepton + parent nucleus (beta-delayed particle emission)
+  Beta,      ///< lepton + parent nucleus (beta-delayed particle emission)
+  Fission    ///< fission: no two-body partition; P_c = 1, S_c - B_c = 0, phase 0, always open (ENDF-102 D.1.3)
 };
 
 /*!
  * A partition alpha: two particles, index 0 the light one, index 1 the heavy one, each in a definite state.
  * For a photon partition particle 0 is the photon and particle 1 the final nuclear state; for a beta partition
- * particle 0 is the lepton (Z = -1 for an electron) and particle 1 the parent nucleus.
+ * particle 0 is the lepton (Z = -1 for an electron) and particle 1 the parent nucleus; for a fission partition
+ * particle 0 is a placeholder (Z = 0, mass 0, spin 0) and particle 1 the compound nucleus.
  */
 struct Partition {
   PartitionKind kind = PartitionKind::Particle;
@@ -81,7 +83,8 @@ enum class ChannelKind {
   Electric,     ///< photon channel, electric multipole EL: l is L
   Magnetic,     ///< photon channel, magnetic multipole ML: l is L
   Fermi,        ///< beta channel, Fermi transition (l = 0)
-  GamowTeller   ///< beta channel, Gamow-Teller transition (l = 1)
+  GamowTeller,  ///< beta channel, Gamow-Teller transition (l = 1)
+  Fission       ///< fission channel: l is a label that tells the fission channels of one J^pi apart, s = 0
 };
 
 /// A channel c = (alpha, l, s): a partition, an orbital angular momentum (or multipolarity) and a channel spin.

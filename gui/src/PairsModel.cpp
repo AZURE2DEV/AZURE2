@@ -26,7 +26,7 @@ Nucleus PairsModel::nucleusOf(const PairsData &pair) {
   if (pair.pairType == 20) {
     nucleus.Z = pair.heavyZ - pair.lightZ;
     nucleus.A = (int)floor(pair.heavyM + 0.5);
-  } else if (pair.pairType == 10) {
+  } else if (pair.pairType == 10 || pair.pairType == 30) {  // a photon or fission pair: the heavy partner
     nucleus.Z = pair.heavyZ;
     nucleus.A = (int)floor(pair.heavyM + 0.5);
   } else {
@@ -393,6 +393,8 @@ QString PairsModel::getReactionLabel(const PairsData &firstPair, const PairsData
   std::map<int, QString>::const_iterator it = elementMap.find(firstPair.lightZ);
   if (firstPair.pairType == 10)
     lightLabel[0] = "&gamma;";
+  else if (firstPair.pairType == 30)
+    lightLabel[0] = "<i>f</i>";
   else if (firstPair.pairType == 20) {
     if (firstPair.lightZ < 0)
       lightLabel[0] = "&beta;<sup>-</sup>";
@@ -413,6 +415,8 @@ QString PairsModel::getReactionLabel(const PairsData &firstPair, const PairsData
   it = elementMap.find(secondPair.lightZ);
   if (secondPair.pairType == 10)
     lightLabel[1] = "&gamma;";
+  else if (secondPair.pairType == 30)
+    lightLabel[1] = "<i>f</i>";
   else if (secondPair.pairType == 20) {
     if (secondPair.lightZ < 0)
       lightLabel[1] = "&beta;<sup>-</sup>";
@@ -470,6 +474,8 @@ QString PairsModel::getReactionLabelTotalCapture(const PairsData &firstPair) {
   std::map<int, QString>::const_iterator it = elementMap.find(firstPair.lightZ);
   if (firstPair.pairType == 10)
     lightLabel[0] = "&gamma;";
+  else if (firstPair.pairType == 30)
+    lightLabel[0] = "<i>f</i>";
   else if (firstPair.pairType == 20) {
     if (firstPair.lightZ < 0)
       lightLabel[0] = "&beta;<sup>-</sup>";

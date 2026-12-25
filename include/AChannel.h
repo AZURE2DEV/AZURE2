@@ -1,6 +1,8 @@
 #ifndef ACHANNEL_H
 #define ACHANNEL_H
 
+#include "azure2/physics/ExternalR.h"
+
 namespace azure2 {
 namespace io {
 class LevelRow;
@@ -33,7 +35,7 @@ class AChannel {
   /// Boundary condition \f$B_c\f$, fixed at the energy of the group's lowest level by the compound system's last
   /// part (CompoundSystem::CalcBoundaryConditions); std::logic_error before it set it.
   double GetBoundaryCondition() const;
-  /// Radiation type: 'P' particle, 'E'/'M' electric/magnetic multipole, 'F'/'G' beta decay.
+  /// Radiation type: 'P' particle, 'E'/'M' electric/magnetic multipole, 'F'/'G' beta decay, 'X' fission (pair type 30).
   char GetRadType() const;
   void SetBoundaryCondition(double);
   /// Set the channel's radius a_c (fm) and, from it and the pair's reduced mass (u), its Wigner limit.
@@ -55,6 +57,10 @@ class AChannel {
   /// -- not a bound on the partial width.
   /// Zero until SetRadius has been called.
   double GetWignerLimit() const;
+  /// The channel's external R-function (an `external_r` record; physics/ExternalR.h), added to R_cc at every
+  /// energy by folding it into the channel's row (Site::CalcEDependentValues); nullptr when it has none.
+  const azure2::physics::ExternalR *GetExternalR() const { return has_external_r_ ? &external_r_ : nullptr; }
+  void SetExternalR(const azure2::physics::ExternalR &x) { external_r_ = x, has_external_r_ = true; }
 
  private:
   int l_;
@@ -67,6 +73,8 @@ class AChannel {
   double radius_ = 0.0;
   bool hasRadius_ = false;  ///< set by SetRadius; GetRadius refuses before
   double phase_radius_ = 0.0;  ///< 0: the hard-sphere phase at radius_
+  azure2::physics::ExternalR external_r_;
+  bool has_external_r_ = false;
 };
 
 #endif

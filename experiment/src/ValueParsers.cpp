@@ -26,7 +26,7 @@ struct Light {
   int Z, A;
 };
 const Light kLight[] = {{"n", 0, 1}, {"p", 1, 1}, {"d", 1, 2}, {"t", 1, 3}, {"h", 2, 3},
-                        {"a", 2, 4}, {"g", 0, 0}, {"e-", -1, 0}, {"b-", -1, 0}, {"b+", 1, 0}};
+                        {"a", 2, 4}, {"g", 0, 0}, {"e-", -1, 0}, {"b-", -1, 0}, {"b+", 1, 0}, {"f", 0, 0}};
 
 bool ParseUnitToken(const std::string &dimension, TokenCursor &cur, ParseContext &ctx, const Unit *&out,
                     const std::string &what) {
