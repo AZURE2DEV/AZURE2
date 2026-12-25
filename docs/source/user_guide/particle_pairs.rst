@@ -44,7 +44,7 @@ calculate (:doc:`project_from_python`).
 Particle Pair Types
 -------------------
 
-AZURE2 supports three types of particle pairs:
+AZURE2 supports four types of particle pairs:
 
 .. list-table::
    :widths: 25 75
@@ -61,6 +61,17 @@ AZURE2 supports three types of particle pairs:
        are limited to bound states.
    * - **(Beta Decay)**
      - Beta-delayed particle emission pair. Some fields are auto-populated.
+   * - **Fission**
+     - Pair type 30 (column 27 of a ``<levels>`` line, ``kind="fission"`` in
+       pyazr, light particle ``f`` in a reaction: ``238U(n,f)239U``), written
+       like a (Particle, Gamma) pair to the compound nucleus. Its channels have
+       P = 1, S - B = 0 and no phase, are always open and have no Wigner
+       limit; a channel's l only labels the fission channels of one
+       J\ :sup:`π`. Formal basis only (``use_brune=0``, ``transform=0``),
+       not an entrance, angle-integrated cross sections only (see
+       :doc:`../theory/conventions`, "Fission channels"). Made by the ENDF
+       reader from LRF=3 GFA/GFB and LRF=7 MT=18 pairs; the GUI reads, shows
+       and writes it but has no dialog entry to add one.
 
 Add Particle Pair Dialog
 ------------------------

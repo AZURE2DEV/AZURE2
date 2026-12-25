@@ -2,7 +2,8 @@
 //   gui_levels_test <source dir> [<screenshot dir>]
 // Each action is driven through the widgets (keys typed into the add bar and the cells' editors, Del, Ctrl+D,
 // Ctrl+Z), then the project is saved and its text read back:
-//  (a) T1, T3 and 13N opened and saved without an edit: byte for byte; the first level selected, its channels shown;
+//  (a) T1, T3, 13N and tests/fission (a fission pair, pair type 30) opened and saved without an edit: byte for byte;
+//      the first level selected, its channels shown;
 //  (b) a level added from the add bar; a refused energy; an energy, a J^pi and a width edited in place, a refused
 //      value leaving the model as it was; the value column's meaning by kind (Gamma in eV, an ANC in fm^-1/2);
 //  (c) the details pane's numbers = the facade's; theta^2 in the channel table;
@@ -173,7 +174,8 @@ int main(int argc, char **argv) {
   Answers answers;
 
   // (a) opened and saved without an edit; the first level selected and its channels shown
-  for (const fs::path &f : {source / "tests/upgrade/T1/T1.azr", source / "tests/upgrade/T3/T3.azr", source / "tests/13N/13N.azr"}) {
+  for (const fs::path &f : {source / "tests/upgrade/T1/T1.azr", source / "tests/upgrade/T3/T3.azr", source / "tests/13N/13N.azr",
+                         source / "tests/fission/models/fission.azr"}) {
     const std::string name = f.stem().string();
     const fs::path copy = CopyProject(f, work / ("rt_" + name));
     QString why;

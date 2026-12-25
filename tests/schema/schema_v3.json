@@ -8,6 +8,7 @@
   "potentials": ["potential"],
   "gammaDecays": ["gamma_decay"],
   "channelRadii": ["channel_radius"],
+  "externalR": ["external_r"],
   "isospin": ["isospin_reference", "isospin_shift", "isospin_level", "isospin_mix", "isospin_factor", "isospin_pair"]
  },
  "value_types": {
@@ -1645,6 +1646,20 @@
      ],
      "doc": "free-gas Doppler broadening: free_gas, then the temperature nuisance or the name of a shared temperature record"
     },
+    "doppler_rows": {
+     "title": "Doppler rows",
+     "type": "number",
+     "grammar": "<number > 0>",
+     "applies_when": {
+      "if": "field_present",
+      "field": "doppler",
+      "text": "doppler is given"
+     },
+     "required": false,
+     "rare": true,
+     "positive": true,
+     "doc": "for a transmission or yield under a resolution: the Doppler-broadened values are computed at this many energies per Doppler width (the standard deviation of the kernel in energy) and taken linearly between them; left out: at every node of the energy grid (exact)"
+    },
     "screening": {
      "title": "Electron screening",
      "type": "nuisance",
@@ -2697,6 +2712,121 @@
      "grammar": "<J>",
      "required": false,
      "doc": "only the channels of this total angular momentum; absent: every J"
+    }
+   }
+  },
+  "external_r": {
+   "title": "External R-function",
+   "doc": "A smooth real function added to the diagonal R-matrix element of some channels of one particle pair, the levels outside the evaluated range (ENDF-102 eq. D.77, LRF=7 KBK with LBK=2; SAMMY's R-external): R_ext(E) = r_con + r_lin E + r_q E^2 - s_lin (e_up - e_down) - (s_con + s_lin E) ln[(e_up - E)/(E - e_down)], E the energy in `unit` and `frame` (lab: the light particle's lab energy on the heavy one at rest), the coefficients in the matching units.  Outside (e_down, e_up) a nonzero s_con or s_lin gives NaN.  The channels are chosen as by channel_radius (l, then s and J; the most specific record).  Formal basis only (use_brune=0, transform=0).",
+   "sections": ["externalR"],
+   "fields": {
+    "pair": {
+     "title": "Pair",
+     "type": "pair",
+     "grammar": "<particle>+<nucleus>[<E_x>]",
+     "required": true,
+     "doc": "the particle pair of <levels> by its label (section 3.5)"
+    },
+    "pair_key": {
+     "title": "Pair key",
+     "type": "integer",
+     "grammar": "<integer >= 1>",
+     "required": false,
+     "rare": true,
+     "min": 1,
+     "doc": "the <levels> pair key, only where the label names two pairs"
+    },
+    "l": {
+     "title": "Orbital angular momentum",
+     "type": "integer",
+     "grammar": "<integer >= 0>",
+     "required": true,
+     "min": 0,
+     "doc": "the l of the channels"
+    },
+    "s": {
+     "title": "Channel spin",
+     "type": "spin",
+     "grammar": "<J>",
+     "required": false,
+     "doc": "only the channels with this channel spin; absent: every s"
+    },
+    "J": {
+     "title": "Total J",
+     "type": "spin",
+     "grammar": "<J>",
+     "required": false,
+     "doc": "only the channels of this total angular momentum; absent: every J"
+    },
+    "frame": {
+     "title": "Frame",
+     "type": "enum",
+     "grammar": "lab|cm",
+     "required": true,
+     "values": ["lab", "cm"],
+     "doc": "the frame of E: lab (ENDF) or cm (the channel's c.m. energy)"
+    },
+    "unit": {
+     "title": "Energy unit",
+     "type": "enum",
+     "grammar": "eV|keV|MeV",
+     "required": true,
+     "values": ["eV", "keV", "MeV"],
+     "doc": "the unit of E, e_down and e_up (ENDF: eV)"
+    },
+    "e_down": {
+     "title": "E_down",
+     "type": "number",
+     "grammar": "<number>",
+     "required": true,
+     "doc": "the lower singularity of the logarithm (in `unit`)"
+    },
+    "e_up": {
+     "title": "E_up",
+     "type": "number",
+     "grammar": "<number>",
+     "required": true,
+     "doc": "the upper singularity of the logarithm (in `unit`), above e_down"
+    },
+    "r_con": {
+     "title": "R_con",
+     "type": "number",
+     "grammar": "<number>",
+     "required": false,
+     "default": "0",
+     "doc": "the constant term (dimensionless)"
+    },
+    "r_lin": {
+     "title": "R_lin",
+     "type": "number",
+     "grammar": "<number>",
+     "required": false,
+     "default": "0",
+     "doc": "the linear term (per unit of E, `unit`)"
+    },
+    "r_q": {
+     "title": "R_q",
+     "type": "number",
+     "grammar": "<number>",
+     "required": false,
+     "default": "0",
+     "doc": "the quadratic term (per unit of E squared)"
+    },
+    "s_con": {
+     "title": "s_con",
+     "type": "number",
+     "grammar": "<number>",
+     "required": false,
+     "default": "0",
+     "doc": "the constant strength of the logarithm (dimensionless)"
+    },
+    "s_lin": {
+     "title": "s_lin",
+     "type": "number",
+     "grammar": "<number>",
+     "required": false,
+     "default": "0",
+     "doc": "the linear strength of the logarithm (per unit of E, `unit`)"
     }
    }
   },
@@ -4695,7 +4825,7 @@
  "lists": {
   "frames": ["lab", "cm"],
   "nuisance_modes": ["fixed", "fit", "profiled"],
-  "light_particles": ["n", "p", "d", "t", "h", "a", "g", "e-", "b-", "b+"],
+  "light_particles": ["n", "p", "d", "t", "h", "a", "g", "e-", "b-", "b+", "f"],
   "grid_kinds": ["range", "list", "file", "adaptive", "none"],
   "elements": ["n", "H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "Ar", "K", "Ca", "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn", "Ga", "Ge", "As", "Se", "Br", "Kr", "Rb", "Sr", "Y", "Zr", "Nb", "Mo", "Tc", "Ru", "Rh", "Pd", "Ag", "Cd", "In", "Sn", "Sb", "Te", "I", "Xe", "Cs", "Ba", "La", "Ce", "Pr", "Nd", "Pm", "Sm", "Eu", "Gd", "Tb", "Dy", "Ho", "Er", "Tm", "Yb", "Lu", "Hf", "Ta", "W", "Re", "Os", "Ir", "Pt", "Au", "Hg", "Tl", "Pb", "Bi", "Po", "At", "Rn", "Fr", "Ra", "Ac", "Th", "Pa", "U", "Np", "Pu", "Am", "Cm", "Bk", "Cf", "Es", "Fm", "Md", "No", "Lr", "Rf", "Db", "Sg", "Bh", "Hs", "Mt", "Ds", "Rg", "Cn", "Nh", "Fl", "Mc", "Lv", "Ts", "Og"]
  },
@@ -5072,6 +5202,22 @@
    "severity": "error",
    "meaning": "a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)"
   },
+  "E_EXTERNAL_R_TWICE": {
+   "severity": "error",
+   "meaning": "two external_r records for one selection of channels (pair, l, s, J)"
+  },
+  "E_EXTERNAL_R_PAIR_KIND": {
+   "severity": "error",
+   "meaning": "an external_r record on a photon, beta or fission pair (R_ext belongs to a particle channel)"
+  },
+  "E_EXTERNAL_R_RANGE": {
+   "severity": "error",
+   "meaning": "an external_r record with e_up <= e_down"
+  },
+  "E_EXTERNAL_R_THM": {
+   "severity": "error",
+   "meaning": "an external_r record on the entrance pair of a THM data set (not implemented)"
+  },
   "E_ISOSPIN_RECORD": {
    "severity": "error",
    "meaning": "a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number"
@@ -5118,7 +5264,7 @@
   },
   "E_CONFIG_OPTIONS_CONTRADICT": {
    "severity": "error",
-   "meaning": "two options of the calculation that cannot hold together, whatever gave them: a flag, a keyword, a <config> key or the default (use_park=1 with use_brune=0, use_rmc=1 with use_brune=1, use_shift=0 with use_brune=1, ec_convection_current=0 with use_long_wavelength=1)"
+   "meaning": "two options of the calculation that cannot hold together, whatever gave them: a flag, a keyword, a <config> key or the default (use_park=1 with use_brune=0, use_rmc=1 with use_brune=1, use_shift=0 with use_brune=1, use_mlbw=1 or use_slbw=1 with use_brune=1, transform=1 or use_rmc=1, ec_convection_current=0 with use_long_wavelength=1)"
   },
   "E_PARAMETER_FILE_NO_MATCH": {
    "severity": "error",

@@ -54,9 +54,9 @@ bool ReadLevelRow(const LevelRow &row, std::unique_ptr<io::LevelRow> &out) {
 }
 
 /// The compound nucleus of a row as the engine and the Pairs tab infer it from the pair's columns (PPair): Z1 + Z2,
-/// round(M1 + M2) of a particle pair, Z2, round(M2) of a photon pair, Z2 - Z1, round(M2) of a beta pair.
+/// round(M1 + M2) of a particle pair, Z2, round(M2) of a photon or fission pair, Z2 - Z1, round(M2) of a beta pair.
 std::pair<int, int> NucleusOf(const io::LevelRow &r) {
-  if (r.pType() == 10) return {r.z2(), (int)std::lround(r.m2())};
+  if (r.pType() == 10 || r.pType() == 30) return {r.z2(), (int)std::lround(r.m2())};
   if (r.pType() == 20) return {r.z2() - r.z1(), (int)std::lround(r.m2())};
   return {r.z1() + r.z2(), (int)std::lround(r.m1() + r.m2())};
 }

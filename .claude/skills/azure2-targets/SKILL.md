@@ -192,6 +192,13 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   `238U(n,n)238U + 235U(n,n)235U`) under Doppler or a resolution is computed: each nuclide on its
   own sub-point grid, broadened with its own mass, T = exp(−n Σ w_k σ_k^D) at common lab energies, then the
   resolution (`tests/sample_mixture_doppler`); older builds refuse it ("its terms do not share ...").
+- **`doppler_rows <N>`** on a target with a `doppler` line, for a transmission or yield under a resolution: the
+  Doppler-broadened values are computed at N energies per Doppler width (the standard deviation of the kernel in
+  energy, of the heaviest nuclide) and taken linearly in between, instead of at every node of the energy grid. Use it
+  when an evaluation is slow because of Doppler weights (narrow resonances at eV energies: thousands of nodes per
+  point, each a row). The result changes as 1/N²: double N until the result stops moving on the scale of the data
+  errors (a 238U sample at 30-40 eV: 0.13 of an error at N = 8, 0.008 at 32, for 60 and 17 times less work). Left
+  out: the nodes, exact. Builds without the field refuse the line.
 - **`areal_density_spread gaussian|uniform <value> atoms/b|atoms/cm2|% [fixed|fit [prior <centre> <width>[%]]]`** on a
   `kind sample` target: the sample is not uniformly thick, and a transmission averages exp(−n′σ) over the distribution
   of n′ at each energy (after Doppler, before the resolution). Gaussian = rms, cut at zero thickness (⟨T⟩ = exp(−nσ +
@@ -208,6 +215,13 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   `<name>.value`, one prior, whatever the number of samples; with `fixed` identical to the number on each target.
   Use it when samples were measured at one temperature: own fitted temperatures count the prior once per target.
   A target may keep its own; older builds refuse the record kind. Test: `tests/shared_doppler_temperature`.
+- **Threads against memory on a folded sample of several nuclides.** The points of a data set are folded in
+  parallel, and each thread holds one point's kernels for every nuclide of the sample, so peak memory = a fixed part
+  + a per-thread part x `OMP_NUM_THREADS` (measured on a four-nuclide 238U sample with 400 sub-points and Doppler:
+  about 6 GB + 6.7 GB per thread; 8 threads were 1.7 times faster than 4). Choose the thread count per job: run a
+  short piece of the data at two thread counts, read the peak memory of each (`/usr/bin/time -v`, "Maximum resident
+  set size"), solve for the two parts, and take the largest thread count whose total fits the memory the job
+  requests, with the slots to match. A sample of one nuclide is not the case to measure on (its kernels are small).
 - **`doppler free_gas T K fixed`** on the target broadens σ first, then applies the transmission or yield, then the
   resolution (SAMMY's order). Full width Δ_D = √(4 m E kT/M): 63 eV for n + ¹²C at 300 K and 0.46 MeV. It matters
   for resonances a few hundred eV wide or narrower. A target may carry `doppler` alone. Refused: T ≤ 0, a photon or

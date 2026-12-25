@@ -10,7 +10,7 @@ namespace physics {
 namespace {
 
 // The partition kind a channel kind belongs to: particle channels to particle partitions, E/M multipoles to photon
-// partitions, Fermi and Gamow-Teller transitions to beta partitions.
+// partitions, Fermi and Gamow-Teller transitions to beta partitions, fission channels to fission partitions.
 PartitionKind PartitionKindOf(ChannelKind kind) {
   switch (kind) {
     case ChannelKind::Particle: return PartitionKind::Particle;
@@ -18,6 +18,7 @@ PartitionKind PartitionKindOf(ChannelKind kind) {
     case ChannelKind::Magnetic: return PartitionKind::Photon;
     case ChannelKind::Fermi:
     case ChannelKind::GamowTeller: return PartitionKind::Beta;
+    case ChannelKind::Fission: return PartitionKind::Fission;
   }
   throw std::invalid_argument("System: unknown channel kind");
 }

@@ -703,6 +703,8 @@ QList<ChannelsData> LevelsTab::calculateChannels(const LevelsData &level, int le
     QChar radType = 'P';
     if (pair.pairType == 20) {
       radType = c.l == 1 ? 'G' : 'F';  // Gamow-Teller, Fermi
+    } else if (pair.pairType == 30) {
+      radType = 'X';  // fission
     } else if (pair.pairType == 10) {
       // E or M from the parities: an odd L with a change of parity is electric, an even L without one too
       const int parityChange = pair.heavyPi * level.piValue;

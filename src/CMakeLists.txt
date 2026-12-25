@@ -32,7 +32,7 @@ PointPass.cpp
 PointFold.cpp
 TermGridFold.cpp
 TargetLayer.cpp
-ChannelTables.cpp ChannelRowFill.cpp
+ChannelTables.cpp ChannelRowFill.cpp BreitWigner.cpp
 UnitLegendre.cpp
 UnitExternalCapture.cpp
 SegmentParameters.cpp

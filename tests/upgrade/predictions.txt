@@ -222,6 +222,30 @@ data deineko_160: ay(5->5)
 extrapolation x2: dsdo_cm(5->5)
 == tests/beta_delayed_alpha/16N.azr
 data bda: sigma(2->1)
+== tests/breit_wigner/models/formal.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
+== tests/breit_wigner/models/mlbw.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
+== tests/breit_wigner/models/mlbw_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
+== tests/breit_wigner/models/slbw.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+extrapolation inel: sigma(1->4)
+extrapolation tot: sigma_total(1->1)
 == tests/capture_ay_coupling/models/deuteron.azr
 extrapolation: set-up failed
 exit 1
@@ -542,6 +566,34 @@ data xs_40_preshifted: dsdo_cm(1->1)
 data ay_60: ay(1->1)
 data ay_60_preshifted: ay(1->1)
 data xs_90: dsdo_cm(1->1)
+== tests/external_r/models/none_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/outside_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/refuse_brune.azr
+project: <levels> cannot be set up
+exit 1
+== tests/external_r/models/rext_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/rext_shift1.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/external_r/models/zero_shift0.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+== tests/fission/models/fission.azr
+extrapolation el: sigma(1->1)
+extrapolation cap: sigma(1->2)
+extrapolation fis: sigma(1->3)
+== tests/fission/models/fission_brune.azr
+project: <levels> cannot be set up
+exit 1
+== tests/fission/models/fission_transform.azr
+project: <levels> cannot be set up
+exit 1
 == tests/formal_ec_final_state/models/A_orig.azr
 extrapolation x1: sigma(1->2)
 extrapolation x2: dsdo_cm(1->1)

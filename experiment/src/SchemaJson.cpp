@@ -325,7 +325,7 @@ std::string Schema::ToJson() {
   j.Key("lists").BeginObject();
   j.Key("frames").StringArray({"lab", "cm"});
   j.Key("nuisance_modes").StringArray({"fixed", "fit", "profiled"});
-  j.Key("light_particles").StringArray({"n", "p", "d", "t", "h", "a", "g", "e-", "b-", "b+"});
+  j.Key("light_particles").StringArray({"n", "p", "d", "t", "h", "a", "g", "e-", "b-", "b+", "f"});
   j.Key("grid_kinds").StringArray({"range", "list", "file", "adaptive", "none"});
   std::vector<std::string> elements;
   for (int z = 0; z <= physics::kMaxElementZ; z++) elements.push_back(physics::ElementSymbol(z));

@@ -544,8 +544,12 @@ namespace {
 // The formal-basis parts that the adjoint does not differentiate: the Brune amplitude of an external-capture final
 // state that shares its block (CompoundSystem::ECFinalStatesFromFormal, an iteration on the block's formal parameters) and the
 // --ignore-externals projector of a channel capture (CompoundSystem::FormalCaptureMasksOutsideAdjoint, external_capture.md
-// section 7).  Every adjoint entry point asks this and falls back to finite differences.
-bool FormalPartsOutsideAdjoint(const CompoundSystem *compound, const LevelState &state, const ParamIndexMap &pmap) {
+// section 7), and every part in the Breit-Wigner mode.  Every adjoint entry point asks this and falls back to finite
+// differences.
+bool FormalPartsOutsideAdjoint(const CompoundSystem *compound, const LevelState &state, const ParamIndexMap &pmap,
+                               const Config &config) {
+  // The Breit-Wigner mode (BreitWigner.h) builds no level matrix: its derivatives are finite differences.
+  if (config.useMLBW || config.useSLBW) return true;
   if (compound->HasFormalECFinalBlocks()) return true;
   return compound->FormalCaptureMasksOutsideAdjoint(state, [&pmap](int j, int la, int ch) {
     const int full = pmap.GammaIndexFlat(j, la, ch);
@@ -570,7 +574,7 @@ bool AccumulateEGammaGradient(const CompoundSystem *compound, const LevelState &
   // contribution to the gradient is added in AZURECalc::Gradient by the HOES
   // adjoint or finite differences of a chi^2 restricted to THM segments, so
   // mixed THM+direct datasets keep the analytic speed-up on the direct part.
-  if (FormalPartsOutsideAdjoint(compound, state, pmap)) return false;
+  if (FormalPartsOutsideAdjoint(compound, state, pmap, config)) return false;
   int bailSeg = 0;
   const AMatrixFunc::FreeMask free = BuildFreeMask(compound, pmap);
   if (!azure2::EnergyTaskGradient(compound, state, data, results, config, shiftDeriv, fitBarFn, accum, bailSeg, hoes, &free)) {
@@ -624,7 +628,7 @@ bool ComputeResidualJacobian(const CompoundSystem *compound, const LevelState &s
   }
   residuals.assign(totalRows, 0.0);
   jacobian.assign((size_t)totalRows * nCols, 0.0);
-  if (FormalPartsOutsideAdjoint(compound, state, pmap) && nSeg > 0) {
+  if (FormalPartsOutsideAdjoint(compound, state, pmap, config) && nSeg > 0) {
     residuals.clear();
     jacobian.clear();
     return false;
@@ -698,7 +702,7 @@ bool ComputeModelGradients(const CompoundSystem *compound, const LevelState &sta
       if (pt) gradByPoint[pt] = vector_r(nCols, 0.0);
     }
   }
-  if (FormalPartsOutsideAdjoint(compound, state, pmap) && nSeg > 0) {
+  if (FormalPartsOutsideAdjoint(compound, state, pmap, config) && nSeg > 0) {
     gradByPoint.clear();
     return false;
   }

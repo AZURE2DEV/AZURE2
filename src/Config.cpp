@@ -82,6 +82,8 @@ void Config::Reset() {
   thm = ThmOptions();
   useCoulombTable = true;   // the universal Coulomb table where it covers a channel (--no-coulomb-table)
   useShift = true;          // the shift function in the level matrix (use_shift=0, --no-shift: S - B = 0)
+  useMLBW = false;          // multilevel Breit-Wigner of ENDF LRF=2 (use_mlbw=1, --use-mlbw)
+  useSLBW = false;          // single-level Breit-Wigner of ENDF LRF=1 (use_slbw=1, --use-slbw)
   replaceSubPointGrids = true;  // re-place the adaptive sub-point grids (--no-grid-replacement)
   refineQuadrature = 1;     // AZURE_REFINE_QUADRATURE=k, read where the flags are (CommandLineValues.h)
   foldDepthSteps = kFoldDepthStepsDefault;  // AZURE_FOLD_DEPTH_STEPS=k, read there too

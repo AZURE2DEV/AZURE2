@@ -132,10 +132,67 @@ void DopplerMemoSame() {
       }
   Check("the weights are the ones computed without the memo (" + std::to_string(compared) + " energies)", same);
   Check("and their dw/dT", sameDT);
-  Check("a window cut short by the point's support has other weights (a different key)", cutDiffers);
+  Check("a window cut short by the point's support has other weights", cutDiffers);
   Check("the second pass and the slice inside the mesh are found (hits " + std::to_string(memo.Hits()) + ", misses " +
             std::to_string(memo.Misses()) + ")",
         memo.Hits() > memo.Misses());
+  // A window cut short by the slice is read from the whole window kept for the mesh (one entry per window), and the
+  // whole window stored after the cut one replaces it.
+  for (int order = 0; order < 2; order++) {  // the energies of the mesh's nodes 120..160 = the slice's 1..41
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    const KernelNodes *firstNodes = order ? &slice : &full, *secondNodes = order ? &full : &slice;
+    bool sameHere = true;
+    for (const KernelNodes *nodes : {firstNodes, secondNodes, firstNodes})
+      for (int r = 120; r <= 160; r++) {
+        W dw0, dw1;
+        sameHere = sameHere &&
+                   weights(p, point, *nodes, energy[r - 1], r % 2, dw0) ==
+                       weights(q, point, *nodes, energy[r - 1], r % 2, dw1) &&
+                   dw0 == dw1;
+      }
+    Check(std::string(order ? "cut windows first, then the whole ones" : "whole windows first, then cut ones") +
+              ": the same weights (hits " + std::to_string(m.Hits()) + ", misses " + std::to_string(m.Misses()) + ")",
+          sameHere && m.Misses() <= (order ? 82u : 41u));
+  }
+  {
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 100; r <= 160; r++) weights(q, point, full, energy[r - 1], true, dw);  // whole windows, with d/dT
+    const std::size_t missesBefore = m.Misses();
+    bool sameCut = true, anyCut = false;
+    for (int r = 1; r <= 41; r++) {  // the slice's nodes 1..41 are the mesh's 120..160
+      W dw0, dw1, unused;
+      const W w0 = weights(p, point, slice, energy[118 + r], true, dw0);
+      W onMesh = weights(p, point, full, energy[118 + r], false, unused);
+      for (auto &t : onMesh) t.first -= 119;
+      anyCut = anyCut || onMesh != w0;
+      sameCut = sameCut && weights(q, point, slice, energy[118 + r], true, dw1) == w0 && dw0 == dw1;
+    }
+    Check("a cut window is found in the whole window kept (misses " + std::to_string(m.Misses() - missesBefore) +
+              " after the mesh's), its weights and dw/dT those computed on the slice",
+          sameCut && anyCut && m.Misses() == missesBefore);
+  }
+  {
+    // a mesh's energies are round in binary (low bits 0): its windows still spread over the shards
+    std::vector<double> round;
+    for (double x : energy) round.push_back(std::ldexp(std::nearbyint(std::ldexp(x, 40)), -40));
+    round.erase(std::unique(round.begin(), round.end()), round.end());
+    KernelNodes roundNodes;
+    roundNodes.n = static_cast<int>(round.size());
+    roundNodes.energy = round.data();
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 1; r <= roundNodes.n; r += 2) weights(q, point, roundNodes, round[r - 1], false, dw);
+    Check("windows at energies round in binary spread over the shards (" + std::to_string(m.ShardsInUse()) + " of " +
+              std::to_string(DopplerMemo::kShards) + " for " + std::to_string(m.Entries()) + " entries)",
+          m.ShardsInUse() >= static_cast<std::size_t>(DopplerMemo::kShards) / 2);
+  }
   // a changed temperature, a changed node and a full memo: computed again, never found
   const double e = energy[200];
   W dw0, dw1;

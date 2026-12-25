@@ -102,6 +102,14 @@ void BuildPotentials(Context &c);
 /// the refusals that need the pairs (a photon or beta pair, a selection of channels given twice).
 void BuildChannelRadii(Context &c);
 
+/// The `external_r` records of <externalR> (ExternalR.cpp): one entry per record into out_.externalR, and the
+/// refusals that need the pairs (not a particle pair, a selection given twice, e_up <= e_down, a THM entrance pair).
+void BuildExternalR(Context &c);
+
+/// A fission pair (pair type 30) in a reaction (BuildFission.cpp): refused as an entrance, and as an exit of anything
+/// but an angle-integrated cross section (E_REACTION_NOT_ALLOWED).  After the observable is read.  False after an error.
+bool FissionObservable(Context &c, const ValidatedRecord &r, const ReactionSpec &spec);
+
 /// The records of <isospin> (Isospin.cpp): into out_.isospin, with the refusals that need the pairs and level IDs of
 /// <levels> or another record (a nucleus or a level named twice, no reference, a mix or a factor on a level without
 /// an isospin_level record, a threshold pair that is not a particle pair of its nucleus).

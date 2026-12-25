@@ -449,6 +449,160 @@ Eq. :eq:`conv-coupling` (``ECIntegral.cpp:436-458``).
   particle pathway
   (``ECIntegral.cpp:361-366``; ``AMatrixFunc.cpp:573-582``).
 
+Fission channels
+^^^^^^^^^^^^^^^^
+
+A fission pair (pair type 30 in column 27 of ``<levels>``, light particle ``f``
+in a reaction, ``238U(n,f)239U``; written as a photon pair is: the compound
+nucleus as the heavy partner, a partner of no mass, charge and spin) has
+channels with
+
+.. math::
+
+   P_c = 1,\qquad S_c - B_c = 0\ (L^0_c = i),\qquad \phi_c = 0,\qquad
+   \omega_c = 0,
+
+open at every energy and without a Wigner limit (ENDF-102 section D.1.3, eqs.
+D.26-D.28; SAMMY manual section II.B.1, eqs. II B1.1-B1.5). Their amplitudes are
+formal reduced-width amplitudes, :math:`\Gamma_{\lambda f} = 2\gamma_{\lambda f}^2`
+with the sign of :math:`\gamma`; they enter :math:`A^{-1}` of Eq. :eq:`conv-u`
+like any channel (``src/ChannelTables.cpp``, the row of pair type 30), so the
+fission channels of a :math:`J^\pi` interfere with each other and with the
+particle channels. A fission channel's :math:`l` is only a label that tells the
+fission channels of one :math:`J^\pi` apart (radiation type ``X``, channel spin
+0); the exits are summed by :math:`(J, l, l')`, so two fission channels of one
+:math:`J^\pi` need different labels. The fission cross section is the
+cross section into the fission pair,
+:math:`\sigma_f = (\pi/k^2)\sum_J g_J\sum_{c\in f}|U_{nc}|^2`, and with
+``use_rmc=1`` the capture cross section is the unitarity deficit minus every
+particle and every fission exit (``GenMatrixFunc.cpp``,
+``AMatrixFuncTBar.cpp``). Restrictions, refused at set-up: the Brune basis and
+the transformation of observed widths (``use_brune=1``, ``transform=1``: ENDF
+files are formal), a fission pair as entrance, and any observable of a fission
+exit but the angle-integrated cross section (its channels carry no angular
+momentum). Tested by ``tests/fission``.
+
+External R-function
+^^^^^^^^^^^^^^^^^^^
+
+An ``external_r`` record (section ``<externalR>``) adds a real, diagonal function
+to :math:`R_{cc}` of the channels it names (ENDF-102 eq. D.77, LRF=7 KBK with
+LBK=2; SAMMY's R-external, eq. II B1 d.1):
+
+.. math::
+
+   R^{\rm ext}_c(E) = R_{\rm con} + R_{\rm lin}E + R_{\rm q}E^2
+   - s_{\rm lin}(E_{\rm up} - E_{\rm down})
+   - (s_{\rm con} + s_{\rm lin}E)\ln\frac{E_{\rm up} - E}{E - E_{\rm down}},
+
+:math:`E` the record's energy (frame ``lab``: :math:`E = E_c(m_1 + m_2)/m_2`, the
+light particle's non-relativistic lab energy; ``cm``: :math:`E_c`; in the
+record's unit). It is not a change of the level matrix: with
+:math:`D_c = 1 - R^{\rm ext}_c L^0_c`, :math:`(1 - RL^0)^{-1}R` with
+:math:`R = R^{\rm levels} + R^{\rm ext}` gives Eq. :eq:`conv-u` with the
+channel's row replaced by
+
+.. math::
+
+   L^0_c \to \frac{L^0_c}{D_c},\qquad P_c^{1/2} \to \frac{P_c^{1/2}}{|D_c|},\qquad
+   e^{-i\phi_c} \to e^{-i\phi_c}\frac{D_c^*}{|D_c|}
+
+(so :math:`A^{-1} = E_\lambda - E - \gamma\tilde L\gamma^T` and the background
+:math:`U_{cc} = \Omega_c^2(1 - R^{\rm ext}_cL^{0*}_c)/(1 - R^{\rm ext}_cL^0_c)`).
+The engine folds it into the row there (``physics/ExternalR.h``,
+``Site::CalcEDependentValues``); :math:`R^{\rm ext} = 0` leaves the row
+unchanged bit for bit. Formal basis only (``use_brune=0``, ``transform=0``);
+refused with ``relativistic=1`` in the lab frame, with external capture from
+such a channel and on the entrance pair of a THM data set. Outside
+:math:`(E_{\rm down}, E_{\rm up})` a nonzero :math:`s_{\rm con}` or
+:math:`s_{\rm lin}` gives NaN. Tested by ``tests/external_r``, whose truth writes
+:math:`(1 - RL^0)^{-1}R` out directly.
+
+Breit-Wigner calculation mode
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+With ``use_mlbw=1`` (``--use-mlbw``) or ``use_slbw=1`` (``--use-slbw``) the
+engine computes the cross sections of ENDF's Breit-Wigner resolved-resonance
+formats, LRF=2 (multilevel) and LRF=1 (single-level), instead of the level
+matrix (ENDF-102, 2023 edition, Appendix D.1.1-D.1.2, pp. 345-350;
+``src/BreitWigner.cpp``, ``physics/BreitWigner.h``). It reuses pairs, levels,
+channel rows (:math:`P_c`, :math:`S_c`, :math:`\phi_c` from the radii and
+``channel_radius`` records, ``phase_radius`` included), extrapolations, target
+effects and outputs. The levels' energies and amplitudes are formal
+(``use_brune=0``, ``transform=0``); a level's widths at the energy :math:`E`
+of a point are
+
+.. math::
+
+   \Gamma_{\lambda c}(E) = 2P_c(E)\gamma_{\lambda c}^2\ \text{(particle channels)},\qquad
+   \Gamma_{\lambda c} = 2\gamma_{\lambda c}^2\ \text{(photon and fission channels)},
+
+eq. D.7, :math:`\Gamma_n(E) = P(E)\Gamma_n(|E_r|)/P(|E_r|)` with
+:math:`\gamma^2 = \Gamma_n(|E_r|)/2P(|E_r|)` (a photon channel counts where
+its row is open; a channel closed at :math:`E` has :math:`P = 0`, p. 349, so
+a competitive inelastic width sets in at its threshold). The level energy
+seen by the entrance channel :math:`c` is shifted as eq. D.9,
+
+.. math::
+
+   E'_\lambda = E_\lambda + \gamma_{\lambda c}^2\,[S_c(|\varepsilon_{\lambda c}|) - S_c(E)],
+
+:math:`\varepsilon_{\lambda c}` the level's energy in the channel and
+:math:`S_c(|\varepsilon|)` the positive-energy shift factor there (with
+``use_shift=0``, :math:`E'_\lambda = E_\lambda`, SAMMY's form, which leaves
+the term out). With :math:`\Gamma_\lambda = \sum_c\Gamma_{\lambda c}` and
+:math:`D_\lambda = (E - E'_\lambda)^2 + \Gamma_\lambda^2/4`, per entrance
+channel :math:`c` of spin :math:`J` and :math:`g_c = (2J+1)/(2i+1)(2I+1)`
+(in units of :math:`\pi/k^2`):
+
+.. math::
+
+   \text{MLBW elastic: } g_c|1 - U_{cc}|^2,\quad
+   U_{cc} = e^{-2i\phi_c}\Big[1 + \sum_\lambda
+   \frac{i\Gamma_{\lambda c}}{E'_\lambda - E - i\Gamma_\lambda/2}\Big]
+   \quad\text{(eqs. D.20-D.21)},
+
+.. math::
+
+   \text{SLBW elastic: } g_c\Big\{4\sin^2\phi_c + \sum_\lambda
+   \frac{\Gamma_{\lambda c}^2 - 2\Gamma_{\lambda c}\Gamma_\lambda\sin^2\phi_c
+   + 2(E - E'_\lambda)\Gamma_{\lambda c}\sin 2\phi_c}{D_\lambda}\Big\}
+   \quad\text{(eq. D.2)},
+
+.. math::
+
+   \text{into pair } b\text{: } g_c\sum_\lambda
+   \frac{\Gamma_{\lambda c}\Gamma_{\lambda b}}{D_\lambda}
+   \quad\text{(eqs. D.3-D.6, both forms)},
+
+:math:`\Gamma_{\lambda b}` the sum over the level's channels of pair
+:math:`b`; the total cross section is the elastic plus
+:math:`g_c\sum_\lambda\Gamma_{\lambda c}(\Gamma_\lambda - \Gamma_{\lambda,a})/D_\lambda`,
+:math:`\Gamma_{\lambda,a}` the widths of the entrance pair's channels. For one
+level the two elastic forms are equal; MLBW adds the level-level interference
+of eq. D.15 inside one channel, and every reaction is single-level in both
+("multilevel computations only for elastic", p. 350). Each level is taken
+with all its channels: levels of one :math:`J^\pi` interfere only through a
+common channel's elastic amplitude. A spin group without levels gives its
+channels' hard-sphere scattering :math:`4g_c\sin^2\phi_c` (eq. D.2's
+:math:`(2l+1)4\sin^2\phi_l`, summed over the :math:`J` and :math:`s` of
+:math:`l`). The ENDF reader writes LRF=1 and 2 files into this mode
+(:doc:`../user_guide/endf`, "Breit-Wigner files").
+
+Refused at set-up with what, allowed and fix (``RefuseOutsideBreitWigner``):
+the two options together, either with ``use_brune=1``, ``transform=1`` or
+``use_rmc=1`` (``E_CONFIG_OPTIONS_CONTRADICT``), a charged or a beta-decay
+pair, a level with amplitudes on two channels of one particle pair (no
+Breit-Wigner channel mixing), external capture into a level, ``external_r``
+records, gamma decays, model data, isospin, the reaction rate, and every
+observable but the angle-integrated and total cross section (differential
+cross sections, analysing powers, phases, Legendre coefficients, THM, line
+windows, E1/E2 parts). The analytic gradient is not available: fits and
+Jacobians take finite differences. The scattering-length report is not
+written. Tested by ``tests/breit_wigner`` (an independent closed form of
+Appendix D) and ``tests/pyazr/endf_breit_wigner_test.py`` (ENDF/B-VIII.1
+files against FUDGE).
+
 Observables
 -----------
 

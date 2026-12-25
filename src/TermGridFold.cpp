@@ -92,6 +92,26 @@ class TermGridKernel : public experiment::SubPointFold {
       while (kept > top + 2 && rows_.high > rows_.low && rows_.energy[kept - 2] <= rows_.low) kept--;
       rows_.energy.assign(rows_.energy.begin() + static_cast<std::ptrdiff_t>(top),
                           rows_.energy.begin() + static_cast<std::ptrdiff_t>(kept));
+      // doppler_rows: the broadened values are smooth on the scale of the Doppler width, so rows at a spacing of that
+      // width (the narrowest of the leaves, at the lowest row) over the number asked, between the same end rows,
+      // replace the rows at every node when they are fewer: each row costs a Doppler integral over its window on
+      // every leaf (238U with three impurities: 3,000-8,800 rows and 8-47 million weights per point).
+      const double perWidth = doppler ? effect->GetDopplerRows() : 0.0;
+      if (perWidth > 0.0 && rows_.energy.size() > 2) {
+        const double top = rows_.energy.front(), bottom = rows_.energy.back();
+        double sigma = 0.0;
+        for (std::size_t k = 0; k < nl; k++) {
+          const double s = FoldDopplerSigma(*points[k], data, configure, bottom * rho[k]) / rho[k];
+          if (s > 0.0 && (sigma == 0.0 || s < sigma)) sigma = s;
+        }
+        const double steps = sigma > 0.0 ? std::ceil((top - bottom) * perWidth / sigma) : 0.0;
+        if (steps >= 1.0 && steps + 1.0 < static_cast<double>(rows_.energy.size())) {
+          const std::size_t m = static_cast<std::size_t>(steps);
+          rows_.energy.resize(m + 1);
+          for (std::size_t i = 1; i < m; i++) rows_.energy[i] = top - (top - bottom) * (static_cast<double>(i) / static_cast<double>(m));
+          rows_.energy[m] = bottom;
+        }
+      }
     } else {
       rows_.energy.assign(1, base->GetCMEnergy());
     }
@@ -159,7 +179,11 @@ std::unique_ptr<experiment::SubPointFold> MakeTermGridFold(const WorkingCopy &da
                                                            int temperatureSlot) {
   bool shared = true;
   for (std::size_t k = 0; k < numLeaves && shared; k++) shared = OnBaseGrid(data, *base, *leafPoints[k]);
-  if (shared) return nullptr;
+  // on the base grid the base kernel folds the sub-points themselves, unless the target asks for fewer Doppler rows
+  // (doppler_rows), which are the rows of this kernel: then it serves a single grid as well
+  const TargetEffect *effect = data.Data().GetTargetEffect(base->GetTargetEffectNum());
+  const bool fewerRows = effect && effect->IsDoppler() && effect->HasResolutionStage() && effect->GetDopplerRows() > 0.0;
+  if (shared && !fewerRows) return nullptr;
   return std::make_unique<TermGridKernel>(data, base, leafPoints, numLeaves, configure, temperatureSlot);
 }
 

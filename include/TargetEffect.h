@@ -290,6 +290,8 @@ class TargetEffect {
   const std::string &GetDopplerErrorText() const { return dopplerErrorText_; }
   /// Effective temperature, K, as the line gives it (the present value is a working copy's, TargetEffectValues).
   double GetDopplerTemperature() const { return dopplerTemperature_; }
+  /// Target field doppler_rows: the rows per Doppler width of a fold on broadened values (TermGridFold.h); 0 = every node.
+  double GetDopplerRows() const { return dopplerRows_; }
   /*!
    * Fitted temperature (`doppler T vary sigma [Tmax]`): T is the fit parameter `doppler_<n>` (n = the effect
    * number, as screening_<n>), with a Gaussian prior ((T - T0)/sigma)^2 about the line's T0 when sigma > 0.  The
@@ -386,6 +388,7 @@ class TargetEffect {
   bool dopplerError_ = false;
   std::string dopplerErrorText_;
   double dopplerTemperature_ = 0.0;  ///< K, current
+  double dopplerRows_ = 0.0;         ///< GetDopplerRows
   bool dopplerFit_ = false;          ///< `doppler T vary sigma [Tmax]`
   bool dopplerVary_ = false;
   double dopplerLayoutBase_ = 0.0;   ///< K, GetDopplerLayoutBase

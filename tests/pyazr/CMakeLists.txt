@@ -135,6 +135,14 @@ add_test(NAME pyazr_endf_reich_moore
                  ${CMAKE_CURRENT_SOURCE_DIR}/endf_reich_moore_test.py)
 set_tests_properties(pyazr_endf_reich_moore PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# pyazr.endf's Breit-Wigner files (LRF=2, LRF=1): two ENDF/B-VIII.1 MF=2 sections converted to the Breit-Wigner mode
+# (use_mlbw=1) against FUDGE 6.13.0's 0 K reconstruction (1e-4), SLBW and no-shift mutations, LRX=1, refusals (about
+# 2 s).
+add_test(NAME pyazr_endf_breit_wigner
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/endf_breit_wigner_test.py)
+set_tests_properties(pyazr_endf_breit_wigner PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # pyazr.endf.write: T1, T2, 13N written and read back (own format check, MF=3 against the engine at the data and at
 # the grid's midpoints, MF=2 back to the levels); the real checking codes print their findings when found.
 # The quick set writes T1 and follows the narrow level; T2 and 13N (minutes: the elastic tables) are in the slow set.

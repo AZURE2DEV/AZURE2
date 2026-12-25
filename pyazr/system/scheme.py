@@ -42,7 +42,7 @@ class SchemeChannel:
     wigner_limit: Optional[float]
     free_index: Optional[int]
     pair_key: Optional[int] = None  # the pair's key in <levels> (Project.pairs(), data sets and levels name it)
-    pair_kind: str = "particle"     # the pair's kind: "particle", "photon" or "beta" (Pair.pair_kind)
+    pair_kind: str = "particle"     # the pair's kind: "particle", "photon", "beta" or "fission" (Pair.pair_kind)
     quantity: str = "width"         # what `width` holds, as the <levels> row states it: VALUE_UNITS's keys
 
     #: What a channel's value is, by ``quantity``: (symbol, unit).  A particle channel of a level below the pair's
