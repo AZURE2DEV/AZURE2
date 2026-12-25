@@ -143,6 +143,15 @@ add_test(NAME pyazr_fixed_boundary_gradient
                  ${CMAKE_CURRENT_SOURCE_DIR}/fixed_boundary_gradient_test.py)
 set_tests_properties(pyazr_fixed_boundary_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
 
+# nucleus_mode records (the calculation mode of one compound nucleus of a project) in a session, on the models of
+# tests/nucleus_mode: Reich-Moore with multilevel Breit-Wigner, use_shift=1 with use_shift=0 (formal and Reich-Moore)
+# against the one-nucleus projects and their abundance-weighted sums (1e-12), what describe() and the pair records
+# say, Project.add_nucleus_mode, and the objective's derivatives against central differences (about 10 s).
+add_test(NAME pyazr_nucleus_mode
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/nucleus_mode_test.py)
+set_tests_properties(pyazr_nucleus_mode PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # pyazr.endf's Breit-Wigner files (LRF=2, LRF=1): two ENDF/B-VIII.1 MF=2 sections converted to the Breit-Wigner mode
 # (use_mlbw=1) against FUDGE 6.13.0's 0 K reconstruction (1e-4), SLBW and no-shift mutations, LRX=1, refusals (about
 # 2 s).
@@ -153,8 +162,9 @@ set_tests_properties(pyazr_endf_breit_wigner PROPERTIES ENVIRONMENT "OMP_NUM_THR
 
 # pyazr.endf.to_project_element: several evaluations (29Si + 30Si; 73As, 86Kr, 88Sr; two Breit-Wigner files; two
 # Brune-basis records) in one project, every cross section of every nuclide against the same evaluation converted
-# alone (1e-9) and against FUDGE (1e-4), the transmission of a two-isotope sample, refusals (about 30 s: the
-# conversion of 88Sr's 443 levels, alone and in a project).
+# alone (1e-9) and against FUDGE (1e-4), the transmission of a two-isotope sample, evaluations of different
+# calculation modes with nucleus_mode records, refusals (about 40 s: the conversion of 88Sr's 443 levels, alone and
+# in a project).
 add_test(NAME pyazr_endf_element
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/endf_element_test.py)
