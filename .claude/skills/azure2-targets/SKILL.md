@@ -208,6 +208,13 @@ spread): refit it. The cost of a point is set by the mesh's settings (`quadratur
   `<name>.value`, one prior, whatever the number of samples; with `fixed` identical to the number on each target.
   Use it when samples were measured at one temperature: own fitted temperatures count the prior once per target.
   A target may keep its own; older builds refuse the record kind. Test: `tests/shared_doppler_temperature`.
+- **Threads against memory on a folded sample of several nuclides.** The points of a data set are folded in
+  parallel, and each thread holds one point's kernels for every nuclide of the sample, so peak memory = a fixed part
+  + a per-thread part x `OMP_NUM_THREADS` (measured on a four-nuclide 238U sample with 400 sub-points and Doppler:
+  about 6 GB + 6.7 GB per thread; 8 threads were 1.7 times faster than 4). Choose the thread count per job: run a
+  short piece of the data at two thread counts, read the peak memory of each (`/usr/bin/time -v`, "Maximum resident
+  set size"), solve for the two parts, and take the largest thread count whose total fits the memory the job
+  requests, with the slots to match. A sample of one nuclide is not the case to measure on (its kernels are small).
 - **`doppler free_gas T K fixed`** on the target broadens σ first, then applies the transmission or yield, then the
   resolution (SAMMY's order). Full width Δ_D = √(4 m E kT/M): 63 eV for n + ¹²C at 300 K and 0.46 MeV. It matters
   for resonances a few hundred eV wide or narrower. A target may carry `doppler` alone. Refused: T ≤ 0, a photon or
