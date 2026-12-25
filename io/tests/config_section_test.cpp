@@ -201,7 +201,7 @@ void Synthetic() {
     check(std::string(k.name) + ": no other row of the same name",
           std::count_if(ConfigKeys().begin(), ConfigKeys().end(), [&](const ConfigKey &x) { return std::string(x.name) == k.name; }) == 1);
   }
-  check("eleven options (use_shift since 2026-12-15; eleven also until use_gsl_coul was removed, 2026-11-16)", options == 11);
+  check("thirteen options (use_mlbw, use_slbw since 2026-12-19; use_shift since 2026-12-15)", options == 13);
   // The keys <config> had and has no more: no row of ConfigKeys(), one text per front end, refused by an edit.
   {
     const RemovedConfigKey *gsl = RemovedConfigKeyNamed("use_gsl_coul");

@@ -24,6 +24,8 @@ options of the calculation (value, source):
   ec_convection_current = 1 (default)
   use_rmc = 0 (default)
   use_shift = 1 (default)
+  use_mlbw = 0 (default)
+  use_slbw = 0 (default)
   use_coulomb_table = 1 (default)
   use_ec_table = 1 (default)
   replace_grids = 1 (default)

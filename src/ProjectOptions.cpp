@@ -30,6 +30,8 @@ const std::vector<OptionStorage> &OptionStorages() {
       {"ec_convection_current", 0, &Config::ecConvectionCurrent},
       {"use_rmc", Config::USE_RMC_FORMALISM, nullptr},
       {"use_shift", 0, &Config::useShift},
+      {"use_mlbw", 0, &Config::useMLBW},
+      {"use_slbw", 0, &Config::useSLBW},
       {"use_coulomb_table", 0, &Config::useCoulombTable},
       {"use_ec_table", 0, &Config::useECTable},
       {"replace_grids", 0, &Config::replaceSubPointGrids}};

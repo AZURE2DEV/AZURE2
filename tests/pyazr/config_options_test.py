@@ -59,6 +59,10 @@ CASES = [("use_brune", True, None, False), ("use_brune", False, None, True),
          ("ec_convection_current", False, ("use_long_wavelength", False), True),
          ("use_rmc", False, None, False), ("use_rmc", True, ("use_brune", False), True),
          ("use_shift", True, None, False), ("use_shift", False, ("use_brune", False), True),
+         # use_mlbw/use_slbw=1 need two partners; T1 (charged pairs) is refused alike both ways (tests/breit_wigner
+         # runs them)
+         ("use_mlbw", False, None, False), ("use_mlbw", True, (("use_brune", False), ("transform", False)), True),
+         ("use_slbw", False, None, False), ("use_slbw", True, (("use_brune", False), ("transform", False)), True),
          ("use_coulomb_table", True, None, False), ("use_coulomb_table", False, None, False),
          ("use_ec_table", True, None, False), ("use_ec_table", False, None, False),
          ("replace_grids", True, None, False), ("replace_grids", False, None, False)]
@@ -100,10 +104,10 @@ try:
     # 1. key = keyword
     for i, (key, value, partner, moves) in enumerate(CASES):
         keys = {key: value}
-        if partner:
-            keys[partner[0]] = partner[1]
+        partners = (partner,) if partner and not isinstance(partner[0], tuple) else (partner or ())
+        keys.update(dict(partners))
         path = variant(f"case{i}", **keys)
-        label = f"{key}={int(value)}" + (f" ({partner[0]}={int(partner[1])})" if partner else "")
+        label = f"{key}={int(value)}" + (f" ({', '.join(f'{k}={int(v)}' for k, v in partners)})" if partners else "")
         outcome = {}
         for how, call in (("key", lambda: pyazr.Session(path)), ("keyword", lambda: pyazr.Session(base_path, **keys))):
             try:
@@ -256,8 +260,8 @@ try:
 
     # 5. the one table
     rows = pyazr.kinds()["options"]
-    check("eleven options of the calculation (use_shift since 2026-12-15; use_gsl_coul removed 2026-11-16), each its own key", sorted(k for k, o in rows.items() if o["key"]) ==
-          sorted(o["key"] for o in rows.values() if o["key"]) and len(option_keys) == 11)
+    check("thirteen options of the calculation (use_mlbw, use_slbw since 2026-12-19; use_shift since 2026-12-15), each its own key", sorted(k for k, o in rows.items() if o["key"]) ==
+          sorted(o["key"] for o in rows.values() if o["key"]) and len(option_keys) == 13)
     check("each other option (not project state) has its reason",
           all(o["reason"] for o in rows.values() if not o["key"]) and
           {k for k, o in rows.items() if not o["key"]} == {"extrapolations", "coulomb_table", "cwd", "fold_depth_steps"})

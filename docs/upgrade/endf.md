@@ -196,6 +196,7 @@ Brune set with no formal equivalent (`M` not positive definite: the engine's own
 | LRF=3 (Reich-Moore), NRO=0, NAPS=0 or 1 | read as KRM=3, IFG=0 (FUDGE's channels) and converted as KRM=3 (section 13.16); GFA, GFB as two fission channels (section 13.17) |
 | KRM=3 with SHF=1 or PNT=-1 on a particle channel, a second photon pair, or a first pair that is not a photon pair | refused |
 | KRM=1, 2 (SLBW, MLBW inside LRF=7) | refused |
+| LRF=1, 2 (SLBW, MLBW), NRO=0, NAPS=0 or 1 | read as KRM=3, IFG=0 with `lrf` 1 or 2 and converted to a `use_mlbw=1` / `use_slbw=1` project (section 13.18) |
 | KBK>0: background R-matrix with LBK=2 on a channel of the incident pair, KRM=3 | converts to `external_r` records (section 13.17) |
 | KBK>0 with LBK=1 (tabulated complex) or LBK=3 (SAMMY's form with an imaginary term), on another pair's channel, or with KRM=4 | refused: what (the option), allowed (LBK=2), fix (distant poles in the evaluation, or SAMMY) |
 | KPS>0: tabulated phase shifts | refused |
@@ -1411,3 +1412,63 @@ engine validate the result), and the engine's observed-width transformation solv
 size of each J^pi group at set-up and at the end (239Pu: 415 s for one point). `AZUREParams::IndexOfName` copied the
 parameter list once per index (cubic set-up; fixed in the same branch). 240Pu's 5e-6 is FUDGE's own: the
 independent numpy reconstruction of the ENDF agentic-fit entry differs from FUDGE by 5.7e-6 there.
+
+### 13.18 Breit-Wigner files: the Breit-Wigner calculation mode (as built)
+
+An engine option and a reader, so that LRF=1 and LRF=2 files (386 of ENDF/B-VIII.1's neutron files are LRF=2, none
+LRF=1) can be computed as the files mean them ("MLBW calculation mode", approved by R. deBoer, 2026-12-19). The design
+docs are silent on Breit-Wigner; this is the smallest design that reuses pairs, levels, channel rows, radii records,
+extrapolations, target effects and outputs. Physics: `docs/source/theory/conventions.rst`, "Breit-Wigner calculation
+mode".
+
+- **Options** `use_mlbw` (`--use-mlbw`) and `use_slbw` (`--use-slbw`), `<config>` keys beside `use_rmc` (default
+  off; `io/src/ConfigSection.cpp`). Each contradicts `use_brune=1`, `transform=1`, `use_rmc=1` and the other
+  (`E_CONFIG_OPTIONS_CONTRADICT`). The levels are formal: Gamma_c(E) = 2 P_c(E) gamma_c^2 on particle channels (P,
+  S, phi from the channel row: radii, `channel_radius`, `phase_radius`), 2 gamma_c^2 on photon and fission channels;
+  E' of eq. D.9 with `use_shift=1` (the default), E' = E_lambda with `use_shift=0` (SAMMY's MLBW).
+- **Engine**: `src/BreitWigner.cpp` (`BreitWignerCrossSection`, called at the top of `SolveAtOneEnergy` in
+  `src/EnergyPass.cpp` in place of the level matrix; `RefuseOutsideBreitWigner`, called by the set-up in
+  `src/CompoundSystemBuild.cpp`) and the formulas in `physics/BreitWigner.h` (`mlbw_elastic`, `slbw_elastic`,
+  `bw_reaction_term`, `bw_primed_energy`; unit test `physics/tests/breit_wigner_test.cpp`). No line in
+  `AMatrixFunc.cpp` or `WorkingCopy.cpp`. The analytic gradient is not available: `FormalPartsOutsideAdjoint` returns
+  true in this mode, so fits and Jacobians take finite differences. The scattering-length report is not written.
+- **Refused at set-up**, with what, allowed and fix: a charged pair (Z1 Z2 != 0) or a beta-decay pair, a level with
+  amplitudes on two channels of one particle pair, external capture into a level, `external_r` records, gamma decays,
+  model data, isospin, the reaction rate, and every observable of the data sets in use and of the extrapolations but
+  the angle-integrated and total cross section (dsigma/dOmega, A_y, phases, Legendre coefficients, THM, line windows,
+  E1/E2 parts).
+- **Reader** (`pyazr/endf/breit_wigner.py`, `read_lrf12`): an LRF=1 or 2 range is read into the record LRF=3 makes
+  (KRM=3, IFG=0, `lrf` the file's) and written by `to_project_reich_moore` with `use_mlbw=1` (LRF=2) or `use_slbw=1`
+  (LRF=1), `use_brune=0`, `transform=0`. Pairs: photon (GG), neutron (GN), one fission pair where a level has GF,
+  with LRX=1 a competitive pair (MT=51, Q = QX, the target's spin and parity, GX = GT - GN - GG - GF of eq. D.8 on a
+  channel of the neutron's l and radii, P at E + QX). One neutron channel per (l, J), the channel spin the lowest that
+  reaches J (FUDGE keeps none); for l = 0 ... the largest l, a group without levels for every (J, s) without one.
+  Radii as LRF=3 (NAPS=0: eq. D.14 with the mass in u; NAPS=1: AP). Refused: NRO=1, NAPS=2, AJ < 0, a J no channel
+  spin reaches, LRX=1 with GT < GN + GG + GF, two QX; such a record is not written back as LRF=7 (`LRF7.rows`).
+
+Tests: `tests/breit_wigner/check.sh` (an independent closed form of D.2-D.21 in lab eV: MLBW and SLBW, a bound
+level, l = 0 and 1, fission and competitive widths: every cross section to 2e-10; mutations of the truth fail by
+1e-2 to 0.8), `physics/tests/breit_wigner_test.cpp`, and `tests/pyazr/endf_breit_wigner_test.py` (20Ne and 232U
+against FUDGE, 1e-4; the same records as SLBW and 20Ne without the shift fail; LRX=1; refusals).
+
+Measured against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1 (the ENDF agentic-fit survey's
+`reference_fudge.csv`), E >= 1 eV, up to 400 points of FUDGE's grid (max relative difference). FUDGE ignores QX and
+GT; no ENDF/B-VIII.1 file has LRX=1 or is LRF=1, so neither is measured here.
+
+| file | NAPS | levels (< 0) | points | total | elastic | capture | fission |
+|---|---|---|---|---|---|---|---|
+| 20Ne | 1 | 13 (1) | 283 | 2.5e-8 | 3.0e-8 | 1.3e-8 | - |
+| 37Ar | 1 | 32 (14) | 273 | 8.5e-7 | 8.9e-8 | 1.6e-6 | - |
+| 51Cr | 1 | 54 (18) | 366 | 3.7e-7 | 4.6e-7 | 4.5e-7 | - |
+| 63Ni | 1 | 25 (15) | 231 | 5.4e-7 | 6.9e-7 | 4.3e-7 | - |
+| 75As | 0 | 250 (2) | 400 | 6.7e-7 | 3.9e-7 | 8.5e-7 | - |
+| 100Mo | 0 | 124 (1) | 400 | 3.5e-8 | 6.2e-8 | 2.5e-8 | - |
+| 125Te | 0 | 294 (1) | 400 | 7.2e-7 | 6.6e-7 | 8.4e-7 | - |
+| 158Tb | 1 | 200 (14) | 400 | 3.9e-8 | 4.5e-8 | 3.8e-8 | - |
+| 166Er | 0 | 174 (1) | 400 | 5.8e-8 | 5.9e-8 | 4.7e-8 | - |
+| 187Re | 0 | 375 (1) | 400 | 1.0e-7 | 1.1e-7 | 9.3e-8 | - |
+| 204Pb | 0 | 80 (0) | 400 | 4.0e-8 | 7.6e-8 | 1.4e-8 | - |
+| 232U | 0 | 43 (1) | 40 | 1.2e-8 | 2.3e-8 | 1.8e-8 | 1.6e-8 |
+| 236U | 0 | 117 (1) | 400 | 5.2e-6 | 4.0e-6 | 5.5e-6 | 5.5e-6 |
+| 237Np | 0 | 760 (2) | 400 | 2.9e-7 | 3.5e-7 | 3.6e-7 | 3.7e-7 |
+| 241Am | 0 | 194 (4) | 400 | 3.0e-7 | 3.2e-7 | 3.3e-7 | 3.4e-7 |

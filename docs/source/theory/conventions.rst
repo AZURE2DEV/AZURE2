@@ -518,6 +518,91 @@ such a channel and on the entrance pair of a THM data set. Outside
 :math:`s_{\rm lin}` gives NaN. Tested by ``tests/external_r``, whose truth writes
 :math:`(1 - RL^0)^{-1}R` out directly.
 
+Breit-Wigner calculation mode
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+With ``use_mlbw=1`` (``--use-mlbw``) or ``use_slbw=1`` (``--use-slbw``) the
+engine computes the cross sections of ENDF's Breit-Wigner resolved-resonance
+formats, LRF=2 (multilevel) and LRF=1 (single-level), instead of the level
+matrix (ENDF-102, 2023 edition, Appendix D.1.1-D.1.2, pp. 345-350;
+``src/BreitWigner.cpp``, ``physics/BreitWigner.h``). It reuses pairs, levels,
+channel rows (:math:`P_c`, :math:`S_c`, :math:`\phi_c` from the radii and
+``channel_radius`` records, ``phase_radius`` included), extrapolations, target
+effects and outputs. The levels' energies and amplitudes are formal
+(``use_brune=0``, ``transform=0``); a level's widths at the energy :math:`E`
+of a point are
+
+.. math::
+
+   \Gamma_{\lambda c}(E) = 2P_c(E)\gamma_{\lambda c}^2\ \text{(particle channels)},\qquad
+   \Gamma_{\lambda c} = 2\gamma_{\lambda c}^2\ \text{(photon and fission channels)},
+
+eq. D.7, :math:`\Gamma_n(E) = P(E)\Gamma_n(|E_r|)/P(|E_r|)` with
+:math:`\gamma^2 = \Gamma_n(|E_r|)/2P(|E_r|)` (a photon channel counts where
+its row is open; a channel closed at :math:`E` has :math:`P = 0`, p. 349, so
+a competitive inelastic width sets in at its threshold). The level energy
+seen by the entrance channel :math:`c` is shifted as eq. D.9,
+
+.. math::
+
+   E'_\lambda = E_\lambda + \gamma_{\lambda c}^2\,[S_c(|\varepsilon_{\lambda c}|) - S_c(E)],
+
+:math:`\varepsilon_{\lambda c}` the level's energy in the channel and
+:math:`S_c(|\varepsilon|)` the positive-energy shift factor there (with
+``use_shift=0``, :math:`E'_\lambda = E_\lambda`, SAMMY's form, which leaves
+the term out). With :math:`\Gamma_\lambda = \sum_c\Gamma_{\lambda c}` and
+:math:`D_\lambda = (E - E'_\lambda)^2 + \Gamma_\lambda^2/4`, per entrance
+channel :math:`c` of spin :math:`J` and :math:`g_c = (2J+1)/(2i+1)(2I+1)`
+(in units of :math:`\pi/k^2`):
+
+.. math::
+
+   \text{MLBW elastic: } g_c|1 - U_{cc}|^2,\quad
+   U_{cc} = e^{-2i\phi_c}\Big[1 + \sum_\lambda
+   \frac{i\Gamma_{\lambda c}}{E'_\lambda - E - i\Gamma_\lambda/2}\Big]
+   \quad\text{(eqs. D.20-D.21)},
+
+.. math::
+
+   \text{SLBW elastic: } g_c\Big\{4\sin^2\phi_c + \sum_\lambda
+   \frac{\Gamma_{\lambda c}^2 - 2\Gamma_{\lambda c}\Gamma_\lambda\sin^2\phi_c
+   + 2(E - E'_\lambda)\Gamma_{\lambda c}\sin 2\phi_c}{D_\lambda}\Big\}
+   \quad\text{(eq. D.2)},
+
+.. math::
+
+   \text{into pair } b\text{: } g_c\sum_\lambda
+   \frac{\Gamma_{\lambda c}\Gamma_{\lambda b}}{D_\lambda}
+   \quad\text{(eqs. D.3-D.6, both forms)},
+
+:math:`\Gamma_{\lambda b}` the sum over the level's channels of pair
+:math:`b`; the total cross section is the elastic plus
+:math:`g_c\sum_\lambda\Gamma_{\lambda c}(\Gamma_\lambda - \Gamma_{\lambda,a})/D_\lambda`,
+:math:`\Gamma_{\lambda,a}` the widths of the entrance pair's channels. For one
+level the two elastic forms are equal; MLBW adds the level-level interference
+of eq. D.15 inside one channel, and every reaction is single-level in both
+("multilevel computations only for elastic", p. 350). Each level is taken
+with all its channels: levels of one :math:`J^\pi` interfere only through a
+common channel's elastic amplitude. A spin group without levels gives its
+channels' hard-sphere scattering :math:`4g_c\sin^2\phi_c` (eq. D.2's
+:math:`(2l+1)4\sin^2\phi_l`, summed over the :math:`J` and :math:`s` of
+:math:`l`). The ENDF reader writes LRF=1 and 2 files into this mode
+(:doc:`../user_guide/endf`, "Breit-Wigner files").
+
+Refused at set-up with what, allowed and fix (``RefuseOutsideBreitWigner``):
+the two options together, either with ``use_brune=1``, ``transform=1`` or
+``use_rmc=1`` (``E_CONFIG_OPTIONS_CONTRADICT``), a charged or a beta-decay
+pair, a level with amplitudes on two channels of one particle pair (no
+Breit-Wigner channel mixing), external capture into a level, ``external_r``
+records, gamma decays, model data, isospin, the reaction rate, and every
+observable but the angle-integrated and total cross section (differential
+cross sections, analysing powers, phases, Legendre coefficients, THM, line
+windows, E1/E2 parts). The analytic gradient is not available: fits and
+Jacobians take finite differences. The scattering-length report is not
+written. Tested by ``tests/breit_wigner`` (an independent closed form of
+Appendix D) and ``tests/pyazr/endf_breit_wigner_test.py`` (ENDF/B-VIII.1
+files against FUDGE).
+
 Observables
 -----------
 

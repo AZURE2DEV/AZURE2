@@ -10,6 +10,7 @@
 #include <map>
 #include <tuple>
 #include "CompoundSystem.h"
+#include "BreitWigner.h"
 #include "RunScratch.h"
 #include "RunDiagnostics.h"
 #include "azure2/physics/Constants.h"
@@ -488,6 +489,7 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
     }
   inputs.SetGammaDecayNumbers(gammaDecays_->FileNumbers());
   gammaDecays_->WriteInputWidths(inputs);
+  if (RefuseOutsideBreitWigner(*this, inputs, configure) == -1) return -1;  // use_mlbw / use_slbw (BreitWigner.h)
   // right after the pairs are known, before any data file is read (a project whose data fail still gets it)
   WarnMassSeparationMismatch(*this, configure);
 

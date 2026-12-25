@@ -225,8 +225,8 @@ manual says (p. 73, eq. D.45), gamma = sign(GAM) sqrt(abs(GAM) / 2P), with P the
 channel at the level, at abs(ER) for a negative ER (the channel's c.m. energy abs(ER) m_B/(m_A + m_B) + Q,
 eq. D.82); a width on a channel closed there cannot be converted and is refused.
 
-Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7 or LRF=3 (Breit-Wigner files
-are not read as a start model) or has NRO=1 (energy-dependent radius), KRM other than 3 and 4, KRL=1 (no equations in
+Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7, 3, 2 or 1 (LRF=1 and 2 are
+read for the Breit-Wigner mode, below) or has NRO=1 (energy-dependent radius), KRM other than 3 and 4, KRL=1 (no equations in
 the manual), KPS > 0 (tabulated phases), a background R-matrix other than LBK=2 (LBK=1 tabulated, LBK=3 with SAMMY's
 imaginary term) or on a channel of another pair than the incident one, a fission pair with KRM=4 or with PNT=1;
 with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
@@ -298,6 +298,35 @@ capture and fission agree with FUDGE to 3e-7 (231Pa, 241Pu, 400 points), 5e-6 (2
 section 13.17. 238U, 235U and 233U (3194 to 6122 levels) were not measured: a file of thousands of levels is slow to
 set up, because the conversion validates the project after every level and the engine's set-up solves a symmetric
 eigenproblem of the size of each J^pi group.
+
+Breit-Wigner files
+~~~~~~~~~~~~~~~~~~
+
+LRF=2 (multilevel Breit-Wigner) and LRF=1 (single-level, pp. 66-67; ENDF/B-VIII.1 has 386 LRF=2 neutron files and
+no LRF=1) are read by ``resonances()`` into the same record as LRF=3 (KRM=3, IFG=0, ``lrf`` 1 or 2;
+``pyazr.endf.breit_wigner.read_lrf12``), and ``to_project`` writes them in AZURE2's Breit-Wigner mode
+(:doc:`../theory/conventions`, "Breit-Wigner calculation mode"): ``use_mlbw=1`` or ``use_slbw=1``, ``use_brune=0``,
+``transform=0``, ``use_shift`` at its default 1 (the level shift E' of eq. D.9). The project computes ENDF's own
+equations (D.2-D.21), not the R-matrix the parameters would make.
+
+- Pairs: the photon pair (GG, constant width 2 gamma^2), the neutron, one fission pair where a level has GF != 0
+  (constant width), and with LRX=1 a competitive pair (MT=51, Q = QX, the target's spin and parity, the neutron's l
+  and radii; GX = GT - (GN + GG + GF), eq. D.8, its penetrability at E + QX and 0 below that threshold, p. 349).
+- One neutron channel per (l, J): MLBW sums the levels of one l and J in one amplitude whatever their channel spin
+  (FUDGE keeps none for LRF=1 and 2); the channel spin written is the lowest of I -/+ 1/2 that reaches J. For each
+  l = 0 ... the largest l a spin group without levels is added for every (J, s) without one (hard-sphere scattering).
+- Widths to amplitudes: gamma^2 = GN / 2P(abs(ER)) (eq. D.7), the photon and fission amplitudes sqrt(GG/2),
+  sign(GF) sqrt(abs(GF)/2), all on the c.m. scale; level energies and radii as for LRF=3 (NAPS=0: P and S at the
+  radius of eq. D.14, the phase at AP).
+- With LRX=0 the file's GT is not read (Gamma = GN + GG + GF, p. 67): the report counts the levels where GT differs.
+
+Refused: NRO=1, NAPS=2, a negative AJ (it has no meaning in LRF=1 and 2; FUDGE refuses it too), a J no channel
+spin of l reaches, LRX=1 with GT < GN + GG + GF, two QX in one file. Such a record is not written back as LRF=7.
+Against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1 at E >= 1 eV (up to 400 points of FUDGE's grid), total,
+elastic, capture and fission agree to 6e-6 (13 of 15 files to 1e-6; light to heavy, NAPS=0 and 1, bound
+levels, fissile 232U, 236U, 237Np, 241Am) on the files of ``docs/upgrade/endf.md`` section 13.18. FUDGE
+ignores QX and GT: no ENDF/B-VIII.1 file has LRX=1, so the competitive width is tested by ``tests/breit_wigner``
+only.
 
 Write an evaluation
 -------------------
