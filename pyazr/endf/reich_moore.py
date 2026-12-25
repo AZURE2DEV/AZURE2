@@ -26,6 +26,7 @@ import collections
 import dataclasses
 import math
 import os
+import warnings
 
 from ..errors import FormatRefused
 from .material import M_NEUTRON_U
@@ -413,10 +414,18 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
         if int(round(p.zb)) != z_heavy[k] and not p.is_fission:
             notes.append(f"pair {k} (MT={p.mt}): ZB = {p.zb:g} in the file; Z = {z_heavy[k]} taken (Z of the compound "
                          f"nucleus {z_cn}, from ZA = {lrf7.za:g}, minus the light particle's)")
+    # the target's mass number: the material's ZA, where the file's mass (AWRI) rounds to another one
+    a_target = int(round(lrf7.za)) % 1000 or int(round(m_b))
+    if a_target != int(round(m_b)):
+        told = (f"{src}: ZA = {lrf7.za:g} names mass number {a_target}, the target's mass in the file ({m_b:.6g} u, "
+                f"from AWRI) is mass number {int(round(m_b))}: the kinematics follow the file's mass, the separation "
+                f"energy is that of mass number {a_target}, and the project labels the target by its mass "
+                f"({_pair_name(z_heavy[entrance], m_b)})")
+        notes.append(told)
+        warnings.warn(told, stacklevel=3)
     if separation_energy == "ame2020":
         try:
-            s_ent = masses.separation_energy((int(round(ent.za)), int(round(m_a))), (z_heavy[entrance],
-                                                                                      int(round(m_b))))
+            s_ent = masses.separation_energy((int(round(ent.za)), int(round(m_a))), (z_heavy[entrance], a_target))
         except KeyError as e:
             raise FormatRefused(what=f"{src}: the incident pair is not in AME2020 ({e})",
                                 allowed="a pair of nuclides AME2020 lists, or separation_energy= in MeV",

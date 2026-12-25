@@ -1319,6 +1319,10 @@ lists them for users):
 
 - E_x = S + ER m_B/(m_A + m_B), masses AWRI x m_n (non-relativistic). The eliminated width: one photon pair to the
   compound nucleus (J_f = 0 or 1/2, separation energy 0), gamma^2 = Gamma_gamma/2 (c.m.) with P = 1.
+- ZA against the mass: where the material's ZA names another mass number than AWRI x m_n rounds to (ENDF/B-VIII.1
+  154Sm, MAT 6255: ZA 62154, AWRI 153.6685 = 155.0 u), the kinematics follow the file's mass (the cross sections are
+  the file's), the AME2020 separation energy is the ZA nuclide's, and a warning and a note say so. The project still
+  labels the target by its mass (155Sm): the engine names a nuclide from Z and the rounded mass.
 - LRF=3 as FUDGE's ENDF -> GNDS translation (`ENDF_ITYPE_0_Misc.py`, LRF=3 branch): s from the sign of AJ, AJ = 0 is
   s = l, an unreachable J taken with s = I - 1/2, the missing (J, s) of each l added as groups without levels, the
   last AWRI of the l-lists, AP = 0 replaced by APL(l=0), target parity + (LRF=3 holds none).
