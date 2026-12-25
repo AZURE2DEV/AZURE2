@@ -8,16 +8,21 @@ renumbered afterwards, and the records of an isotope (``channel_radius``, ``boun
 are named with its pair keys or counted on.  A ``target`` record of the project can then name the isotopes with their
 abundances (``isotope 58Ni 0.68 fixed`` ...) and a reaction can sum them (``58Ni(n,n)58Ni + 60Ni(n,n)60Ni``).
 
-What one project cannot hold is refused before anything is written: the ``<config>`` options of a conversion
-(``use_rmc``, ``use_mlbw``, ``use_slbw``, ``use_brune``, ``use_shift``, ``transform``) are the project's, not a
-nucleus's, so every record must need the same ones; and each record needs a compound nucleus of its own.
+The calculation mode of a conversion (``use_rmc``, ``use_mlbw``, ``use_slbw``, ``use_shift``) is a compound nucleus's:
+the options most evaluations need are written in ``<config>``, and an isotope that needs others gets a
+``nucleus_mode`` record with the ones that differ (natural Ni: Reich-Moore with multilevel Breit-Wigner isotopes;
+natural Cu: SHF=1 with SHF=0).
+
+What one project cannot hold is refused before anything is written: the level basis and the form of the input
+(``use_brune``, ``transform``) are the project's, not a nucleus's, so every record must need the same two; and each
+record needs a compound nucleus of its own.
 """
 
 import os
 
 from ..errors import FormatRefused
 from .material import M_NEUTRON_U, Material, read
-from .model import EMPTY_PROJECT, to_project
+from .model import EMPTY_PROJECT, _engine, to_project
 from .reich_moore import project_mode
 from .resonances import LRF7
 
@@ -47,6 +52,20 @@ def _mode_text(mode):
     return ", ".join(f"{k}={v}" for k, v in sorted(mode.items())) or "the defaults (Brune basis)"
 
 
+#: The options a ``nucleus_mode`` record can state for a compound nucleus, with the value of a ``<config>`` without
+#: the key; the other two of a conversion (use_brune, transform; 1 without the key) are the project's.
+_NUCLEUS_OPTIONS = {"use_rmc": 0, "use_shift": 1, "use_mlbw": 0, "use_slbw": 0}
+_PROJECT_OPTIONS = {"use_brune": 1, "transform": 1}
+
+
+def _nucleus_options(mode):
+    return {k: int(mode.get(k, default)) for k, default in _NUCLEUS_OPTIONS.items()}
+
+
+def _project_options(mode):
+    return {k: int(mode.get(k, default)) for k, default in _PROJECT_OPTIONS.items()}
+
+
 def to_project_element(evaluations, path, *, separation_energy="ame2020", overwrite=False):
     """One new format-3 project at ``path`` holding every evaluation of ``evaluations`` as a compound nucleus of its
     own; returns ``(Project, conversions)``, ``conversions`` the :class:`~pyazr.endf.Conversion` of each evaluation in
@@ -64,11 +83,16 @@ def to_project_element(evaluations, path, *, separation_energy="ame2020", overwr
     and level IDs run on from the evaluation before (``Conversion.pairs`` has the keys).  Nothing in the project
     weights the nuclei: that is a ``target`` record's ``isotope`` lines, added afterwards.
 
-    Refused (:class:`pyazr.FormatRefused`, naming the files): evaluations that need different ``<config>`` options
-    (Reich-Moore with Breit-Wigner or with the Brune basis of LRF=7 KRM=4, multilevel with single-level
-    Breit-Wigner, SHF=0 with SHF=1: the options are the project's); a target nuclide or a compound nucleus given
-    twice; a record name an earlier evaluation took; a level count of a compound nucleus in the project that is not
-    its conversion's (levels of two evaluations joined)."""
+    Evaluations that need different calculation modes (Reich-Moore with Breit-Wigner, multilevel with single-level
+    Breit-Wigner, SHF=0 with SHF=1) are one project: ``<config>`` takes the options most of them need (the first
+    of them at a tie), and each evaluation that needs others a ``nucleus_mode`` record ``mode_<nuclide>`` of its
+    compound nucleus with the options that differ (named in its conversion's notes).
+
+    Refused (:class:`pyazr.FormatRefused`, naming the files): evaluations that need a different level basis or
+    form of the input (``use_brune``, ``transform``: the Brune basis of LRF=7 KRM=4 with Reich-Moore or
+    Breit-Wigner; the two are the project's); a target nuclide or a compound nucleus given twice; a record name an
+    earlier evaluation took; a level count of a compound nucleus in the project that is not its conversion's (levels
+    of two evaluations joined)."""
     from ..project import Project
     items = list(evaluations)
     if not items:
@@ -94,20 +118,26 @@ def to_project_element(evaluations, path, *, separation_energy="ame2020", overwr
                     allowed="one evaluation per nuclide: each compound nucleus of the project from one file",
                     fix="give each nuclide once (the levels of two evaluations of one nucleus would be one R-matrix)")
             seen[key] = _name(r, k)
-    # the <config> options are the project's
+    # the level basis and the form of the input (use_brune, transform) are the project's
     modes = [project_mode(r) for r, _ in records]
     for k, mode in enumerate(modes[1:], start=1):
-        if mode != modes[0]:
+        if _project_options(mode) != _project_options(modes[0]):
             raise FormatRefused(
                 what=f"{_name(records[k][0], k)} needs the <config> options {_mode_text(mode)}; "
                      f"{_name(records[0][0], 0)} needs {_mode_text(modes[0])}",
-                allowed="evaluations that need the same project-wide options (all Reich-Moore with the same SHF, or "
-                        "all multilevel Breit-Wigner, or all single-level Breit-Wigner, or all LRF=7 KRM=4): the "
-                        "options are the project's, not a compound nucleus's",
+                allowed="evaluations that need the same use_brune and transform (Reich-Moore and Breit-Wigner "
+                        "evaluations together, or LRF=7 KRM=4 ones together): the level basis and the form of the "
+                        "input are the project's, not a compound nucleus's (a nucleus_mode record states use_rmc, "
+                        "use_shift, use_mlbw, use_slbw only)",
                 fix="convert the evaluations that differ into projects of their own (pyazr.endf.to_project)")
+    # the calculation mode is a compound nucleus's: <config> takes the one most evaluations need (the first at a
+    # tie), the others a nucleus_mode record each
+    own = [_nucleus_options(mode) for mode in modes]
+    common = max(own, key=lambda o: (sum(1 for x in own if x == o), -own.index(o)))
+    shared = modes[own.index(common)]
     project = Project(EMPTY_PROJECT, path)
-    if modes[0]:
-        project.set_config(**modes[0])
+    if shared:
+        project.set_config(**shared)
     conversions = []
     for k, ((r, material), sep) in enumerate(zip(records, seps)):
         before = set(project.records())
@@ -128,6 +158,12 @@ def to_project_element(evaluations, path, *, separation_energy="ame2020", overwr
                                 f"(Z = {compound[0]}, A = {compound[1]}) for the {len(conv.levels)} converted",
                                 allowed="every converted level a level of its own compound nucleus",
                                 fix="convert this evaluation into a project of its own and report the files")
+        if own[k] != common:
+            symbol = _engine().element_symbols()[compound[0]]
+            differ = {name: v for name, v in own[k].items() if v != common[name]}
+            project.add("nucleus_mode", f"mode_{compound[1]}{symbol}", nucleus=f"{compound[1]}{symbol}", **differ)
+            conv = _with_note(conv, f"calculation mode of the compound nucleus {compound[1]}{symbol} (nucleus_mode "
+                              f"mode_{compound[1]}{symbol}): {_mode_text(differ)}; <config> has {_mode_text(common)}")
         added = set(project.records()) - before
         conversions[-1] = conv if not added else _with_note(conv, f"records of this evaluation: "
                                                             f"{', '.join(sorted(added))}")
