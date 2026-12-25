@@ -234,10 +234,11 @@ Forms MakeForms() {
                    Keyword("bohr", {}, "Bohr straggling from the entrance charges and the stopping"),
                    Keyword("coefficient", {Pos("value", PositiveWithUnit("sqrt_energy")), Pos("frame", Words({"cm"}))},
                            "sigma = c sqrt(dE) with c and dE in the c.m. frame")}};
-  const PartSpec densityUnit = Pos("unit", Words({"atoms/b", "atoms/cm2", "%"}), "'%': per cent of the areal density in use");
-  f.thicknessSpread = {{Keyword("gaussian", {Pos("rms", Num(), "the rms of the areal density, at most 1/3 of it"), densityUnit},
+  ValueSpec spreadWidth = Nuis("areal_density");  // '%': per cent of the areal density in use; no mode: fixed
+  spreadWidth.percentOrModeless = true;
+  f.thicknessSpread = {{Keyword("gaussian", {Pos("rms", spreadWidth, "the rms of the areal density, at most 1/3 of it")},
                                 "a Gaussian distribution of the areal density, truncated at zero thickness"),
-                        Keyword("uniform", {Pos("half_width", Num(), "at most the areal density"), densityUnit},
+                        Keyword("uniform", {Pos("half_width", spreadWidth, "at most the areal density")},
                                 "the areal density uniform within +- half_width")}};
   f.isotope = {{Unkeyed({Pos("nucleus", Spec(ValueType::Nucleus)), Pos("abundance", Nuis(""))}, "abundance weight of a target nucleus")}};
   f.isotopeSum = {{Keyword("none", {}, "no constraint on the sum of the abundances"),
@@ -524,7 +525,7 @@ RecordKind TargetKind() {
               Rare(OptionalWhen("areal_density_spread", "Areal density spread", Structured(f.thicknessSpread),
                                 Condition::Is("kind", {"sample"}),
                                 "the distribution of the areal density over the beam spot, averaged by a transmission "
-                                "at each energy before the resolution; fixed (not a fit parameter)")),
+                                "at each energy before the resolution; its width fixed (also without a mode) or fit")),
               RequiredWhen("stopping", "Stopping", Structured(f.stopping), Condition::Is("kind", {"layer", "infinite"}),
                            "stopping cross section"),
               RequiredWhen("straggling", "Straggling", Structured(f.straggling), Condition::Is("kind", {"layer", "infinite"}),
@@ -810,6 +811,7 @@ std::string Grammar(const ValueSpec &spec) {
     case ValueType::NumberWithUnit: return "<number>" + unit;
     case ValueType::Range: return "<lo> <hi>" + unit;
     case ValueType::Nuisance: {
+      if (spec.percentOrModeless) return "<value>" + unit + "|% [fixed|fit [prior <centre> <width>[%]]]";
       std::string g = "<value>" + (spec.dimension == "*" ? std::string(" [<unit>]") : unit) +
                       " fixed|fit [prior <centre> <width>[%]] [grid_max <value>]";
       if (spec.profiled) g += " | profiled";

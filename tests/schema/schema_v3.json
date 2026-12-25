@@ -1322,7 +1322,7 @@
     "areal_density_spread": {
      "title": "Areal density spread",
      "type": "structured",
-     "grammar": "gaussian <number> atoms/b|atoms/cm2|% | uniform <number> atoms/b|atoms/cm2|%",
+     "grammar": "gaussian <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]] | uniform <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]]",
      "applies_when": {
       "if": "field_is",
       "field": "kind",
@@ -1338,19 +1338,13 @@
         {
          "name": "rms",
          "keyword": false,
-         "type": "number",
-         "grammar": "<number>",
+         "type": "nuisance",
+         "grammar": "<value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]]",
          "optional": false,
+         "dimension": "areal_density",
+         "units": ["atoms/cm2", "atoms/b", "%"],
+         "mode_optional": true,
          "doc": "the rms of the areal density, at most 1/3 of it"
-        },
-        {
-         "name": "unit",
-         "keyword": false,
-         "type": "enum",
-         "grammar": "atoms/b|atoms/cm2|%",
-         "optional": false,
-         "values": ["atoms/b", "atoms/cm2", "%"],
-         "doc": "'%': per cent of the areal density in use"
         }
        ],
        "doc": "a Gaussian distribution of the areal density, truncated at zero thickness"
@@ -1361,25 +1355,19 @@
         {
          "name": "half_width",
          "keyword": false,
-         "type": "number",
-         "grammar": "<number>",
+         "type": "nuisance",
+         "grammar": "<value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]]",
          "optional": false,
+         "dimension": "areal_density",
+         "units": ["atoms/cm2", "atoms/b", "%"],
+         "mode_optional": true,
          "doc": "at most the areal density"
-        },
-        {
-         "name": "unit",
-         "keyword": false,
-         "type": "enum",
-         "grammar": "atoms/b|atoms/cm2|%",
-         "optional": false,
-         "values": ["atoms/b", "atoms/cm2", "%"],
-         "doc": "'%': per cent of the areal density in use"
         }
        ],
        "doc": "the areal density uniform within +- half_width"
       }
      ],
-     "doc": "the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; fixed (not a fit parameter)"
+     "doc": "the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; its width fixed (also without a mode) or fit"
     },
     "stopping": {
      "title": "Stopping",

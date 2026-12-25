@@ -146,6 +146,9 @@ class WorkingCopy {
   /// Set the fitted thicknesses from a parameter vector (a value below 0 is taken as 0); thickness-group followers
   /// take their leader's.  Called by FillEnergyShiftsFromParams.
   void FillThicknessFromParams(const vector_r &);
+  /// Set the fitted widths of the samples' areal-density distributions from a parameter vector (a value below 0 is
+  /// taken as 0), on every segment reading one (SampleSpreads.cpp).
+  void FillSampleSpreadsFromParams(const vector_r &);
   /// Link the thicknessgroup members to the group's first segment in file order; -1 (with an ERROR) when a member has
   /// no transmission / yield block.  Also lays out the thickness parameters (NumThicknessParams).
   int ResolveThicknessGroups(const Config &);
@@ -560,6 +563,9 @@ class WorkingCopy {
   /// One angle-offset parameter per angle_scale record that a loaded segment names, and each segment's (AngleScales.cpp);
   /// -1 after an error.
   int SetUpAngleScales(const Config &, const azure2::experiment::DataSpecs &specs);
+  /// One thickness-spread parameter per sample with a fitted areal_density_spread that a loaded transmission reads, and
+  /// each such segment's (SampleSpreads.cpp); -1 after an error.
+  int SetUpSampleSpreads(const Config &, const azure2::experiment::DataSpecs &specs);
   /// The set-up's call (src/TargetSetup.cpp, the node-layout branch's file) under its former name.
   void SetUpStoppingScaleParams(const Config &configure) { SetUpApparatusParams(configure); }
   /// The set-up refusals of a library stopping (evaluation, table): its data, and its range at every sub-point

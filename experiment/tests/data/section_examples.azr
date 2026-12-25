@@ -46,6 +46,7 @@ target sampleNe
     kind           sample
     active         20Ne
     areal_density  0.05 atoms/b fit prior 0.05 2%
+    areal_density_spread gaussian 5.4 % fit prior 5.4 1   # the rms of n over the beam spot, fitted
 temperature T_room                              # one temperature for the targets naming it (as a normalization record)
     value          300 K fit prior 300 5
 target sampleThin

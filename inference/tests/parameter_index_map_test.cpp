@@ -39,8 +39,9 @@ int main() {
   returned = returned && map.AppendThmCoherent(2) == 18;
   returned = returned && map.AppendApparatus(1) == 19;
   returned = returned && map.AppendAngleScale(1) == 20;
+  returned = returned && map.AppendThicknessSpread(1, 2) == 21;
   check("each append returns the next full index", returned);
-  check("twenty-one entries", map.NumFull() == 21);
+  check("twenty-two entries", map.NumFull() == 22);
 
   check("level block", map.EIndexFlat(1, 1) == 0 && map.GammaIndexFlat(1, 1, 1) == 1 && map.GammaIndexFlat(1, 1, 2) == 2 &&
                            map.EIndexFlat(2, 1) == 3 && map.GammaIndexFlat(2, 1, 1) == 4);
@@ -55,13 +56,14 @@ int main() {
                                               map.DensityIndex(0) == -1 && map.DopplerIndex(2) == -1 && map.ThicknessIndex(2) == -1);
   check("apparatus by its number", map.ApparatusIndex(1) == 19 && map.ApparatusIndex(2) == -1);
   check("angle offset by its number", map.AngleScaleIndex(1) == 20 && map.AngleScaleIndex(2) == -1);
+  check("thickness spread by its number", map.ThicknessSpreadIndex(1) == 21 && map.ThicknessSpreadIndex(2) == -1);
 
   const ParamKind kinds[] = {ParamKind::LevelEnergy, ParamKind::Gamma, ParamKind::RadiativeDecay, ParamKind::LevelEnergy,
                              ParamKind::Gamma, ParamKind::Abundance, ParamKind::Norm, ParamKind::EnergyShift,
                              ParamKind::EnergyShift, ParamKind::EnergyShiftSqrt, ParamKind::EnergyShiftSqrt,
                              ParamKind::EnergyShiftFn, ParamKind::EnergyShiftFn, ParamKind::Screening, ParamKind::Density,
                              ParamKind::Doppler, ParamKind::Thickness, ParamKind::ThmCoherent, ParamKind::ThmCoherent,
-                             ParamKind::Apparatus, ParamKind::AngleShift};
+                             ParamKind::Apparatus, ParamKind::AngleShift, ParamKind::ThicknessSpread};
   bool kindsOk = true;
   for (int i = 0; i < map.NumFull(); i++) kindsOk = kindsOk && map.Desc(i).kind == kinds[i];
   check("the kind of every entry", kindsOk);
@@ -74,12 +76,14 @@ int main() {
                                            map.Desc(16).thickness == 1 && map.Desc(16).segment == 2 && map.Desc(13).density == -1);
   check("description: cbkg and apparatus", map.Desc(17).channel == 1 && map.Desc(18).channel == 2 && map.Desc(19).apparatus == 1);
   check("description: angle offset", map.Desc(20).angleScale == 1 && map.Desc(20).apparatus == -1 && map.Desc(19).angleScale == -1);
+  check("description: thickness spread", map.Desc(21).spread == 1 && map.Desc(21).segment == 2 && map.Desc(21).thickness == -1 &&
+                                             map.Desc(16).spread == -1);
 
   // Packing: entries 3 (an energy) and 7 (a shift) fixed; a mask shorter than the vector leaves the rest free.
   std::vector<bool> fixed(8, false);
   fixed[3] = fixed[7] = true;
   map.Pack(fixed);
-  check("nineteen free", map.NumPacked() == 19);
+  check("twenty free", map.NumPacked() == 20);
   bool packed = true;
   for (int f = 0, a = 0; f < map.NumFull(); f++) {
     const bool isFixed = f == 3 || f == 7;
@@ -89,6 +93,6 @@ int main() {
   check("packed <-> full, fixed entries left out", packed);
   // Packing again with another mask replaces the first.
   map.Pack({});
-  check("no mask: every entry free", map.NumPacked() == 21 && map.FullToPacked(3) == 3 && !map.Desc(7).fixed);
+  check("no mask: every entry free", map.NumPacked() == 22 && map.FullToPacked(3) == 3 && !map.Desc(7).fixed);
   return result();
 }

@@ -84,6 +84,7 @@ struct ParamRef {
   enum class Kind {
     Abundance,  ///< the abundance of compound nucleus `nucleus` in the setup's sample
     Thickness,  ///< the sample thickness n (atoms/b) of a transmission or yield
+    ThicknessSpread,  ///< the fitted width of the distribution of n (ThicknessSpread::fitted): atoms/b, or a fraction of n
   };
   Kind kind = Kind::Abundance;
   int nucleus = 0;

@@ -157,6 +157,8 @@ std::vector<Parameter> DatasetParameters(const DatasetSpec &d, bool profiled) {
   if (d.thicknessFit)
     out.push_back({n.thickness, "thickness", n.thickness.find('[') != std::string::npos ? "fixed (the group's is its first member's)"
                                              : d.thicknessVary ? "fit" : "fixed"});
+  if (!d.sampleSpread.empty())  // one parameter of the sample, shared by its transmissions
+    out.push_back({SampleSpreadSpec::Name(d.sampleSpread), "thickness spread", d.sampleSpreadVary ? "fit" : "fixed"});
   return out;
 }
 
@@ -173,6 +175,7 @@ std::vector<std::string> Effects(const SpecList<TargetEffectSpec> &effects, int 
     out.push_back(std::string("sample areal density ") +
                   (s.shape == ThicknessSpread::Shape::Uniform ? "uniform within +-" : "Gaussian (cut at zero thickness) of rms ") +
                   (s.relative ? Fmt(100.0 * s.value) + " % of it" : Fmt(s.value) + " atoms/b") +
+                  (s.fitted ? " (the start of a fit parameter)" : "") +
                   ": the transmission is averaged over it at each energy, before the resolution");
   return out;
 }
