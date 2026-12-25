@@ -271,6 +271,10 @@ The file separates the two contributions::
   (``transmission n vary sigma`` or ``yield n vary sigma``,
   :doc:`segments`), is the sum of :math:`((n - n_0)/\sigma)^2` (a
   ``thicknessgroup`` counts once, with its first segment's prior).
+- **Total-Thickness-Spread-Chi-Squared**, when a fitted width of a sample's
+  thickness distribution has a prior (``areal_density_spread ... fit prior``,
+  :doc:`segments`), is the sum of :math:`((d - d_0)/\sigma)^2`, one term per
+  sample.
 - **Total-Angle-Scale-Chi-Squared**, when a fitted angle offset has a prior
   (an ``angle_scale`` record, :doc:`../reference/data_formats`), is the sum of
   :math:`((d - c)/w)^2`, one term per record.

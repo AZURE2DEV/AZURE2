@@ -126,7 +126,14 @@ bool ParseNuisance(const ValueSpec &spec, TokenCursor &cur, ParseContext &ctx, V
   }
   if (!ParseNumberToken(cur, ctx, n.value, "the value", false)) return false;
   n.hasValue = true;
-  if (!spec.dimension.empty() && !ParseUnitToken(spec.dimension, cur, ctx, n.unit, "the value")) return false;
+  if (spec.percentOrModeless && !cur.AtEnd() && cur.Peek().text == "%") {
+    n.unit = FindUnit("%");  // per cent of the quantity the field names
+    cur.Next();
+  } else if (!spec.dimension.empty() && !ParseUnitToken(spec.dimension, cur, ctx, n.unit, "the value")) {
+    return false;
+  }
+  // the mode left out where the spec allows it: fixed, no prior (a token that is no mode is the caller's to refuse)
+  if (spec.percentOrModeless && (cur.AtEnd() || (cur.Peek().text != "fixed" && cur.Peek().text != "fit"))) return true;
   if (cur.AtEnd()) {
     ctx.Error(codes::kNuisanceMode, cur.endCol, "", {"fixed", "fit"},
               ctx.Where() + ": the mode is missing after the value: write 'fixed' or 'fit' (there is no default mode)");

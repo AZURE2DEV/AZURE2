@@ -527,9 +527,9 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - only when areal_density is given; optional; repeatable
      - the areal density in one epoch (K5)
    * - ``areal_density_spread``
-     - ``gaussian <number> atoms/b|atoms/cm2|% | uniform <number> atoms/b|atoms/cm2|%``
+     - ``gaussian <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]] | uniform <value> <areal_density unit>|% [fixed|fit [prior <centre> <width>[%]]]``
      - only when kind is sample; optional
-     - the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; fixed (not a fit parameter)
+     - the distribution of the areal density over the beam spot, averaged by a transmission at each energy before the resolution; its width fixed (also without a mode) or fit
    * - ``stopping``
      - ``formula "<expression in x>" [<name>=<number> ...] <stopping unit> [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | evaluation [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]] | table <path> MeV|keV eV/1e15atoms/cm2|MeV*cm2/g [scale <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]]``
      - only when kind is layer or infinite; required

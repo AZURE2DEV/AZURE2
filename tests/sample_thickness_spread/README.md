@@ -32,7 +32,7 @@ resolution a Gaussian fold of that average on a fine grid.
 | (d) mixture, Doppler, gaussian 10 %: closed form of sum_k w_k sigma_k^D | 3.4e-11 (the product of per-nuclide averages: 1.2e-5; the 238U term alone: 0.60) |
 | (d) mixture, Doppler + Gaussian, uniform 40 % | 7.0e-5; other order 1.7e-2 |
 | (e) AZURE_GRAD_CHECK, 10 widths, 2 thicknesses, 2 abundances, 2 temperatures | 4.6e-6 of the largest; Jacobian path 5e-14; thickness rows 2.8e-7 |
-| (f) seven refusals, each from --validate, --describe (exit 2) and the run | the same diagnostic three times; the yield without the field is valid |
+| (f) six refusals, each from --validate, --describe (exit 2) and the run (seven until the width became fittable: `fit` is a fit now, `tests/sample_spread_fit`) | the same diagnostic three times; the yield without the field is valid |
 | (g) REF_AZURE2 = the build before the field | 9 spread-free outputs byte-identical; it refuses the field |
 
 The tolerances are 1e-9 for the closed forms (the outputs have 11 digits), 1e-7 for the black resonance, and 3e-4

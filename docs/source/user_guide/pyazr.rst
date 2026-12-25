@@ -183,7 +183,11 @@ output; during every call of a session (its set-up included), every call of an `
 sampler's every step) and during a rate, pyazr points that output at a
 temporary file and hands the lines to Python's logger ``pyazr.engine`` (``pyazr/engine_text.py``): ERROR and WARNING
 lines at level WARNING (shown on standard error by Python's default handler), the others at INFO.  The cost is
-some tens of microseconds per call.  To see them all::
+some tens of microseconds per call.  The temporary file is made anew for each call, in the directory Python's
+``tempfile`` chooses (``TMPDIR``).  When that directory vanishes during a long run -- a cluster node that removes
+what is old in ``/tmp`` removes a batch job's own ``TMPDIR`` too, because these unnamed files do not renew its date
+-- the next call chooses a directory again and says so in one warning; where no temporary file can be made at all the
+engine's lines go to standard output.  To see them all::
 
    import logging
    logging.basicConfig(level=logging.INFO)

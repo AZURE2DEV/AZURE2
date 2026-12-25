@@ -25,6 +25,7 @@ std::string Grammar(const ValueSpec &spec) {
     case ValueType::NumberWithUnit: return "<number>" + unit;
     case ValueType::Range: return "<lo> <hi>" + unit;
     case ValueType::Nuisance: {
+      if (spec.percentOrModeless) return "<value>" + unit + "|% [fixed|fit [prior <centre> <width>[%]]]";
       std::string g = "<value>" + (spec.dimension == "*" ? std::string(" [<unit>]") : unit) +
                       " fixed|fit [prior <centre> <width>[%]] [grid_max <value>]";
       if (spec.profiled) g += " | profiled";
