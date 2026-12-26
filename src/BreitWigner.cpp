@@ -119,6 +119,7 @@ std::string ObservableProblem(const azure2::experiment::ReactionSpec &r) {
     case Observable::DifferentialLab:
     case Observable::DifferentialCM: return "a differential cross section";
     case Observable::AnalyzingPower: return "an analyzing power or spin observable";
+    case Observable::GammaProfile: return "a gamma-ray profile";
     case Observable::PhaseShift: return "a phase shift";
     case Observable::AngularCoefficients:
     case Observable::AngularDistribution: return "angular-distribution coefficients";

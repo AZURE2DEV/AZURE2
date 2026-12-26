@@ -144,6 +144,9 @@ class GenMatrixFunc {
   void BuildCoulombInterference(const azure2::EntrancePathways &P, const azure2::ExitRow &exit, bool elastic);
   /// rt_wl_ (and for elastic scattering rt_it_) for the T-matrix held now, once per T-matrix.
   void BuildOrderProducts(const azure2::EntrancePathways &P, const azure2::ExitRow &exit, bool particleExit, bool elastic);
+  /// The record of a gamma-ray profile at the T-matrix held now (SiteObservable.h, profile_record).
+  void WriteGammaProfile(const Site *point, azure2::Results &results, const azure2::EntrancePathways &P,
+                         const azure2::ExitRow &theDecay, int aa, int exitPairNum);
   /// The record of an analysing power at the T-matrix held now (SiteObservable.h, ay_record): the cross section's
   /// coefficients and A_y's -- the amplitude matrix's per exit orbital momentum (Polarization::AmplitudeMatrix::
   /// AddPathwayCoefficients) for a particle exit, Seyler and Weller's per order for capture.

@@ -178,6 +178,10 @@ class AmplitudeMatrix {
   //! Number of amplitudes accumulated; zero means no pathway contributed.
   std::size_t size() const { return amplitudes_.size(); };
 
+  //! F in the product basis (exit index, entrance index; row-major) and, per amplitude slot, the (element of F,
+  //! coefficient) pairs it maps to.
+  std::vector<complex> ProductBasis(std::vector<std::vector<std::pair<int, double>>> *slots) const;
+
  private:
   complex &At(double s, double v, double sp, double vp);
   int IndexOf(double s, double v, double sp, double vp) const;
@@ -194,9 +198,6 @@ class AmplitudeMatrix {
   double theta_ = 0.0;
   double j1_ = 0.0, j2_ = 0.0;  //!< the entrance pair's spins (projectile, target)
   double jp1_ = 0.0, jp2_ = 0.0;  //!< the exit pair's spins (light, heavy)
-  //! F in the product basis (exit index, entrance index; row-major) and, per amplitude slot, the (element of F,
-  //! coefficient) pairs it maps to.
-  std::vector<complex> ProductBasis(std::vector<std::vector<std::pair<int, double>>> *slots) const;
   int muMax_ = 0;
   vector_c harmonics_;  //!< HarmonicTable at theta_
   std::vector<double> entranceSpins_, exitSpins_;

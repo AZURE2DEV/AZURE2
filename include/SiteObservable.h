@@ -12,6 +12,7 @@ struct TermSettings;
 namespace azure2 {
 namespace physics {
 struct SpinObservable;
+class GammaProfileTable;
 }
 }  // namespace azure2
 
@@ -70,6 +71,10 @@ enum class SiteObservable : std::uint8_t {
   /// sigma read as it is.  Written by the HOES formula (THMMatrixFunc.h, HoesCrossSection) on the level matrix of the
   /// node, differentiated by its adjoint (THMMatrixFunc::THMPointAdjoint).
   kHoes,
+  /// The Doppler-broadened profile of the recoiling nucleus's gamma ray: the reaction's amplitudes (profile_record), no
+  /// angle.  The reader's gamma-ray energy, line and detector are its row (physics::GammaProfileTable::row at the
+  /// site's energy) and its table, which contract them into d2sigma/dOmega_gamma dE_gamma.
+  kGammaProfile,
 };
 
 /// The layout of the angular part of a kElastic record, packed after its counts: r[kNumB] = n B_L, r[kNumL] = m D_l
@@ -107,6 +112,13 @@ constexpr int kSpins = 3, kNumAmplitudes = 7, kNumLp = 8, kCoefficients = 9;
 constexpr int kNumOrders = 3, kBeamSpin = 4, kOrders = 5, kCaptureSums = 5;
 }  // namespace ay_record
 
+/// The angular part of a kGammaProfile record: r[kFactor] = (pi/k^2)/(100 x entrance substates) (NaN: a failed site),
+/// r[kNumAmplitudes], r[kNumLp], and from r[kCoefficients] the complex C(a, l') of ay_record's kParticle form with the
+/// phase (-1)^(l + l' + s + s' - 2J) of each pathway (the (l s)J coupling of the secondary decays).
+namespace profile_record {
+constexpr int kFactor = 0, kNumAmplitudes = 1, kNumLp = 2, kCoefficients = 3;
+}  // namespace profile_record
+
 /// What a record must hold room for: the reactions' Legendre orders (one more than the largest) and the largest
 /// number of channel-spin amplitudes of a particle reaction (WorkingCopy::RecordCapacity).
 struct RecordCapacity {
@@ -133,6 +145,8 @@ struct AngularRow {
   double theta = 0.0;
   /// An analysing power: the reader's spin observable, null for A_y (TermSettings::spinObservable).
   const azure2::physics::SpinObservable *spin = nullptr;
+  /// A gamma-ray profile: the reader's table (TermSettings::profileTable); p is then its row of weights.
+  const azure2::physics::GammaProfileTable *profile = nullptr;
 };
 
 /// One row of the table of kinds.
@@ -156,7 +170,7 @@ struct SiteObservableRow {
 };
 
 /// The rows, indexed by the kind.
-extern const SiteObservableRow kSiteObservables[5];
+extern const SiteObservableRow kSiteObservables[6];
 
 /// Whether a kind's readers bring an angular row to its record (SiteObservableRow::contract): B_L, the elastic
 /// amplitudes, A_y.  A scalar kind (kValue, kHoes) is read as it is.

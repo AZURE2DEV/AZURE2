@@ -115,6 +115,11 @@ void BuildBoundaryConditions(Context &c);
 /// but an angle-integrated cross section (E_REACTION_NOT_ALLOWED).  After the observable is read.  False after an error.
 bool FissionObservable(Context &c, const ValidatedRecord &r, const ReactionSpec &spec);
 
+/// The quantity gamma_profile (BuildGammaProfile.cpp): the observable and its gamma_line into spec, refused for a
+/// reaction that is not between two different particle pairs, a photon that does not couple the residual nucleus's
+/// spin to Ic, or an energy above its excitation.  False after an error.
+bool GammaProfileObservable(Context &c, const ValidatedRecord &r, ReactionSpec &spec);
+
 /// The records of <isospin> (Isospin.cpp): into out_.isospin, with the refusals that need the pairs and level IDs of
 /// <levels> or another record (a nucleus or a level named twice, no reference, a mix or a factor on a level without
 /// an isospin_level record, a threshold pair that is not a particle pair of its nucleus).

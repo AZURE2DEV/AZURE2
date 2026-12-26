@@ -139,9 +139,9 @@
     "quantity": {
      "title": "Quantity",
      "type": "enum",
-     "grammar": "sigma|sigma_nuclear|sigma_total|dsigma_domega|sfactor|modified_sfactor|ratio_to_reference|ratio_to_rutherford|ratio_to_mott|legendre|analyzing_power|spin_observable|phase_shift|yield|transmission|neutron_yield|beta_delayed_spectrum",
+     "grammar": "sigma|sigma_nuclear|sigma_total|dsigma_domega|sfactor|modified_sfactor|ratio_to_reference|ratio_to_rutherford|ratio_to_mott|legendre|analyzing_power|spin_observable|gamma_profile|phase_shift|yield|transmission|neutron_yield|beta_delayed_spectrum",
      "required": true,
-     "values": ["sigma", "sigma_nuclear", "sigma_total", "dsigma_domega", "sfactor", "modified_sfactor", "ratio_to_reference", "ratio_to_rutherford", "ratio_to_mott", "legendre", "analyzing_power", "spin_observable", "phase_shift", "yield", "transmission", "neutron_yield", "beta_delayed_spectrum"],
+     "values": ["sigma", "sigma_nuclear", "sigma_total", "dsigma_domega", "sfactor", "modified_sfactor", "ratio_to_reference", "ratio_to_rutherford", "ratio_to_mott", "legendre", "analyzing_power", "spin_observable", "gamma_profile", "phase_shift", "yield", "transmission", "neutron_yield", "beta_delayed_spectrum"],
      "aliases": {
       "cross_section": "sigma",
       "dsdo": "dsigma_domega",
@@ -521,6 +521,80 @@
       }
      ],
      "doc": "UPOS: L, Ic, delta"
+    },
+    "gamma_line": {
+     "title": "Gamma-ray line",
+     "type": "structured",
+     "grammar": "L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]",
+     "by_quantity": true,
+     "rare": true,
+     "alternatives": [
+      {
+       "keyword": "",
+       "parts": [
+        {
+         "name": "L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": false,
+         "min": 1,
+         "doc": "multipolarity"
+        },
+        {
+         "name": "Ic",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": false,
+         "doc": "spin of the level fed"
+        },
+        {
+         "name": "energy",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": false,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "positive": true,
+         "doc": "the transition's energy"
+        },
+        {
+         "name": "detector",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <angle unit>",
+         "optional": false,
+         "dimension": "angle",
+         "units": ["deg", "rad"],
+         "doc": "the detector's lab angle to the beam"
+        },
+        {
+         "name": "resolution",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": false,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "positive": true,
+         "doc": "the detector's Gaussian FWHM at that energy"
+        },
+        {
+         "name": "delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "amplitude ratio of L + 1 to L"
+        }
+       ],
+       "doc": "the residual nucleus's gamma ray and its detector"
+      }
+     ],
+     "doc": "the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution"
     },
     "secondary_particle": {
      "title": "Secondary particle",
@@ -1095,6 +1169,80 @@
       }
      ],
      "doc": "UPOS: L, Ic, delta"
+    },
+    "gamma_line": {
+     "title": "Gamma-ray line",
+     "type": "structured",
+     "grammar": "L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]",
+     "by_quantity": true,
+     "rare": true,
+     "alternatives": [
+      {
+       "keyword": "",
+       "parts": [
+        {
+         "name": "L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": false,
+         "min": 1,
+         "doc": "multipolarity"
+        },
+        {
+         "name": "Ic",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": false,
+         "doc": "spin of the level fed"
+        },
+        {
+         "name": "energy",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": false,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "positive": true,
+         "doc": "the transition's energy"
+        },
+        {
+         "name": "detector",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <angle unit>",
+         "optional": false,
+         "dimension": "angle",
+         "units": ["deg", "rad"],
+         "doc": "the detector's lab angle to the beam"
+        },
+        {
+         "name": "resolution",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": false,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "positive": true,
+         "doc": "the detector's Gaussian FWHM at that energy"
+        },
+        {
+         "name": "delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "amplitude ratio of L + 1 to L"
+        }
+       ],
+       "doc": "the residual nucleus's gamma ray and its detector"
+      }
+     ],
+     "doc": "the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution"
     },
     "secondary_particle": {
      "title": "Secondary particle",
@@ -4027,6 +4175,67 @@
     }
    ]
   },
+  "gamma_profile": {
+   "title": "Gamma-ray Doppler profile",
+   "doc": "d2sigma/dOmega_gamma dE_gamma (lab) of the gamma ray of the recoiling residual nucleus: the line's profile in a detector, whose shape is the correlation of the gamma ray with the unobserved particle (docs/upgrade/gamma_profile.md).",
+   "record_kinds": ["dataset"],
+   "engine_unit": "b/sr/MeV",
+   "units": {
+    "b/sr/MeV": 1,
+    "mb/sr/MeV": 0.001,
+    "ub/sr/MeV": 1e-06,
+    "b/sr/keV": 1e+03,
+    "mb/sr/keV": 1,
+    "ub/sr/keV": 0.001,
+    "nb/sr/keV": 1e-06,
+    "arbitrary": null
+   },
+   "columns": {
+    "energy": ["E_lab", "E_cm"],
+    "angle": ["E_gamma"],
+    "angle_axis": "required",
+    "order": false,
+    "windows": false
+   },
+   "reaction": {
+    "rule": "one reaction to an excited residual nucleus",
+    "flags": ["no_total"]
+   },
+   "fields": {
+    "gamma_line": {
+     "required": true
+    },
+    "target": {
+     "required": false
+    },
+    "beam": {
+     "required": false
+    }
+   },
+   "target_kinds": ["layer", "none"],
+   "tree": "d2sigma/dOmega_gamma dE_gamma (r, E_gamma)",
+   "exfor": [],
+   "refusals": [
+    {
+     "code": "E_REACTION_NOT_ALLOWED",
+     "rule": "total",
+     "message": "a profile is that of one residual state",
+     "checked_by": "validate"
+    },
+    {
+     "code": "E_REACTION_NOT_ALLOWED",
+     "rule": "elastic, a photon, beta or fission pair, or L not coupling J to Ic",
+     "message": "the gamma ray is that of the excited residual nucleus of a particle reaction",
+     "checked_by": "build"
+    },
+    {
+     "code": "E_OUT_OF_RANGE",
+     "rule": "a gamma-ray energy above the excitation of the residual nucleus",
+     "message": "the energy is that of a transition of the exit pair's nucleus",
+     "checked_by": "build"
+    }
+   ]
+  },
   "phase_shift": {
    "title": "Phase shift",
    "doc": "The elastic phase shift delta_{J l s} (data_formats.rst, phase shifts).",
@@ -4703,6 +4912,43 @@
    "factor": 1e-09,
    "engine_unit": "b/sr"
   },
+  "b/sr/MeV": {
+   "dimension": "gamma_profile",
+   "factor": 1,
+   "engine_unit": "b/sr/MeV"
+  },
+  "mb/sr/MeV": {
+   "dimension": "gamma_profile",
+   "factor": 0.001,
+   "engine_unit": "b/sr/MeV"
+  },
+  "ub/sr/MeV": {
+   "dimension": "gamma_profile",
+   "factor": 1e-06,
+   "engine_unit": "b/sr/MeV",
+   "aliases": ["µb/sr/MeV"]
+  },
+  "b/sr/keV": {
+   "dimension": "gamma_profile",
+   "factor": 1e+03,
+   "engine_unit": "b/sr/MeV"
+  },
+  "mb/sr/keV": {
+   "dimension": "gamma_profile",
+   "factor": 1,
+   "engine_unit": "b/sr/MeV"
+  },
+  "ub/sr/keV": {
+   "dimension": "gamma_profile",
+   "factor": 0.001,
+   "engine_unit": "b/sr/MeV",
+   "aliases": ["µb/sr/keV"]
+  },
+  "nb/sr/keV": {
+   "dimension": "gamma_profile",
+   "factor": 1e-06,
+   "engine_unit": "b/sr/MeV"
+  },
   "MeV*b": {
    "dimension": "sfactor",
    "factor": 1,
@@ -4878,6 +5124,10 @@
    "engine_unit": "b/sr",
    "doc": "differential cross sections"
   },
+  "gamma_profile": {
+   "engine_unit": "b/sr/MeV",
+   "doc": "gamma-ray profiles: cross section per solid angle and gamma-ray energy"
+  },
   "sfactor": {
    "engine_unit": "MeV*b",
    "doc": "astrophysical S factors"
@@ -4950,6 +5200,9 @@
   },
   "theta_cm": {
    "unit": "angle"
+  },
+  "E_gamma": {
+   "unit": "energy"
   },
   "energy_error": {
    "unit": "energy"

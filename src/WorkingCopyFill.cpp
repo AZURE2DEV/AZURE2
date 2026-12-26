@@ -196,10 +196,10 @@ static bool NaturalAllowed(const AbundanceSamples &samples, Segment &segment, in
     configure.outStream << "ERROR: " << what << " #" << key << ": a sample segment cannot be a RATIO." << std::endl;
     return false;
   }
-  if (segment.IsPhase() || segment.IsAnalyzingPower() || (isTest && segment.IsAngularDist())) {
+  if (segment.IsPhase() || segment.IsAnalyzingPower() || segment.IsGammaProfile() || (isTest && segment.IsAngularDist())) {
     configure.outStream << "ERROR: " << what << " #" << key << ": a sample segment must be a cross section "
-                        << "(angle-integrated, differential or capture), not a phase shift, analyzing power or "
-                        << "angular-distribution coefficients." << std::endl;
+                        << "(angle-integrated, differential or capture), not a phase shift, analyzing power, "
+                        << "gamma-ray profile or angular-distribution coefficients." << std::endl;
     return false;
   }
   return true;
@@ -298,6 +298,7 @@ int WorkingCopy::Fill(const Config &configure, const CompoundSystem *compound, c
             return -1;
           }
           if (isValidTotal || compound->IsPairKey(NewSegment.GetExitKey())) {
+            NewSegment.BuildGammaProfile(compound);
             NewSegment.SetSegmentKey(numTotalSegments);
             if (NewSegment.IsTHM()) NewSegment.SetThmWeight(ThmWeightFor(configure.thm.weightBySegment, numTotalSegments));
             this->AddSegment(NewSegment);

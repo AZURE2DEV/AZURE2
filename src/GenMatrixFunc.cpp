@@ -241,6 +241,11 @@ void GenMatrixFunc::CalculateBareCrossSection(Site *point, azure2::Results &resu
         }
         return;
       }
+      if (kind == SiteObservable::kGammaProfile) {
+        this->WriteGammaProfile(point, results, P, theDecay, aa, exitPairNum);
+        if (!point->IsSubPoint()) point->SetFitCrossSection(results, point->ValueFor(*point, 0, results));
+        return;
+      }
       // Every differential kind has an angle-free kind (ObservableOf); THM is THMMatrixFunc's.
       throw std::logic_error("GenMatrixFunc::CalculateBareCrossSection: a differential site of kind " +
                              std::string(kSiteObservables[(int)kind].name) + " (data set " +

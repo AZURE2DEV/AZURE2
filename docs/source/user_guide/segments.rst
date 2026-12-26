@@ -625,9 +625,32 @@ appears with the following fields:
    detector angle, with a Gaussian resolution, and at 0 or 180 degrees also
    the correlation over the primary's angle and its Legendre coefficients.
    It assumes that :math:`B^*` emits before it slows in the target and a point
-   detector; it is a calculation, not a data kind, so a profile is compared
-   with a measurement outside the fit
-   (``tests/pyazr/doppler_profile_test.py``).
+   detector (``tests/pyazr/doppler_profile_test.py``).
+
+   A measured profile is **fitted with the other data** as a data set of the
+   quantity ``gamma_profile``, one row per gamma-ray energy::
+
+      dataset line_0deg
+          reaction       12C(a,a)12C[4.43982]
+          quantity       gamma_profile
+          unit           arbitrary
+          gamma_line     L 2 Ic 0 energy 4.43982 MeV detector 0 deg resolution 6 keV
+          file           data/line_0deg.dat
+          columns        E_lab[MeV] E_gamma[keV] value error
+          norm           1 fit
+
+   ``gamma_line`` gives the multipolarity ``L``, the spin ``Ic`` of the level
+   the gamma ray feeds, its transition energy, the detector's angle to the beam
+   and its Gaussian FWHM at that energy (and, if ``L + 1`` mixes in, ``delta``).
+   The unit is ``b/sr/MeV`` (or ``mb/sr/keV``, ...), or ``arbitrary`` with a
+   free norm for a spectrum in counts: its shape alone then constrains the
+   levels' spins, partial waves and interference. A ``layer`` target folds the
+   profile over the beam's energy loss. The data file holds the line alone:
+   subtract the background first, and correct the energy scale (an offset of
+   the detector's calibration is not a parameter of the fit). The recoil's
+   slowing before emission, the detector's opening angle and any other line in
+   the window are not in the model. Values and derivatives:
+   ``tests/pyazr/gamma_profile_data_test.py``.
 
 Editing and Managing Data Segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

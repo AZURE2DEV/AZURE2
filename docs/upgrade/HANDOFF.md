@@ -2,6 +2,20 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-26 — `feat/gamma-profile-data`: gamma-ray profiles fitted with the other data (`quantity gamma_profile`)
+
+Asked for by the PI (2026-12-26). Stacked on `feat/doppler-profile`. Design, equations, numbers: `gamma_profile.md`.
+
+- **What:** a data kind for the Doppler-broadened line of a recoiling nucleus's gamma ray: the required field
+  `gamma_line`, the column role `E_gamma`, the unit family `b/sr/MeV`; `physics/GammaProfile` (the quadrature and its
+  cotangent), `SiteObservable::kGammaProfile`, `src/GammaProfileSetup.cpp`, `experiment/src/BuildGammaProfile.cpp`.
+  Analytic gradient, target folding, screening.
+- **Found and fixed on the way (in dev since e7d86bfa, 2026-11-12):** `Unit::RowSetOver` stored one angle for a row
+  set whose rows differ per slot without a lab angle, and `RowSet::AngleAt` read past it. Hit by a folded particle exit
+  with Q coefficients (`detector ... attenuation`) and `theta_cm` data: 12C(a,a')12C\* behind a 6 eV foil gave 5.597e-3
+  or nan instead of 5.762e-3 b/sr. Test: `tests/q_attenuation`.
+- **Open:** `gamma_profile.md` section 4; the ANU profiles exist as figures only and would have to be digitized.
+
 ## 2026-12-26 — `feat/doppler-profile`: Doppler-broadened gamma-ray profiles (`pyazr.doppler_profile`)
 
 Asked for by the PI (2026-12-26): the line shapes of the 4.44 MeV gamma ray in the ANU papers on 12C(alpha, alpha'
@@ -16,7 +30,7 @@ gamma) and 15N(p, alpha1 gamma) (Cloud and Ophel 1969; Ophel et al. 1971; Bray e
   calculation from the alpha particle's amplitudes and the quadrupole radiation pattern (1e-13); the profile's
   integral against the `secondary_gamma` data kind at five angles and, summed over directions, against the cross
   section, with two interfering levels and with 15N + p's two channel spins (1e-15).
-- **Open:** not a data kind (a profile cannot be fitted with the other data yet); no slowing of the recoil before
+- **Open:** no slowing of the recoil before
   emission (Cockburn, Stark and Krone's correction); a point detector; the mixing ratio of L + 1 is carried but its
   sign convention has no reference test; no comparison with the published profiles (they exist as figures only).
 

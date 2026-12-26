@@ -576,6 +576,7 @@ azure2::RowSet Unit::RowSetOver(const WorkingCopy &data, int first, int count, i
   set.count = count;
   set.valuesPerSlot = kSiteObservables[(int)set.kind].values;
   set.spin = GetSpinObservable();
+  set.profile = Settings().profileTable;
   set.labFrame = labFrame != nullptr;
   set.perSlot = set.labFrame || (maxL >= 0 && RowDependsOnEnergy(compound, targetEffect));
   const int positions = set.perSlot ? count : 1;
@@ -616,7 +617,7 @@ azure2::RowSet Unit::RowSetOver(const WorkingCopy &data, int first, int count, i
     set.rowLength = values_.legendreP->size();
     set.rows = *values_.legendreP;
   } else {
-    set.rowLength = (std::size_t)std::max(maxL + 1, 0);
+    set.rowLength = AngularRowLength(maxL);
     set.rows.resize(set.rowLength * (std::size_t)count);
     std::vector<double> backward(set.rowLength);
     for (int k = 0; k < count; k++) {

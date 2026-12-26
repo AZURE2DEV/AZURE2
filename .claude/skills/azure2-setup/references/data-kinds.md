@@ -56,6 +56,7 @@ the observable, the reaction tree with the pair keys it resolved to, the rows re
 | `ratio_to_reference` | σ over a tabulated reference σ (a monitor) | `reference <file>` in the data set's energy role |
 | `sfactor`, `modified_sfactor` | S(E) = Eσ exp(2πη); S* with exp(gE), `shape g` | the engine's η and atomic masses |
 | `legendre` | c.m. Legendre coefficients | `expansion a_over_a0|absolute|rsl|2l2|4pi`, an `order` column |
+| `gamma_profile` | the Doppler-broadened line shape of the recoiling nucleus's γ ray in a detector: d²σ/dΩ_γ dE_γ, column `E_gamma[keV]` in the place of an angle | needs `gamma_line L <L> Ic <J> energy <E> MeV detector <θ> deg resolution <FWHM> keV`; a spectrum in counts: unit `arbitrary`, a free norm; subtract the background first |
 | `analyzing_power` | A_y of a spin-1/2 projectile | folded as A_y σ over σ; no norm |
 | `phase_shift` | δ_{J l s} (deg) | `J`, `l`, `s` fields |
 | `yield` | reactions per particle (or per charge) on a layer or an infinite target | azure2-targets |

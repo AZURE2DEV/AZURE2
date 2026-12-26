@@ -14,6 +14,8 @@ namespace experiment {
 
 namespace {
 
+std::string Fmt(double x);
+
 const char *ObservableName(Observable o) {
   switch (o) {
     case Observable::CrossSection: return "angle-integrated cross section";
@@ -23,6 +25,7 @@ const char *ObservableName(Observable o) {
     case Observable::DifferentialLab: return "differential cross section, lab angle";
     case Observable::DifferentialCM: return "differential cross section, c.m. angle";
     case Observable::AnalyzingPower: return "analyzing power, c.m. angle";
+    case Observable::GammaProfile: return "gamma-ray Doppler profile";
     case Observable::PhaseShift: return "phase shift";
     case Observable::AngularCoefficients: return "Legendre coefficients (data)";
     case Observable::AngularDistribution: return "Legendre coefficients (computed)";
@@ -34,6 +37,12 @@ const char *ObservableName(Observable o) {
 std::string ObservableName(const ReactionSpec &r) {
   if (r.observable == Observable::AnalyzingPower && !r.spinObservable.empty())
     return "spin observable " + r.spinObservable + ", c.m. angle";
+  if (r.observable == Observable::GammaProfile) {
+    const physics::GammaLine &g = r.gammaLine;
+    return "Doppler profile of the " + Fmt(g.energy_MeV) + " MeV gamma ray (L = " + std::to_string(g.multipole) + ", Ic = " +
+           Fmt(g.finalSpin) + ", delta = " + Fmt(g.mixing) + ") at " + Fmt(g.detector_deg) + " deg lab, FWHM " +
+           Fmt(1.0e3 * g.fwhm_MeV) + " keV";
+  }
   return ObservableName(r.observable);
 }
 
@@ -161,8 +170,6 @@ std::vector<Parameter> DatasetParameters(const DatasetSpec &d, bool profiled) {
     out.push_back({SampleSpreadSpec::Name(d.sampleSpread), "thickness spread", d.sampleSpreadVary ? "fit" : "fixed"});
   return out;
 }
-
-std::string Fmt(double x);
 
 std::vector<std::string> Effects(const SpecList<TargetEffectSpec> &effects, int key, const ReactionSpec &reaction) {
   std::vector<std::string> out;
