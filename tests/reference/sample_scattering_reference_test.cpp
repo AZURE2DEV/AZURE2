@@ -6,7 +6,10 @@
 //     d = s - s'/mu -> 0, and finite (no overflow) at mu -> 0+, where it tends to (1 - e^{-ns})/s;
 //   * E'/E = 1 at mu = 1 and ((A-1)/(A+1))^2 at mu = -1, and CosineOfRatio its inverse;
 //   * the lab distribution integrates to the elastic cross section: 2 pi int dmu dsigma/dOmega_lab = 4 pi B_0, for
-//     any B_L (the Jacobian d cos(alpha)/d mu of SAMMY's Xsect).
+//     any B_L (the Jacobian d cos(alpha)/d mu of SAMMY's Xsect);
+//   * the disk's edge term Q(mu) (III D.9-D.12) against its definition integrated over the beam spot, the azimuth and
+//     the depth in mpmath; the chord distribution P(l) at its ends and at the closed form of a beam as wide as the
+//     sample; Q = 0 at cosines that reach no side, a beam wider than the sample = the sample's radius.
 // The values: tests/reference/sample_scattering_reference.py.  It needs no model and runs in milliseconds.
 
 #include <algorithm>
@@ -79,6 +82,36 @@ int main() {
     std::snprintf(what, sizeof what, "2 pi int dsigma/dOmega_lab dmu = 4 pi B_0 (A = %g)", a);
     check(what, 2.0 * M_PI * s, 4.0 * M_PI * B[0], 1e-11);
   }
+  // the disk: n, s, s', mu, thickness, sample radius, beam radius, Q (mpmath, 30 digits)
+  const double q[][8] = {{0.0382, 10, 12, 0.5, 0.58, 2.1, 1.8, -0.00026875087885106869},
+                         {0.0382, 0.5, 0.3, 0.1, 0.58, 2.1, 1.0, -0.00087133598977657688},
+                         {0.03, 10, 5, 0.05, 0.5, 2.0, 1.5, -0.0084593995184506134},
+                         {0.03, 10, 5, -0.05, 0.5, 2.0, 1.5, -0.0076344161269322917}};
+  for (const auto &v : q) {
+    sc::Disk d;
+    d.thickness = v[4];
+    d.sample = v[5];
+    d.beam = v[6];
+    std::snprintf(what, sizeof what, "Q(n %g, s %g, s' %g, mu %g; disk %g x %g, beam %g)", v[0], v[1], v[2], v[3], v[4],
+                  v[5], v[6]);
+    check(what, sc::EdgeCorrection(v[0], v[1], v[2], v[3], d), v[7], 1e-9);
+  }
+  sc::Disk full;
+  full.thickness = 0.58;
+  full.sample = 2.1;
+  full.beam = 2.1;
+  check("P(l = R) with the beam as wide as the sample", sc::RimDistanceProbability(2.1, full), 0.6089977810442293, 1e-13);
+  check("P(l = 2R) = 1", sc::RimDistanceProbability(4.2, full), 1.0, 0.0);
+  sc::Disk spot = full;
+  spot.beam = 1.0;
+  check("P(l = R_s - R_0) = 0 + 1 (a beam spot clear of the rim)", sc::RimDistanceProbability(1.1, spot) + 1.0, 1.0, 0.0);
+  check("edge-free cosine D / sqrt(D^2 + (R_s - R_0)^2)", sc::EdgeFreeCosine(spot), 0.58 / std::sqrt(0.58 * 0.58 + 1.21),
+        1e-15);
+  check("Q = 0 + 1 above the edge-free cosine", sc::EdgeCorrection(0.0382, 10, 12, 0.5, spot) + 1.0, 1.0, 0.0);
+  sc::Disk wide = full;
+  wide.beam = 5.0;
+  check("Q with a beam wider than the sample = Q with beam = sample", sc::EdgeCorrection(0.0382, 10, 12, -0.4, wide),
+        sc::EdgeCorrection(0.0382, 10, 12, -0.4, full), 0.0);
   std::printf("%s\n", failures ? "FAILED" : "all reference checks passed");
   return failures ? 1 : 0;
 }

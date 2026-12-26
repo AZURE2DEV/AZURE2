@@ -13,6 +13,10 @@ transform=0 use_shift=0: SAMMY's Reich-Moore, S - B = 0.  Masses: m(58Ni) = 57.9
     python3 sammy_58ni.py reference <SAM012.DAT of the case> <refined, 300 K> <refined, 0 K> > sammy_tr039.dat
     python3 sammy_58ni.py project <sammy_tr039.dat> <workdir>      y0_, single_, multi_ at 300 K and 0 K
     python3 sammy_58ni.py compare <sammy_tr039.dat> <column 1|4> <y0 extrap> <single extrap> <multi extrap> <tol> [Y0 max]
+    python3 sammy_58ni.py reference_disk <SAM012.DAT of the case> <1cl> <2cl> <1il> <2il at 300 K> <the same at 0 K>
+    python3 sammy_58ni.py compare_disk <sammy_tr039_disk.dat> <column 1|6> <y0> <single> <multi> <disk single>
+                                       <disk multi> <tol>
+    python3 sammy_58ni.py y1check_disk <sammy_tr039_disk.dat> <y0 extrap 0 K> <disk single extrap 0 K> <tol> <E_lab eV> ...
     python3 sammy_58ni.py y1check <sammy_tr039.dat> <y0 extrap 0 K> <single extrap 0 K> <tol> <E_lab eV> ...
 """
 import math
@@ -258,10 +262,14 @@ def project(work, sammy):
                 scattering + "\n</targets>\n")
         with open(os.path.join(d, name + ".azr"), "w") as f:
             f.write(text)
+    disk = "    geometry disk\n    thickness 0.58 cm\n    radius 2.1 cm\n    beam_radius 1.8 cm\n"
     for t in (300, 0):
         write(f"y0_{t}K", "", t)
         write(f"single_{t}K", "    scattering single\n", t)
         write(f"multi_{t}K", "    scattering multiple\n", t)
+        if "disk" in os.path.basename(sammy):      # the finite-disk reference: the case's Card 11 (t039h_1cl.inp)
+            write(f"disk_single_{t}K", "    scattering single\n" + disk, t)
+            write(f"disk_multi_{t}K", "    scattering multiple\n" + disk, t)
 
 
 def read_extrap(path):
@@ -303,10 +311,64 @@ def compare(sammy, col, y0x, y1x, y2x, tol, y0max=None):
     return 0 if ok else 1
 
 
-def y1check(sammy, y0x, y1x, energies, tol):
+def reference_disk(original, *runs):
+    """sammy_tr039_disk.dat: SAMMY's terms on the refined grid of the finite-disk cases, at the case's energies and the
+    refined grid's lowest energy.  runs: the SAM012.DAT of 1cl, 2cl, 1il, 2il at 300 K, then the same at 0 K."""
+    def load(path):
+        out = {}
+        for line in open(path).readlines()[2:]:
+            f = line.split()
+            out[round(float(f[0]), 2)] = (f[0], f[1:4])
+        return out
+    o = load(original)
+    r = [load(x) for x in runs]
+    keep = sorted(set(o) | {min(r[0])})
+    assert all(k in x for x in r for k in keep)
+    print("# SAMMY 2 test case tr039, the finite disk (input t039h_1cl.inp of tr039b: THSAMP 0.58 cm, XSAMP 2.1 cm,")
+    print("# XBEAM 1.8 cm), with SAMMY's Q table refined from the case's NTHETA 128, NXTPT = MXTPT = 32 to 256, 256, 256")
+    print("# (the case's table puts the disk's part of Y1 1.1 % (median) above the converged value) and its ln(N sigma)")
+    print("# limits widened from [-4.85, 4.00] to [-5.00, 4.50] (the 2cl run on the refined grid needs 4.26), 'normalize as")
+    print("# cross section rather than yield' (Y / n), 'do not solve bayes equations', 'print multiple scattering")
+    print("# corrections' (SAM012.DAT), n = 0.0382 atoms/b, on a refined grid (the data file t039_1c.dat with three points")
+    print("# added between neighbours, points every 2 eV from alpha^2 E_min = 114836.5 eV, EMIN 114000 eV).  The same")
+    print("# input with 'double' + 'file with edge effects already exists' (2cl, the 1cl run's SAMMY.SSM), with")
+    print("# 'infinite slab' (1il) and with both (2il).  Per temperature: Y0 Y1 Y2 of the disk (Y1 of 1cl, Y2 of 2cl),")
+    print("# then Y1 Y2 of the infinite slab (1il, 2il); 300 K ('use free gas model of doppler broadening') then TEMP = 0.")
+    print("# E_lab(eV)  [Y0 Y1disk Y2disk Y1slab Y2slab]/n at 300 K, the same at 0 K")
+    for k in keep:
+        cols = []
+        for t in (0, 4):
+            h, l, c, f = r[t][k][1], r[t + 1][k][1], r[t + 2][k][1], r[t + 3][k][1]
+            cols += [h[0], h[1], l[2], c[1], f[2]]
+        print(r[0][k][0], " ".join(cols))
+
+
+def compare_disk(sammy, col, y0x, sx, mx, dsx, dmx, tol):
+    """The disk against SAMMY's finite-disk runs: Y0, Y1 (disk single - y0), Y2 (disk multi - disk single), Y, and the
+    disk's parts Y1c (disk single - slab single) and Y2c (the same for Y2), relative to Y.  col: 1 (300 K) or 6 (0 K)."""
+    s = read_sammy(sammy)
+    v = [read_extrap(x) for x in (y0x, sx, mx, dsx, dmx)]
+    if any(len(x) != len(s) for x in v):
+        print("row counts differ")
+        return 1
+    y0, s1, m2, d1, d2 = v
+    sy = [[N * r[col + i] for r in s] for i in range(5)]      # Y0, Y1disk, Y2disk, Y1slab, Y2slab
+    tot = [a + b + c for a, b, c in zip(sy[0], sy[1], sy[2])]
+    ok = stats("Y0", y0, sy[0], tot, tol)
+    ok &= stats("Y1", [b - a for a, b in zip(y0, d1)], sy[1], tot, tol)
+    ok &= stats("Y2", [b - a for a, b in zip(d1, d2)], sy[2], tot, tol)
+    ok &= stats("Y", d2, tot, tot, tol)
+    ok &= stats("Y1c", [b - a for a, b in zip(s1, d1)], [b - a for a, b in zip(sy[3], sy[1])], tot, tol)
+    ok &= stats("Y2c", [(d - c) - (b - a) for a, b, c, d in zip(s1, m2, d1, d2)],
+                [b - a for a, b in zip(sy[4], sy[2])], tot, tol)
+    return 0 if ok else 1
+
+
+def y1check(sammy, y0x, y1x, energies, tol, disk=None):
     """Y1 at 0 K at the given energies by an independent quadrature (this file's own Reich-Moore in SAMMY's lab
     convention, the elastic distribution from U directly, scipy quad on the exact cross sections at E'), against the
-    engine (single - y0) and against SAMMY: where the two differ, which one is right."""
+    engine (single - y0) and against SAMMY: where the two differ, which one is right.  disk: (thickness, sample
+    radius, R0) -- the truth's three-dimensional edge term added, against SAMMY's 1cl column of sammy_tr039_disk.dat."""
     import cmath
     from scipy import integrate, special
     import truth
@@ -379,6 +441,12 @@ def y1check(sammy, y0x, y1x, energies, tol):
             inner = sorted(p for p in pts if lo < p < hi)
             f = lambda mu: lab(e, mu) * xs(e * eps(mu))[0] / xs(e * eps(mu))[1] * truth.G(N, st, xs(e * eps(mu))[1], mu)
             tot += integrate.quad(f, lo, hi, points=inner or None, limit=5000, epsabs=0, epsrel=1e-10)[0]
+            if disk:
+                g = lambda mu: lab(e, mu) * xs(e * eps(mu))[0] / xs(e * eps(mu))[1] * truth.edge_q(
+                    N, st, xs(e * eps(mu))[1], mu, disk)
+                free = disk[0] / math.hypot(disk[0], disk[1] - disk[2])
+                cut = sorted(set(inner) | {x for x in (-free, free) if lo < x < hi})
+                tot += integrate.quad(g, lo, hi, points=cut or None, limit=5000, epsabs=0, epsrel=1e-7)[0]
         return 2 * math.pi * tot
     ref = read_sammy(sammy)
     y0, y01 = read_extrap(y0x), read_extrap(y1x)
@@ -387,7 +455,7 @@ def y1check(sammy, y0x, y1x, energies, tol):
         i = min(range(len(ref)), key=lambda j: abs(ref[j][0] - want))
         e = ref[i][0]
         t = y1(e)
-        eng, sam = y01[i] - y0[i], N * ref[i][5]
+        eng, sam = y01[i] - y0[i], N * ref[i][7 if disk else 5]
         good = abs(eng / t - 1) <= tol
         ok &= good
         print("  Y1 at %.1f eV: independent %.6e, AZURE2 %.6e (%+.1e), SAMMY %.6e (%+.1e): %s" %
@@ -400,6 +468,13 @@ if __name__ == "__main__":
         reference(sys.argv[2], sys.argv[3], sys.argv[4])
     elif sys.argv[1] == "project":
         project(sys.argv[3], sys.argv[2])
+    elif sys.argv[1] == "reference_disk":
+        reference_disk(*sys.argv[2:11])
+    elif sys.argv[1] == "compare_disk":
+        sys.exit(compare_disk(sys.argv[2], int(sys.argv[3]), *sys.argv[4:9], float(sys.argv[9])))
+    elif sys.argv[1] == "y1check_disk":
+        sys.exit(y1check(sys.argv[2], sys.argv[3], sys.argv[4], [float(x) for x in sys.argv[6:]], float(sys.argv[5]),
+                         (0.58, 2.1, 1.8)))
     elif sys.argv[1] == "y1check":
         sys.exit(y1check(sys.argv[2], sys.argv[3], sys.argv[4], [float(x) for x in sys.argv[6:]], float(sys.argv[5])))
     else:
