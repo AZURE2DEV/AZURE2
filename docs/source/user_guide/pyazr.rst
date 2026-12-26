@@ -1652,7 +1652,8 @@ The names of the package
 lists): the classes and functions above, the libraries' functions of ``pyazr.sources.nds``, the modules
 ``system``, ``sources``, ``stopping``, ``physics``, ``endf``, ``priors`` (:doc:`prior_builder`), ``covariance``
 (:doc:`covariance_builder`), ``rate`` and ``rate_formats`` (:doc:`reaction_rate`), ``surrogate`` (surrogate
-posteriors, above), and the error classes.
+posteriors, above), ``resolution_orela`` (the ORELA resolution function as a UDR table,
+:doc:`experimental_effects`), and the error classes.
 
 .. code-block:: text
 
@@ -1668,7 +1669,7 @@ posteriors, above), and the error classes.
    records_from_csv ProjectLevel ProjectChannel ProjectPair DescribedDataset DescribedDatasets DescribedExtrapolation
    DescribedExtrapolations kinds Error ParameterError ParameterKeyError ParameterIndexError ParameterVectorError
    EngineError AZURE2Error DomainError DomainZeroDivision SessionClosed MissingFile FormatRefused EngineWarning
-   Objective Evaluation EvaluatedData endf SpinOperatorError spin_operator surrogate
+   Objective Evaluation EvaluatedData endf SpinOperatorError spin_operator surrogate resolution_orela
 
 Earlier names
 -------------

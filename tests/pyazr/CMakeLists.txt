@@ -991,6 +991,14 @@ add_test(NAME pyazr_composite_terms
                  ${CMAKE_CURRENT_SOURCE_DIR}/composite_terms_test.py)
 set_tests_properties(pyazr_composite_terms PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
 
+# SAMMY's ORELA resolution function written as a UDR table (pyazr.resolution_orela): components against closed forms,
+# the convolution against an FFT, and through the engine against its own channel and a numpy fold
+# (docs/upgrade/orela_resolution.md).
+add_test(NAME pyazr_resolution_orela
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/resolution_orela_test.py)
+set_tests_properties(pyazr_resolution_orela PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2")
+
 # Free-gas Doppler broadening: the engine's Doppler step through the API and the fitted temperature (<target>.doppler)
 # (tests/doppler_fgm models, format 3).
 add_test(NAME pyazr_doppler

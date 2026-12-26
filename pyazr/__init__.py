@@ -17,8 +17,8 @@ The engine runs in this interpreter (the compiled module ``pyazr._azure2``); a p
   unit, start, bounds, owner), from the engine's records (``Session.parameters``): ``of_kind``, ``of_level``,
   ``put``, ``take``, ``read``, ``write``.
 - :mod:`pyazr.covariance` -- a data covariance file from named parts; :mod:`pyazr.rate` -- the engine's reaction rate.
-- :mod:`pyazr.stopping`, :func:`whittaker_wave` -- physics functions; :mod:`pyazr.sources` -- the libraries
-  (``nds``: EXFOR and ENSDF; ``masses``: AME2020; ``exfor_coulomb``, ``exfor_sfactor``: EXFOR rules).
+- :mod:`pyazr.stopping`, :func:`whittaker_wave` -- physics functions; :mod:`pyazr.resolution_orela` -- ORELA ``udr``
+  table; :mod:`pyazr.sources` -- libraries (``nds``: EXFOR, ENSDF; ``masses``; ``exfor_coulomb``, ``exfor_sfactor``).
 
 Ask the package about itself (plain data, ``json.dumps`` takes it): :func:`describe` (version, build, Coulomb
 table, data in use, threads), :func:`kinds` (record kinds, data kinds, parameter kinds, session options, bound
@@ -92,6 +92,7 @@ try:
     from . import covariance
     from . import rate
     from . import rate_formats
+    from . import resolution_orela
     from .schema import schema, validate, describe, predictions
     from .described import kinds
     from .grids import extrapolation_grid, refine_grid
@@ -132,5 +133,6 @@ __all__ = ["Session", "convert_azr", "convert_params", "ScatteringLength", "whit
            "kinds",
            "Error", "ParameterError", "ParameterKeyError", "ParameterIndexError", "ParameterVectorError",
            "EngineError", "AZURE2Error", "DomainError", "DomainZeroDivision", "SessionClosed", "MissingFile",
-           "FormatRefused", "SpinOperatorError", "EngineWarning", "spin_operator", "Objective", "Evaluation", "EvaluatedData", "endf", "surrogate"]
+           "FormatRefused", "SpinOperatorError", "EngineWarning", "spin_operator", "Objective", "Evaluation", "EvaluatedData", "endf", "surrogate",
+           "resolution_orela"]
 __version__ = '3.0.0.dev13'
