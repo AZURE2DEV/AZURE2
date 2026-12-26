@@ -149,7 +149,7 @@ def _amplitudes(lrf7, group):
     return out
 
 
-def to_project(lrf7, path, *, separation_energy="ame2020", material=None, overwrite=False):
+def to_project(lrf7, path, *, separation_energy="ame2020", material=None, overwrite=False, into=None):
     """A new format-3 project at ``path`` (never an open one: an existing file is refused unless ``overwrite``) made
     of the resonance parameters ``lrf7`` (:meth:`pyazr.endf.Material.resonances`), in the Brune basis, every level
     and width fixed.  Returns ``(Project, Conversion)``; the project is saved.
@@ -164,15 +164,18 @@ def to_project(lrf7, path, *, separation_energy="ame2020", material=None, overwr
     A Reich-Moore record (KRM=3, or LRF=3 read as KRM=3) is written in the formal basis with ``use_rmc=1``,
     ``use_brune=0``, ``use_shift=0``, ``transform=0`` instead (:func:`pyazr.endf.reich_moore.to_project_reich_moore`:
     the eliminated width on a photon pair, the radii APT and APE as channel_radius records, a spin group without
-    levels as one zero-width level at 10 EH)."""
+    levels as one zero-width level at 10 EH).
+
+    ``into``: the open :class:`pyazr.Project` the pairs, levels and records are added to instead of a new one, not
+    saved (:func:`pyazr.endf.to_project_element`, which checks that the isotopes can share a project)."""
     if lrf7.krm == 3:
         from .reich_moore import to_project_reich_moore
         return to_project_reich_moore(lrf7, path, separation_energy=separation_energy, material=material,
-                                      overwrite=overwrite)
+                                      overwrite=overwrite, into=into)
     from ..project import Project
     from ..sources import masses
     path = os.path.abspath(path)
-    if os.path.exists(path) and not overwrite:
+    if into is None and os.path.exists(path) and not overwrite:
         raise FormatRefused(what=f"{path} exists", allowed="a new file (to_project never writes over a project)",
                             fix="write to a file name that does not exist yet, or ask for the existing file to be "
                             "replaced (overwrite)")
@@ -207,7 +210,7 @@ def to_project(lrf7, path, *, separation_energy="ame2020", material=None, overwr
     used = {c.pair for g in lrf7.groups if g.levels for c in g.channels}
     radius = {c.pair: c.radius * FM_PER_ENDF_LENGTH for g in lrf7.groups for c in g.channels}
     key_of, records = {}, []
-    project = Project(EMPTY_PROJECT, path)
+    project = Project(EMPTY_PROJECT, path) if into is None else into
     for k in order:
         p = lrf7.pairs[k - 1]
         if k not in used:
@@ -263,7 +266,8 @@ def to_project(lrf7, path, *, separation_energy="ame2020", material=None, overwr
                      "angular "
                      "distributions do not depend on it, an analysing power does -- a fit to analysing powers rests "
                      "on that order")
-    project.save()
+    if into is None:
+        project.save()
     return project, Conversion(path, s_ent, source, tuple(mass_checks), tuple(pair_rows), tuple(levels),
                                tuple(skipped), tuple(notes))
 
