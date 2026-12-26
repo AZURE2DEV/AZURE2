@@ -1653,7 +1653,8 @@ lists): the classes and functions above, the libraries' functions of ``pyazr.sou
 ``system``, ``sources``, ``stopping``, ``physics``, ``endf``, ``priors`` (:doc:`prior_builder`), ``covariance``
 (:doc:`covariance_builder`), ``rate`` and ``rate_formats`` (:doc:`reaction_rate`), ``surrogate`` (surrogate
 posteriors, above), ``resolution_orela`` (the ORELA resolution function as a UDR table,
-:doc:`experimental_effects`), and the error classes.
+:doc:`experimental_effects`), ``doppler_profile`` (the Doppler-broadened profile of a recoiling nucleus's
+gamma ray, :doc:`segments`), and the error classes.
 
 .. code-block:: text
 
@@ -1670,6 +1671,7 @@ posteriors, above), ``resolution_orela`` (the ORELA resolution function as a UDR
    DescribedExtrapolations kinds Error ParameterError ParameterKeyError ParameterIndexError ParameterVectorError
    EngineError AZURE2Error DomainError DomainZeroDivision SessionClosed MissingFile FormatRefused EngineWarning
    Objective Evaluation EvaluatedData endf SpinOperatorError spin_operator surrogate resolution_orela
+   doppler_profile
 
 Earlier names
 -------------

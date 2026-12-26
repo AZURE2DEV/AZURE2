@@ -611,6 +611,24 @@ appears with the following fields:
    Carlo of a detector setup weights its events with it; integrated over the
    primary it is this data kind (``tests/pyazr/secondary_correlation_test.py``).
 
+   **Doppler-broadened profiles.** The gamma ray of the recoiling
+   :math:`B^*` is shifted by the component of the recoil's velocity along the
+   detector's direction, so the shape of the line in a germanium detector is
+   the particle-gamma correlation written as a spectrum (the 4.44 MeV line of
+   :math:`^{12}`\ C in :math:`^{12}`\ C(:math:`\alpha,\alpha'\gamma`) and
+   :math:`^{15}`\ N(:math:`p,\alpha_1\gamma`): Cloud and Ophel, Nucl. Phys.
+   A136 (1969) 592; Ophel *et al.*, Nucl. Phys. A173 (1971) 609).
+   ``pyazr.doppler_profile.doppler_profile(session, entrance, exit, e_x,
+   e_gamma, multipole, final_spin, detector_angle=..., resolution=...)``
+   computes it from ``Session.secondary_correlation``:
+   :math:`d^2\sigma/d\Omega_\gamma\,dE_\gamma` over the gamma-ray energy at a
+   detector angle, with a Gaussian resolution, and at 0 or 180 degrees also
+   the correlation over the primary's angle and its Legendre coefficients.
+   It assumes that :math:`B^*` emits before it slows in the target and a point
+   detector; it is a calculation, not a data kind, so a profile is compared
+   with a measurement outside the fit
+   (``tests/pyazr/doppler_profile_test.py``).
+
 Editing and Managing Data Segments
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
