@@ -24,6 +24,19 @@
 //   Y2(E) = Y1(E) with sigma_c(E') replaced by y(E').
 // y is solved upward on the table (a Volterra equation: E' <= E), y = 0 and no contribution below the table's lowest
 // energy (the truncation SAMMY makes at the bottom of its auxiliary grid).
+//
+// A finite disk face-on to the beam (SAMMY's cylindrical sample, III D.9-D.12): G(mu) + Q(mu), Q the change of G when
+// the scattered neutron leaves through the curved side.  From III D.4 with the path to the surface L = min(L_slab,
+// L_side), the beam uniform over the disk of radius R0 = min(sample radius, beam radius), thickness D (cm):
+//   Q(mu) = n int_0^1 dt w(t) < e^{-N s' L_slab} - e^{-N s' L} >_{beam, azimuth},  N = n/D,
+//       w = e^{-n s t} at depth t D;  a ray leaves the side before a face when its horizontal chord to the rim, l, is
+//       shorter than the axial depth to its face h D times tan(theta).  With u = l |mu| / (D sin theta) and
+//       P(l <= x) = 1 - A_lens(R0, R_sample, x) / (pi R0^2) (a uniform point in the beam disk, a uniform direction: the
+//       point at distance x lies outside the sample with the probability of the two disks' non-overlap), integration
+//       by parts in u and the depth integral in closed form give one integral over the chord length l:
+//   Q = -n kappa int_{R_s - R0}^{1/c} dl P(l) e^{-lambda l} (1 - c l) phi(-n s (1 - c l)),
+//       c = |mu| / (D sin theta), kappa = n s' / (D sin theta), lambda = kappa (mu > 0) or kappa + n s c (mu < 0).
+//   Two or more scatterings use G + Q in place of G (SAMMY Finds_2 after Finds_1fl) and F = 1 + D / R0.
 
 #include <cstddef>
 #include <vector>
@@ -42,6 +55,20 @@ double LowestRatio(double A);
 double LabElastic(const double *B, int K, double mu, double A);
 /// G(mu) of the infinite slab, 1/b (III D.7 for mu > 0, III D.8 for mu < 0); s = sigma_t(E), sp = sigma_t(E').
 double SlabKernel(double n, double s, double sp, double mu);
+/// A disk face-on to the beam: thickness (cm), the sample's radius and the beam's (cm; R0 = the smaller).  Empty
+/// (thickness 0): the infinite slab.
+struct Disk {
+  double thickness = 0.0, sample = 0.0, beam = 0.0;
+  bool On() const { return thickness > 0.0; }
+  double R0() const { return beam < sample ? beam : sample; }
+};
+/// P(l <= x): the probability that a uniform point of the beam disk and a uniform direction reach the rim of the
+/// sample within the horizontal distance x (cm).
+double RimDistanceProbability(double x, const Disk &d);
+/// Q(mu) of the finite disk, 1/b: the change of G(mu) by the curved side (III D.9-D.12; the header's form).
+double EdgeCorrection(double n, double s, double sp, double mu, const Disk &d);
+/// The lab cosines |mu| above which no scattered neutron reaches the side (0 when every one can: R0 = R_sample).
+double EdgeFreeCosine(const Disk &d);
 /// E_3(x), x >= 0.
 double ExponentialIntegral3(double x);
 /// 1 - p_esc at n sigma_t = x (III D.13), F = 1 + Z/R.
@@ -58,6 +85,7 @@ struct Table {
   /// Two or more scatterings: y at the nodes (b), solved for thickness yN and F = yF (SolveMultiple); empty for one.
   std::vector<double> y;
   double yN = 0.0, yF = 1.0;
+  Disk disk;  ///< thickness 0: the infinite slab
   std::size_t size() const { return e.size(); }
 };
 

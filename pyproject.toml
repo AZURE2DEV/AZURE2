@@ -67,7 +67,8 @@ install.strip = true
 # build left in pyazr/ stops the wheel's configuration instead (api/src/CMakeLists.txt).
 wheel.packages = ["pyazr"]
 wheel.exclude = ["pyazr/CLAUDE.md", "pyazr/examples/**", "**/__pycache__/**"]
-wheel.license-files = ["LICENSE", "stopping/data/srim/README.md", "pyazr/ui/static/vendor/plotly-LICENSE.txt"]
+wheel.license-files = ["LICENSE", "stopping/data/srim/README.md", "pyazr/ui/static/vendor/plotly-LICENSE.txt",
+                       "pyazr/data/SAMMY-LICENSE.txt"]
 # The CMake option set of a wheel: no tests.  The sampler numcmc
 # stays on: it is vendored and static (nothing to install or ship), and the module's SamplerLogProbability
 # (api/src/pybind_evaluation.cpp) needs it.
