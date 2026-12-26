@@ -1326,6 +1326,17 @@ lists them for users):
 - LRF=3 as FUDGE's ENDF -> GNDS translation (`ENDF_ITYPE_0_Misc.py`, LRF=3 branch): s from the sign of AJ, AJ = 0 is
   s = l, an unreachable J taken with s = I - 1/2, the missing (J, s) of each l added as groups without levels, the
   last AWRI of the l-lists, AP = 0 replaced by APL(l=0), target parity + (LRF=3 holds none).
+- `convention="sammy"|"fudge"` (DeBoer 2026-12-21: "we really should have two types of read-in options so that we can
+  test consistancy as we like. One for SAMMY and a seperate one for FUDGE"; default sammy, his earlier choices). It
+  sets the four LRF=3 readings in which the codes differ (`reich_moore.CONVENTIONS`):
+  target mass: HEAD AWR (SAMMY: `File2.cpp` `radius.setAwr(awr)`, `ReichMooreCalc.cpp` pair masses) or the last
+  l-list's AWRI (FUDGE); penetrability radius for NAPS=1 with APL != AP: APL (SAMMY, OpenMC) or AP (FUDGE); unlisted l:
+  spin groups without levels at AP for every l = 0 ... max(NLSC, largest listed l) (SAMMY: `File2.cpp` MaxL = N2 of
+  the SPI record = NLSC, `getSpinGroupsForNeutron` loops l <= MaxL; their phase radius is AP as written,
+  `RadiusInformation::getRadiusPhase`, so with AP = 0, 197Au, they scatter nothing and no group is written) or none
+  (FUDGE); channel spin without any AJ < 0: the lower for every level (SAMMY, `convertToRmat` haveNeg) or the higher
+  for AJ > 0 (FUDGE). LRF=1 and 2 and LRF=7 are read one way. Tests: `tests/pyazr/endf_reich_moore_test.py` (a)
+  with fudge against FUDGE's numbers, (h), (j), (k) against closed forms.
 - Radii: APE = APL(l) (AP where 0), APT = APE (NAPS=1) or eq. D.14 (NAPS=0) with the target mass in u, as FUDGE's
   `reconstructResonances` (`targetMass_amu`) and SAMMY compute it; the manual prints AWRI (`formula_mass="awri"`):
   86Kr 4e-8 from FUDGE with u, 1.7e-3 with AWRI. NAPS=1 with APL != AP: APL is the radius of its l in P, S and the
