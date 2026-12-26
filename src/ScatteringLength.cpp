@@ -217,7 +217,7 @@ std::string Report(const CompoundSystem *compound, const LevelState &state, cons
       << "  note" << std::endl;
   for (int aa = 1; aa <= compound->NumPairs(); aa++) {
     const PPair *pair = compound->GetPair(aa);
-    if (pair->GetPType() != 0) continue;
+    if (pair->GetPType() != 0 || compound->ModeOfPair(aa).BreitWigner()) continue;  // no level matrix (BreitWigner.h)
     for (const Channel &ch : Channels(compound, pair->GetPairKey())) {
       Value v;
       std::string refused;

@@ -390,14 +390,46 @@ the next free level IDs, and its ``channel_radius`` and ``boundary_condition`` r
 names, its ``external_r`` records the next free number. A note of each report lists the records its evaluation
 added. The function writes no target and no abundance: those are the sample's, added afterwards as above.
 
+Isotopes evaluated in different formalisms are one project too. The calculation mode (``use_rmc``, ``use_shift``,
+``use_mlbw``, ``use_slbw``) can be stated for one compound nucleus with a ``nucleus_mode`` record
+(:doc:`../reference/format3`); the function writes the options most evaluations need in ``<config>`` (the first
+evaluation's at a tie) and a record ``mode_<compound nuclide>`` for every isotope that needs others, and says so
+in that isotope's report. Natural nickel of ENDF/B-VIII.1 (58Ni and 60Ni are Reich-Moore, LRF=3; 61Ni, 62Ni and
+64Ni multilevel Breit-Wigner, LRF=2) becomes::
+
+    <config>
+    ...
+    use_mlbw=1
+    use_brune=0
+    transform=0
+    </config>
+    ...
+    <nucleusModes>
+    nucleus_mode mode_59Ni
+        nucleus        59Ni
+        use_rmc        1
+        use_shift      0
+        use_mlbw       0
+
+    nucleus_mode mode_61Ni
+        nucleus        61Ni
+        use_rmc        1
+        use_shift      0
+        use_mlbw       0
+    </nucleusModes>
+
+and natural copper (63Cu has SHF=1, 65Cu SHF=0) a Reich-Moore project with ``use_shift=1`` and one record,
+``mode_66Cu`` with ``use_shift 0``. ``AZURE2 --describe`` and ``session.describe()["nucleus_modes"]`` list the modes. What a
+project with different modes does not compute is refused when it is run, with the reason: external capture,
+``gamma_decay`` records, isospin records, model data, THM data and the reaction rate; a ``boundary_condition``
+record or a differential cross section is refused only for the nucleus whose mode has none (use_shift 0, a
+Breit-Wigner mode). Derivatives are finite differences for the whole project when one nucleus is Breit-Wigner.
+
 Refused (``pyazr.FormatRefused``, both files named, nothing written):
 
-- evaluations that need different ``<config>`` options. The calculation mode is the project's, not a compound
-  nucleus's: Reich-Moore (``use_rmc=1``) cannot share a project with Breit-Wigner (``use_mlbw=1``,
-  ``use_slbw=1``) or with the Brune basis of an LRF=7 KRM=4 file, and a Reich-Moore file with SHF=0
-  (``use_shift=0``) cannot share one with SHF=1 (``use_shift=1``). In ENDF/B-VIII.1 this refuses natural nickel
-  (58Ni and 60Ni are LRF=3, 61Ni, 62Ni and 64Ni LRF=2) and natural copper (63Cu has SHF=1, 65Cu SHF=0); convert
-  such isotopes into projects of their own;
+- evaluations that need a different level basis or form of the input (``use_brune``, ``transform``): the Brune
+  basis of an LRF=7 KRM=4 file cannot share a project with a Reich-Moore or Breit-Wigner file, the two being the
+  project's and not a compound nucleus's; convert such evaluations into projects of their own;
 - a target nuclide or a compound nucleus given twice (the levels of two evaluations would share one R-matrix);
 - a file that exists, unless ``overwrite=True``; a record, pair or level the engine refuses because an earlier
   evaluation holds it; a compound nucleus whose level count in the project is not its conversion's.

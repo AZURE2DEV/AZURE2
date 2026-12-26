@@ -146,7 +146,9 @@ struct PathwayFinalState {
 
 /// What the table depends on besides the System and the final states (all fixed before CompoundSystem::Initialize).
 struct PathwayTableOptions {
-  bool rmatrix_capture = false;   ///< the R-matrix-capture formalism: no photon exit pathways
+  /// Per entrance pair (index pair - 1; a pair beyond the list: false): the R-matrix-capture formalism of the pair's
+  /// compound nucleus (NucleusMode::rmc): no photon exit pathways.
+  std::vector<bool> rmatrix_capture;
   int max_l_order = 0;            ///< the largest Legendre order of the interferences and capture-A_y terms
   std::vector<int> entrances;     ///< the entrance pairs (1-based)
   /// The (entrance, exit) pairs (1-based) whose capture analyzing-power terms are built.

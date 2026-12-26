@@ -20,6 +20,13 @@
  * (the formal ties set B_c = -l themselves) and a hybrid potential (not tested).  External capture is refused in
  * AZURESetup's run preparation, a THM data set when the records are built.  Returns -1 after an error.
  */
+namespace {
+const char *const kWithoutShift =
+    "use_shift=0 sets S_c - B_c = 0, which a boundary value contradicts: write use_shift=1 or remove the records";
+const char *const kBreitWigner =
+    "the Breit-Wigner formulas (use_mlbw, use_slbw) have no boundary value: remove the records";
+}  // namespace
+
 int CompoundSystem::ApplyBoundaryConditions(const Config &configure) {
   if (!configure.project || configure.project->built.boundaryConditions.empty()) return 0;
   const std::vector<azure2::experiment::BoundaryConditionEntry> &entries = configure.project->built.boundaryConditions;
@@ -29,10 +36,10 @@ int CompoundSystem::ApplyBoundaryConditions(const Config &configure) {
   else if (configure.paramMask & Config::TRANSFORM_PARAMETERS)
     why = "observed input (transform=1) is not implemented with a fixed boundary value: write formal energies and "
           "reduced-width amplitudes with transform=0";
-  else if (!configure.useShift)
-    why = "use_shift=0 sets S_c - B_c = 0, which a boundary value contradicts: write use_shift=1 or remove the records";
-  else if (configure.useMLBW || configure.useSLBW)
-    why = "the Breit-Wigner formulas (use_mlbw, use_slbw) have no boundary value: remove the records";
+  else if (!modes_->Mixed() && !modes_->Project().shift)
+    why = kWithoutShift;
+  else if (!modes_->Mixed() && modes_->Project().BreitWigner())
+    why = kBreitWigner;
   else if (!isospin_->Groups().empty() || !configure.project->built.isospin.Empty())
     why = "the isospin records' formal ties set B_c = -l themselves: remove one of the two";
   else if (configure.useHybridMethod)
@@ -59,6 +66,16 @@ int CompoundSystem::ApplyBoundaryConditions(const Config &configure) {
                             << channel->GetS() << ", J = " << group->GetJ() << " of pair " << pair->GetPairKey()
                             << " is named by a boundary_condition record with s and by one with J, and by none with "
                             << "both: give a record with s and J." << std::endl;
+        return -1;
+      }
+      // use_shift and the Breit-Wigner mode are the compound nucleus's (NucleusModes.h): a record is refused on a
+      // channel of a nucleus without the shift function or in a Breit-Wigner mode, and read on the others'.
+      const NucleusMode &mode = this->Mode(group->GetNucleus());
+      if (!mode.shift || mode.BreitWigner()) {
+        configure.outStream << "ERROR: <boundaryConditions>: boundary_condition " << e->channel.record << " (line "
+                            << e->channel.line << ") names a channel of the nucleus "
+                            << this->NucleusLabel(group->GetNucleus()) << " (" << NucleusModes::Text(mode) << "); "
+                            << (!mode.shift ? kWithoutShift : kBreitWigner) << "." << std::endl;
         return -1;
       }
       used[e - entries.data()] = true;

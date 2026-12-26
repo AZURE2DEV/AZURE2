@@ -1,6 +1,7 @@
 #ifndef AZURE2_EXPERIMENT_PROJECTREADER_H
 #define AZURE2_EXPERIMENT_PROJECTREADER_H
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -51,6 +52,14 @@ struct Format3ReadOptions {
 
 Format3Project ReadFormat3Project(const io::Document &doc, const Format3ReadOptions &options);
 Format3Project ReadFormat3Text(const std::string &text, const Format3ReadOptions &options);
+
+/// The contradictions (io::ConfigOptionContradictions) in the mode of the compound nucleus of a nucleus_mode record:
+/// each option the record states at the record's value, every other option at `projectValue(name)`.  One text per
+/// contradicting pair the record takes part in (a pair of the project's own options is E_CONFIG_OPTIONS_CONTRADICT's);
+/// `projectSource(name)` says in words where a project's value came from ("<config>", "the default", "the command line").
+std::vector<std::string> NucleusModeContradictions(const NucleusModeEntry &entry,
+                                                   const std::function<bool(const char *)> &projectValue,
+                                                   const std::function<std::string(const char *)> &projectSource);
 
 /// The rows of the <levels> section of a document.  `ok` false when the section is absent or holds a malformed line.
 std::vector<io::LevelRow> LevelRowsOf(const io::Document &doc, bool &ok);

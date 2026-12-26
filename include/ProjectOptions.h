@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "azure2/experiment/NucleusModeEntry.h"
+
 class Config;
 namespace azure2 {
 namespace io {
@@ -56,8 +58,10 @@ bool OptionsOfRun(const std::string &projectText, const std::vector<std::string>
 /// A description of the project (experiment::DescribeText or DescribeJson) with the options of `config` after it: the
 /// JSON member "options" (OptionsJson), in the text the lines "options of the calculation (value, source):" and
 /// OptionsText, for every project (an empty text, which describes nothing, stays empty).  AZURE2 --describe and
-/// pyazr.describe give the same text.
-std::string WithOptions(const std::string &described, bool json, const Config &config);
+/// pyazr.describe give the same text.  `modes`: the project's nucleus_mode records (BuiltProject::nucleusModes); with
+/// any, the mode of each record's nucleus follows the options (NucleusModesDescribed, NucleusModes.h).
+std::string WithOptions(const std::string &described, bool json, const Config &config,
+                        const std::vector<azure2::experiment::NucleusModeEntry> &modes);
 
 /// "  use_brune = 1 (default)" per option, one line each, in the table's order.
 std::string OptionsText(const Config &config);

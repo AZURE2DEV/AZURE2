@@ -55,7 +55,10 @@ python3 $S/decompose.py model.azr --params output/param.sav --level "1/2+ 2.365"
 1. **The options are the project's.** A project states its options as `<config>` keys (`use_brune=0`,
    `use_long_wavelength=0`, ...); a flag given wins over the key. `AZURE2 --describe project.azr` prints every option
    with its value and source: read it before trusting a run of an inherited project. Without keys, take the flags
-   from the project's job scripts, never from defaults. Bases and their conversion: azure2-exchange.
+   from the project's job scripts, never from defaults. Bases and their conversion: azure2-exchange. In a project
+   of several compound nuclei, `use_rmc`, `use_shift`, `use_mlbw` and `use_slbw` can differ by nucleus
+   (`nucleus_mode` records, written by `pyazr.endf.to_project_element` for an element whose isotopes are evaluated
+   in different formalisms): `--describe` lists them after the options.
 2. **Pass flags as words.** zsh does not split an unquoted variable (`F="--use-brune --use-gradient"; AZURE2 fit $F`
    passes one unknown argument, which is refused): use an array or a shell function.
 3. **Create `output/` and `checks/`** beside the project (paths in `<config>` are relative to the project file).

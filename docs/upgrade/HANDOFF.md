@@ -2,6 +2,44 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-25 — `feat/nucleus-mode`: the calculation mode of one compound nucleus (`nucleus_mode` records)
+
+Asked for by the element reader of the same day (`endf.md` section 13.21): natural Ni and Cu of ENDF/B-VIII.1 mix
+Reich-Moore with multilevel Breit-Wigner isotopes and SHF=1 with SHF=0, and the four options were the project's.
+From `feat/endf-element` 26d3e3eb.
+
+- **What:** a record kind `nucleus_mode <name>` in a new section `<nucleusModes>`: `nucleus <A><Symbol>` and any of
+  `use_rmc`, `use_shift`, `use_mlbw`, `use_slbw` (`0`/`1`) for that compound nucleus; what it does not state is
+  `<config>`'s (`endf.md` section 13.22, `project_format3.md` section 3.12). `use_brune`, `use_park` and
+  `transform` stay the project's. The engine reads the four from one table of the compound system
+  (`include/NucleusModes.h`, `CompoundSystem::Modes()`), resolved in `CompoundSystem::Fill`; no read of them from
+  `Config` is left outside that table, the option rows and the run preparation's external-capture decision.
+  `pyazr.endf.to_project_element` writes the records for an element of mixed formalisms instead of refusing it.
+- **Changed for existing input:** nothing in a project without records (no existing test's number or expected file
+  changed). `to_project_element` now returns a project where it raised `FormatRefused` for evaluations differing
+  in the four options (it still refuses a different `use_brune` or `transform`); `tests/pyazr/endf_element_test.py`
+  follows (three refusals became three merged-against-alone comparisons). Signatures: `ChannelSpace::Update` takes
+  the group's Reich-Moore setting, `EngineChannelFunctions(compound, map)` and `BreitWignerCrossSection` no longer
+  take the `Config`, `ThmThroughEnergyTasks` takes the compound system, `PathwayTableOptions::rmatrix_capture` is
+  a list per entrance pair, `WithOptions` takes the project's records. Pair records have four new fields
+  (`use_rmc`, `use_shift`, `use_mlbw`, `use_slbw`); `Session.describe()` has `nucleus_modes`; `--describe` prints
+  the records' modes after the options when a project has records.
+- **Refused rather than approximated** in a project whose nuclei have different modes: external capture,
+  `gamma_decay` records, isospin records, `datum` records, THM data, the reaction rate (the table of section
+  13.22). Per nucleus: `boundary_condition` records, the Breit-Wigner refusals, the scattering-length report.
+  Run-wide: finite-difference derivatives when any nucleus is Breit-Wigner.
+- **Checks:** `tests/nucleus_mode` (50 checks; each nucleus the same digits as alone, the sums to 6.5e-11 in the files), `pyazr_nucleus_mode` (0 in a session; Jacobian against central differences 8.3e-8 and 4.7e-7), `experiment_nucleus_mode`,
+  `pyazr_endf_element` (three mixed pairs, 0 at 20 energies), and by hand natural Ni and Cu of ENDF/B-VIII.1 (400 energies each: the element and every isotope equal the one-isotope projects, largest
+  relative difference 0; 1,182 and 2,141 levels).
+- **Open:** the Qt program and the browser editor were not built or run with the kind (the browser form is made
+  from the schema); the Qt program has no screen for `<nucleusModes>` and keeps the section as text. No flag or
+  session keyword sets a nucleus's mode. External capture, gamma decays, isospin, model data, THM and the rate in
+  a mixed project are refusals, not rules. The gradient of a project with one Breit-Wigner nucleus is finite
+  differences for every nucleus, with the engine's step 1e-6 (|x| + 1): 9 eV on a level energy, too coarse for
+  levels of 50 eV (the energy components of `tests/nucleus_mode`'s case (a) differ from a 1e-9 MeV step's by more
+  than their size, in the one-nucleus Breit-Wigner project as well; found here, not changed). `rmfit` was not run on a project with records. ENDF export
+  (`pyazr.endf.from_session`, `write`) of a mixed project was not looked at: it takes one compound nucleus.
+
 ## 2026-12-25 — `fix/fold-floor-neutral`: no 1 keV floor for the folds of a neutral entrance pair
 
 - **Why:** the grids of folded points start 1 keV (c.m.) above the entrance threshold, and a point whose kernel lay

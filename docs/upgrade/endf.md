@@ -1567,17 +1567,17 @@ only at the end):
 
 | case | why |
 |---|---|
-| evaluations with different `project_mode`: `use_rmc=1` with `use_mlbw=1` / `use_slbw=1`, either with the Brune basis of LRF=7 KRM=4, `use_mlbw` with `use_slbw`, `use_shift=0` (SHF=0) with `use_shift=1` (SHF=1) | the options are `<config>` lines, one set per project; the engine has no calculation mode per compound nucleus |
+| evaluations whose `project_mode` differs in `use_brune` or `transform`: Reich-Moore or Breit-Wigner with the Brune basis of LRF=7 KRM=4 | the level basis and the form of the input are the project's (section 13.22) |
 | a target nuclide or a compound nucleus given twice | the levels of the two evaluations would be one R-matrix |
 | an edit the engine refuses (`FormatError`: a record name, a pair or a level an earlier evaluation holds) | reported as a refusal that names the evaluation |
 | the levels of a compound nucleus in the project are not as many as its conversion wrote | a guard against levels of two evaluations read as one (none seen) |
 | the path exists (without `overwrite`) | as `to_project` |
 
-The first row is a limit of the engine, not of the reader, and it meets real elements: in ENDF/B-VIII.1 natural
-nickel is 58Ni, 60Ni in LRF=3 and 61Ni, 62Ni, 64Ni in LRF=2 (read here: 493, 480, 57, 79, 63 levels; the mixed
-conversion itself was not run, each LRF=3 file taking two minutes to read), and natural copper is 63Cu with SHF=1
-and 65Cu with SHF=0 (run: refused, `use_shift=1` against `use_shift=0`). A calculation mode per compound nucleus
-in the engine would lift it; not built.
+Until section 13.22 the first row also refused evaluations that differ in `use_rmc`, `use_mlbw`, `use_slbw` or
+`use_shift` (Reich-Moore with Breit-Wigner, multilevel with single-level, SHF=0 with SHF=1), which met real
+elements: in ENDF/B-VIII.1 natural nickel is 58Ni, 60Ni in LRF=3 and 61Ni, 62Ni, 64Ni in LRF=2, and natural copper
+is 63Cu with SHF=1 and 65Cu with SHF=0. Those four options are now a compound nucleus's (`nucleus_mode` records,
+section 13.22), and such elements are one project.
 
 **Verified** (`tests/pyazr/endf_element_test.py`, about 30 s, run with the compiled engine module of the worktree).
 The reference of each comparison is the same evaluation converted alone, whose agreement with FUDGE and the
@@ -1612,3 +1612,130 @@ abundance is written (AME or IUPAC abundances are the user's to give); MF=2 with
 (NIS > 1) still gives one isotope per `resonances(isotope=)` call, which can be passed here one by one; Doppler,
 resolution and self-shielding on the merged project are the engine's (`tests/sample_mixture_doppler`), not tested
 here.
+
+### 13.22 A calculation mode per compound nucleus (as built, 2026-12-25)
+
+Section 13.21 ended at a limit of the engine: the options that say how a compound nucleus is calculated were
+`<config>` lines, one set per project, so an element whose isotopes are evaluated in different formalisms could
+not be one project. Four of them are now a compound nucleus's.
+
+**The record.** A new section `<nucleusModes>` holds records of kind `nucleus_mode`:
+
+```
+<nucleusModes>
+nucleus_mode mode_62Ni
+    nucleus 62Ni
+    use_rmc 0
+    use_mlbw 1
+</nucleusModes>
+```
+
+`nucleus` (required) is the compound nucleus, written as the `isospin_shift` record writes it. `use_rmc`,
+`use_shift`, `use_mlbw` and `use_slbw` (each optional, `0` or `1`) are the options of that name of `<config>`
+(project_format3.md section 3.12) for this nucleus alone. An option the record does not state is the project's: the
+`<config>` key, or the flag or keyword that replaced it for the run. A nucleus without a record is calculated with
+the project's options. A project without records computes what it computed before, bit for bit (no test's number
+moved).
+
+**What stays the project's.** The level basis and the form of the input, `use_brune` (with `use_park`) and
+`transform`, and every other option. The fit vector has one basis, and `TransformIn` and the Brune gates are not
+touched. Every element this was built for is formal with formal amplitudes (`use_brune=0`, `transform=0`).
+
+**Refused when the project is read** (`AZURE2 --validate`, the run, a session, `Project.add`):
+
+| code | case |
+|---|---|
+| `E_NUCLEUS_MODE_NUCLEUS` | the nucleus is not the compound nucleus of a particle, photon or fission pair of `<levels>` (a beta pair's parent does not count) |
+| `E_NUCLEUS_MODE_TWICE` | a second record of one nucleus |
+| `E_NUCLEUS_MODE_OPTIONS` | the mode the record gives its nucleus breaks a rule of project_format3.md section 3.12 (`io::ConfigOptionContradictions`): `use_mlbw` with `use_slbw`, either with `use_rmc`, and `use_rmc=1`, `use_shift=0`, `use_mlbw=1` or `use_slbw=1` with `use_brune=1`, a Breit-Wigner mode with `transform=1` |
+
+The third is checked twice with the same function (`experiment::NucleusModeContradictions`): by the reader with the
+file's `<config>` and the defaults, and by the engine when the compound system is filled, with the run's options
+(a flag or keyword can make a record contradict that the file alone does not). The message names both values with
+their sources (`use_mlbw=1 (nucleus_mode mode_61Ni) with use_rmc=1 (<config>)`) and the fix in the record's own
+fields. Only pairs of which the record states at least one option are checked: two `<config>` values are
+`E_CONFIG_OPTIONS_CONTRADICT`'s, as before.
+
+**In the engine.** One table, `NucleusModes` (`include/NucleusModes.h`), owned by the `CompoundSystem`
+(`CompoundSystem::Modes()`, `Mode(nucleus)`, `ModeOfPair(pair)`, `ModeOfGroup(jgroup)`), is resolved once in
+`CompoundSystem::Fill`, after the pairs and the nuclei are known and before anything reads a mode: the project's
+mode from the `Config`, then each record's stated options on its nucleus. It is constant afterwards, like the rest
+of the compound system; there is no other copy and no switch. Every read of the four options in the engine goes
+through it with the nucleus at hand:
+
+| where | nucleus of |
+|---|---|
+| the level matrix's Reich-Moore term (`AMatrixFunc`, `RMatrixFunc`, the channel-space route, `JpiBlock`), the eliminated photon widths of the adjoint | the J^pi group |
+| the capture cross section as the unitarity deficit, the T-matrix rows of a photon exit (`CalculateTMatrix`, `GenMatrixFunc`, `PointTBar`) | the entrance pair |
+| the shift function in L_c and the photon penetrability of a channel row (`Site::CalcEDependentValues`) | the entrance pair of the energy task (one nucleus per task) |
+| the channel functions of the level transformations and of the boundary values (`EngineChannelFunctions`: P = 1 for a Reich-Moore photon, S = dS/dE = 0 without the shift function) | the block's J^pi group |
+| the Breit-Wigner formulas in place of the level matrix (`SolveAtOneEnergy`), MLBW or SLBW and E'_r | the entrance pair |
+| the reaction pathways without photon exits (`PathwayTableOptions::rmatrix_capture`, now per entrance pair) | the entrance pair |
+| the boundary-value note, the rate's resonance widths, the THM level width, the line-window and secondary-gamma checks | the group or pair concerned |
+
+`ChannelSpace::Update` takes the group's Reich-Moore setting as an argument, `BreitWignerCrossSection` reads the
+mode from the compound system, `EngineChannelFunctions(compound, map)` no longer takes the `Config`.
+
+**Per nucleus, refused, or run-wide.** Where a feature was written for one mode per run:
+
+| feature | rule with records | why |
+|---|---|---|
+| `boundary_condition` records | per nucleus: a record is read on the channels of a nucleus with the shift function and outside the Breit-Wigner modes, and refused on a channel of another (the message names the record and the nucleus) | natural Cu needs it: 63Cu (SHF=1) carries the records, 65Cu (SHF=0) does not |
+| the Breit-Wigner refusals (`RefuseOutsideBreitWigner`: charged and beta pairs, two channels of a pair on a level, external-capture final states, `external_r` on a channel, observables other than the angle-integrated and total cross section) | per nucleus: tested on the pairs, levels, channels and reactions of the nuclei in the mode (a reaction: any term whose entrance pair forms one) | a differential cross section of a Reich-Moore isotope beside a Breit-Wigner one is computed |
+| the scattering-length report | per nucleus: no row for a pair of a Breit-Wigner nucleus, no file when every nucleus is one | the report is a list of pairs |
+| the analytic gradient | run-wide: finite differences for the whole evaluation when any nucleus is in a Breit-Wigner mode, as before for the project's option | the Breit-Wigner formulas have no adjoint; a split by task is not a few lines |
+| THM data through the energy tasks | run-wide: not with any Reich-Moore nucleus (as before for the option) | |
+| external capture (a level's external-capture flag) | REFUSED when a record changes a nucleus's mode | the run preparation drops it under `use_rmc` and refuses it under `use_shift=0` before the compound system exists; the final states' tables take one mode |
+| `gamma_decay` records | REFUSED in a project whose nuclei have different modes | the gamma-decay map is built with one Reich-Moore setting and the shift function |
+| isospin records (`isospin`, `isospin_shift`, ties) | REFUSED likewise | the formal ties and their channel functions are one mode's; not with `use_rmc` or `use_shift=0` at all |
+| `datum` records of `<modelData>` | REFUSED likewise | level-matrix quantities with no test per mode |
+| THM data sets and extrapolations | REFUSED likewise | half-off-shell amplitudes with no test per mode |
+| the reaction rate | REFUSED likewise | one integration with one mode's resonance widths; no use for a mixed element |
+| `gamma_decay`, model data, isospin, the rate with any Breit-Wigner nucleus | refused, as before for the option | |
+
+"Different modes" means that some nucleus's resolved mode is not the project's (`NucleusModes::Mixed`): a record
+that only repeats `<config>` refuses nothing. The refusal is one message (`RefuseWithMixedNucleusModes`): what is
+not implemented, the records that make the modes differ, and the two ways out (one mode, or a project of its own
+for the nucleus that needs the feature). A record of a nucleus whose `<levels>` lines are all inactive acts on
+nothing and is not refused by the engine (the reader has already refused a nucleus no pair forms).
+
+**Shown.** `AZURE2 --describe` and `pyazr.describe` print, after the options, `calculation mode of a compound
+nucleus (nucleus_mode record):` with one line per record (`61Ni (mode_61Ni): use_rmc = 0, use_shift = 1,
+use_mlbw = 1, use_slbw = 0`; JSON member `nucleus_modes`), only when the project has records. A session's pair
+records carry `use_rmc`, `use_shift`, `use_mlbw`, `use_slbw` of the pair's nucleus (`pyazr.kinds()["pair_fields"]`),
+and `Session.describe()["nucleus_modes"]` lists the mode of every compound nucleus. `Project.add_nucleus_mode` and
+the other record edits are those of every kind (made from the schema).
+
+**The reader.** `to_project_element` no longer refuses evaluations whose `project_mode` differs in the four
+options. `<config>` takes the options most evaluations need (the first of them at a tie); every other evaluation
+gets a record `mode_<compound nuclide>` with the options that differ, named in a note of its `Conversion`. It
+still refuses evaluations that differ in `use_brune` or `transform` (an LRF=7 KRM=4 record in the Brune basis with
+a Reich-Moore or Breit-Wigner one): those are the project's.
+
+**Verified.**
+
+| check | result |
+|---|---|
+| `tests/nucleus_mode` (a) Reich-Moore 59Ni with multilevel Breit-Wigner 61Ni, (b) formal 59Ni with the shift function and 61Ni with `use_shift=0`, (c) Reich-Moore 59Ni with `use_shift=1` and 61Ni with `use_shift=0`; 57 energies, six levels per nucleus | each nucleus's elastic, capture and total cross section in the mixed project = its one-nucleus project with the mode in `<config>`: the same written digits (0, tolerance 1e-9) |
+| the same, the sums on the target of 0.7 ⁵⁸Ni + 0.3 ⁶⁰Ni against 0.7 σ₁ + 0.3 σ₂ of the one-nucleus projects' files | elastic, capture, total: (a) 4.2e-11, 5.1e-11, 4.3e-11; (b) 5.8e-11, 6.1e-11, 5.8e-11; (c) 4.2e-11, 4.0e-11, 6.5e-11 (tolerance 1e-9; the files hold eleven digits); with the abundances exchanged 1.3 (the check can fail) |
+| the same in a session (`tests/pyazr/nucleus_mode_test.py`), the numbers themselves | 0 for every nucleus and every sum of the three cases (tolerance 1e-12) |
+| without the record | the record's nucleus moves by up to 0.28, 0.42, 0.28 (a, b: elastic, capture, total) and 0.77, 1.4, 0.77 (c); the other nucleus by 0 |
+| a record that repeats `<config>` (`repeated.azr` against `plain.azr`) | the seven output files byte for byte |
+| refusals | a nucleus no pair forms (`E_NUCLEUS_MODE_NUCLEUS`), a second record (`E_NUCLEUS_MODE_TWICE`), `use_mlbw=1` on `use_rmc=1` and `use_shift=0` on the Brune basis (`E_NUCLEUS_MODE_OPTIONS`), a differential cross section of the Breit-Wigner nucleus (the Reich-Moore nucleus's is computed), a `boundary_condition` record on the `use_shift=0` nucleus (read on the other), a `datum` record in the mixed project (not with a record that changes nothing) |
+| derivatives, cases (b) and (c): the analytic Jacobian (513 rows, 36 free level parameters, every column nonzero) against central differences | worst column 8.3e-8 (b), 4.7e-7 (c) (tolerance 1e-5); χ² gradient against 2 JᵀR 7e-15, 3e-13 and against central differences of χ² 4.5e-7, 6.6e-7 (tolerance 1e-4) |
+| derivatives, case (a) | no analytic Jacobian (said so, as for `use_mlbw=1` in `<config>`); the χ² gradient is the central difference with the engine's step 1e-6 (\|x\| + 1) to 0 (tolerance 1e-6) |
+| `tests/pyazr/endf_element_test.py`: ³⁰Si (Reich-Moore) with ²⁰Ne (LRF=2), ²⁹Si (SHF=0) with ³⁰Si edited to SHF=1, ²³²U (LRF=2) with ²⁰Ne read as LRF=1 | one `nucleus_mode` record each; every isotope's total, elastic and capture in the merged project = its own project to 0 at 20 energies (tolerance 1e-9); without the record 0.11, refused (`boundary_condition` records under `use_shift=0`), 0.098 |
+| the same file: a Brune-basis LRF=7 KRM=4 record with a Reich-Moore or a Breit-Wigner evaluation | refused, `use_brune` and `transform` named as the project's; nothing written |
+| by hand, natural Ni of ENDF/B-VIII.1 (⁵⁸Ni, ⁶⁰Ni LRF=3 SHF=0; ⁶¹Ni, ⁶²Ni, ⁶⁴Ni LRF=2; 1,182 levels), 400 energies from 1 eV to 796 keV: `<config>` multilevel Breit-Wigner, records `mode_59Ni` and `mode_61Ni` (`use_rmc 1`, `use_shift 0`, `use_mlbw 0`) | every isotope's total, elastic and capture, and the three sums on the natural target against Σ wᵢ σᵢ of the five one-isotope projects: the same numbers (largest relative difference 0); without the two records ⁵⁸Ni moves by up to 28 and the element's total by 0.81 |
+| by hand, natural Cu of ENDF/B-VIII.1 (⁶³Cu LRF=7 SHF=1, ⁶⁵Cu LRF=7 SHF=0; 2,141 levels), 400 energies from 1 eV to 98 keV: `<config>` Reich-Moore with the shift function, record `mode_66Cu` (`use_shift 0`) | the same: largest relative difference 0; without the record ⁶⁵Cu moves by up to 5.1 and the element's total by 2.9, ⁶³Cu by 0 |
+
+Beyond its upper limit EH an isotope's cross section is still its model's in both projects (the comparison is of the
+two projects, not of the evaluation's validity). The gradient of case (a) has the accuracy of the engine's
+finite-difference step, 9 eV on a level energy at 8 MeV: on this model's narrowest levels (50 eV) its energy
+components differ from a 1e-9 MeV step's by more than their size, for the one-nucleus Breit-Wigner project as well
+as for the Reich-Moore nucleus of the mixed one, whose derivatives are analytic in a project of its own.
+
+**Not built.** A flag or a session keyword for one nucleus's mode; a screen for `<nucleusModes>` in the Qt program
+(the section is kept as text; the browser editor's form is made from the schema and was not run); the features
+refused above in a mixed project; analytic derivatives of the Reich-Moore nuclei beside a Breit-Wigner one; ENDF
+export of a mixed project (one compound nucleus per file, as before).

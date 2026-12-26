@@ -89,6 +89,11 @@ Brune, Park: the ``#parametrization`` tag of ``param.sav``). With ``transform=Fa
 converted: the numbers of the file are taken as they stand as formal level energies and reduced-width amplitudes, so a
 file that holds physical widths (eV) and energies is a different model.
 
+``use_rmc``, ``use_shift``, ``use_mlbw`` and ``use_slbw`` can also be a single compound nucleus's, in a project that
+holds several: ``project.add_nucleus_mode("mode_61Ni", nucleus="61Ni", use_rmc=0, use_mlbw=1)`` writes the record,
+no session keyword does.  ``session.describe()["nucleus_modes"]`` lists the mode of every compound nucleus, and each
+pair record (``session.pairs``) carries the four of its nucleus.
+
 Asking the package about itself
 -------------------------------
 

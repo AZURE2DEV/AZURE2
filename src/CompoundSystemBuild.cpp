@@ -446,6 +446,11 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   for (int p = 1; p <= this->NumPairs(); p++) this->Pair(p)->SetHybridPotential(configure.potentials.PotentialFor(this->Pair(p)->GetPairKey()));  // a value, none: plain Coulomb
   if (configure.includeAllJPi)
     this->AddHardSphereGroups(configure, configure.hardSphereMaxL >= 0 ? configure.hardSphereMaxL : maxLValue);
+  // The calculation mode of each compound nucleus, now that the pairs are known (NucleusModes.h).
+  std::vector<std::pair<int, int>> formed;
+  for (const CompoundNucleus &n : nuclei_) formed.push_back({n.Z, n.A});
+  modes_ = NucleusModes::Resolve(formed, configure);
+  if (!modes_) return modes_ = std::make_shared<NucleusModes>(), -1;
   if (this->ApplyChannelRadii(configure) == -1) return -1;
   if (RefuseFissionOutsideFormal(*this, configure) == -1 || this->ApplyExternalR(configure) == -1) return -1;
   if (RefuseForbiddenIdenticalChannels(*this, configure) == -1) return -1;
@@ -464,13 +469,17 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   state = LevelState(numLevels, numChannels);
   parameterLayout_ = std::make_shared<const LevelParameterLayout>(numLevels, numChannels);
 
+  // What has no rule per compound nucleus is refused when the nuclei's modes differ (NucleusModes.h; external capture
+  // in the run preparation): the records of the model data, of gamma_decay and of isospin levels, and THM data.
+  if (const std::string what = modes_->Mixed() ? FeatureWithoutNucleusRule(configure) : ""; !what.empty())
+    return RefuseWithMixedNucleusModes(configure, what);
   if (std::shared_ptr<const ModelDataSet> read = ModelData::Read(*this, configure, section.rows)) modelData_ = read; else return -1;
   if (std::shared_ptr<const GammaDecaySet> read = GammaDecaySet::Read(*this, configure, section.rows)) gammaDecays_ = read; else return -1;
   if (std::shared_ptr<const IsospinSet> read = IsospinSet::Read(*this, configure)) isospin_ = read; else return -1;
   state.SetIsospinValues(isospin_->FileValues());
   // use_shift=0 (S - B = 0) changes the level matrix and the transformations; the gamma_decay records' Brune widths
   // and the isospin ties' formal B_c = -l keep their own shift functions, so the two are refused, not mixed.
-  if (!configure.useShift && (!gammaDecays_->Empty() || !isospin_->Groups().empty())) {
+  if (modes_->AnyWithoutShift() && (!gammaDecays_->Empty() || !isospin_->Groups().empty())) {
     configure.outStream << "ERROR: use_shift=0 (S - B = 0) is not implemented with "
                         << (gammaDecays_->Empty() ? "isospin ties" : "gamma_decay records")
                         << "; remove them or keep the shift function (use_shift=1)." << std::endl;
@@ -683,7 +692,7 @@ void CompoundSystem::CalcBoundaryConditions(const Config &configure, const Level
   const bool formal = !(configure.paramMask & Config::USE_BRUNE_FORMALISM);
   try {
     const SystemOfCompound &structure = this->SystemStructure();
-    const azure2::physics::ChannelFunctions cf = EngineChannelFunctions(*this, structure.map, configure);
+    const azure2::physics::ChannelFunctions cf = EngineChannelFunctions(*this, structure.map);
     for (std::size_t b = 0; b < structure.system.num_blocks(); b++) {
       JGroup *theJGroup = this->Group(structure.map.groupOfBlock[b]);
       std::vector<double> energies;
@@ -715,7 +724,7 @@ void CompoundSystem::CalcBoundaryConditions(const Config &configure, const Level
       }
       // Builds before 2026-11-07 took B_c at the first listed level: formal parameters they wrote for a group listed
       // out of energy order (param.sav, param.par, --no-transform input) belong to another B_c.
-      if (formal && configure.useShift && !energies.empty() && !fixedBoundary) {
+      if (formal && this->Mode(theJGroup->GetNucleus()).shift && !energies.empty() && !fixedBoundary) {
         const double lowest = *std::min_element(energies.begin(), energies.end());
         if (lowest < energies[0])
           configure.outStream << "Note: J = " << theJGroup->GetJ() << (theJGroup->GetPi() > 0 ? "+" : "-")
@@ -789,7 +798,7 @@ bool CompoundSystem::HasFormalECFinalBlocks() const {
 void CompoundSystem::BuildPathways(const Config &configure, const CompoundSetUpRequests &requests) {
   for (int pair : requests.entrancePairs) pairs_[pair - 1].SetEntrance();
   azure2::PathwayTableOptions options;
-  options.rmatrix_capture = (configure.paramMask & Config::USE_RMC_FORMALISM) != 0;
+  for (int aa = 1; aa <= this->NumPairs(); aa++) options.rmatrix_capture.push_back(this->ModeOfPair(aa).rmc);
   options.max_l_order = configure.maxLOrder;
   for (int aa = 1; aa <= this->NumPairs(); aa++)
     if (pairs_[aa - 1].IsEntrance()) options.entrances.push_back(aa);

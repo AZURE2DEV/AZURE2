@@ -760,6 +760,28 @@ RecordKind BoundaryConditionKind() {
   return k;
 }
 
+RecordKind NucleusModeKind() {
+  RecordKind k;
+  k.kind = "nucleus_mode";
+  k.sections = {"nucleusModes"};
+  k.title = "Calculation mode of a compound nucleus";
+  k.doc = "The options of the calculation of one compound nucleus of a project that holds several (the isotopes of an "
+          "element): use_rmc, use_shift, use_mlbw and use_slbw for the levels, channels and reactions of that nucleus, "
+          "in place of the <config> values.  An option the record does not state is the project's.  The level basis "
+          "and the input (use_brune, transform) are the project's for every nucleus, and the nucleus's options must "
+          "hold together with them as the <config> options must.  At most one record per nucleus.";
+  auto option = [](const char *key, const char *title, const std::string &doc) {
+    return Opt(key, title, Words({"0", "1"}), doc + "; absent: the project's " + key);
+  };
+  k.fields = {Req("nucleus", "Nucleus", Spec(ValueType::Nucleus),
+                  "the compound nucleus (target plus projectile), e.g. 59Ni for n + 58Ni"),
+              option("use_rmc", "Reich-Moore capture", "the Reich-Moore approximation for capture in this nucleus"),
+              option("use_shift", "Shift function", "the shift function in this nucleus's level matrix (0: S - B = 0)"),
+              option("use_mlbw", "Multilevel Breit-Wigner", "multilevel Breit-Wigner cross sections (ENDF LRF=2)"),
+              option("use_slbw", "Single-level Breit-Wigner", "single-level Breit-Wigner cross sections (ENDF LRF=1)")};
+  return k;
+}
+
 // The six record kinds of <isospin> (Isospin.h; docs/upgrade/dev_features.md section 5).
 const char *const kIsospinDoc =
     "  Isospin-labelled levels across compound nuclei (Hale's charge-independent R-matrix): a level whose <levels> lines "
@@ -884,6 +906,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sec
       {"channelRadii", {"channel_radius"}},
       {"externalR", {"external_r"}},
       {"boundaryConditions", {"boundary_condition"}},
+      {"nucleusModes", {"nucleus_mode"}},
       {"isospin", {"isospin_reference", "isospin_shift", "isospin_level", "isospin_mix", "isospin_factor", "isospin_pair"}},
   };
   return sections;
@@ -923,7 +946,8 @@ const std::vector<RecordKind> &Schema::Kinds() {
                                                 ExtrapolationKind(), TargetKind(),        TemperatureKind(),
                                                 BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
-                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(), BoundaryConditionKind(), IsospinReferenceKind(),
+                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(), BoundaryConditionKind(),
+                                                NucleusModeKind(),   IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
                                                 IsospinFactorKind(), IsospinPairKind()};
   return kinds;

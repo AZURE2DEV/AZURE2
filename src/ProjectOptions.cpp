@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Config.h"
+#include "NucleusModes.h"
 #include "azure2/experiment/Diagnostics.h"
 #include "azure2/io/ConfigSection.h"
 #include "azure2/io/Document.h"
@@ -176,13 +177,16 @@ bool OptionsOfRun(const std::string &projectText, const std::vector<std::string>
   return ApplyProjectOptions(config, azure2::io::ReadConfigSection(azure2::io::ConfigLinesOf(doc, open)), (int)open + 1);
 }
 
-std::string WithOptions(const std::string &described, bool json, const Config &config) {
+std::string WithOptions(const std::string &described, bool json, const Config &config,
+                        const std::vector<azure2::experiment::NucleusModeEntry> &modes) {
   std::string out = described;
   const std::size_t close = out.rfind('}');
+  const std::string perNucleus = NucleusModesDescribed(config, modes, json);  // "" without nucleus_mode records
   if (json && close != std::string::npos)
-    out.insert(close, ",\n \"options\": " + OptionsJson(config) + "\n");
+    out.insert(close, ",\n \"options\": " + OptionsJson(config) +
+                          (perNucleus.empty() ? "" : ",\n \"nucleus_modes\": " + perNucleus) + "\n");
   else if (!json && !described.empty())  // an empty text describes nothing (a record pyazr asks for that has no entry)
-    out += "options of the calculation (value, source):\n" + OptionsText(config);
+    out += "options of the calculation (value, source):\n" + OptionsText(config) + perNucleus;
   return out;
 }
 

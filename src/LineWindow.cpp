@@ -324,7 +324,8 @@ std::shared_ptr<const LineNodeSet> LineNodesOf(const Site &site, const CompoundS
 
 std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable, bool group, const CompoundSystem *compound,
                               const Config &configure) {
-  if (configure.paramMask & Config::USE_RMC_FORMALISM) return "the RMC formalism is not supported";
+  const PPair *in = compound->GetPairFromKey(entranceKey);  // (an unknown key is refused below)
+  if (in ? compound->Mode(in->GetNucleus()).rmc : compound->Modes().AnyRmc()) return "the RMC formalism is not supported";
   if (group && (!(configure.paramMask & Config::USE_BRUNE_FORMALISM) || (configure.paramMask & Config::USE_PARK_FORMALISM)))
     return "line_shape group is built for the Brune parametrization only";
   if (group && !(configure.paramMask & Config::USE_AMATRIX)) return "line_shape group is built for the A-matrix route only";

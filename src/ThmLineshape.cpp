@@ -75,7 +75,7 @@ double ThmLevelWidth(const CompoundSystem *compound, int j, int la, double energ
   const JGroup *jgroup = compound->GetJGroup(j);
   const ALevel *level = jgroup->GetLevel(la);
   const int numChannels = jgroup->NumChannels();
-  const bool rmc = !!(configure.paramMask & Config::USE_RMC_FORMALISM);
+  const bool rmc = compound->ModeOfGroup(j).rmc;
   // Park's amplitudes are the observed ones: Gamma = 2 P gamma^2 with no
   // 1 + sum gamma^2 dS/dE (Brune's gamma^2 / (1 + sum) is Park's gamma^2).
   const bool park = !!(configure.paramMask & Config::USE_PARK_FORMALISM);
