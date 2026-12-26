@@ -26,6 +26,11 @@ constexpr double kGx[6] = {-0.9324695142031521, -0.6612093864662645, -0.23861918
                            0.2386191860831969,  0.6612093864662645,  0.9324695142031521};
 constexpr double kGw[6] = {0.1713244923791704, 0.3607615730481386, 0.4679139345726910,
                            0.4679139345726910, 0.3607615730481386, 0.1713244923791704};
+// 12-point Gauss-Legendre on [-1, 1], the positive half
+constexpr double kG12x[6] = {0.1252334085114689, 0.3678314989981802, 0.5873179542866175,
+                             0.7699026741943047, 0.9041172563704749, 0.9815606342467192};
+constexpr double kG12w[6] = {0.2491470458134028, 0.2334925365383548, 0.2031674267230659,
+                             0.1600783285433462, 0.1069393259953184, 0.0471753363865118};
 
 /// (e^x - 1)/x, 1 at x = 0.
 double Phi(double x) { return x == 0.0 ? 1.0 : std::expm1(x) / x; }
@@ -78,6 +83,9 @@ void ForEachNode(const Table &t, double E, double lo, Fn fn) {
   for (std::size_t j = first; j < t.size() && t.e[j] < E; j++) cuts.push_back(t.e[j]);
   const double e0 = E * EnergyRatio(0.0, t.A);
   cuts.push_back(e0);
+  // a disk: where the side starts to be reached (Q(mu) is 0 beyond)
+  if (const double m1 = t.disk.On() ? EdgeFreeCosine(t.disk) : 0.0; m1 > 0.0)
+    for (double m : {-m1, m1}) cuts.push_back(E * EnergyRatio(m, t.A));
   cuts.push_back(E);
   std::sort(cuts.begin(), cuts.end());
   for (std::size_t c = 0; c + 1 < cuts.size(); c++) {
@@ -154,6 +162,54 @@ double SlabKernel(double n, double s, double sp, double mu) {
   // argument is <= 0 (no overflow at mu -> 0+)
   if (mu > 0.0) return n * (Phi(-n * s) - (d >= 0.0 ? std::exp(-n * sp / mu) * Phi(-n * d) : std::exp(-n * s) * Phi(n * d)));
   return n * (Phi(-n * s) - Phi(-n * d));
+}
+
+double RimDistanceProbability(double x, const Disk &d) {
+  const double r1 = d.R0(), r2 = d.sample;
+  if (x <= r2 - r1) return 0.0;
+  if (x >= r2 + r1) return 1.0;
+  // the area of the lens of the beam disk and the sample disk, centres x apart
+  const double c1 = std::max(-1.0, std::min(1.0, (x * x + r1 * r1 - r2 * r2) / (2.0 * x * r1)));
+  const double c2 = std::max(-1.0, std::min(1.0, (x * x + r2 * r2 - r1 * r1) / (2.0 * x * r2)));
+  const double k = std::max(0.0, (-x + r1 + r2) * (x + r1 - r2) * (x - r1 + r2) * (x + r1 + r2));
+  const double lens = r1 * r1 * std::acos(c1) + r2 * r2 * std::acos(c2) - 0.5 * std::sqrt(k);
+  return std::max(0.0, std::min(1.0, 1.0 - lens / (kPi * r1 * r1)));
+}
+
+double EdgeFreeCosine(const Disk &d) {
+  const double gap = d.sample - d.R0();
+  return gap > 0.0 ? d.thickness / std::sqrt(d.thickness * d.thickness + gap * gap) : 0.0;
+}
+
+double EdgeCorrection(double n, double s, double sp, double mu, const Disk &d) {
+  if (!d.On()) return 0.0;
+  const double sinT = std::sqrt(std::max(0.0, 1.0 - mu * mu));
+  if (!(sinT > 0.0)) return 0.0;
+  const double D = d.thickness, c = std::fabs(mu) / (D * sinT), lo = d.sample - d.R0(), end = 1.0 / c;
+  if (!(lo < end)) return 0.0;
+  const double a = n * s, kappa = n * sp / (D * sinT), lambda = kappa + (mu < 0.0 ? a * c : 0.0);
+  // int P(l) e^{-lambda (l - lo)} (1 - c l) phi(-a (1 - c l)) dl over [lo, end]: the lens part [lo, R_s + R0] and the
+  // rest (P = 1), each on panels that double from the segment's start (first width 1/(2 lambda)), each panel mapped by
+  // 3t^2 - 2t^3 (P ~ (l - lo)^{3/2} at the segment ends) with 12-point Gauss-Legendre; panels where the exponential is
+  // below e^{-50} are left out.
+  auto f = [&](double l) { return RimDistanceProbability(l, d) * std::exp(-lambda * (l - lo)) * (1.0 - c * l) * Phi(-a * (1.0 - c * l)); };
+  const double mid = std::min(end, d.sample + d.R0());
+  double sum = 0.0;
+  for (const auto &seg : {std::make_pair(lo, mid), std::make_pair(mid, end)}) {
+    const double p = seg.first, q = seg.second;
+    if (!(q > p)) continue;
+    double w = lambda > 0.0 ? std::min(q - p, 0.5 / lambda) : q - p, left = p;
+    while (left < q && lambda * (left - lo) < 50.0) {
+      const double right = std::min(q, left + w), h = right - left;
+      for (int g = 0; g < 12; g++) {
+        const double t = 0.5 + 0.5 * (g < 6 ? -kG12x[5 - g] : kG12x[g - 6]), wt = 0.5 * kG12w[g < 6 ? 5 - g : g - 6];
+        sum += wt * h * 6.0 * t * (1.0 - t) * f(left + h * t * t * (3.0 - 2.0 * t));
+      }
+      left = right;
+      w *= 2.0;
+    }
+  }
+  return -n * kappa * std::exp(-lambda * lo) * sum;
 }
 
 double ExponentialIntegral3(double x) {
@@ -300,7 +356,8 @@ Terms ScatteredYield(const Table &t, double E, double sigmaT, double n) {
   ForEachNode(t, E, lo, [&](double mu, double w, std::size_t kk, double ff) {
     const double st = Lerp(t.sigmaT, kk, ff);
     if (!(st > 0.0)) return;
-    const double common = w * LabElastic(B.data(), t.numL, mu, t.A) * SlabKernel(n, sigmaT, st, mu) / st;
+    const double G = SlabKernel(n, sigmaT, st, mu) + EdgeCorrection(n, sigmaT, st, mu, t.disk);
+    const double common = w * LabElastic(B.data(), t.numL, mu, t.A) * G / st;
     y1 += common * Lerp(t.sigmaC, kk, ff);
     if (multiple) y2 += common * Lerp(t.y, kk, ff);
   });

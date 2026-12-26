@@ -41,3 +41,20 @@ Checks before a real fit:
 - **Validate on the cluster, not the login node**: a synthetic Gaussian-in-time UDR against a numpy fold of the same
   data set agreed to 7.6 × 10⁻⁴ relative; repeat that check for a new file. `tests/reference/udr_reference_test.cpp`
   pins moments, centring, widths in quadrature, interpolation and kinematics.
+
+## ORELA data (SAMMY's analytic ORR function)
+
+An ORELA measurement fitted with SAMMY's `ORRES` lines (burst, water moderator or tantalum target, NE110 or lithium
+glass, channel widths) has no kernel of its own: `pyazr.resolution_orela` writes the function as a UDR file.
+
+1. `orr = resolution_orela.from_sammy_cards(text)` (the `ORRES` block) or `OrelaResolution(burst=, channel=, source=,
+   detector=)`; parameters and units in `docs/source/user_guide/experimental_effects.rst`, "ORELA resolution function".
+2. `orr.write_udr("orela.udr", orr.energies(e_min_eV, e_max_eV))` over the data's energies (outside the table the
+   engine uses the end block unchanged); `orr.interpolation_error(energies)` should stay below 1e-3.
+3. `project.add_detector("tof", udr=orr.udr_field("orela.udr", flight_path_m))`: burst and channel are in the table
+   (`burst 0 ns channel 0 ns`), centred as SAMMY centres it.
+
+An NE110 detector without cross-section points takes SAMMY's built-in table. Refused: the old form of the lines. The water moderator with
+lithium glass agrees with SAMMY's own listing to 6e-8; the tantalum target does not (the manual's formula and
+SAMMY's program differ; `TantalumTarget(u_height="sammy")` is closer): read `docs/upgrade/orela_resolution.md`
+section 4 before using tantalum parameters. The table cannot carry a fitted resolution parameter.
