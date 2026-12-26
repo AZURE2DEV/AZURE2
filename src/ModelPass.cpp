@@ -5,6 +5,7 @@
 #include "ModelPass.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -21,6 +22,7 @@
 #include "PPair.h"
 #include "PointFold.h"
 #include "Predictions.h"
+#include "SampleScatter.h"
 #include "TargetEffect.h"
 #include "TermGridFold.h"
 #include "azure2/support/FloatingPointPrecision.h"
@@ -113,8 +115,13 @@ const char *TermRole(const Prediction &p, const Segment &segment, int term) {
  */
 class BaseKernel : public azure2::experiment::SubPointFold {
  public:
-  BaseKernel(const WorkingCopy &data, Unit *base, const Config &configure, int temperatureSlot)
-      : data_(data), base_(base), configure_(configure) {
+  /// `scatters`: a yield with scattering terms (SampleScatter.h), read from `table` (null in the backward pass, which
+  /// then fails: TransformStage::scatter).
+  BaseKernel(const WorkingCopy &data, Unit *base, const Config &configure, int temperatureSlot, bool scatters = false,
+             const azure2::ScatterTable *table = nullptr)
+      : data_(data), base_(base), configure_(configure), table_(table) {
+    stage_.scatter = scatters;
+    if (scatters) rowEnergy_ = RowEnergies(data, base);
     if (!Segment::HasSubPointIntegration(data, base)) return;
     stage_.subPoints = true;
     stage_.nsp = static_cast<std::size_t>(base->NumSubPoints());
@@ -167,11 +174,34 @@ class BaseKernel : public azure2::experiment::SubPointFold {
     std::copy(weights.begin(), weights.end(), c);
     return true;
   }
+  double scattered(std::size_t, std::size_t r, double n, double sigmaT) const override {
+    if (!table_ || !table_->failure.empty() || r >= rowEnergy_.size()) return kNaN;
+    const azure2::experiment::scattering::Terms y =
+        azure2::experiment::scattering::ScatteredYield(table_->table, rowEnergy_[r], sigmaT, n);
+    if (table_->table.y.empty() || n == table_->table.yN) return y.y1 + y.y2;
+    // y was solved for another thickness (a table made before the thickness moved): solve it for this one
+    azure2::experiment::scattering::Table t = table_->table;
+    azure2::experiment::scattering::SolveMultiple(t, n, t.yF);
+    const azure2::experiment::scattering::Terms z = azure2::experiment::scattering::ScatteredYield(t, rowEnergy_[r], sigmaT, n);
+    return z.y1 + z.y2;
+  }
+  /// The c.m. energies of the rows F is evaluated at: the point, or its sub-points (TransformStage).
+  static std::vector<double> RowEnergies(const WorkingCopy &data, Unit *base) {
+    std::vector<double> e;
+    const TargetEffect *effect = Segment::HasSubPointIntegration(data, base) ? data.Data().GetTargetEffect(base->GetTargetEffectNum()) : nullptr;
+    if (!effect || (effect->IsDoppler() && !effect->HasResolutionStage()))
+      e.push_back(base->GetCMEnergy());
+    else
+      for (int j = 1; j <= base->NumSubPoints(); j++) e.push_back(base->GetSubPoint(data, j)->GetCMEnergy());
+    return e;
+  }
 
  private:
   const WorkingCopy &data_;
   Unit *base_;
   const Config &configure_;
+  const azure2::ScatterTable *table_;
+  std::vector<double> rowEnergy_;
   azure2::experiment::TransformStage stage_;
   std::vector<std::size_t> rowStart_, rowStartT_;
   std::vector<int> col_, colT_;
@@ -188,7 +218,7 @@ class BaseKernel : public azure2::experiment::SubPointFold {
  */
 struct PointInputs {
   PointInputs(WorkingCopy &data, const Segment &segment, const Prediction &p, int pointIndex, const CompoundSystem *compound,
-              const Config &configure, const azure2::Results &results)
+              const Config &configure, const azure2::Results &results, const azure2::ScatterTable *scatterTable = nullptr)
       : nl(p.leaves.size()), nf(p.factors.size()), np(p.params.size()), point(nl), leafValue(nl), factorValue(nf),
         paramValue(np + 1), leafArray(nl), factorArray(nf) {
     Unit *basePoint = segment.GetPoint(data, pointIndex + 1);
@@ -233,7 +263,11 @@ struct PointInputs {
     // terms on sub-point grids of their own (a sample of several compound nuclei): a map per leaf (TermGridFold.h)
     if (Segment::HasSubPointIntegration(data, basePoint))
       kernel = azure2::MakeTermGridFold(data, basePoint, point.data(), nl, configure, static_cast<int>(np));
-    if (!kernel) kernel = std::make_unique<BaseKernel>(data, basePoint, configure, static_cast<int>(np));
+    // the scattering terms are built on the base point's grid only: not with terms on grids of their own
+    scatterOnTermGrids = kernel && azure2::Scatters(segment);
+    if (!kernel || scatterOnTermGrids)
+      kernel = std::make_unique<BaseKernel>(data, basePoint, configure, static_cast<int>(np), azure2::Scatters(segment),
+                                            scatterTable);
     folds[0] = kernel.get();
     in.folds = {folds, 1};
     if (!Segment::HasSubPointIntegration(data, basePoint)) return;
@@ -256,6 +290,7 @@ struct PointInputs {
   std::vector<azure2::experiment::SubPointArray> subArray;
   std::unique_ptr<azure2::experiment::SubPointFold> kernel;
   const azure2::experiment::SubPointFold *folds[1] = {nullptr};
+  bool scatterOnTermGrids = false;
   azure2::experiment::Inputs in;
 };
 
@@ -272,9 +307,19 @@ const Prediction &PredictionOf(const Segment &segment) {
  * output).
  */
 double ComposeModelValue(WorkingCopy &data, const Segment &segment, int pointIndex, const CompoundSystem *compound, const LevelState &state, const Config &configure,
-                         azure2::Results &results, azure2::LeafValues leaves) {
+                         azure2::Results &results, azure2::LeafValues leaves, std::shared_ptr<const azure2::ScatterTable> table) {
   const Prediction &p = PredictionOf(segment);
   Unit *basePoint = segment.GetPoint(data, pointIndex + 1);
+  if (!table && azure2::Scatters(segment)) {
+    const std::vector<double> rows = BaseKernel::RowEnergies(data, basePoint);
+    table = azure2::ScatterTableFor(data, segment, compound, state, configure, results,
+                                    *std::min_element(rows.begin(), rows.end()), *std::max_element(rows.begin(), rows.end()));
+  }
+  if (table && !table->failure.empty() && configure.FirstTime("scatter table " + std::to_string(segment.GetSegmentKey()))) {
+#pragma omp critical(azure_failed_point)
+    configure.outStream << "WARNING: the scattering terms of segment " << segment.GetSegmentKey()
+                        << " could not be calculated (" << table->failure << "): its model values are NaN." << std::endl;
+  }
   // The terms' points, calculated here when the leaves are not in yet (in term order, the base first).
   for (const azure2::experiment::LeafSelector &leaf : p.leaves) {
     Unit *termPoint = TermPoint(data, segment, leaf.term, pointIndex);
@@ -284,7 +329,16 @@ double ComposeModelValue(WorkingCopy &data, const Segment &segment, int pointInd
         !CalculatePoint(data, termPoint, TermRole(p, segment, leaf.term), compound, state, configure, results))
       return FailedSample(segment, basePoint, compound, results);
   }
-  PointInputs inputs(data, segment, p, pointIndex, compound, configure, results);
+  PointInputs inputs(data, segment, p, pointIndex, compound, configure, results, table.get());
+  if (inputs.scatterOnTermGrids) {
+    if (configure.FirstTime("scatter term grids " + std::to_string(segment.GetSegmentKey()))) {
+#pragma omp critical(azure_failed_point)
+      configure.outStream << "WARNING: segment " << segment.GetSegmentKey()
+                          << " asks for scattering terms on a sample of several compound nuclei with sub-point grids of"
+                             " their own: not supported, its model values are NaN." << std::endl;
+    }
+    return FailedSample(segment, basePoint, compound, results);
+  }
   azure2::experiment::Workspace ws;
   double m;
   if (segment.IsNatural()) {
@@ -317,7 +371,7 @@ double EvaluateModelPoint(WorkingCopy &data, const Segment &segment, int pointIn
   Unit *point = (pointIndex >= 0 && pointIndex < segment.NumPoints()) ? segment.GetPoint(data, pointIndex + 1) : nullptr;
   if (!point) throw std::logic_error("EvaluateModelPoint: segment " + std::to_string(segment.GetSegmentKey()) +
                                      " has no point " + std::to_string(pointIndex));
-  const double m = ComposeModelValue(data, segment, pointIndex, compound, state, config, results, leaves);
+  const double m = ComposeModelValue(data, segment, pointIndex, compound, state, config, results, leaves, nullptr);
   point->SetModelValue(results, m);
   point->CopyAngularDistsToModel(results);
   return m;
@@ -326,6 +380,27 @@ double EvaluateModelPoint(WorkingCopy &data, const Segment &segment, int pointIn
 void EvaluateModelSegment(WorkingCopy &data, const Segment &segment, const CompoundSystem *compound, const LevelState &state, const Config &config, Results &results,
                           LeafValues leaves) {
   const int n = segment.NumPoints();
+  // A yield with scattering terms: one table for every point (the pass's, or one made here for the segment's rows).
+  std::shared_ptr<const ScatterTable> table;
+  if (Scatters(segment) && n > 0) {
+    double lo = HUGE_VAL, hi = -HUGE_VAL;
+    for (int pid = 1; pid <= n; pid++)
+      if (Unit *base = segment.GetPoint(data, pid))
+        for (double e : BaseKernel::RowEnergies(data, base)) lo = std::min(lo, e), hi = std::max(hi, e);
+    table = ScatterTableFor(data, segment, compound, state, config, results, lo, hi);
+  }
+  if (table) {
+    // serial: every point reads the one table
+    for (int pid = 0; pid < n; pid++) {
+      Unit *point = segment.GetPoint(data, pid + 1);
+      if (!point) throw std::logic_error("EvaluateModelSegment: segment " + std::to_string(segment.GetSegmentKey()) +
+                                         " has no point " + std::to_string(pid));
+      const double m = ComposeModelValue(data, segment, pid, compound, state, config, results, leaves, table);
+      point->SetModelValue(results, m);
+      point->CopyAngularDistsToModel(results);
+    }
+    return;
+  }
   bool every = leaves == LeafValues::Ready;
   for (int pid = 0; pid < n && every; pid++) every = segment.GetPoint(data, pid + 1) != nullptr;
   if (every) {

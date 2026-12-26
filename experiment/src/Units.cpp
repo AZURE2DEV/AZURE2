@@ -71,6 +71,8 @@ const std::vector<Unit> &Units() {
       {"K", "temperature", 1.0},
       {"fm", "length", 1.0},
       {"m", "length", 1e15},
+      {"cm", "length", 1e13},
+      {"mm", "length", 1e12},
       {"ns", "time", 1.0},
       {"ps", "time", 1e-3},
       {"us", "time", 1e3, {"\xC2\xB5" "s"}},

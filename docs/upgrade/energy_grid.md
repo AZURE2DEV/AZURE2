@@ -1856,3 +1856,46 @@ round trip through `param.sav`; the limits; eleven refusals). `tests/pyazr/sprea
 bounds; the Jacobian's column against extrapolated central differences, 4e-10; `save_fit` verified and reopened: the
 same vector and chi-squared). `inference_parameter_kinds`, `inference_parameter_index_map`,
 `tests/pyazr/parameter_kinds_test.py` (the kind's row, its place, its name rebuilt from the record).
+
+## 18. Fewer Doppler rows under a resolution: `doppler_rows` (2026-12-23)
+
+**The cost.** Under a resolution kernel a transmission or yield needs the Doppler-broadened cross section at every
+row of its transform, and a row is one Doppler integral over its window on the nodes of each term
+(`FoldBroadeningRows`). The rows were the nodes: the point's own sub-points (the base kernel's premap, `ModelPass.cpp`)
+or, for terms on grids of their own, the union of their nodes (`TermGridKernel`, section 14). The nodes resolve the
+UNBROADENED cross section. For 238U with 235U, 234U and 236U at 30-40 eV, 300 K, under a time-of-flight resolution
+that is 3,000 to 8,800 rows per data point, each reading nearly every node of the 238U term (the Doppler window is as
+wide as the kernel's support): 8 to 47 million weights and about 10 CPU-seconds per point, at every evaluation. The
+Doppler memo cannot help (the weights of three such points fill it) and the maps cannot be kept (36 GB for 201
+points).
+
+**What the field does.** The broadened cross section is smooth on the scale of the Doppler width, whatever the
+unbroadened one does. `doppler_rows <N>` on the target replaces the rows by a uniform grid between the same first and
+last row with a spacing of sigma_E/N, sigma_E the standard deviation in energy of the narrowest term's Doppler kernel
+at the lowest row (`FoldDopplerSigma`: the kernel's window over twice `kConvolutionRange`, at the temperature the
+windows are laid out for, so the rows do not move with a fitted temperature). The kernel then integrates the
+transformed values linearly between rows, as it did between nodes (`FoldValuesOn`). When N rows per width would be
+more rows than the nodes, the nodes are kept. A point whose terms share the base grid (one nucleus) gets the same
+kernel when the field is given (`MakeTermGridFold`); without the field nothing changes for any project.
+
+**The error.** Linear interpolation of a function smooth on the scale sigma_E: second order in 1/N. Measured on the
+238U case above (201 points, eight threads; the largest change of a model value in units of the data error):
+
+      N     wall     chi^2     largest change
+      4     3.6 s   2418.60    0.50
+      8     6.4 s   2420.80    0.13
+     16    11.0 s   2421.45    0.032
+     32    22.6 s   2421.62    0.008
+     64    42.3 s   2421.67    0.002
+    nodes  397 s    2421.69
+
+A thick sample sharpens the transmission beyond the Doppler width (T = exp(-n sigma_D) falls from 1 to 0 over a
+fraction of it on the flank of a black resonance), so N is the user's to converge, not a constant of the program.
+
+**Checks.** `tests/sample_mixture_doppler` (h): 4 and 8 rows per width against the nodes (8e-5, 3e-5, falling), more
+rows asked than nodes (identical, several nuclei and one), under a time-of-flight channel, the gradient against
+finite differences with the field, the refusal without a `doppler` line.
+
+**Not done.** No error estimate inside the run (the rows are laid out before any value exists). The rows are uniform
+in energy over one point's support; a point spanning a large range of energy gets the spacing of its lowest row
+throughout. Doppler alone, without a resolution, has one row per point and is not concerned.

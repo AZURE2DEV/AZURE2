@@ -200,6 +200,8 @@ Start a project from an evaluation
      - ``python -m pyazr endf summary FILE`` (what MF=2 holds)
    * - ``project, report = pyazr.endf.to_project(r, "new.azr", material=m)``
      - ``python -m pyazr endf to-project FILE NEW.azr [--separation-energy S] [--json]``
+   * - ``project, reports = pyazr.endf.to_project_element(files, "new.azr")``
+     - (several files, one compound nucleus each: `Several isotopes in one project`_)
 
 ``Material.resonances()`` reads MF=2/MT=151 in the R-Matrix Limited format (LRF=7, KRM=4 or KRM=3) or the
 Reich-Moore format (LRF=3; see `Reich-Moore files`_ below) into a record in the file's own units and frame (ER in eV, the laboratory energy of the incident particle; GAM in eV^1/2; masses in neutron masses;
@@ -362,6 +364,58 @@ elastic, capture and fission agree to 6e-6 (13 of 15 files to 1e-6; light to hea
 levels, fissile 232U, 236U, 237Np, 241Am) on the files of ``docs/upgrade/endf.md`` section 13.18. FUDGE
 ignores QX and GT: no ENDF/B-VIII.1 file has LRX=1, so the competitive width is tested by ``tests/breit_wigner``
 only.
+
+Several isotopes in one project
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+An ENDF-6 file holds one nuclide; a sample holds several. ``pyazr.endf.to_project_element`` converts several
+evaluations into ONE project with a compound nucleus per file, so that a ``target`` record can give the isotopes
+their abundances and a reaction can sum them::
+
+    files = ["n-014_Si_028.endf", "n-014_Si_029.endf", "n-014_Si_030.endf"]
+    project, reports = pyazr.endf.to_project_element(files, "si.azr")
+    for report in reports:                      # one Conversion per file, in the order given
+        print(report)                           # its pairs with their keys in the project, levels, notes
+    project.add("target", "natural", kind="sample", active="28Si", areal_density="0.1 atoms/b fixed",
+                isotope=["28Si 0.92223 fixed", "29Si 0.04685 fixed", "30Si 0.03092 fixed"], isotope_sum="none")
+    project.add("extrapolation", "T", reaction="28Si(n,n)28Si + 29Si(n,n)29Si + 30Si(n,n)30Si",
+                quantity="transmission", unit="1", target="natural", energies="list 0.05 0.1 0.2 MeV lab")
+    project.save()
+
+``to_project_element(evaluations, path, *, separation_energy="ame2020", overwrite=False)`` returns ``(Project,
+conversions)``. Each item of ``evaluations`` is the path of an ENDF-6 file, a ``Material``, or a record of
+``Material.resonances()`` (the way to choose an isotope, an energy range, ``formula_mass`` or ``convention``; a
+path or a Material also gives the conversion the file's MF=3 for the residual excitations). ``separation_energy``
+is ``"ame2020"`` or one entry per evaluation. The nuclides need not be of one element (a compound's nuclides
+convert the same way).
+
+Each evaluation is converted exactly as ``to_project`` converts it alone, into the same project: its pairs take
+the next free keys (two files of two pairs each: keys 1, 2 and 3, 4; ``Conversion.pairs`` lists them), its levels
+the next free level IDs, and its ``channel_radius`` and ``boundary_condition`` records carry its pair keys in their
+names, its ``external_r`` records the next free number. A note of each report lists the records its evaluation
+added. The function writes no target and no abundance: those are the sample's, added afterwards as above.
+
+Refused (``pyazr.FormatRefused``, both files named, nothing written):
+
+- evaluations that need different ``<config>`` options. The calculation mode is the project's, not a compound
+  nucleus's: Reich-Moore (``use_rmc=1``) cannot share a project with Breit-Wigner (``use_mlbw=1``,
+  ``use_slbw=1``) or with the Brune basis of an LRF=7 KRM=4 file, and a Reich-Moore file with SHF=0
+  (``use_shift=0``) cannot share one with SHF=1 (``use_shift=1``). In ENDF/B-VIII.1 this refuses natural nickel
+  (58Ni and 60Ni are LRF=3, 61Ni, 62Ni and 64Ni LRF=2) and natural copper (63Cu has SHF=1, 65Cu SHF=0); convert
+  such isotopes into projects of their own;
+- a target nuclide or a compound nucleus given twice (the levels of two evaluations would share one R-matrix);
+- a file that exists, unless ``overwrite=True``; a record, pair or level the engine refuses because an earlier
+  evaluation holds it; a compound nucleus whose level count in the project is not its conversion's.
+
+Checked in ``tests/pyazr/endf_element_test.py``: every cross section of every nuclide in the merged project equals
+the one of the same evaluation converted alone (29Si + 30Si; 30Si + 73As + 86Kr; 29Si + 88Sr with its seven
+``external_r`` records; the Breit-Wigner files 20Ne + 232U; two Brune-basis records, 3He + 4He and p + 12C) at 20
+energies each: the largest relative difference is 0 (the limit is 1e-9), and FUDGE's reconstruction is reproduced
+as by the one-nucleus projects (1.4e-7 at worst). The transmission of a two-isotope sample equals
+exp(-n sum w sigma_total) of the one-isotope projects. On the whole ENDF/B-VIII.1 files: natural silicon (28Si,
+29Si, 30Si; 118 levels, 0.7 s) and chlorine (35Cl with its (n,p) pair, 37Cl; 429 levels, 12 s against 6.5 s for
+the two alone) agree the same way. The conversion validates the project after every level, so its time grows with
+the square of the number of levels in the project: an element takes longer than its isotopes one by one.
 
 Write an evaluation
 -------------------

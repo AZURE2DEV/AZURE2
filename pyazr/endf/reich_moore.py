@@ -306,7 +306,7 @@ def _external_r(project, lrf7, key_of, src, notes):
     pair's channels, E the incident particle's lab energy in eV as in the file (frame lab, unit eV)."""
     entrance = lrf7.entrance
     label = next(p.label for p in project.pairs() if p.key == key_of[entrance])
-    n = 0
+    n = first = sum(1 for r in project.records().values() if r.record_kind == "external_r")
     for g in lrf7.groups:
         for b in g.backgrounds:
             c = g.channels[b.lch - 1]
@@ -321,8 +321,8 @@ def _external_r(project, lrf7, key_of, src, notes):
                 fields["pair_key"] = key_of[entrance]
             n += 1
             project.add("external_r", f"rext_{n}", **fields)
-    if n:
-        notes.append(f"{n} background R-matrix record(s) (LBK=2, ENDF-102 eq. D.77) as external_r records on the "
+    if n > first:
+        notes.append(f"{n - first} background R-matrix record(s) (LBK=2, ENDF-102 eq. D.77) as external_r records on the "
                      "incident pair's channels, E the lab energy in eV (frame lab, unit eV)")
 
 
@@ -379,14 +379,24 @@ def _boundary_conditions(project, lrf7, key_of, src, notes):
 COINCIDENT_STEP_MEV = 1e-12
 
 
-def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=None, overwrite=False):
+def project_mode(lrf7):
+    """The project-wide ``<config>`` options the record's conversion needs ({} for the Brune basis of an LRF=7 record
+    that is not KRM=3): one project holds one such set (:func:`pyazr.endf.to_project_element` compares them)."""
+    if lrf7.krm != 3:
+        return {}
+    if lrf7.lrf in (1, 2):  # an LRF=1/2 record (pyazr.endf.breit_wigner): AZURE2's Breit-Wigner mode
+        return {"use_mlbw" if lrf7.lrf == 2 else "use_slbw": 1, "use_brune": 0, "transform": 0}
+    return dict(use_rmc=1, use_brune=0, use_shift=1 if _shift_computed(lrf7) else 0, transform=0)
+
+
+def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=None, overwrite=False, into=None):
     """A new format-3 project at ``path`` of the Reich-Moore record ``lrf7`` (KRM=3; LRF=3 or LRF=7), every level and
     amplitude fixed; returns ``(Project, Conversion)``.  The arguments are :func:`pyazr.endf.to_project`'s."""
     from ..project import Project
     from ..sources import masses
     from .model import EMPTY_PROJECT, Conversion, ConvertedLevel, _excitation_of, _nuclide, _pair_name
     path = os.path.abspath(path)
-    if os.path.exists(path) and not overwrite:
+    if into is None and os.path.exists(path) and not overwrite:
         raise FormatRefused(what=f"{path} exists", allowed="a new file (to_project never writes over a project)",
                             fix="write to a file name that does not exist yet, or ask for the existing file to be "
                             "replaced (overwrite)")
@@ -443,12 +453,10 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
                     raise _refuse(src, f"pair {c.pair}, l={c.l}, s={abs(c.s):g}, J={g.J:g}: two spin groups give the "
                                   "channel different radii", "one radius pair (APT, APE) per channel",
                                   "correct the radii in the file")
-    project = Project(EMPTY_PROJECT, path)
+    project = Project(EMPTY_PROJECT, path) if into is None else into
     breit_wigner = lrf7.lrf in (1, 2)  # an LRF=1/2 record (pyazr.endf.breit_wigner): AZURE2's Breit-Wigner mode
-    if breit_wigner:
-        project.set_config(**{"use_mlbw" if lrf7.lrf == 2 else "use_slbw": 1}, use_brune=0, transform=0)
-    else:
-        project.set_config(use_rmc=1, use_brune=0, use_shift=1 if _shift_computed(lrf7) else 0, transform=0)
+    if into is None:  # to_project_element sets the options its isotopes share
+        project.set_config(**project_mode(lrf7))
     # the compound nucleus: the heavy partner of the photon pair (its ground state) and of a fission pair
     two_i = round(2 * ent.spin_b) + round(2 * ent.spin_a)
     j_final = 0.5 if two_i % 2 else 1.0
@@ -617,6 +625,7 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
     else:
         notes.append("formal parameters, S - B = 0 (SHF=0): use_rmc=1, use_brune=0, use_shift=0, transform=0")
     notes.append("the particles' g-factors are not in an ENDF file: 0 written")
-    project.save()
+    if into is None:
+        project.save()
     return project, Conversion(path, s_ent, sep_source, tuple(mass_checks), tuple(pair_rows), tuple(levels),
                                tuple(skipped), tuple(notes))
