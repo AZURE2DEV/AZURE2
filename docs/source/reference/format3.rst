@@ -564,6 +564,18 @@ Target, in ``<targets>``.  The target the beam passes through: thickness, stoppi
      - ``<number > 0>``
      - only when doppler is given; optional
      - for a transmission or yield under a resolution: the Doppler-broadened values are computed at this many energies per Doppler width (the standard deviation of the kernel in energy) and taken linearly between them; left out: at every node of the energy grid (exact)
+   * - ``scattering``
+     - ``none|single|multiple``
+     - only when kind is sample; optional (default ``none``)
+     - the terms of a neutron_yield beyond the self-shielded Y0 (SAMMY III.D, infinite slab): single adds Y1, multiple Y1 + Y2
+   * - ``thickness``
+     - ``<number> <length unit>``
+     - only when scattering is multiple; required when radius is given
+     - Z of the escape probability's 1 + Z/R (with radius; left out: an infinite slab)
+   * - ``radius``
+     - ``<number> <length unit>``
+     - only when scattering is multiple; required when thickness is given
+     - R of the escape probability's 1 + Z/R (with thickness)
    * - ``screening``
      - ``<value> <energy unit> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional
@@ -2210,6 +2222,16 @@ A value written in a unit is multiplied by its factor to give the engine unit of
    * - ``m``
      - ``length``
      - 1e+15
+     - ``fm``
+     -
+   * - ``cm``
+     - ``length``
+     - 1e+13
+     - ``fm``
+     -
+   * - ``mm``
+     - ``length``
+     - 1e+12
      - ``fm``
      -
    * - ``ns``
