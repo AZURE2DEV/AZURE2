@@ -183,6 +183,8 @@ extrapolation ph_l2_j5: phase(1->1; J=2.5; l=2; s=0.5)
 extrapolation ph_l3_j5: phase(1->1; J=2.5; l=3; s=0.5)
 extrapolation ph_l3_j7: phase(1->1; J=3.5; l=3; s=0.5)
 extrapolation elastic: dsdo_cm(1->1)
+== tests/absorptive_interior/models/capture.azr
+extrapolation gs: sigma(1->2)
 == tests/angle_mapping/angle_mapping.azr
 data p12c_60: dsdo_cm(1->1)
 data p12c_90: dsdo_cm(1->1)

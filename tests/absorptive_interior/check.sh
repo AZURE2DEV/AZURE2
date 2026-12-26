@@ -19,11 +19,15 @@
 #      (AZURE_GRAD_CHECK);
 #   5. 1 and 3 threads: the same rows;
 #   6. what is not built is refused with E_POTENTIAL_WAVE and the reason: the R-matrix route (reached with
-#      --no-ignore-externals; with the default the program takes the A-matrix route itself), use_shift=0, a run that
-#      computes external capture; and the
+#      --no-ignore-externals; with the default the program takes the A-matrix route itself), use_shift=0; and the
 #      record's own mistakes at --validate: absorption without background, absorption_rise without an onset,
 #      absorption_above with absorption_onset, a negative W0, with `subtract`.
-#   7. absorption_above <pair>: the onset is the named pair's threshold seen from this pair (here the pair itself: 0).
+#   7. absorption_above <pair>: the onset is the named pair's threshold seen from this pair (here the pair itself: 0);
+#   8. external capture (section 15.5; models/capture.azr, E1 from the s wave alone into 7Be(g.s.)): the cross section
+#      with the s wave's absorption, and through a 1/2+ level on it, divided by that of the real potential, against
+#      data/reference_capture.csv (make_capture_reference.py) to 2e-4 and 3e-3; zero terms digit for digit; threads;
+#      the gradient with a level that has a photon width; refused: terms that act at a bound final state's energy, an
+#      unbound final state, the rate mode.
 #
 #   ./tests/absorptive_interior/check.sh path/to/AZURE2
 
@@ -34,6 +38,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 AZURE2_BIN="${1:?usage: check.sh path/to/AZURE2}"
 AZURE2_BIN="$(cd "$(dirname "$AZURE2_BIN")" && pwd)/$(basename "$AZURE2_BIN")"
 . "$HERE/../lib/guard.sh"
+. "$HERE/../lib/check_common.sh"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/absorptive_interior.XXXXXX")"
 [ -n "${KEEP_WORK:-}" ] || trap 'rm -rf "$WORK"' EXIT
@@ -146,17 +151,68 @@ if [ "$st" -ne 0 ] && grep -q "ERROR (E_POTENTIAL_WAVE): .*use_shift=0" "$WORK/n
 else
   bad "use_shift=0 should be refused (status $st): $(grep -m1 ERROR "$WORK/noshift/run.log")"
 fi
-# a run that computes external capture (the capture model of tests/potential_capture, one entrance wave absorptive)
-edit "$HERE/../potential_capture/models/capture_a40.azr.in" "$WORK/ec.azr" \
-  'wave            l 2 J 3/2 depth 66.0 MeV background interior boundary 0.0 capture interior' \
-  'wave            l 2 J 3/2 depth 66.0 MeV background interior boundary 0.0 absorption 1 MeV'
-mkdir -p "$WORK/ec/data" && cp "$HERE/../potential_capture/models/data/gs_pseudo.dat" "$WORK/ec/data/"
-run ec "$WORK/ec.azr" extrapolate 1; st=$?
-if [ "$st" -ne 0 ] && grep -q "ERROR (E_POTENTIAL_WAVE): .*the run computes external capture" "$WORK/ec/run.log"; then
-  ok "a run with external capture is refused with the reason"
+# ---- 8. external capture with an absorptive entrance wave (potential_background.md section 15.5)
+capx() { echo "$WORK/$1/output/AZUREOut_aa=1_R=2.extrap"; }
+CS0='wave            l 0 J 1/2 depth 67.5 MeV background interior boundary 0.0'
+CABS="$CS0 absorption 3 MeV absorption_width 1.8 fm"
+CL0='0.5 1 40 1 1 1 1 0 3 1 1 0 0.5 1 0 1 0'
+CL1='0.5 1 4.0 1 1 1 1 0 3 1 1 5e+05 0.5 1 0 1 0'
+edit "$HERE/models/capture.azr" "$WORK/cabs.azr" "$CS0" "$CABS"
+edit "$HERE/models/capture.azr" "$WORK/czero.azr" "$CS0" "$CS0 absorption 0 MeV depth_slope 0"
+edit "$HERE/models/capture.azr" "$WORK/clev.azr" "$CL0" "$CL1"
+edit "$WORK/cabs.azr" "$WORK/cabslev.azr" "$CL0" "$CL1"
+run creal "$HERE/models/capture.azr" extrapolate 1
+run cabs "$WORK/cabs.azr" extrapolate 1
+run czero "$WORK/czero.azr" extrapolate 1
+# a level without a photon width feeds external capture only with --no-ignore-externals
+run clev "$WORK/clev.azr" extrapolate 1 -- --no-ignore-externals
+run cabslev "$WORK/cabslev.azr" extrapolate 1 -- --no-ignore-externals
+if res="$(python3 -I "$HERE/compare_capture.py" "$(capx creal)" "$(capx cabs)" "$(capx clev)" "$(capx cabslev)" \
+           "$HERE/data/reference_capture.csv" 2e-4 3e-3 2>&1)"; then
+  ok "external capture from the absorptive s wave, and through a level on it = make_capture_reference.py: $res"
 else
-  bad "external capture with an absorptive wave should be refused (status $st): $(grep -m1 ERROR "$WORK/ec/run.log")"
+  bad "external capture against the reference: $res"; tail -3 "$WORK/cabslev/run.log"
 fi
+same "$(capx czero)" "$(capx creal)" && ok "capture with absorption 0 and depth_slope 0: identical to the run without" ||
+  bad "capture with absorption 0 differs from the run without the terms"
+run cabs3 "$WORK/cabslev.azr" extrapolate 3 -- --no-ignore-externals
+same "$(capx cabs3)" "$(capx cabslev)" && ok "capture with the terms: identical at 1 and 3 threads" ||
+  bad "capture with the terms differs between 1 and 3 threads"
+# the gradient: the fit model of tests/potential_capture (a 1/2+ level with a photon width on the s-wave background)
+# with the s wave absorptive in place of its interior capture
+edit "$HERE/../potential_capture/models/fit_level.azr.in" "$WORK/cfit.azr" \
+  'wave            l 0 J 1/2 depth 67.5 MeV background interior boundary 0.0 capture interior' \
+  'wave            l 0 J 1/2 depth 67.5 MeV background interior boundary 0.0 absorption 3 MeV absorption_width 1.8 fm'
+mkdir -p "$WORK/cgrad/data" && cp "$HERE/../potential_capture/models/data/gs_pseudo.dat" "$WORK/cgrad/data/"
+run cgrad "$WORK/cfit.azr" fit 2 AZURE_GRAD_CHECK=exit -- --use-gradient
+worst="$(awk '/^\[grad-check\] idx / { for (i = 1; i <= NF; i++) if ($i == "rel") print $(i + 1) }' "$WORK/cgrad/run.log" |
+         sort -g | tail -1)"
+n="$(grep -c '^\[grad-check\] idx ' "$WORK/cgrad/run.log")"
+if [ "$n" = 3 ] && awk -v w="$worst" 'BEGIN { exit !(w ~ /^ *[-+]?\.?[0-9]/ && w + 0 < 1e-5) }'; then
+  ok "capture with the terms: analytic gradient = finite differences on 3 parameters (worst relative $worst)"
+else
+  bad "capture gradient check: $n parameters, worst relative ${worst:-none}"; tail -3 "$WORK/cgrad/run.log"
+fi
+# what is not built is refused: terms that act at a bound final state's energy, an unbound final state, the rate mode
+crefused() {  # crefused NAME WORDS COMMAND [flags]: the run of $WORK/NAME.azr fails with E_POTENTIAL_WAVE and WORDS
+  local name="$1" words="$2" command="$3"; shift 3
+  run "$name" "$WORK/$name.azr" "$command" 1 -- "$@"; local st=$?
+  if [ "$st" -ne 0 ] && grep -q "ERROR (E_POTENTIAL_WAVE): .*with external capture: .*$words" "$WORK/$name/run.log"; then
+    ok "refused with the reason: $words"
+  else
+    bad "should be refused ($words; status $st): $(grep -m1 ERROR "$WORK/$name/run.log")"
+  fi
+}
+edit "$WORK/cabs.azr" "$WORK/cfinal.azr" "$CABS" \
+  "$CABS
+    wave            l 1 J 3/2 depth 83.589554 MeV background interior boundary 0.0 absorption 1 MeV"
+crefused cfinal "whose terms act at its energy" extrapolate
+edit "$HERE/../potential_capture/models/unbound.azr.in" "$WORK/cunbound.azr" \
+  'wave            l 2 background interior boundary 0 capture interior' \
+  'wave            l 2 background interior boundary 0 absorption 1 MeV'
+crefused cunbound "is unbound in pair" extrapolate
+crefused cabs "the reaction-rate mode is not built for them" rate --rate-entrance=1 --rate-exit=2 \
+  --temperature-min=1 --temperature-max=2 --temperature-step=1
 refused() {  # refused LABEL WORDS OLD NEW: --validate of the edited project names E_POTENTIAL_WAVE with WORDS
   edit "$HERE/models/absorb.azr" "$WORK/v.azr" "$3" "$4"
   local out; out="$("$AZURE2_BIN" --validate "$WORK/v.azr" 2>&1)"

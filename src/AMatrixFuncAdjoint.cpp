@@ -165,7 +165,7 @@ void AMatrixFunc::TBarAdjoint(Site *energyPoint, const TMatrixCotangent &bar, Gr
           int ccChpN = ccMg->chp;
           const JGroup *jgcc = compound()->GetJGroup(jcc);
           int ccLevels = jgcc->NumLevels();
-          complex sqrtPcc = point->GetSqrtPenetrability(jcc, ccChN);  // single sqrtP
+          complex sqrtPcc = point->GetOuterFactor(jcc, ccChN);  // single sqrtP, with its outer phase
 
           // Forward umatrix_cc on the level set of the forward pass (the IGNORE_ZERO_WIDTHS mask), and its adjoint:
           // T_ec = base * umatrix_cc -> ubar = conj(base) * eb.

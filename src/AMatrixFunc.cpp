@@ -529,7 +529,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
           const azure2::InternalRow &chanMGroup = P.internal[theECMGroup.cc_row];
           int maskChannel = (configure().paramMask & Config::IGNORE_ZERO_WIDTHS) ? internalChannel : 0;
           complex umatrix = azure2::physics::channel_capture_factor(
-              point->GetSqrtPenetrability(chanMGroup.group, chanMGroup.ch),
+              point->GetOuterFactor(chanMGroup.group, chanMGroup.ch),
               this->GetChannelCaptureBilinear(chanMGroup.group, chanMGroup.ch, chanMGroup.chp, maskChannel));
           tmatrix = tmatrix * umatrix;
         }

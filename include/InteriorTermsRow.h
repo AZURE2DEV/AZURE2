@@ -26,4 +26,15 @@ std::complex<double> FoldInteriorTermsIntoRow(const PPair *pair, int l, int two_
 void FoldInteriorTermsIntoLevelValues(const PPair *pair, int l, int two_j, double radius, double Ec, double &S,
                                       double &P);
 
+/// What external capture reads of an entrance wave with interior terms at Ec (potential_background.md section 15.5):
+/// with D = 1 - Delta R L_b and Dbar = 1 - Delta R L_b*, the wave outside a_c of the background alone is
+/// e (cos(delta) F + sin(delta) G) with e = e^{i delta} = e^{-i phi~} s, s = sqrt(Dbar/D) (delta complex), and the
+/// outgoing wave a level feeds is O(r) / (O~(a) D).  Both 1 (acts false) without acting terms or with Delta R = 0.
+struct InteriorCaptureFactors {
+  bool acts = false;
+  std::complex<double> s{1.0, 0.0};
+  std::complex<double> inverseD{1.0, 0.0};
+};
+InteriorCaptureFactors InteriorTermsCaptureFactors(const PPair *pair, int l, int two_j, double radius, double Ec);
+
 #endif

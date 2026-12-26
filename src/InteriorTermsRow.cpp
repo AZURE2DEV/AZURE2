@@ -1,6 +1,8 @@
 #include "InteriorTermsRow.h"
 
+#include "ChannelFunc.h"
 #include "Constants.h"
+#include "CoulFunc.h"
 #include "PPair.h"
 #include "azure2/physics/HybridPotential.h"
 #include "azure2/physics/InteriorTerms.h"
@@ -52,4 +54,27 @@ void FoldInteriorTermsIntoLevelValues(const PPair *pair, int l, int two_j, doubl
   const std::complex<double> folded = lb / (1.0 - deltaR * lb);
   S = folded.real() + bBg;
   P = folded.imag();
+}
+
+InteriorCaptureFactors InteriorTermsCaptureFactors(const PPair *pair, int l, int two_j, double radius, double Ec) {
+  InteriorCaptureFactors out;
+  const std::complex<double> deltaR = InteriorTermsDeltaR(pair, l, two_j, radius, Ec);
+  if (deltaR == std::complex<double>(0.0, 0.0)) return out;
+  // S~ and P~ of the real background, as the channel's row has them (ChannelTable::Compute)
+  ChannelFunc channelFunc(pair, radius);
+  double S, P = 0.0;
+  if (channelFunc.IsClosed(Ec)) {
+    S = channelFunc.RealShift(l, two_j, Ec);
+  } else {
+    CoulFunc coulomb(pair);
+    P = coulomb.Penetrability(l, two_j, radius, Ec);
+    S = coulomb.PEShift(l, two_j, radius, Ec);
+  }
+  const std::complex<double> lb(S - phys::BackgroundOf(*pair->GetHybridPotential(), l, two_j)->boundary, P);
+  const std::complex<double> d = 1.0 - deltaR * lb;
+  if (std::abs(d) == 0.0) return out;  // complete absorption at one energy: FoldInteriorTerms keeps the row too
+  out.acts = true;
+  out.inverseD = 1.0 / d;
+  out.s = std::sqrt((1.0 - deltaR * std::conj(lb)) / d);
+  return out;
 }

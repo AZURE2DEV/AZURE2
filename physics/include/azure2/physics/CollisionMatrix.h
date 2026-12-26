@@ -112,7 +112,7 @@ inline std::complex<double> external_capture_element(double ec_gamma, double sqr
 
 /// The factor of channel capture (the external integral fed through the resonant entrance channel):
 /// 2 i sqrt(P_c) u^T A v.
-inline std::complex<double> channel_capture_factor(double sqrt_pen, std::complex<double> bilinear) {
+inline std::complex<double> channel_capture_factor(std::complex<double> sqrt_pen, std::complex<double> bilinear) {
   return 2.0 * std::complex<double>(0.0, 1.0) * sqrt_pen * bilinear;
 }
 

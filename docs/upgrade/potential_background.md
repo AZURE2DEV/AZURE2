@@ -1450,14 +1450,15 @@ with `absorption 0 MeV` and `depth_slope 0`, and a run below an onset, give the 
 
 Refused, at set-up with E_POTENTIAL_WAVE and the reason (`InteriorTermsRefusal`, `src/CompoundSystemChecks.cpp`), for a
 project that has a wave with terms that act: the R-matrix route (`<config>` A-matrix false), `use_shift=0`, Park's
-parameters, a Breit-Wigner mode, an `external_r` on the same channel, and a run that computes external capture
-(its integrals use the waves of the real potential: the run sets external capture up and a pair's rows carry a
-multipole mask; a `pyazr.Session`, which always sets it up, is refused only for a project with such a pair). Refused when the record is read (`ReadInteriorTerms`): the terms
+parameters, a Breit-Wigner mode and an `external_r` on the same channel; with external capture also the three cases
+of section 15.5. Refused when the record is read (`ReadInteriorTerms`): the terms
 on a wave without `background`, together with `subtract` or `capture interior`, a negative W0, `absorption_rise`
 without an onset, both forms of the onset, `depth_reference` without `depth_slope`, an `absorption_*` word without
 `absorption`, and a form word of the other shape. THM is refused with any potential already.
 
 ### 15.4 Checks
+
+(The checks of external capture are in section 15.5.)
 
 - `physics_interior_terms` (`physics/tests/interior_terms_test.cpp`): W(E) and the forms; ΔR = 0 exactly without
   terms that act; a constant complex well against tan(Ka)/(Ka); a complex Woods-Saxon with Coulomb, l = 0–2, volume
@@ -1483,6 +1484,49 @@ without an onset, both forms of the onset, `depth_reference` without `depth_slop
 `Session.channel_functions` for an absorptive wave it has the level matrix right and the outer factor without its
 phase. Use `Session.jpi_block` for such a wave.
 
-Not covered by a test: a reaction channel (two particle pairs) with an absorptive entrance wave, capture from such a
-wave (refused with external capture; internal capture alone runs through the same outer factor but has no reference),
-the surface form in the engine (unit test only), and a fit of W itself through `pyazr.record_fit`.
+Not covered by a test: a reaction channel (two particle pairs) with an absorptive entrance wave, internal capture
+alone from such a wave (it runs through the same outer factor; no reference), the surface form in the engine (unit
+test only), and a fit of W itself through `pyazr.record_fit`.
+
+### 15.5 External capture from a wave with interior terms (2026-12-26)
+
+Outside a_c nothing of the potential changes, so the radial integrals FW and GW of `ECIntegral` are the same; what
+changes is the combination of them, which is fixed by the wave's value at a_c. With D = 1 − ΔR L_b, D̄ = 1 − ΔR L_b*
+and s = (D̄/D)^½ of section 15.2, at the energy of the integral:
+
+- **The background's own wave (the "hard-sphere" term).** The collision function of the background alone is
+  U₀ = (e^{−iφ̃} s)² = e^{2iδ} with δ complex, and its wave outside a_c is (i/2)(I − U₀ O) =
+  e^{iδ} (cos δ F + sin δ G). The term is therefore e (cos δ FW + sin δ GW) with e = e^{−iφ̃} s,
+  cos δ = (e + 1/e)/2, sin δ = (e − 1/e)/2i (`StandingWave`, `src/ECIntegral.cpp`; the factor e in front is the
+  pathway's phase, `ECPathwayAmplitude` in `src/UnitExternalCapture.cpp`). For |e| = 1 this is the expression
+  Re(e) FW + Im(e) GW it replaces.
+- **The wave a level feeds (channel capture, and γ^ext of external_capture.md Eq. (4)).** Per unit of the level's
+  surface amplitude the outgoing wave is O(r)/(Õ(a) D): the integral of the real background divided by D, above and
+  below the channel's threshold. The entrance channel's factor in the T-matrix is the complex outer factor p of
+  section 15.2 (`Site::GetOuterFactor`, in `AMatrixFunc.cpp` and the adjoint), where it was √P.
+- **The final state** is a state of the real potential. Its wave may have terms only if they do not act at its
+  energy (an absorption with an onset above it).
+
+Both factors are 1 where the terms do not act, and the code then takes the expressions it had (a run with
+`absorption 0` or below the onset is identical digit for digit). An entrance wave with a background is integrated
+directly, never from the energy table (section 5.8), so the table needs nothing. The keys of the caches and the
+signature of the intEC file carry the terms (`PotentialKey`).
+
+Refused at set-up (E_POTENTIAL_WAVE, `CheckInteriorTermsCapture` in `src/CompoundSystemChecks.cpp`, after the
+external-capture levels are made), for a project in which a wave has terms that act: the reaction-rate mode; an
+unbound external-capture final state (its line shape, section 14.3, is not built for them); terms that act at a bound
+final state's energy in a wave the state has a channel in (tested at the input energy of the state). `capture interior`
+on a wave with terms is refused when the record is read (section 15.3), so the capture inside a_c from such a wave is
+not computed: the model is the external one from a_c on.
+
+Checks (`tests/absorptive_interior/check.sh`, part 8; `models/capture.azr`: 3He + 4He → 7Be(g.s.) by E1 from the s
+wave alone, a_c = 3.5 fm): the cross section with the absorption of section 15.4's s wave divided by that of the real
+potential against `make_capture_reference.py` (scipy: the collision function of the complex potential and the
+overlap of (i/2)(Ī − U O) with the final state's wave beyond a_c), found 4·10⁻⁵; the same through a 1/2⁺ level on the
+wave (observed energy and width, no photon width, `--no-ignore-externals`: the level's internal photon amplitude is
+then −Re γ^ext, external_capture.md section 9, and the wave it feeds enters as J(E) − Re J(Ẽ)), found 1.3·10⁻³ with
+and without the terms alike and 8·10⁻⁴ for the effect of the terms on the level (the two integrals nearly cancel
+near the level, and the engine's integrals have a relative tolerance of 10⁻⁴); zero terms digit for digit; 1 and 3
+threads; the analytic gradient with a level that has a photon width against finite differences; the three refusals.
+Not covered by an independent reference: channel capture through a channel of another pair than the entrance, a
+closed entrance channel, E2 and M1 (the same code, one factor), and the final-state wave in a background of its own.
