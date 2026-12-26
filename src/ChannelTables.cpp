@@ -17,6 +17,7 @@
 #include "WorkingCopy.h"
 #include "Unit.h"
 #include "IntegratedFermiFunc.h"
+#include "InteriorTermsRow.h"
 #include "JGroup.h"
 #include "Kinematics.h"
 #include "azure2/physics/AstrophysicalFactor.h"
@@ -47,6 +48,13 @@ double Site::GetSFactorConversion() const {
 
 double Site::GetSqrtPenetrability(int jGroupNum, int channelNum) const {
   return values_.edep->penetrabilities[values_.edep->At(jGroupNum, channelNum)];
+}
+
+complex Site::GetOuterFactor(int jGroupNum, int channelNum) const {
+  const int slot = values_.edep->At(jGroupNum, channelNum);
+  const double sqrtP = values_.edep->penetrabilities[slot];
+  const vector_c &phase = values_.edep->outerphase;
+  return slot < (int)phase.size() ? sqrtP * phase[slot] : complex(sqrtP, 0.0);
 }
 
 /*!
@@ -310,22 +318,30 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
         if (rowsOf) {
           // the table is rowsOf's (the same ChannelRowsKey): nothing to compute
         } else if (thePair->GetPType() == 0) {
-          complex loElement, expCP(1.0, 0.0), expHSP(1.0, 0.0);
-          double sqrtP = 0.0;
+          complex loElement, expCP(1.0, 0.0), expHSP(1.0, 0.0), deltaR(0.0, 0.0);
+          double sqrtP = 0.0, rowS = 0.0, rowP = 0.0;
+          const int twoJ = thePair->SpinOrbitTwoJ(theJGroup->GetJ());
           if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) {
             // Exactly at the channel's threshold (the entrance channel of a scattering length):
             // the E -> 0 limit, P = 0 and S_l(0) from the zero-energy Coulomb solutions, in
             // place of the Whittaker log-derivative at zero binding, which is ill-conditioned.
             const double s0 = configure.useShift ? ScatteringLength::ZeroEnergyShift(thePair, lValue, theChannel->GetRadius()) : 0.0;
             loElement = complex(s0 - theChannel->GetBoundaryCondition(), 0.0);  // use_shift=0: S = B = 0
+            rowS = s0, deltaR = InteriorTermsDeltaR(thePair, lValue, twoJ, theChannel->GetRadius(), localEnergy);
           } else {
             // P, S, exp(-i phi), exp(i(sigma_l - sigma_0)) of (pair, l, E_c): from the stage's channel table, or
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
-            const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
+            const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, twoJ,
                                                      theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy);
             loElement = complex((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
             sqrtP = sqrt(row.P), expCP = row.expCP, expHSP = row.expHSP;
+            rowS = row.S, rowP = row.P, deltaR = row.deltaR;
           }
+          // Absorption or a depth slope inside the channel radius (InteriorTermsRow.h): Delta R folded into the row
+          // on top of the real background; the level term's factor then has a phase beside sqrt(P).
+          const complex outerPhase =
+              FoldInteriorTermsIntoRow(thePair, lValue, twoJ, deltaR, rowS, rowP, theChannel->GetBoundaryCondition(),
+                                       loElement, sqrtP, expHSP);
           // An external R-function (external_r) folded into the row: L/D, sqrt(P)/|D|, e^{-i phi} D*/|D| with
           // D = 1 - R_ext L, which gives the collision matrix of R_levels + R_ext (physics/ExternalR.h).
           if (const azure2::physics::ExternalR *x = theChannel->GetExternalR()) {
@@ -335,6 +351,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
           }
           this->AddLoElement(j, ch, loElement);
           this->AddSqrtPenetrability(j, ch, sqrtP);
+          if (outerPhase != complex(1.0, 0.0)) this->AddOuterPhase(j, ch, outerPhase);
           this->AddExpCoulombPhase(j, ch, expCP);
           this->AddExpHardSpherePhase(j, ch, expHSP);
         } else if (thePair->GetPType() == 10) {
@@ -491,6 +508,7 @@ void Site::ClearEDependentRows() {
     t.penetrabilities.reserve(values_.edep->penetrabilities.size());
     t.coulombphase.reserve(values_.edep->coulombphase.size());
     t.hardspherephase.reserve(values_.edep->hardspherephase.size());
+    t.outerphase.reserve(values_.edep->outerphase.size());
     values_.edep = std::move(own);  // drops the shared table (release; SharedTable.h)
     return;
   }
@@ -615,6 +633,14 @@ void Site::AddLoElement(int jGroupNum, int channelNum, complex loElement) {
 void Site::AddSqrtPenetrability(int jGroupNum, int channelNum, double sqrtPene) {
   EDependentTables &t = MutableEDep();
   EDependentTables::Put(t.penetrabilities, t.Slot(jGroupNum, channelNum), sqrtPene);
+}
+
+/// The outer phase of a channel (GetOuterFactor); the slots before it that have none are 1.
+void Site::AddOuterPhase(int jGroupNum, int channelNum, complex phase) {
+  EDependentTables &t = MutableEDep();
+  const int slot = t.Slot(jGroupNum, channelNum);
+  if ((int)t.outerphase.size() <= slot) t.outerphase.resize(slot + 1, complex(1.0, 0.0));
+  t.outerphase[slot] = phase;
 }
 
 /*!

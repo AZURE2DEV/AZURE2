@@ -2363,7 +2363,7 @@
     "wave": {
      "title": "Partial wave",
      "type": "structured",
-     "grammar": "l <integer >= 0> [J <J>] [depth <number> <energy unit>] [width <number> <length unit>] [radius <number> <length unit>] [diffuseness <number> <length unit>] [background interior] [boundary <number>] [subtract <integer >= 0>] [capture interior] [charge_e1 <number>] [charge_e2 <number>] [only bound_state]",
+     "grammar": "l <integer >= 0> [J <J>] [depth <number> <energy unit>] [width <number> <length unit>] [radius <number> <length unit>] [diffuseness <number> <length unit>] [background interior] [boundary <number>] [subtract <integer >= 0>] [capture interior] [charge_e1 <number>] [charge_e2 <number>] [only bound_state] [absorption <number> <energy unit>] [absorption_shape volume|surface] [absorption_radius <number> <length unit>] [absorption_diffuseness <number> <length unit>] [absorption_width <number> <length unit>] [absorption_above <particle>+<nucleus>[<E_x>]] [absorption_onset <number> <energy unit>] [absorption_rise <number> <energy unit>] [depth_slope <number>] [depth_reference <number> <energy unit>]",
      "required": false,
      "repeatable": true,
      "rare": true,
@@ -2491,6 +2491,105 @@
          "optional": true,
          "values": ["bound_state"],
          "doc": "the depth and width of this wave give the bound-state shape of the interior capture only; the wave's channel functions are the point-Coulomb ones (potential_background.md section 5.9); left out: they act on both"
+        },
+        {
+         "name": "absorption",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": true,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "doc": "W0 >= 0 of an absorptive (imaginary) term -i W(E) f_I(r) of this wave's potential inside the channel radius: flux leaves the wave and appears in no channel (potential_background.md section 15); needs background; left out: none"
+        },
+        {
+         "name": "absorption_shape",
+         "keyword": true,
+         "type": "enum",
+         "grammar": "volume|surface",
+         "optional": true,
+         "values": ["volume", "surface"],
+         "doc": "f_I: volume, the form of the central term; surface, the derivative Woods-Saxon 4 e^x/(1 + e^x)^2, x = (r - R)/a; left out: volume"
+        },
+        {
+         "name": "absorption_radius",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <length unit>",
+         "optional": true,
+         "dimension": "length",
+         "units": ["fm", "m", "cm", "mm"],
+         "positive": true,
+         "doc": "R of a Woods-Saxon f_I (left out: the wave's radius)"
+        },
+        {
+         "name": "absorption_diffuseness",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <length unit>",
+         "optional": true,
+         "dimension": "length",
+         "units": ["fm", "m", "cm", "mm"],
+         "positive": true,
+         "doc": "a of a Woods-Saxon f_I (left out: the wave's diffuseness)"
+        },
+        {
+         "name": "absorption_width",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <length unit>",
+         "optional": true,
+         "dimension": "length",
+         "units": ["fm", "m", "cm", "mm"],
+         "positive": true,
+         "doc": "r0 of a Gaussian f_I (left out: the wave's width)"
+        },
+        {
+         "name": "absorption_above",
+         "keyword": true,
+         "type": "pair",
+         "grammar": "<particle>+<nucleus>[<E_x>]",
+         "optional": true,
+         "doc": "the absorption acts above the threshold of this particle pair of <levels> only (its label, section 3.5); left out: at every energy"
+        },
+        {
+         "name": "absorption_onset",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": true,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "doc": "the same by a number: the channel energy of this wave's pair (c.m.) above which the absorption acts; not with absorption_above"
+        },
+        {
+         "name": "absorption_rise",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": true,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "positive": true,
+         "doc": "with an onset: W(E) = W0 x^2/(x^2 + rise^2), x the energy above the onset; left out: a step"
+        },
+        {
+         "name": "depth_slope",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "doc": "V1 (MeV per MeV): inside the channel radius the wave's real depth is V0 + V1 (E - E0), E the channel energy (c.m.); needs background; left out: 0"
+        },
+        {
+         "name": "depth_reference",
+         "keyword": true,
+         "type": "number_with_unit",
+         "grammar": "<number> <energy unit>",
+         "optional": true,
+         "dimension": "energy",
+         "units": ["MeV", "keV", "eV", "meV", "ueV"],
+         "doc": "E0 of depth_slope (channel energy, c.m.); left out: 0"
         }
        ],
        "doc": "what one partial wave of the pair has of its own (docs/upgrade/potential_background.md)"

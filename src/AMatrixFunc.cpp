@@ -498,7 +498,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
                                                       point->GetExpHardSpherePhase(jNum, chNum)};
         const azure2::physics::ChannelPhases exit{point->GetExpCoulombPhase(jNum, chpNum),
                                                   point->GetExpHardSpherePhase(jNum, chpNum)};
-        const complex umatrix = azure2::physics::pathway_amplitude(point->GetSqrtPenetrability(jNum, chNum),
+        const complex umatrix = azure2::physics::pathway_amplitude(point->GetOuterFactor(jNum, chNum),
                                                                    this->ExitSqrtPenetrability(point, jNum, chpNum),
                                                                    this->LineFedBilinear(jNum, chNum, chpNum));
         if (isRMC)

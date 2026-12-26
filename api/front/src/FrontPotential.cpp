@@ -212,6 +212,7 @@ bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string
     else if (p.name == "charge_e1") out.chargeE1 = p.value.text.empty() ? p.value.number : p.value.text;
     else if (p.name == "charge_e2") out.chargeE2 = p.value.text.empty() ? p.value.number : p.value.text;
     else if (p.name == "only") out.boundStateOnly = true;
+    else if (p.name.rfind("absorption", 0) == 0 || p.name.rfind("depth_", 0) == 0) out.interiorTerms.push_back(p);
   }
   return true;
 }
@@ -247,7 +248,11 @@ std::string PotentialWaveText(const PotentialWave &wave) {
     else if (part.name == "charge_e1") given = wave.background && wave.capture && !wave.chargeE1.empty(), v.text = v.number = wave.chargeE1;
     else if (part.name == "charge_e2") given = wave.background && wave.capture && !wave.chargeE2.empty(), v.text = v.number = wave.chargeE2;
     else if (part.name == "only") given = wave.boundStateOnly, v.text = word;
-    else given = false;
+    else {
+      given = false;
+      for (const NamedValue &kept : wave.interiorTerms)
+        if (kept.name == part.name && wave.background) given = true, v = kept.value;
+    }
     if (given) parts.parts.push_back({part.name, v});
   }
   return ValueText(field->value, parts);

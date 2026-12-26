@@ -683,7 +683,7 @@ LineShapeChain LineShapeChainOf(const Site &site, const CompoundSystem *c, const
 
 }  // namespace azure2
 
-double GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) const {
+complex GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) const {
   if (lineNode_) {
     const AChannel *exitChannel = compound()->GetJGroup(jNum)->GetChannel(chNum);
     if (compound()->GetPair(exitChannel->GetPairNum())->GetPType() == 10)
@@ -691,7 +691,7 @@ double GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) co
                  ? lineNode_->amp * pow(lineNode_->photonEnergy / hbarc, (double)exitChannel->GetL() + 0.5)
                  : 0.0;
   }
-  return point->GetSqrtPenetrability(jNum, chNum);
+  return point->GetOuterFactor(jNum, chNum);
 }
 
 complex GenMatrixFunc::ExternalElementAt(int k, int m, const complex &element) const {

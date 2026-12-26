@@ -313,7 +313,25 @@ Forms MakeForms() {
                       OptionalKw("charge_e2", Num(), "as charge_e1 for the E2 operator (q r^2); left out: 0"),
                       OptionalKw("only", Words({"bound_state"}), "the depth and width of this wave give the bound-state shape of the "
                                                                  "interior capture only; the wave's channel functions are the point-Coulomb "
-                                                                 "ones (potential_background.md section 5.9); left out: they act on both")},
+                                                                 "ones (potential_background.md section 5.9); left out: they act on both"),
+                      OptionalKw("absorption", WithUnit("energy"), "W0 >= 0 of an absorptive (imaginary) term -i W(E) f_I(r) of this wave's "
+                                                                   "potential inside the channel radius: flux leaves the wave and appears in no "
+                                                                   "channel (potential_background.md section 15); needs background; left out: none"),
+                      OptionalKw("absorption_shape", Words({"volume", "surface"}), "f_I: volume, the form of the central term; surface, the "
+                                                                                   "derivative Woods-Saxon 4 e^x/(1 + e^x)^2, x = (r - R)/a; "
+                                                                                   "left out: volume"),
+                      OptionalKw("absorption_radius", PositiveWithUnit("length"), "R of a Woods-Saxon f_I (left out: the wave's radius)"),
+                      OptionalKw("absorption_diffuseness", PositiveWithUnit("length"), "a of a Woods-Saxon f_I (left out: the wave's diffuseness)"),
+                      OptionalKw("absorption_width", PositiveWithUnit("length"), "r0 of a Gaussian f_I (left out: the wave's width)"),
+                      OptionalKw("absorption_above", Spec(ValueType::Pair), "the absorption acts above the threshold of this particle pair of "
+                                                                            "<levels> only (its label, section 3.5); left out: at every energy"),
+                      OptionalKw("absorption_onset", WithUnit("energy"), "the same by a number: the channel energy of this wave's pair (c.m.) "
+                                                                         "above which the absorption acts; not with absorption_above"),
+                      OptionalKw("absorption_rise", PositiveWithUnit("energy"), "with an onset: W(E) = W0 x^2/(x^2 + rise^2), x the energy above "
+                                                                                "the onset; left out: a step"),
+                      OptionalKw("depth_slope", Num(), "V1 (MeV per MeV): inside the channel radius the wave's real depth is "
+                                                       "V0 + V1 (E - E0), E the channel energy (c.m.); needs background; left out: 0"),
+                      OptionalKw("depth_reference", WithUnit("energy"), "E0 of depth_slope (channel energy, c.m.); left out: 0")},
                      "what one partial wave of the pair has of its own (docs/upgrade/potential_background.md)")}};
   return f;
 }

@@ -40,6 +40,26 @@ py::tuple SessionPotentialView(const Config &config, int pair) {
       d["background"] = py::none();
     }
     d["only_bound_state"] = w.bound_state_only;
+    // absorption and a depth slope inside the channel radius (potential_background.md section 15), or None
+    if (w.interior_terms) {
+      const azure2::physics::InteriorTerms &t = *w.interior_terms;
+      auto optional = [](const std::optional<double> &x) {
+        return x ? py::object(py::float_(*x)) : py::object(py::none());
+      };
+      py::dict i;
+      i["absorption"] = t.absorption_MeV;
+      i["absorption_shape"] = t.shape == azure2::physics::AbsorptionShape::Surface ? "surface" : "volume";
+      i["absorption_radius"] = optional(t.radius_fm);
+      i["absorption_diffuseness"] = optional(t.diffuseness_fm);
+      i["absorption_width"] = optional(t.width_fm);
+      i["absorption_onset"] = optional(t.onset_MeV);
+      i["absorption_rise"] = t.rise_MeV;
+      i["depth_slope"] = t.depth_slope;
+      i["depth_reference"] = t.depth_reference_MeV;
+      d["interior_terms"] = i;
+    } else {
+      d["interior_terms"] = py::none();
+    }
     waves.append(d);
   }
   return py::make_tuple(s.enabled, s.ShapeName(), s.V0, s.R, s.a, s.r0, own, s.coulomb_radius_fm, spinOrbit,

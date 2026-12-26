@@ -230,7 +230,7 @@ void AMatrixFunc::TBarAdjoint(Site *energyPoint, const TMatrixCotangent &bar, Gr
                                                     point->GetExpHardSpherePhase(jNum, chNum)};
       const azure2::physics::ChannelPhases exit{point->GetExpCoulombPhase(jNum, chpNum),
                                                 point->GetExpHardSpherePhase(jNum, chpNum)};
-      complex sqrtPenEn = point->GetSqrtPenetrability(jNum, chNum);
+      complex sqrtPenEn = point->GetOuterFactor(jNum, chNum);
       complex sqrtPenEx = this->ExitSqrtPenetrability(point, jNum, chpNum);
 
       // d T / d umatrix = -uphase  ->  ubar = conj(-uphase) * tBar.
@@ -421,7 +421,7 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
           const complex tb = bar.rmc[ir - 1][k - 1][m - 1];
           if (tb == complex(0.0, 0.0)) continue;
           const azure2::InternalRow &r = P.Internal(P.Group(P.exits[ir - 1], k), m);
-          const complex pen2 = azure2::physics::penetrability_factor(point->GetSqrtPenetrability(r.group, r.ch),
+          const complex pen2 = azure2::physics::penetrability_factor(point->GetOuterFactor(r.group, r.ch),
                                                                      this->ExitSqrtPenetrability(point, r.group, r.chp));
           addTerm(r.group, r.ch, r.chp, azure2::physics::bilinear_cotangent(pen2, complex(0.0, 1.0) * tb));
         }
@@ -452,7 +452,7 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
                                                 point->GetExpHardSpherePhase(jNum, chpNum)};
       const complex uBar = azure2::physics::amplitude_cotangent(entrance, exit, tb);
       const complex beta = azure2::physics::bilinear_cotangent(
-          azure2::physics::penetrability_factor(point->GetSqrtPenetrability(jNum, chNum),
+          azure2::physics::penetrability_factor(point->GetOuterFactor(jNum, chNum),
                                                 this->ExitSqrtPenetrability(point, jNum, chpNum)),
           uBar);
       addTerm(jNum, chNum, chpNum, beta);

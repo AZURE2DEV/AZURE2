@@ -847,6 +847,20 @@ void PotentialChecks(const fs::path &source) {
     Check(front::PotentialWaveText(w) ==
               "l 1 J 3/2 depth 83.589554 MeV width 2.5200031651 fm background interior boundary -1 capture interior",
           "potential: external + internal with capture: '" + front::PotentialWaveText(w) + "'");
+    // absorption and a depth slope (potential_background.md section 15) survive an edit of the wave's other parts
+    const std::string terms = " absorption 3 MeV absorption_width 1.8 fm absorption_onset 1.5 MeV absorption_rise 1 MeV"
+                              " depth_slope -0.5 depth_reference 1 MeV";
+    front::PotentialWave a;
+    const bool read = front::ParsePotentialWave("l 0 J 1/2 depth 67.5 MeV background interior boundary 0.0" + terms, a, why);
+    Check(read && a.interiorTerms.size() == 6 &&
+              front::PotentialWaveText(a) == "l 0 J 1/2 depth 67.5 MeV background interior boundary 0.0" + terms,
+          "potential: a wave with absorption written back as read: '" + front::PotentialWaveText(a) + "' (" + why + ")");
+    a.depth = "70";
+    Check(front::PotentialWaveText(a) == "l 0 J 1/2 depth 70 MeV background interior boundary 0.0" + terms,
+          "potential: the absorption kept when the depth is edited: '" + front::PotentialWaveText(a) + "'");
+    a.background = false;
+    Check(front::PotentialWaveText(a) == "l 0 J 1/2 depth 70 MeV",
+          "potential: external only drops the absorption with the background: '" + front::PotentialWaveText(a) + "'");
   }
   // the record's waves against the session (AZUREAPI) on the saved file
   front::PhysicsSession s;

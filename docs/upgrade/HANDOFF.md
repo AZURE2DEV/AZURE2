@@ -2,6 +2,34 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-26 — `feat/absorptive-interior`: absorption and an energy-dependent depth inside the channel radius
+
+Asked for by a fit of 3He + 4He elastic scattering and A_y that reaches the 6Li + p region with no open reaction
+channel in the model (the PI's approval 2026-12-26). From dev 9ea99e3f.
+
+- **What:** a `wave` of a `potential` record with `background interior` can carry, inside its channel radius only,
+  `absorption <W0>` (−i W f_I; `absorption_shape volume|surface`, its own radius/diffuseness/width; an onset by
+  `absorption_above <pair>` or `absorption_onset <energy>`, with `absorption_rise`) and `depth_slope <V1>` with
+  `depth_reference <E0>` (`potential_background.md` section 15). The change of the interior R-function, ΔR = R_t −
+  R_pot (complex), is folded into the channel's row on top of the real dressing, like an `external_r`
+  (`physics/src/InteriorTerms.cpp`, `src/InteriorTermsRow.cpp`); the level term's outer factor becomes complex: the
+  row's √P holds its modulus and a new per-channel outer phase the rest (`Site::GetOuterFactor`,
+  `ChannelTablesAtE::outer_phase`, `pathway_amplitude` with complex factors). At a level energy `ChannelFunc::Shift`,
+  `Penetrability` and `ShiftDerivative` are those of the folded element (Brune's parameters use them).
+- **Unchanged:** a project without the keywords, and one whose terms do not act (W0 = 0, slope 0, below the onset):
+  ΔR is exactly 0 and every number is as before.
+- **Refused** (E_POTENTIAL_WAVE, with the reason) for a wave with terms that act: the R-matrix route, `use_shift=0`,
+  Park's parameters, a Breit-Wigner mode, an `external_r` on the same channel, external capture in the project; and
+  when read: no `background`, with `subtract` or `capture interior`, a negative W0, a rise without an onset.
+- **Checks:** `physics_interior_terms` (closed form, a Runge-Kutta integration, the fold against the collision
+  function of the whole well); `tests/absorptive_interior` (scipy's complex potential: phases 7e-6 deg, dσ/dΩ 2e-7;
+  the same with a level in Brune's parameters; zero terms digit for digit; gradient; threads; refusals).
+- **Open:** the lost flux appears in no channel (no reaction cross section for it); a coupled-channel potential
+  coupling that would route it is not built; the numbers are fitted from outside (`pyazr.record_fit`), not by the
+  engine; a depth slope makes the potential jump at a_c; not tested: a reaction channel with an absorptive entrance
+  wave, internal capture from such a wave, the surface form in the engine, a fit of W. The Qt program shows the
+  keywords from the schema but was not built or run here.
+
 ## 2026-12-25 — `fix/fold-floor-neutral`: no 1 keV floor for the folds of a neutral entrance pair
 
 - **Why:** the grids of folded points start 1 keV (c.m.) above the entrance threshold, and a point whose kernel lay

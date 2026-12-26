@@ -1368,3 +1368,120 @@ project with a bound final state in a background wave and no capture data, the A
 capture only for data that use it, `src/RunPreparation.cpp`, the API always, `api/src/AZUREAPI.cpp`): with the refusal
 gone for bound final states, both run such a project; for an unbound one both refuse once capture is set up.
 
+
+## 15. Absorption and an energy-dependent depth inside the channel radius (branch `feat/absorptive-interior`)
+
+Asked for by a fit of 3He + 4He elastic scattering and A_y up to the 6Li + p region, whose model has no open reaction
+channel for the flux that leaves the elastic channel there. A partial wave with an interior background (section 2) can
+carry, inside its channel radius a_c only,
+
+    V(r, E) = V_C(r) − [V0 + V1 (E − E0)] f(r) − i W(E) f_I(r),        r ≤ a_c
+
+with E the channel energy of the wave's pair (c.m.). Outside a_c nothing changes: the exterior solutions, and with them
+the dressing of section 2 (Eq. (9)), stay those of the real potential with the depth V0.
+
+### 15.1 The record
+
+Keywords of a `wave` field, all optional, after `background interior boundary B_bg`:
+
+| keyword | meaning |
+|---|---|
+| `absorption <W0> <energy>` | W0 ≥ 0, the strength of −i W f_I |
+| `absorption_shape volume\|surface` | f_I: `volume` (default) the form of the central term; `surface` the derivative Woods-Saxon 4eˣ/(1+eˣ)², x = (r − R)/a (Woods-Saxon central term only) |
+| `absorption_radius`, `absorption_diffuseness` | R and a of a Woods-Saxon f_I (default: the wave's own, else the record's) |
+| `absorption_width` | r0 of a Gaussian f_I = exp(−(r/r0)²) (default: the wave's own, else the record's) |
+| `absorption_above <pair>` | W acts only above the threshold of that particle pair of `<levels>`: the onset is its threshold minus this pair's |
+| `absorption_onset <energy>` | the same as a number (channel energy of this pair); not with `absorption_above` |
+| `absorption_rise <energy>` | with an onset: W(E) = W0 x²/(x² + rise²), x the energy above the onset; left out: a step |
+| `depth_slope <V1>` | MeV per MeV |
+| `depth_reference <E0>` | default 0 |
+
+Without an onset W(E) = W0 at every energy, also below the pair's own threshold. These numbers are settings of the
+record, not parameters of the engine's fit: they are fitted from outside like the depth (section 14.4,
+`pyazr.record_fit`). `--describe` prints them (text and, for a wave that has them, a JSON object `interior_terms`), and
+`pyazr`'s `nuclear_potential(...).waves[i]["interior_terms"]` returns them (None for a wave without).
+
+### 15.2 How it enters
+
+Let R_pot(E) be the real interior R-function of section 1 (depth V0, boundary B_bg) and R_t(E) the one of V(r, E)
+above, by the same Numerov integration with a complex g (`InteriorRFunctionWithTerms`, `physics/src/InteriorTerms.cpp`).
+The channel's diagonal R element is then R_levels + R_pot − (subtracted poles) + ΔR, ΔR = R_t − R_pot, in general
+complex. R_pot is absorbed by the dressing as before; ΔR is folded into the channel's row on top of it, the way an
+`external_r` is (endf.md section 13.17), with L_b = S̃ − B_bg + i P̃ of the dressed waves:
+
+    D = 1 − ΔR L_b,    D̄ = 1 − ΔR L_b*
+    L_b → L_b / D                                   (the level matrix's element; S = Re + B_bg, P = Im)
+    e^{−iφ̃} → e^{−iφ̃} s,   s = (D̄/D)^{1/2}          (the elastic factor; (e^{−iφ̃} s)² = Ω² (1 − R_t L̄)/(1 − R_t L))
+    √P̃ → p = √P̃ / (D s)                             (the factor of the level term), stored as |p| and a phase
+
+(`FoldInteriorTerms`). For a real ΔR (a depth slope alone) this is exactly `fold_external_r`: p is real and Im(L_b/D) =
+p². With absorption the two separate: the level matrix holds Im(L_b/D), the outer factor is the complex p, kept as the
+row's √P (now |p|) and a new per-channel "outer phase" p/|p| (`EDependentTables::outerphase`, `Site::GetOuterFactor`;
+1 and absent for every channel without terms). The collision-matrix code multiplies √P by it
+(`physics::pathway_amplitude`, `ChannelTablesAtE::outer_phase`); the adjoint gradient takes the same factor, and since
+the potential's numbers are not engine parameters no new Jacobian column exists.
+
+At a level energy the levels read the folded values: `ChannelFunc::Shift` and `Penetrability` return Re(L_b/D) + B_bg
+and Im(L_b/D) for such a wave, and `ShiftDerivative` the numerical derivative of that Shift, so Brune's parameters use
+S = Re(L_b/D) + B_bg throughout (the level matrix, the conversions, the boundary of an observed energy). The row
+itself is made from `ChannelFunc::RealShift` (the dressed shift before the fold).
+
+Where W(E) = 0 and V1 (E − E0) = 0, ΔR is exactly 0 without an integration and every number is what it was: a project
+with `absorption 0 MeV` and `depth_slope 0`, and a run below an onset, give the same output digit for digit
+(`tests/absorptive_interior`, check 3).
+
+### 15.3 What it means, and what it does not do
+
+- **Sub-unitary.** With W > 0 the wave's own collision function has |U| < 1, and the flux that leaves appears in no
+  channel: there is no reaction cross section for it, and no other channel gains it. A total cross section from the
+  optical theorem (`total`) would include it; a sum over the model's channels does not.
+- **Widths.** A level's partial width in such a channel as printed (2 P γ² with P = Im(L_b/D)) is the width that
+  enters the level's denominator: it contains the part of the level's decay that the absorption takes after the
+  channel is entered. The amplitude that reaches the detector has |p|², which is smaller.
+- **A jump at a_c.** A depth slope changes the real depth inside a_c only, so for E ≠ E0 the potential is
+  discontinuous there; the absorption likewise stops at a_c unless f_I has decayed before it. For a potential that is
+  the same on both sides, choose a_c beyond the range of f and f_I, or keep V1 = 0.
+- **Below threshold.** A closed channel of such a wave (and, without an onset, an absorption there) changes its L
+  through the same fold; the ANC factor of a bound level and W̃ at a_c stay those of the real potential.
+- **One energy of complete absorption.** Where D̄ = 0 the elastic factor vanishes and the level term of that channel
+  cannot be written as (elastic factor) × p; the row then carries p = 0 at that single energy.
+- **Not coupled.** The absorption is diagonal: one wave of one pair. A coupled-channel (unitary) potential coupling,
+  which would route the flux into the other pair, is not built.
+
+Refused, at set-up with E_POTENTIAL_WAVE and the reason (`InteriorTermsRefusal`, `src/CompoundSystemChecks.cpp`), for a
+project that has a wave with terms that act: the R-matrix route (`<config>` A-matrix false), `use_shift=0`, Park's
+parameters, a Breit-Wigner mode, an `external_r` on the same channel, and external capture anywhere in the project
+(its integrals use the waves of the real potential). Refused when the record is read (`ReadInteriorTerms`): the terms
+on a wave without `background`, together with `subtract` or `capture interior`, a negative W0, `absorption_rise`
+without an onset, both forms of the onset, `depth_reference` without `depth_slope`, an `absorption_*` word without
+`absorption`, and a form word of the other shape. THM is refused with any potential already.
+
+### 15.4 Checks
+
+- `physics_interior_terms` (`physics/tests/interior_terms_test.cpp`): W(E) and the forms; ΔR = 0 exactly without
+  terms that act; a constant complex well against tan(Ka)/(Ka); a complex Woods-Saxon with Coulomb, l = 0–2, volume
+  and surface, against a Runge-Kutta integration written in the test (2·10⁻⁶ in the logarithmic derivative); the fold
+  against U = Ω² (1 − R L̄)/(1 − R L) of the whole well, without and with a level on top (10⁻¹²); |U| < 1 with
+  absorption, = 1 with a depth slope alone.
+- `tests/absorptive_interior/check.sh`: 3He + 4He with the Gaussian potential of section 7 and three waves with terms
+  (s: absorption with its own width; p₁/₂: depth slope; d₅/₂: absorption with an onset and a rise) against scipy's
+  integration of the complex potential (make_reference.py): phase shifts (half the argument of U) to 10⁻⁴ deg and
+  dσ/dΩ at three angles to 10⁻⁴ (the cross section is what sees |U|; found 7·10⁻⁶ deg and 2·10⁻⁷); the same with a
+  1/2⁺ level on the absorptive s wave given by its observed energy and width in Brune's parameters
+  (make_reference.py --level: the shift, penetrability and dS/dE of the folded channel; found 7·10⁻⁶ deg and
+  2·10⁻⁷); zero terms and energies below the onset unchanged digit for digit; the analytic gradient of a free level
+  on the absorptive s wave against finite differences; threads; the refusals.
+
+- `pyazr_interior_terms_session` (`tests/pyazr/interior_terms_session_test.py`): the same level case through the
+  binding's block report (`Session.jpi_block`, which assembles the rows itself, `api/src/AZUREAPIBlockMatrices.cpp`):
+  U against the reference (2·10⁻⁷), |U| < 1, and the waves' `interior_terms` dictionaries.
+- `api_front`: a `wave` with the keywords is written back as read, and keeps them when another part is edited
+  (`PotentialWave::interiorTerms`).
+
+`pyazr.physics.collision_matrix` (the numpy function) takes a real penetrability: handed the P and S of
+`Session.channel_functions` for an absorptive wave it has the level matrix right and the outer factor without its
+phase. Use `Session.jpi_block` for such a wave.
+
+Not covered by a test: a reaction channel (two particle pairs) with an absorptive entrance wave, capture from such a
+wave (refused with external capture; internal capture alone runs through the same outer factor but has no reference),
+the surface form in the engine (unit test only), and a fit of W itself through `pyazr.record_fit`.

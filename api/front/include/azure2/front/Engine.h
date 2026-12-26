@@ -1282,6 +1282,9 @@ struct PotentialWave {
   bool capture = false;     ///< `capture interior`
   std::string chargeE1, chargeE2;  ///< the interior charges as written ("" none)
   bool boundStateOnly = false;  ///< `only bound_state`: point-Coulomb channel functions in this wave
+  /// The absorption and depth-slope parts (absorption*, depth_slope, depth_reference) as written: kept with the
+  /// background, so an edit of the wave's other parts does not lose them.
+  std::vector<NamedValue> interiorTerms;
 };
 /// The value `text` of a `wave` field split by the engine's parser; false with its words.
 bool ParsePotentialWave(const std::string &text, PotentialWave &out, std::string &why);

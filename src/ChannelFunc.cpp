@@ -1,6 +1,7 @@
 #include "ChannelFunc.h"
 #include "Constants.h"
 #include "CoulFunc.h"
+#include "InteriorTermsRow.h"
 #include "PPair.h"
 #include "ShftFunc.h"
 #include <algorithm>
@@ -36,6 +37,15 @@ bool ChannelFunc::IsClosed(double e) const {
 }
 
 double ChannelFunc::Shift(int l, int two_j, double e) {
+  double S = RealShift(l, two_j, e);
+  if (HasInteriorTerms(pair_, l, two_j, radius_)) {
+    double P = IsClosed(e) ? 0.0 : coul().Penetrability(l, two_j, radius_, e);
+    FoldInteriorTermsIntoLevelValues(pair_, l, two_j, radius_, e, S, P);
+  }
+  return S;
+}
+
+double ChannelFunc::RealShift(int l, int two_j, double e) {
   if (e < 0.0) return shft()(l, two_j, e + threshold_);
   if (e == 0.0) return shft().ZeroEnergyLimit(l, two_j);
   if (IsCoulombThreshold(pair_, e))
@@ -44,8 +54,12 @@ double ChannelFunc::Shift(int l, int two_j, double e) {
 }
 
 double ChannelFunc::Penetrability(int l, int two_j, double e) {
-  if (IsClosed(e)) return 0.0;
-  return coul().Penetrability(l, two_j, radius_, e);
+  double P = IsClosed(e) ? 0.0 : coul().Penetrability(l, two_j, radius_, e);
+  if (HasInteriorTerms(pair_, l, two_j, radius_)) {
+    double S = RealShift(l, two_j, e);
+    FoldInteriorTermsIntoLevelValues(pair_, l, two_j, radius_, e, S, P);
+  }
+  return P;
 }
 
 double ChannelFunc::DerivativeStep(double e) {
@@ -55,6 +69,9 @@ double ChannelFunc::DerivativeStep(double e) {
 double ChannelFunc::ShiftDerivative(int l, int two_j, double e) {
   // central_derivative (GSL's gsl_deriv_central) probes e +- h and e +- h/2.
   const double h = DerivativeStep(e);
+  // A wave with interior terms: the derivative of what Shift returns (the real part of the folded element).
+  if (HasInteriorTerms(pair_, l, two_j, radius_))
+    return azure2::physics::central_derivative([this, l, two_j](double x) { return Shift(l, two_j, x); }, e, h);
   // Whole stencil in one branch: the routine AZURE2 always used there.
   if (e + h < 0.0) return shft().EnergyDerivative(l, two_j, e + threshold_, h);
   if (e - h > 0.0 && !IsCoulombThreshold(pair_, e - h))
