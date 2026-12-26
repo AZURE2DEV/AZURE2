@@ -27,7 +27,18 @@
 #       Y0, Y1, Y2 and Y of the engine against SAMMY's, 90th percentile of |difference| / Y below 5e-4 for every term
 #       (and Y0 at 0 K below 1e-6 at every energy); Y1 at four energies where SAMMY and the engine differ most, by an
 #       independent quadrature: the engine to 1e-4 of Y1 (SAMMY's own grid leaves it 0.3-0.6 % off there);
-#   (i) with REF_AZURE2 set (a build of the base commit): the yields without the field are byte-identical to it.
+#   (i) with REF_AZURE2 set (a build of the base commit): the yields without the field are byte-identical to it;
+#   (j) the finite disk ("geometry disk", III D.9-D.12): a disk 0.5 cm thick, 2 cm radius under a 1.5 cm beam --
+#       Y0, Y1 (disk single - y0), Y2 (disk multiple - disk single, F = 1 + 0.5/1.5) and the disk's part of Y1
+#       (disk single - slab single) against the truth's three-dimensional quadrature of the edge term, each to 2e-5
+#       of Y; the beam as wide as the sample (the rim in the beam) to 2e-5 of Y; a beam of 3 cm byte-identical to the
+#       beam = sample; radius 1e9 cm and thickness 1e-10 cm give the slab's Y1 to 1e-8 of Y; mutations the truth
+#       tells apart: no edge term, R0 = the sample's radius under the 1.5 cm beam, the depth weights of forward and
+#       backward exchanged, F = 1 + Z/R_sample; refused: a disk without its size, a beam radius on a slab;
+#   (k) SAMMY tr039 in its finite-cylinder modes (1cl, 2cl of the case's input t039h_1cl.inp; 0.58 cm, radius 2.1 cm,
+#       beam 1.8 cm), refined grid, 0 K: Y0, Y1, Y2, Y and the disk's parts of Y1 and Y2 against SAMMY's; the disk's
+#       Y1 at three energies where the two differ most by an independent quadrature, the engine to 2e-5 of Y1 (SAMMY's
+#       Q table leaves it 0.1-0.3 % off; README).
 #
 #   ./tests/sample_scattering/check.sh path/to/AZURE2
 #   REF_AZURE2=path/to/reference/AZURE2 ./tests/sample_scattering/check.sh path/to/AZURE2
@@ -71,7 +82,8 @@ X() { local f=("$WORK/$1"/output/AZUREOut_*.extrap); echo "${f[0]}"; }
 run() { (cd "$WORK/$1" && run_limited 600 "$AZURE2_BIN" "${2:-extrapolate}" "$1.azr" < /dev/null > run.log 2>&1); }
 
 "$PY" -I "$HERE/make_models.py" "$WORK" || { bad "models not built"; exit 1; }
-for m in bare_c bare_t bare_e y0 y0_none single multi_inf multi spread0 spread; do
+for m in bare_c bare_t bare_e y0 y0_none single multi_inf multi spread0 spread disk_single disk_single_full \
+         disk_beam_wide disk_multi disk_wide disk_thin; do
   run $m || bad "$m: the run failed ($(tail -2 "$WORK/$m/run.log" | tr '\n' ' '))"
 done
 TRUTH="$HERE/truth.py"
@@ -156,6 +168,44 @@ if [ -n "${REF_AZURE2:-}" ]; then
     else bad "(i) $m differs from the reference build"; fi
   done
 fi
+
+echo "(j) the finite disk"
+pycheck "(j) Y0, Y1, Y2 and the disk's part of Y1 term by term" "$TRUTH" terms "$WORK/disk_multi/disk_multi.azr" \
+  "$(X y0)" "$(X disk_single)" "$(X disk_multi)" 2e-5 "$(X single)"
+TRUTH_STRIDE=4 pycheck "(j) beam = sample: Y0 + Y1" "$TRUTH" yield "$WORK/disk_single_full/disk_single_full.azr" \
+  "$(X disk_single_full)" 1 2e-5
+if same_file "$(X disk_beam_wide)" "$(X disk_single_full)"; then ok "(j) a beam wider than the sample = beam = sample"
+else bad "(j) a beam wider than the sample differs from beam = sample"; fi
+# max |a - b| / b over the rows of two extrapolations (fails on unequal row counts or no rows)
+close() {
+  awk -v tol="$3" 'BEGIN { if (tol !~ /^[0-9.eE+-]+$/) exit 2 }
+    FNR == NR { if (NF >= 4 && $1 + 0 == $1) a[++n] = $4; next }
+    NF >= 4 && $1 + 0 == $1 { m++; d = (a[m] - $4) / $4; if (d < 0) d = -d; if (d > w) w = d }
+    END { printf "%.2e", w; exit !(n > 20 && n == m && w <= tol) }' "$1" "$2"
+}
+for m in disk_wide disk_thin; do
+  if w="$(close "$(X $m)" "$(X single)" 1e-8)"; then ok "(j) $m = the slab's Y0 + Y1: max |difference| / Y $w"
+  else bad "(j) $m differs from the slab's Y0 + Y1: $w"; fi
+done
+for mu in noedge r0 swap; do
+  TRUTH_STRIDE=4 mutant "(j) $mu" "$TRUTH" yield "$WORK/disk_single/disk_single.azr" "$(X disk_single)" 1 1e-3 $mu
+done
+TRUTH_STRIDE=4 mutant "(j) f1" "$TRUTH" yield "$WORK/disk_multi/disk_multi.azr" "$(X disk_multi)" 2 1e-3 f1
+refused refuse_disk_size "thickness"
+refused refuse_beam_slab "beam_radius"
+
+echo "(k) SAMMY tr039, finite cylinder"
+REFD="$HERE/sammy_tr039_disk.dat"
+"$PY" -I "$HERE/sammy_58ni.py" project "$REFD" "$WORK/ni58d" || bad "(k) 58Ni disk projects not built"
+for m in y0 single multi disk_single disk_multi; do     # 0 K: the 300 K runs (README) add 8 minutes and only Doppler
+  (cd "$WORK/ni58d/${m}_0K" && run_limited 600 "$AZURE2_BIN" extrapolate "${m}_0K.azr" < /dev/null > run.log 2>&1) ||
+    bad "(k) ${m}_0K: the run failed"
+done
+Xd() { local f=("$WORK/ni58d/$1"/output/AZUREOut_*.extrap); echo "${f[0]}"; }
+pycheck "(k) 0 K: Y0, Y1, Y2, Y, Y1c, Y2c" "$HERE/sammy_58ni.py" compare_disk "$REFD" 6 "$(Xd y0_0K)" "$(Xd single_0K)" \
+  "$(Xd multi_0K)" "$(Xd disk_single_0K)" "$(Xd disk_multi_0K)" 5e-4
+pycheck "(k) disk Y1 where SAMMY and the engine differ most: independent quadrature" "$HERE/sammy_58ni.py" y1check_disk \
+  "$REFD" "$(Xd y0_0K)" "$(Xd disk_single_0K)" 2e-5 138200.2 137789.9 146012.2
 
 if [ "$failures" = 0 ]; then echo "sample_scattering: all checks passed"; exit 0; fi
 echo "sample_scattering: $failures check(s) FAILED"
