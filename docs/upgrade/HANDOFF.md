@@ -2,6 +2,21 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-25 — `feat/endf-radius-table`: the scattering radius against energy (ENDF NRO=1)
+
+- **Why:** 52 ENDF/B-VIII.1 neutron files give the scattering radius as a table AP(E) (NRO=1; all LRF=2, NAPS=0,
+  linear-linear) and were refused. With NAPS=0 only the hard-sphere phase takes AP(E); P and S stay at the radius of
+  eq. D.14.
+- **What:** the field `phase_radius_table` of `channel_radius` (pairs of channel energy in MeV, c.m., and radius in
+  fm; linear between points, end values outside; `E_CHANNEL_RADIUS_PHASE_TABLE`), read by the channel tables through
+  `AChannel::GetPhaseRadius(E)`. `pyazr.endf` reads the TAB1 for LRF=1, 2 with NAPS=0 and writes one record per l of
+  the incident pair. Refused: NRO=1 with LRF=3 or 7, with NAPS=1 or 2, another interpolation law.
+- **Changed for existing input:** nothing; a file with NRO=1 of this kind is now converted.
+- **Checks:** `tests/phase_radius` (f), (g); `experiment_build`; `pyazr_endf_breit_wigner` (f). By hand: 31Si of
+  ENDF/B-VIII.1 against FUDGE's 0 K reconstruction, total, elastic and capture: 1.2e-8 at 150 points from 1 eV to
+  1 keV.
+- **Open:** a channel radius (P and S) against energy, which NAPS=1 with NRO=1 would need; no file has it.
+
 ## 2026-12-25 — `fix/fold-floor-neutral`: no 1 keV floor for the folds of a neutral entrance pair
 
 - **Why:** the grids of folded points start 1 keV (c.m.) above the entrance threshold, and a point whose kernel lay

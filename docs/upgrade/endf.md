@@ -198,7 +198,7 @@ Brune set with no formal equivalent (`M` not positive definite: the engine's own
 | KRM=3 with SHF=1 on every particle pair | converts as KRM=3 with `use_shift=1` and the channels' BND as `boundary_condition` records (section 13.19) |
 | KRM=3 with PNT=-1 on a particle channel, SHF=0 on one particle pair and SHF=1 on another, a second photon pair, or a first pair that is not a photon pair | refused |
 | KRM=1, 2 (SLBW, MLBW inside LRF=7) | refused |
-| LRF=1, 2 (SLBW, MLBW), NRO=0, NAPS=0 or 1 | read as KRM=3, IFG=0 with `lrf` 1 or 2 and converted to a `use_mlbw=1` / `use_slbw=1` project (section 13.18) |
+| LRF=1, 2 (SLBW, MLBW), NRO=0 with NAPS=0 or 1, NRO=1 with NAPS=0 (section 13.20) | read as KRM=3, IFG=0 with `lrf` 1 or 2 and converted to a `use_mlbw=1` / `use_slbw=1` project (section 13.18) |
 | KBK>0: background R-matrix with LBK=2 on a channel of the incident pair, KRM=3 | converts to `external_r` records (section 13.17) |
 | KBK>0 with LBK=1 (tabulated complex) or LBK=3 (SAMMY's form with an imaginary term), on another pair's channel, or with KRM=4 | refused: what (the option), allowed (LBK=2), fix (distant poles in the evaluation, or SAMMY) |
 | KPS>0: tabulated phase shifts | refused |
@@ -1541,6 +1541,35 @@ The same project without its records (B = S at the lowest level) differs from SA
 to 30, 28, 52, 90th percentile 1.2 to 4.9.
 Of the 458 ENDF/B-VIII.1 neutron files of that survey, 63Cu is the only KRM=3 record with SHF=1 (17 LRF=7 KRM=3
 records read); no file mixes SHF=0 and SHF=1.
+
+### 13.20 NRO=1: the scattering radius against energy (as built, 2026-12-25)
+
+- The files: 52 of ENDF/B-VIII.1's neutron evaluations have NRO=1, all of one kind: LRU=1, LRF=2, NAPS=0, one
+  range, one linear-linear table AP(E) of 15 to 18 points from 1e-5 eV to the end of the range (AP 0.29 to 0.76 in
+  1e-12 cm), four resonances each, radioactive targets.  They were refused ("AZURE2 has one radius per channel").
+- What NAPS=0 means there (p. 63): P and S at the radius of eq. D.14, as with NRO=0; the scattering radius, which
+  enters the hard-sphere phase alone, is AP(E).  So the engine needs a phase radius that depends on energy, and
+  nothing else.
+- Engine: the field `phase_radius_table` of `channel_radius`, in place of `phase_radius`: pairs of channel energy
+  (c.m., MeV) and radius (fm), two or more, energies ascending, radii positive (`E_CHANNEL_RADIUS_PHASE_TABLE`
+  otherwise, or with `phase_radius` beside it); linear between two points, the end values outside
+  (`experiment::PhaseRadiusAt`).  `AChannel::GetPhaseRadius(E)` gives the radius the channel table's row takes for
+  exp(-i phi) at the channel's energy (`Site::CalcEDependentValues` and the keys of the stage's channel table);
+  P, S and the boundary value do not see it.  A capture transition's external wave refuses a channel with a phase
+  radius of its own, as before.
+- Reader: `read_resonances` reads the TAB1 before the subsection for LRF=1 and 2 with NAPS=0 (the record's
+  `radius_table`, pairs of E in eV lab and AP); `to_project` writes one `channel_radius` record per l of the
+  incident pair with `radius` (eq. D.14) and the table at E_lab m_B/(m_A + m_B).  The AP of the SPI record is not
+  used for those channels.  Refused: NRO=1 with LRF=3 or 7, with NAPS=1 or 2 (P and S at AP(E): a channel radius
+  against energy, which the engine does not have), another interpolation law.
+- Checks: `tests/phase_radius` (f), (g): the table against the formal one-channel R-matrix written out with the
+  interpolated radius (verify.py); a table of one radius equals the constant.  `experiment_build`: the record's
+  refusals and the interpolation.  `pyazr_endf_breit_wigner` (f): 232U (NAPS=0) with a table of its own AP is
+  FUDGE's reconstruction still; a varying table gives at three energies the cross sections of the constant radius
+  AP(E) there; another law is refused.
+- By hand, not a test: 31Si of ENDF/B-VIII.1 against FUDGE's 0 K reconstruction: total, elastic and capture to
+  1.2e-8 at 150 points from 1 eV to 1 keV (to 7.6e-5 with the points down to 1e-5 eV, capture as elastic: the
+  engine's accuracy at 1e-11 MeV, not the radius).  The other 51 files: not compared.
 
 ### 13.21 Several isotopes in one project (as built, 2026-12-25)
 

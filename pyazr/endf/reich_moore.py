@@ -501,8 +501,21 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
     for k, key in key_of.items():
         if lrf7.pairs[k - 1].is_fission:
             continue
+        label = next(p.label for p in project.pairs() if p.key == key)
+        if lrf7.radius_table and k == entrance:
+            # NRO=1: the incident channels' phase radius against the channel energy (c.m., MeV), one record per l
+            p = lrf7.pairs[k - 1]
+            to_cm = 1e-6 * p.mb / (p.ma + p.mb)
+            table = " ".join(f"{e * to_cm!r} {a * FM_PER_ENDF_LENGTH!r}" for e, a in lrf7.radius_table)
+            for l in sorted({c[0] for c in radii[k].by_channel}):
+                a = {v[0] for c, v in radii[k].by_channel.items() if c[0] == l}
+                if len(a) != 1:
+                    raise _refuse(src, f"NRO=1: the l = {l} channels of the incident pair have {len(a)} radii",
+                                  "one radius per l beside AP(E)", "not written by any reader here")
+                project.add("channel_radius", f"radius_p{key}_l{l}_0", pair=label, l=l,
+                            radius=f"{a.pop() * FM_PER_ENDF_LENGTH!r} fm", phase_radius_table=table)
+            continue
         for n, (l, s, J, a, ae) in enumerate(radii[k].records()):
-            label = next(p.label for p in project.pairs() if p.key == key)
             fields = dict(pair=label, l=l, radius=f"{a * FM_PER_ENDF_LENGTH!r} fm")
             if ae != a:
                 fields["phase_radius"] = f"{ae * FM_PER_ENDF_LENGTH!r} fm"

@@ -172,6 +172,7 @@ constexpr const char *kPotentialWave = "E_POTENTIAL_WAVE";
 constexpr const char *kChannelRadiusTwice = "E_CHANNEL_RADIUS_TWICE";
 constexpr const char *kChannelRadiusPairKind = "E_CHANNEL_RADIUS_PAIR_KIND";
 constexpr const char *kChannelRadiusThm = "E_CHANNEL_RADIUS_THM";
+constexpr const char *kChannelRadiusPhaseTable = "E_CHANNEL_RADIUS_PHASE_TABLE";
 constexpr const char *kExternalRTwice = "E_EXTERNAL_R_TWICE";
 constexpr const char *kExternalRPairKind = "E_EXTERNAL_R_PAIR_KIND";
 constexpr const char *kExternalRRange = "E_EXTERNAL_R_RANGE";

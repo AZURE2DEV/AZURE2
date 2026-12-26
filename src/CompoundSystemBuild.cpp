@@ -168,6 +168,7 @@ int CompoundSystem::ApplyChannelRadii(const Config &configure) {
       used[entry - entries.data()] = true;
       channel->SetRadius(entry->radius_fm, pair->GetRedMass());
       channel->SetPhaseRadius(entry->phase_radius_fm);
+      channel->SetPhaseRadiusTable(entry->phase_radius_table);
     }
   }
   for (std::size_t i = 0; i < entries.size(); i++)

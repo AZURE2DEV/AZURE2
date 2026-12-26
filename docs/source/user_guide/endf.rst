@@ -228,7 +228,7 @@ channel at the level, at abs(ER) for a negative ER (the channel's c.m. energy ab
 eq. D.82); a width on a channel closed there cannot be converted and is refused.
 
 Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7, 3, 2 or 1 (LRF=1 and 2 are
-read for the Breit-Wigner mode, below) or has NRO=1 (energy-dependent radius), KRM other than 3 and 4, KRL=1 (no equations in
+read for the Breit-Wigner mode, below) or has NRO=1 (energy-dependent radius; read for LRF=1 and 2 with NAPS=0, below), KRM other than 3 and 4, KRL=1 (no equations in
 the manual), KPS > 0 (tabulated phases), a background R-matrix other than LBK=2 (LBK=1 tabulated, LBK=3 with SAMMY's
 imaginary term) or on a channel of another pair than the incident one, a fission pair with KRM=4 or with PNT=1;
 with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
@@ -352,7 +352,12 @@ equations (D.2-D.21), not the R-matrix the parameters would make.
   radius of eq. D.14, the phase at AP).
 - With LRX=0 the file's GT is not read (Gamma = GN + GG + GF, p. 67): the report counts the levels where GT differs.
 
-Refused: NRO=1, NAPS=2, a negative AJ (it has no meaning in LRF=1 and 2; FUDGE refuses it too), a J no channel
+- NRO=1 with NAPS=0 (an energy-dependent scattering radius AP(E), p. 63; every ENDF/B-VIII.1 file with NRO=1 is
+  of this kind): P and S stay at the radius of eq. D.14 and the phase is taken at AP(E).  The table becomes the
+  ``phase_radius_table`` of the neutron channels' ``channel_radius`` records: pairs of channel energy (c.m., MeV)
+  and radius (fm), linear between two points as the file's (interpolation law 2; another law is refused).
+
+Refused: NRO=1 with NAPS=1 or 2, NAPS=2 with NRO=0, a negative AJ (it has no meaning in LRF=1 and 2; FUDGE refuses it too), a J no channel
 spin of l reaches, LRX=1 with GT < GN + GG + GF, two QX in one file. Such a record is not written back as LRF=7.
 Against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1 at E >= 1 eV (up to 400 points of FUDGE's grid), total,
 elastic, capture and fission agree to 6e-6 (13 of 15 files to 1e-6; light to heavy, NAPS=0 and 1, bound

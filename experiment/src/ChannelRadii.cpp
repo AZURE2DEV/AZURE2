@@ -42,6 +42,16 @@ const ChannelRadiusEntry *ChannelRadiusFor(const std::vector<ChannelRadiusEntry>
   return best;
 }
 
+double PhaseRadiusAt(const std::vector<double> &table, double energy) {
+  const std::size_t n = table.size() / 2;
+  if (energy <= table[0]) return table[1];
+  if (energy >= table[2 * n - 2]) return table[2 * n - 1];
+  std::size_t hi = 1;
+  while (table[2 * hi] < energy) hi++;
+  const double e0 = table[2 * hi - 2], e1 = table[2 * hi];
+  return table[2 * hi - 1] + (table[2 * hi + 1] - table[2 * hi - 1]) * (energy - e0) / (e1 - e0);
+}
+
 namespace build {
 
 namespace {
@@ -75,6 +85,19 @@ void BuildChannelRadii(Context &c) {
     e.l = (int)l->integer;
     e.radius_fm = Context::InBase(radius->number, radius->unit);
     if (const Value *phase = r.Get("phase_radius")) e.phase_radius_fm = Context::InBase(phase->number, phase->unit);
+    if (const Value *table = r.Get("phase_radius_table")) {
+      const std::vector<Number> &t = table->numbers;
+      bool good = t.size() >= 4 && t.size() % 2 == 0 && !r.Get("phase_radius");
+      for (std::size_t i = 0; good && i < t.size(); i += 2)
+        good = t[i + 1].value > 0.0 && (i == 0 || t[i].value > t[i - 2].value);
+      if (!good) {
+        c.Error(codes::kChannelRadiusPhaseTable, r, "phase_radius_table",
+                "phase_radius_table is two or more pairs '<channel energy in MeV, c.m.> <radius in fm>' with the "
+                "energies ascending and the radii positive, in place of phase_radius (not with it)");
+        continue;
+      }
+      for (const Number &x : t) e.phase_radius_table.push_back(x.value);
+    }
     if (const Value *s = r.Get("s")) {
       e.has_s = true;
       e.two_s = s->spin.twice;

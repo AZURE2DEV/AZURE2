@@ -48,7 +48,7 @@ el() { echo "$WORK/$1/output/AZUREOut_aa=1_R=1.extrap"; }
 cap() { echo "$WORK/$1/output/AZUREOut_aa=1_R=2.extrap"; }
 
 echo "=== phase_radius: n + 238U, hard-sphere phase at a radius of its own"
-for m in two_shift0 two_shift1 same_shift0 none_shift0; do
+for m in two_shift0 two_shift1 same_shift0 none_shift0 table_shift0 flat_table_shift0; do
   if run "$m"; then ok "$m ran"; else bad "$m did not run"; tail -3 "$WORK/$m/run.log"; fi
 done
 
@@ -76,6 +76,23 @@ else bad "(d) capture changed with phase_radius, or the elastic did not move (ma
 if [ -s "$(el two_shift0)" ] && ! "$PY" "$HERE/verify.py" "$HERE/models/none_shift0.azr" "$(el two_shift0)" el shift0 5e-8 > /dev/null; then
   ok "(e) the truth with the phase at the radius does not match: the check can fail"
 else bad "(e) the truth without phase radii matches the output of (a): the check cannot tell"; fi
+
+# phase_radius_table: the l = 0 phase radius against the channel energy (8 fm at 1 eV, 9 at 10 eV, 7.5 at 1 keV, 10.5
+# at 50 keV; the grid has points below, between and above the table's)
+if [ -s "$(el table_shift0)" ]; then
+  for kind in el cap; do
+    f=$(el table_shift0); [ "$kind" = cap ] && f=$(cap table_shift0)
+    if line=$("$PY" "$HERE/verify.py" "$HERE/models/table_shift0.azr" "$f" "$kind" shift0 5e-8); then ok "(f) table: $line"
+    else bad "(f) table: $line"; fi
+  done
+  if ! "$PY" "$HERE/verify.py" "$HERE/models/two_shift0.azr" "$(el table_shift0)" el shift0 5e-8 > /dev/null; then
+    ok "(f) the truth with the constant phase radius does not match the table's output"
+  else bad "(f) the table's output matches the constant phase radius: the table is not used"; fi
+else bad "(f) table_shift0 has no output"; fi
+if [ -s "$(el flat_table_shift0)" ] && cmp -s "$(el flat_table_shift0)" "$(el two_shift0)" &&
+  cmp -s "$(cap flat_table_shift0)" "$(cap two_shift0)"; then
+  ok "(g) a table of one radius: files identical to the constant phase_radius"
+else bad "(g) a table of one radius differs from the constant phase_radius"; fi
 
 echo "phase_radius: passed $pass, failed $fail"
 [ $fail -eq 0 ]
