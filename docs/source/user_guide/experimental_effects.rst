@@ -602,6 +602,97 @@ delay grid on each side of zero (a table far finer than the resolution, or a
 flight time far beyond the measurement) is refused, with the numbers, rather
 than allocated.
 
+ORELA resolution function (SAMMY's ORR) as a UDR table
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+SAMMY describes the resolution of a measurement at the Oak Ridge Electron Linear Accelerator analytically (its
+``ORRES`` lines; SAMMY manual, "Oak Ridge Resolution Function (ORR)"): the convolution, in flight time, of the
+square electron burst, the distribution of the neutron source (the water moderator or the tantalum target), the
+detector's response (NE110 or lithium glass) and the square time-of-flight channel.  The engine has no kernel of its
+own for it.  ``pyazr.resolution_orela`` computes the function from SAMMY's parameters and writes it as a UDR file,
+which the ``udr`` field above folds:
+
+.. code-block:: python
+
+   from pyazr import Project, resolution_orela as ro
+
+   orr = ro.OrelaResolution(
+       burst=10.0,                                         # p, ns
+       channel=[(1.0e5, 2.0), (1.0e6, 6.0)],               # c, ns: below 100 keV, above it
+       source=ro.WaterModerator(3.614, -0.089, 0.037, m=4),  # Lambda0, Lambda1, Lambda2 in mm
+       detector=ro.LithiumGlassDetector(d=5.0, f=0.39, g=1.0))
+   orr.write_udr("orela.udr", orr.energies(2.0e4, 2.0e6))  # the energies of the data, in eV
+   project = Project.open("fit.azr")
+   project.add_detector("tof", udr=orr.udr_field("orela.udr", 201.578))  # the flight path in m
+   project.set("transmission", detector="tof", quadrature="points 200")
+   project.save()
+
+``udr_field`` writes ``file orela.udr flight_path 201.578 m burst 0 ns channel 0 ns centred yes``: the burst and the
+channel are in the table already, and ``centred yes`` removes the mean delay as SAMMY does (it displaces the function
+by :math:`\langle t\rangle`, the sum of the components' means).  ``ro.from_sammy_cards(text)`` makes the same object
+from the ``ORRES`` block of a SAMMY parameter file (uncertainties and fit flags are dropped).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 24 30 46
+
+   * - component
+     - parameters
+     - function
+   * - electron burst
+     - ``burst`` (ns)
+     - :math:`1/p` on :math:`0<t<p`
+   * - water moderator
+     - ``WaterModerator(lambda0, lambda1, lambda2, m)``: mm, :math:`m` = 1 ... 10
+     - :math:`l^m e^{-l/\Lambda}/(m!\,\Lambda^{m+1})` in the path length :math:`l`,
+       :math:`\Lambda=\Lambda_0+\Lambda_1\ln E+\Lambda_2\ln^2 E` (:math:`E` in eV)
+   * - tantalum target
+     - ``TantalumTarget(a, w, x1, x2, x3, x0, alpha)``: 1/mm, 1/mm, mm, dimensionless
+     - :math:`u+v` on :math:`x_1<l<x_2`, :math:`u+w` on :math:`x_2<l<x_3`, :math:`w` beyond;
+       :math:`u=e^{-a^2(l-x_0)^2}`, :math:`v=\alpha\,(l/x_2)\,e^{-w(l-x_2)}`, :math:`w=\alpha\,e^{-w(l-x_2)}`
+   * - channel width
+     - ``channel`` (ns): a number, or ``[(energy_max_eV, width_ns), ...]``
+     - :math:`1/c` on :math:`0<t<c`; a point takes the width of the first row with :math:`E\le` its energy
+   * - NE110 detector
+     - ``Ne110Detector(thickness, cross_section, density)``: mm, (eV, b) points, molecules/(mm b)
+     - :math:`\propto e^{-\lambda\sigma(E)\,l}` on :math:`0<l<\delta`
+   * - lithium glass
+     - ``LithiumGlassDetector(d, f, g)``: ns, 1/ns, dimensionless
+     - :math:`D\,g` on :math:`0<t<d`, :math:`D\,e^{-f(t-d)}` beyond
+
+A length becomes a time with :math:`l = b\,t`, :math:`b=\sqrt{2E/m_n}` at the point's nominal energy (SAMMY's
+choice; ``relativistic=True`` uses the relativistic velocity).  Delays are in microseconds and densities per
+microsecond in every call (``density``, ``cumulative``, ``mean``, ``table``); ``in_energy(E, flight_path_m)`` gives
+the function over the true neutron energy for a figure.
+
+What to check before a fit:
+
+- **The energies of the table.**  The engine interpolates linearly between two neighbouring blocks, node by node,
+  and uses the nearest block unchanged outside the table.  ``energies(e_min, e_max, per_decade=40)`` covers a range
+  and puts a pair of energies at each boundary between two channel widths; ``interpolation_error(energies)`` gives
+  what the interpolation costs (:math:`1.5\times10^{-5}` of the function's integral at 40 per decade in the
+  module's test).
+- **The grid in delay.**  ``points`` (default 1001) uniform delays per block, each value the average of the function
+  over its cell, so the integral and the mean are exact on any grid; a component narrower than a step is smeared
+  over that step.
+- **Sub-points.**  As for any UDR kernel, the data set needs a ``quadrature`` line and enough sub-points over the
+  function's width.
+
+An ``Ne110Detector`` without ``cross_section`` takes SAMMY's built-in table of 17 points
+(``SAMMY_NE110_CROSS_SECTION``, copied from SAMMY 8.2 under its open source license,
+``pyazr/data/SAMMY-LICENSE.txt``).
+
+Not implemented, and refused with a message instead of approximated: the old form of the ``ORRES`` lines; a fitted
+resolution parameter (the table is of fixed parameters).  SAMMY's RPI/GELINA/n_TOF function is another one (its numerical form is what the UDR files of
+those facilities hold).
+
+Verified against SAMMY's own numbers for the water moderator with lithium glass (its test case ``tr021``:
+:math:`6\times10^{-8}`).  **The tantalum target is not confirmed**: the function of SAMMY's manual, which this module
+implements, differs from what SAMMY's program lists for the same test case by up to 9 % of the peak;
+``TantalumTarget(..., u_height="sammy")`` reproduces SAMMY's listing to :math:`10^{-7}` beyond the last breakpoint
+and to 0.5 % of the peak below it.  Use tantalum parameters fitted with SAMMY with that in mind
+(``docs/upgrade/orela_resolution.md``, section 4).
+
 Rectangular energy resolution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

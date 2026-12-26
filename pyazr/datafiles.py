@@ -19,6 +19,7 @@ PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILES = (
     ("data/mass_1.mas20", "the AME2020 mass table; pyazr.sources.masses"),
     ("data/README.md", "where the mass table comes from and its terms (provenance, read by people)"),
+    ("data/SAMMY-LICENSE.txt", "the licence of SAMMY, whose NE110 table is in pyazr.resolution_orela"),
     ("ui/static/", "the web page: HTML, scripts, style and the vendored plotly with its licence; pyazr.ui.routes"),
 )
 
