@@ -449,7 +449,10 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   if (this->ApplyChannelRadii(configure) == -1) return -1;
   if (RefuseFissionOutsideFormal(*this, configure) == -1 || this->ApplyExternalR(configure) == -1) return -1;
   if (RefuseForbiddenIdenticalChannels(*this, configure) == -1) return -1;
-  if (CheckPotentialWaves(*this, configure) == -1) return -1;
+  // external capture will be computed: the run sets it up and a pair's rows carry a multipole mask
+  const bool capture = (configure.paramMask & Config::USE_EXTERNAL_CAPTURE) &&
+                       std::any_of(ecPairs.begin(), ecPairs.end(), [](const auto &p) { return p.second != 0; });
+  if (CheckPotentialWaves(*this, configure, capture) == -1) return -1;
   if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && this->NumJGroups() > 0 && this->NumPairs() > 0)
     if (this->ParseExternalCapture(configure, ecPairs, section.rows) == -1) return -1;
 

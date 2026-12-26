@@ -33,7 +33,7 @@ namespace {
 /// Why a wave with interior terms (absorption, a depth slope; potential_background.md section 15) cannot be computed
 /// with this configuration, or "".  The terms are folded into the channel's row for the level route with the shift
 /// function; the other routes read sqrt(P) and the phase of the real potential.
-std::string InteriorTermsRefusal(const CompoundSystem &compound, const AChannel *channel, const Config &configure) {
+std::string InteriorTermsRefusal(const AChannel *channel, const Config &configure, bool externalCapture) {
   if (!(configure.paramMask & Config::USE_AMATRIX))
     return "the R-matrix route is chosen (<config>, A-matrix false), which is not built for them";
   if (!configure.useShift) return "use_shift=0 leaves out the shift function their fold is defined with";
@@ -42,16 +42,15 @@ std::string InteriorTermsRefusal(const CompoundSystem &compound, const AChannel 
   if (configure.useMLBW || configure.useSLBW) return "a Breit-Wigner mode is on";
   if (channel->GetExternalR())
     return "the channel also has an external_r record (the two folds are not built together)";
-  for (int j = 1; j <= compound.NumJGroups(); j++)
-    for (int la = 1; la <= compound.GetJGroup(j)->NumLevels(); la++)
-      if (compound.GetJGroup(j)->GetLevel(la)->IsECLevel())
-        return "the project has external capture, whose integrals use the waves of the real potential";
+  // told by the caller, not read off the external-capture levels: this check runs before they are made
+  if (externalCapture)
+    return "the run computes external capture, whose integrals use the waves of the real potential";
   return "";
 }
 
 }  // namespace
 
-int CheckPotentialWaves(const CompoundSystem &compound, const Config &configure) {
+int CheckPotentialWaves(const CompoundSystem &compound, const Config &configure, bool externalCapture) {
   for (int p = 1; p <= compound.NumPairs(); p++) {
     const PPair *pair = compound.GetPair(p);
     const std::optional<azure2::physics::HybridPotential> &pot = pair->GetHybridPotential();
@@ -77,7 +76,7 @@ int CheckPotentialWaves(const CompoundSystem &compound, const Config &configure)
           return -1;
         }
         if (HasInteriorTerms(pair, l, twoJ, c->GetRadius())) {
-          const std::string refusal = InteriorTermsRefusal(compound, c, configure);
+          const std::string refusal = InteriorTermsRefusal(c, configure, externalCapture);
           if (!refusal.empty()) {
             configure.outStream << "ERROR (E_POTENTIAL_WAVE): " << what << ": absorption or depth_slope inside the "
                                 << "channel radius, and " << refusal << " (potential_background.md section 15)."

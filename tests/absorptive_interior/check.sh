@@ -19,7 +19,8 @@
 #      (AZURE_GRAD_CHECK);
 #   5. 1 and 3 threads: the same rows;
 #   6. what is not built is refused with E_POTENTIAL_WAVE and the reason: the R-matrix route (reached with
-#      --no-ignore-externals; with the default the program takes the A-matrix route itself), use_shift=0; and the
+#      --no-ignore-externals; with the default the program takes the A-matrix route itself), use_shift=0, a run that
+#      computes external capture; and the
 #      record's own mistakes at --validate: absorption without background, absorption_rise without an onset,
 #      absorption_above with absorption_onset, a negative W0, with `subtract`.
 #   7. absorption_above <pair>: the onset is the named pair's threshold seen from this pair (here the pair itself: 0).
@@ -144,6 +145,17 @@ if [ "$st" -ne 0 ] && grep -q "ERROR (E_POTENTIAL_WAVE): .*use_shift=0" "$WORK/n
   ok "use_shift=0 is refused with the reason"
 else
   bad "use_shift=0 should be refused (status $st): $(grep -m1 ERROR "$WORK/noshift/run.log")"
+fi
+# a run that computes external capture (the capture model of tests/potential_capture, one entrance wave absorptive)
+edit "$HERE/../potential_capture/models/capture_a40.azr.in" "$WORK/ec.azr" \
+  'wave            l 2 J 3/2 depth 66.0 MeV background interior boundary 0.0 capture interior' \
+  'wave            l 2 J 3/2 depth 66.0 MeV background interior boundary 0.0 absorption 1 MeV'
+mkdir -p "$WORK/ec/data" && cp "$HERE/../potential_capture/models/data/gs_pseudo.dat" "$WORK/ec/data/"
+run ec "$WORK/ec.azr" extrapolate 1; st=$?
+if [ "$st" -ne 0 ] && grep -q "ERROR (E_POTENTIAL_WAVE): .*the run computes external capture" "$WORK/ec/run.log"; then
+  ok "a run with external capture is refused with the reason"
+else
+  bad "external capture with an absorptive wave should be refused (status $st): $(grep -m1 ERROR "$WORK/ec/run.log")"
 fi
 refused() {  # refused LABEL WORDS OLD NEW: --validate of the edited project names E_POTENTIAL_WAVE with WORDS
   edit "$HERE/models/absorb.azr" "$WORK/v.azr" "$3" "$4"

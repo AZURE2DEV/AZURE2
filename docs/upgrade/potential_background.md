@@ -1450,8 +1450,9 @@ with `absorption 0 MeV` and `depth_slope 0`, and a run below an onset, give the 
 
 Refused, at set-up with E_POTENTIAL_WAVE and the reason (`InteriorTermsRefusal`, `src/CompoundSystemChecks.cpp`), for a
 project that has a wave with terms that act: the R-matrix route (`<config>` A-matrix false), `use_shift=0`, Park's
-parameters, a Breit-Wigner mode, an `external_r` on the same channel, and external capture anywhere in the project
-(its integrals use the waves of the real potential). Refused when the record is read (`ReadInteriorTerms`): the terms
+parameters, a Breit-Wigner mode, an `external_r` on the same channel, and a run that computes external capture
+(its integrals use the waves of the real potential: the run sets external capture up and a pair's rows carry a
+multipole mask; a `pyazr.Session`, which always sets it up, is refused only for a project with such a pair). Refused when the record is read (`ReadInteriorTerms`): the terms
 on a wave without `background`, together with `subtract` or `capture interior`, a negative W0, `absorption_rise`
 without an onset, both forms of the onset, `depth_reference` without `depth_slope`, an `absorption_*` word without
 `absorption`, and a form word of the other shape. THM is refused with any potential already.
