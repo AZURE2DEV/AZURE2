@@ -259,12 +259,15 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
   reach is taken with s = I - 1/2 (older files write every AJ positive), and for each l a spin group without levels
   is added for every (J, s) the file does not list (their hard-sphere scattering, p. 100). Different AWRI in the
   l-lists: the last is taken, as FUDGE.
-- Radii: the phase radius APE is APL of the channel's l (AP where APL = 0), the penetrability radius APT is AP for
-  NAPS=1 and the radius of eq. D.14 for NAPS=0, a = 0.123 A^(1/3) + 0.08 (1e-12 cm). FUDGE's reconstruction and
+- Radii: the phase radius APE is APL of the channel's l (AP where APL = 0). The penetrability radius APT is that
+  same radius for NAPS=1: a nonzero APL is the channel radius of its l in penetrability, shift and phase, one radius
+  per l, as SAMMY and OpenMC read the file (FUDGE keeps AP in the penetrability and takes APL in the phase only;
+  the conversion did the same until 2026-12-21). For NAPS=0 APT is the radius of eq. D.14 for every l,
+  a = 0.123 A^(1/3) + 0.08 (1e-12 cm), and AP or APL enters the phase only. FUDGE's reconstruction and
   SAMMY take A as the target's mass in u (AWRI times the neutron mass), the manual writes AWRI: the default
   ``formula_mass="u"`` reproduces FUDGE (86Kr of ENDF/B-VIII.1 to 4e-8), ``resonances(formula_mass="awri")`` follows
   the manual's text (1.7e-3 from FUDGE on 86Kr). The pair's radius is the most common APT; ``channel_radius``
-  records (with ``phase_radius`` where APE differs) hold the others.
+  records (with ``phase_radius`` where APE differs: NAPS=0 files) hold the others.
 - IFG=0 widths become amplitudes with the penetrability at abs(ER m_B/(m_A + m_B) + Q), the signed level energy:
   the rule of SAMMY, which made these files (FUDGE reconstructs the same way). ENDF-102's literal rule, P at
   abs(ER) m_B/(m_A + m_B) + Q, differs where a level lies below the threshold of a pair with Q != 0: on the first
@@ -287,7 +290,14 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
 
 Against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1, at E >= 1 eV (up to about 400 points of FUDGE's grid
 per file): 63 of the library's 72 Reich-Moore-form neutron files convert, and 61 agree in total, elastic and capture
-to 1e-4 (48 to 1e-5, 29 to 1e-6). 140Ce differs by 1.3e-4 in capture at 133 keV; 207Pb by 4.5e-2 in elastic, because FUDGE's translation of that file drops APL (its MF=32
+to 1e-4 (48 to 1e-5, 29 to 1e-6); these counts were measured with FUDGE's reading of APL (AP in the penetrability
+of a NAPS=1 file), before 2026-12-21. With APL in the penetrability, six of the files (NAPS=1, APL != AP for an
+l > 0) are no longer FUDGE's reconstruction but SAMMY's: against SAMMY's 0 K cross sections from the ENDF file
+(E >= 1 eV, 532 to 2659 points; largest relative difference in total, elastic or capture, with FUDGE's reading in
+brackets) 27Al 1e-6 (2e-2), 56Fe 4e-5 (1e-2), 58Ni 1.6e-4 (6e-2), 60Ni 1.2e-4 (8e-2), 52Cr 4.8e-4 (3e-3), 53Cr
+1.8e-3 (1e-2; the remaining difference is not explained). A file whose APL differs from AP for l = 0 only
+(207Pb, 208Pb, 235U) gives the same cross sections with either reading: P_0 is proportional to the radius, which
+cancels between the width's conversion and the calculation. 140Ce differs by 1.3e-4 in capture at 133 keV; 207Pb by 4.5e-2 in elastic, because FUDGE's translation of that file drops APL (its MF=32
 l-dependent radius uncertainty resets the channels' radii to AP; with AP in the phase the conversion agrees to
 1e-6); 40Ca agrees in total, elastic and capture (2e-5), and its (n,alpha) and (n,p) differ by 1-2 % below 1e-5 b,
 where FUDGE's Coulomb penetrability is not reliable; 35Cl's (n,p) agrees to 3e-7. Refused: 63Cu (SHF=1 on a KRM=3
