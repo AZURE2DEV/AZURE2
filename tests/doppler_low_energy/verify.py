@@ -15,7 +15,11 @@ kernel's +-5 standard deviations, kConvolutionRange; KernelDoppler.cpp DopplerWi
 is compared is the window's placement and its quadrature, not the tail the engine leaves out by design; the full-tail
 difference is printed beside it.
 
-usage: verify.py <model.azr> <AZUREOut .extrap> el|cap|tot|trans:N <temperature K> <rel tol> [bare|window]"""
+spread:S: the Doppler-broadened value under a Gaussian beam spread of standard deviation S (MeV, lab) as well, the
+resolution after the Doppler: int G(E' - E) sigma_D(E') dE' / int G over E' within +-5 S of E and above 0 (the
+engine's kConvolutionRange and its normalisation of the kernel over the part it reaches).
+
+usage: verify.py <model.azr> <AZUREOut .extrap> el|cap|tot|trans:N <temperature K> <rel tol> [bare|window|spread:S]"""
 import cmath
 import math
 import re
@@ -82,10 +86,25 @@ def value_of(levels, kin, e_cm, kind, temperature, bare, window=False):
     return total if kind == "tot" else math.exp(-float(kind.split(":")[1]) * total)
 
 
+def spread_of(levels, kin, e_cm, kind, temperature, s_lab):
+    """The Doppler-broadened value folded with a Gaussian of standard deviation s_lab (MeV, lab) in the lab energy."""
+    cm = kin[1] / (kin[0] + kin[1])
+    e0 = e_cm / cm
+    lo, hi = max(e0 - 5.0 * s_lab, 1.0e-6 * e0), e0 + 5.0 * s_lab
+
+    def g(e):
+        return math.exp(-0.5 * ((e - e0) / s_lab) ** 2)
+
+    num = quad(lambda e: g(e) * value_of(levels, kin, cm * e, kind, temperature, False), lo, hi, epsrel=1e-8,
+               epsabs=0.0, limit=400)[0]
+    return num / quad(g, lo, hi, epsrel=1e-12, epsabs=0.0)[0]
+
+
 def main():
     azr, out, kind, temperature, tol = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]), float(sys.argv[5])
     bare = len(sys.argv) > 6 and sys.argv[6] == "bare"
     window = len(sys.argv) > 6 and sys.argv[6] == "window"
+    spread = float(sys.argv[6].split(":")[1]) if len(sys.argv) > 6 and sys.argv[6].startswith("spread:") else 0.0
     levels, kin = model(azr)
     worst, at, rows, moved, tail = 0.0, None, 0, 0.0, 0.0
     for line in open(out):
@@ -95,6 +114,8 @@ def main():
         e_cm, value = float(f[0]), float(f[3])
         plain = value_of(levels, kin, e_cm, kind, temperature, True)
         t = plain if bare else value_of(levels, kin, e_cm, kind, temperature, False, window)
+        if spread:
+            t = spread_of(levels, kin, e_cm, kind, temperature, spread)
         d = abs(value - t) / abs(t)
         if d > worst:
             worst, at = d, e_cm
