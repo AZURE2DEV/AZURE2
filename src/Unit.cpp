@@ -581,7 +581,7 @@ azure2::RowSet Unit::RowSetOver(const WorkingCopy &data, int first, int count, i
   const int positions = set.perSlot ? count : 1;
   std::vector<azure2::experiment::LabBranches> branchAt;  // per slot where the lab angle has no or two c.m. angles
   if (!set.labFrame) {
-    set.angles.assign(1, GetCMAngle());
+    set.angles.assign((std::size_t)positions, GetCMAngle());  // AngleAt(k) reads one per position
   } else {
     // a lab angle: theta_cm(E_n; theta_lab) and J(E_n; theta_lab) at each slot's energy (energy_grid.md 4.3).  Where
     // LabAngleAt is the only rule (below) a slot whose lab angle is beyond the kinematic maximum is NaN: a fold that
