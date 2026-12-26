@@ -11,6 +11,7 @@ sections, the S-factor conversion) is a row of :mod:`pyazr.physics`, the engine'
     c = m.curves(s.evaluate(x).data[i], session=s)  # the evaluation at the data set's points, its quantity and unit
     r = m.resonances()                            # MF=2/MT=151 LRF=7 as a record (the file's units and frame)
     project, report = pyazr.endf.to_project(r, "new.azr", material=m)   # a new project, Brune basis, all fixed
+    project, reports = pyazr.endf.to_project_element(paths, "ni.azr")   # one project, a compound nucleus per file
     record, losses = pyazr.endf.from_session(s, x)  # a session's particle channels as LRF=7, formal basis
     written = pyazr.endf.write(s, "new.endf", x)  # MF=1, MF=2 (LRF=7), MF=3 and MF=6 from the engine; LRP=2
     written = pyazr.endf.write(s, "new.endf", x, covariance="hesse")  # and MF=32: the fit's covariance, J C J^T
@@ -35,6 +36,7 @@ from .curves import CurveRequest, Curve, PairSpec, CoulombTerms, request_of, cur
 from .format_check import Finding, FormatReport, check_format
 from .resonances import LRF7, ParticlePair, Channel, Level, SpinGroup, read_resonances
 from .model import Conversion, ConvertedLevel, Losses, to_project, from_session
+from .element import to_project_element
 from .writer import Written, write
 from .covariance import FormalCovariance, ResonanceCovariance, formal_covariance, read_covariance
 from .evaluation_check import ResonanceCheck, check_resonances
@@ -47,5 +49,5 @@ __all__ = ["read", "Material", "Header", "Section", "Summary", "CrossSection", "
            "FormatRefused", "Finding", "FormatReport", "check_format", "PROGRAMS", "Checker", "CheckReport",
            "CheckResult", "Candidate", "SectionChange", "checkers", "check", "standardize", "compare", "LRF7",
            "ParticlePair", "Channel", "Level", "SpinGroup", "read_resonances", "Conversion", "ConvertedLevel", "Losses",
-           "to_project", "from_session", "Written", "write", "FormalCovariance", "ResonanceCovariance",
-           "formal_covariance", "read_covariance", "ResonanceCheck", "check_resonances"]
+           "to_project", "to_project_element", "from_session", "Written", "write", "FormalCovariance",
+           "ResonanceCovariance", "formal_covariance", "read_covariance", "ResonanceCheck", "check_resonances"]

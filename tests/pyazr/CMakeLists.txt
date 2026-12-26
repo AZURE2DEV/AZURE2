@@ -151,6 +151,15 @@ add_test(NAME pyazr_endf_breit_wigner
                  ${CMAKE_CURRENT_SOURCE_DIR}/endf_breit_wigner_test.py)
 set_tests_properties(pyazr_endf_breit_wigner PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# pyazr.endf.to_project_element: several evaluations (29Si + 30Si; 73As, 86Kr, 88Sr; two Breit-Wigner files; two
+# Brune-basis records) in one project, every cross section of every nuclide against the same evaluation converted
+# alone (1e-9) and against FUDGE (1e-4), the transmission of a two-isotope sample, refusals (about 30 s: the
+# conversion of 88Sr's 443 levels, alone and in a project).
+add_test(NAME pyazr_endf_element
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/endf_element_test.py)
+set_tests_properties(pyazr_endf_element PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # pyazr.endf.write: T1, T2, 13N written and read back (own format check, MF=3 against the engine at the data and at
 # the grid's midpoints, MF=2 back to the levels); the real checking codes print their findings when found.
 # The quick set writes T1 and follows the narrow level; T2 and 13N (minutes: the elastic tables) are in the slow set.

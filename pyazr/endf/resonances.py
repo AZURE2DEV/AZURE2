@@ -241,7 +241,7 @@ def _refuse(source, what, allowed, fix):
     return FormatRefused(what=f"{source}: {what}", allowed=allowed, fix=fix)
 
 
-def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
+def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u", convention="sammy"):
     """MF=2/MT=151 of ``material``: the LRF=7, 3, 2 or 1 subsection of isotope ``isotope`` and energy range
     ``energy_range`` (0-based) as an :class:`LRF7` (LRF=3 as KRM=3, IFG=0: :func:`pyazr.endf.reich_moore.read_lrf3`;
     LRF=1, 2 likewise, for the Breit-Wigner mode: :func:`pyazr.endf.breit_wigner.read_lrf12`).
@@ -253,7 +253,9 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
     one particle pair and SHF=1 on another.
     An IFG=0 record keeps its widths (eV); :func:`pyazr.endf.to_project` converts them (p. 73).  ``formula_mass``:
     the mass of the NAPS=0 radius formula of an LRF=3 file, "u" (FUDGE, SAMMY) or "awri" (ENDF-102 eq. D.14 as
-    written); :data:`pyazr.endf.reich_moore.FORMULA_MASSES`."""
+    written); :data:`pyazr.endf.reich_moore.FORMULA_MASSES`.  ``convention``: for LRF=3, whose reading where the codes
+    differ, "sammy" or "fudge" (:data:`pyazr.endf.reich_moore.CONVENTIONS`: target mass, penetrability radius, unlisted
+    l, channel spin)."""
     source = f"{os.path.basename(material.path)} MAT={material.mat} MF=2/MT=151"
     section = material.section(2, 151)
     c = section.cursor(material.path)
@@ -297,7 +299,7 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                       "AZURE2 has one radius per channel; give the radius as a constant in the evaluation")
     if rng.l2 == 3:
         from .reich_moore import read_lrf3
-        return read_lrf3(c, source, head, iso, rng, formula_mass)
+        return read_lrf3(c, source, head, iso, rng, formula_mass, convention)
     if rng.l2 in (1, 2):
         from .breit_wigner import read_lrf12
         return read_lrf12(c, source, head, iso, rng, formula_mass)
