@@ -437,6 +437,11 @@ def from_session(session, x=None, *, energy_range_eV=(1e-5, 2e7)):
     if kinds.get("dataset"):
         lost.append(f"the {len(kinds['dataset'])} data set(s) of the fit" +
                     (f" and their {', '.join(apparatus)}" if apparatus else ""))
+    if kinds.get("boundary_condition"):
+        raise _refuse_session(f"the project fixes boundary values ({len(kinds['boundary_condition'])} "
+                              "boundary_condition record(s))", "a project without them (this writer writes BND = "
+                              "S_c at the lowest level of each spin group, the engine's default)",
+                              "remove the records; a file with other boundary conditions is not written")
     if kinds.get("external_r"):
         lost.append(f"the {len(kinds['external_r'])} external_r record(s) (external R-functions): this writer writes "
                     "LRF=7 KRM=4 without a background R-matrix (KBK=0)")

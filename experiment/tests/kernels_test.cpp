@@ -791,6 +791,20 @@ int main() {
     ek.resolution = nullptr;
     EffectSupport(ek, p, s, hi, lo);
     Check("no kernel: the point itself", hi == 1.0 && lo == 1.0);
+    // the floor: a charged pair's Gaussian support is cut at minimumEnergy; a neutral pair's reaches down to 1e-6 of
+    // the point's energy (no Coulomb barrier near the threshold to keep away from)
+    ek.resolution = KernelNamed("gaussian");
+    s.energy = 0.0011;
+    s.z1 = 1, s.z2 = 6;
+    EffectSupport(ek, p, s, hi, lo);
+    Check("Gaussian, charged pair near the floor: cut at the floor", 0.0011 - 5.0 * sigmaLab < 0.001 && lo == 0.001);
+    s.z1 = 0;
+    EffectSupport(ek, p, s, hi, lo);
+    Check("Gaussian, neutral pair: not cut at the floor",
+          lo == std::max(0.0011 - 5.0 * sigmaLab, 1.0e-6 * 0.0011) && lo < 0.001);
+    s.thm = true;
+    EffectSupport(ek, p, s, hi, lo);
+    Check("Gaussian, neutral THM point: cut at the floor", lo >= 0.001);
   }
 
   // The rule of include/ShiftedFold.h (the owner's answer of 2026-11-18): a point measured at E_n with the shift s

@@ -33,6 +33,8 @@ Sections
      - ``channel_radius``
    * - ``<externalR>``
      - ``external_r``
+   * - ``<boundaryConditions>``
+     - ``boundary_condition``
    * - ``<isospin>``
      - ``isospin_reference``, ``isospin_shift``, ``isospin_level``, ``isospin_mix``, ``isospin_factor``, ``isospin_pair``
 
@@ -934,6 +936,44 @@ External R-function, in ``<externalR>``.  A smooth real function added to the di
      - ``<number>``
      - optional (default ``0``)
      - the linear strength of the logarithm (per unit of E, \`unit\`)
+
+boundary_condition
+~~~~~~~~~~~~~~~~~~
+
+Boundary condition, in ``<boundaryConditions>``.  A fixed boundary value B_c for some channels of one particle pair in the formal level matrix, L_c = S_c(E) - B_c + i P_c, in place of the default B_c = S_c at the lowest level of the J^pi group (ENDF LRF=7 BND with SHF=1; SAMMY's and Lane and Thomas's B_c = -l).  The channels are chosen as by channel_radius (l, then s and J; the most specific record); a channel no record names keeps the default.  Formal basis with formal amplitudes and the shift function only (use_brune=0, transform=0, use_shift=1).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``pair``
+     - ``<particle>+<nucleus>[<E_x>]``
+     - required
+     - the particle pair of <levels> by its label (section 3.5)
+   * - ``pair_key``
+     - ``<integer >= 1>``
+     - optional
+     - the <levels> pair key, only where the label names two pairs
+   * - ``l``
+     - ``<integer >= 0>``
+     - required
+     - the l of the channels
+   * - ``s``
+     - ``<J>``
+     - optional
+     - only the channels with this channel spin; absent: every s
+   * - ``J``
+     - ``<J>``
+     - optional
+     - only the channels of this total angular momentum; absent: every J
+   * - ``value``
+     - ``<number>``
+     - required
+     - the boundary value B_c of these channels (dimensionless; -l is the usual choice)
 
 isospin_reference
 ~~~~~~~~~~~~~~~~~
@@ -2577,6 +2617,15 @@ Diagnostic codes
    * - ``E_EXTERNAL_R_THM``
      - error
      - an external_r record on the entrance pair of a THM data set (not implemented)
+   * - ``E_BOUNDARY_CONDITION_TWICE``
+     - error
+     - two boundary_condition records for one selection of channels (pair, l, s, J)
+   * - ``E_BOUNDARY_CONDITION_PAIR_KIND``
+     - error
+     - a boundary_condition record on a photon, beta or fission pair (B_c belongs to a particle channel)
+   * - ``E_BOUNDARY_CONDITION_THM``
+     - error
+     - boundary_condition records in a project with a THM data set (not implemented)
    * - ``E_ISOSPIN_RECORD``
      - error
      - a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number

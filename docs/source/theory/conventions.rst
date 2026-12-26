@@ -518,6 +518,43 @@ such a channel and on the entrance pair of a THM data set. Outside
 :math:`s_{\rm lin}` gives NaN. Tested by ``tests/external_r``, whose truth writes
 :math:`(1 - RL^0)^{-1}R` out directly.
 
+Fixed boundary values
+^^^^^^^^^^^^^^^^^^^^^
+
+In the formal basis the level matrix holds :math:`L^0_c = S_c(E) - B_c + iP_c`
+with a constant :math:`B_c` per channel. By default the engine takes
+:math:`B_c = S_c(E_1)`, the shift function at the lowest level of the
+:math:`J^\pi` group (so that this level's formal energy is its observed one).
+A ``boundary_condition`` record (section ``<boundaryConditions>``) gives the
+particle channels it names (pair, l, and where given s and J, chosen as by
+``channel_radius``) a boundary value of their own, a dimensionless number
+:math:`B_c`; a channel no record names keeps the default. The usual choice is
+:math:`B_c = -l` (Lane and Thomas; SAMMY's default; the BND field of an ENDF
+LRF=7 file with SHF=1), for which the formal energies :math:`E_\lambda` and
+amplitudes :math:`\gamma_{\lambda c}` of such a file are those of the project.
+For one level and one particle channel the denominator of the collision matrix
+is
+
+.. math::
+
+   E_\lambda - E - \gamma_\lambda^2\,[S(E) - B] - i\,[\gamma_\lambda^2 P(E) + \Gamma_\gamma/2],
+
+:math:`\Gamma_\gamma` the eliminated width under ``use_rmc=1`` (absent
+otherwise): the resonance sits where :math:`E_\lambda - E = \gamma^2[S(E) - B]`.
+:math:`B_c` is a constant of the run, so the analytic gradient is unchanged.
+The value is set where the default is (``CompoundSystem::CalcBoundaryConditions``;
+``src/BoundaryConditions.cpp``) and is read by the level matrix through the
+channel's row only. Refused, because the value would be without effect or the
+calculation wrong: ``use_brune=1`` (and so Park and ``gamma_decay`` records; no
+boundary value enters those level matrices), ``transform=1`` (observed input;
+not implemented), ``use_shift=0``, the Breit-Wigner modes, isospin records (their
+formal ties set :math:`B_c = -l` themselves), a nuclear potential in a channel,
+external capture (the final states' normalizations take the lowest level at the
+boundary) and a THM data set. ``parameters.out`` reports the observed
+parameters from the formal ones at the channels' :math:`B_c`
+(``brune_from_formal``). Tested by ``tests/fixed_boundary``: the one-channel
+R-matrix written out, l = 1 and 2, with and without an eliminated width.
+
 Breit-Wigner calculation mode
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

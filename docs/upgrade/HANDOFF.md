@@ -21,6 +21,25 @@ From `dev` a9dc6eed. No C++ changed.
   (`TargetEffect::BuildUdrKernel` counts both end nodes): 9.1e-3 on this test's model with the 0.2 ns spike table of
   `tests/udr_low_energy`, the step over the channel width in general.
 
+## 2026-12-25 — `fix/fold-floor-neutral`: no 1 keV floor for the folds of a neutral entrance pair
+
+- **Why:** the grids of folded points start 1 keV (c.m.) above the entrance threshold, and a point whose kernel lay
+  under that floor was refused. Only a time-of-flight table and a free-gas Doppler window were exempt, so a neutron
+  point below 1 keV with a Gaussian spread, a rectangular or triangular resolution or a target layer could not be
+  folded: most of the resolved-resonance range of most nuclides.
+- **What:** `EffectSupport` (`experiment/src/Kernels.cpp`) gives every kernel of a neutral, non-THM point the floor
+  1e-6 of the point's energy (`SupportPoint::belowFloorNeutral`, until now set for Doppler alone or with a table).
+  The set-up (`src/TargetSetup.cpp`) refuses one case, with its own message: a resolution or target kernel of such a
+  point that reaches zero energy (its support cut at the relative floor), where the nodes do not resolve the 1/v
+  rise: a 10 meV spread at 25.3 meV came out 7 % high, with Doppler 4 times.
+- **Changed for existing input:** a neutron point below 1 keV with such a kernel is computed, not refused; a point
+  just above 1 keV whose kernel reaches under it is no longer cut there. Charged pairs and THM data: unchanged.
+- **Checks:** `tests/doppler_low_energy` (c): Doppler and a 10 meV spread, 43 energies from 0.1 to 30 eV, against the
+  Gaussian fold of SAMMY's free-gas integral, 2.6e-4 (7.1e-5 and 2.1e-5 with 2 and 4 times the nodes); the zero-energy
+  refusal. `tests/fold_below_floor` (b): a spread at 25 meV and 1 eV equals the bare cross section, 1.8e-8.
+  `experiment_kernels`: the support of a charged, a neutral and a THM point at the floor.
+- **Open:** the zero-energy case could be computed with nodes placed for 1/v; nobody has asked for it.
+
 ## 2026-12-23 — `perf/doppler-rows`: fewer Doppler rows under a resolution
 
 Asked for by the 238U+n transmission analysis: one evaluation of its 14,980 points costs about 10 CPU-seconds per

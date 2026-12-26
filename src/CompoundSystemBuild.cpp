@@ -476,6 +476,7 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
                         << "; remove them or keep the shift function (use_shift=1)." << std::endl;
     return -1;
   }
+  if (this->ApplyBoundaryConditions(configure) == -1) return -1;
   // The input values: the <levels> rows', a gamma_decay record's level with the partial widths of the record.
   inputs = LevelInputs(numLevels, numChannels);
   for (int j = 1; j <= this->NumJGroups(); j++)
@@ -691,6 +692,12 @@ void CompoundSystem::CalcBoundaryConditions(const Config &configure, const Level
       const std::vector<double> B = azure2::physics::boundary_values(structure.system, b, energies, cf);
       const std::vector<int> &channels = structure.map.channelOfBlockChannel[b];
       for (std::size_t k = 0; k < channels.size(); k++) theJGroup->GetChannel(channels[k])->SetBoundaryCondition(B[k]);
+      // A channel with a boundary_condition record: the record's value (BoundaryConditions.cpp refused every setting
+      // that reads B_c as the shift at the lowest level).
+      bool fixedBoundary = false;
+      for (int ch = 1; ch <= theJGroup->NumChannels(); ch++)
+        if (const double *fixed = theJGroup->GetChannel(ch)->FixedBoundary())
+          theJGroup->GetChannel(ch)->SetBoundaryCondition(*fixed), fixedBoundary = true;
       // A group that holds an isospin level, formal basis: B_c = -l_c on its particle channels, the same in every
       // nucleus, so that the formal parameters of isospin partners are related by Clebsch-Gordan factors (Hale;
       // IsospinTies.h).  A photon or beta channel copies channel 1's value, as everywhere.
@@ -708,7 +715,7 @@ void CompoundSystem::CalcBoundaryConditions(const Config &configure, const Level
       }
       // Builds before 2026-11-07 took B_c at the first listed level: formal parameters they wrote for a group listed
       // out of energy order (param.sav, param.par, --no-transform input) belong to another B_c.
-      if (formal && configure.useShift && !energies.empty()) {
+      if (formal && configure.useShift && !energies.empty() && !fixedBoundary) {
         const double lowest = *std::min_element(energies.begin(), energies.end());
         if (lowest < energies[0])
           configure.outStream << "Note: J = " << theJGroup->GetJ() << (theJGroup->GetPi() > 0 ? "+" : "-")

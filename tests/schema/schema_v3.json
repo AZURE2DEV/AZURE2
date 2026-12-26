@@ -9,6 +9,7 @@
   "gammaDecays": ["gamma_decay"],
   "channelRadii": ["channel_radius"],
   "externalR": ["external_r"],
+  "boundaryConditions": ["boundary_condition"],
   "isospin": ["isospin_reference", "isospin_shift", "isospin_level", "isospin_mix", "isospin_factor", "isospin_pair"]
  },
  "value_types": {
@@ -2830,6 +2831,58 @@
     }
    }
   },
+  "boundary_condition": {
+   "title": "Boundary condition",
+   "doc": "A fixed boundary value B_c for some channels of one particle pair in the formal level matrix, L_c = S_c(E) - B_c + i P_c, in place of the default B_c = S_c at the lowest level of the J^pi group (ENDF LRF=7 BND with SHF=1; SAMMY's and Lane and Thomas's B_c = -l).  The channels are chosen as by channel_radius (l, then s and J; the most specific record); a channel no record names keeps the default.  Formal basis with formal amplitudes and the shift function only (use_brune=0, transform=0, use_shift=1).",
+   "sections": ["boundaryConditions"],
+   "fields": {
+    "pair": {
+     "title": "Pair",
+     "type": "pair",
+     "grammar": "<particle>+<nucleus>[<E_x>]",
+     "required": true,
+     "doc": "the particle pair of <levels> by its label (section 3.5)"
+    },
+    "pair_key": {
+     "title": "Pair key",
+     "type": "integer",
+     "grammar": "<integer >= 1>",
+     "required": false,
+     "rare": true,
+     "min": 1,
+     "doc": "the <levels> pair key, only where the label names two pairs"
+    },
+    "l": {
+     "title": "Orbital angular momentum",
+     "type": "integer",
+     "grammar": "<integer >= 0>",
+     "required": true,
+     "min": 0,
+     "doc": "the l of the channels"
+    },
+    "s": {
+     "title": "Channel spin",
+     "type": "spin",
+     "grammar": "<J>",
+     "required": false,
+     "doc": "only the channels with this channel spin; absent: every s"
+    },
+    "J": {
+     "title": "Total J",
+     "type": "spin",
+     "grammar": "<J>",
+     "required": false,
+     "doc": "only the channels of this total angular momentum; absent: every J"
+    },
+    "value": {
+     "title": "B_c",
+     "type": "number",
+     "grammar": "<number>",
+     "required": true,
+     "doc": "the boundary value B_c of these channels (dimensionless; -l is the usual choice)"
+    }
+   }
+  },
   "isospin_reference": {
    "title": "Isospin reference nucleus",
    "doc": "The compound nucleus whose members of the isospin levels carry the free parameters: their energies and amplitudes are fitted, those of the other nuclei follow from them.  Exactly one.  Isospin-labelled levels across compound nuclei (Hale's charge-independent R-matrix): a level whose <levels> lines span several compound nuclei under one level ID is one isospin level.",
@@ -5217,6 +5270,18 @@
   "E_EXTERNAL_R_THM": {
    "severity": "error",
    "meaning": "an external_r record on the entrance pair of a THM data set (not implemented)"
+  },
+  "E_BOUNDARY_CONDITION_TWICE": {
+   "severity": "error",
+   "meaning": "two boundary_condition records for one selection of channels (pair, l, s, J)"
+  },
+  "E_BOUNDARY_CONDITION_PAIR_KIND": {
+   "severity": "error",
+   "meaning": "a boundary_condition record on a photon, beta or fission pair (B_c belongs to a particle channel)"
+  },
+  "E_BOUNDARY_CONDITION_THM": {
+   "severity": "error",
+   "meaning": "boundary_condition records in a project with a THM data set (not implemented)"
   },
   "E_ISOSPIN_RECORD": {
    "severity": "error",

@@ -231,8 +231,8 @@ the manual), KPS > 0 (tabulated phases), a background R-matrix other than LBK=2 
 imaginary term) or on a channel of another pair than the incident one, a fission pair with KRM=4 or with PNT=1;
 with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
 of the total width), APE different from APT or two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with
-KRM=3 a first pair that is not gamma + compound nucleus, a second photon pair, and SHF=1 or PNT=-1 on a particle
-channel. The manual does not say in which order the
+KRM=3 a first pair that is not gamma + compound nucleus, a second photon pair, PNT=-1 on a particle channel, and
+SHF=0 on one particle pair with SHF=1 on another. The manual does not say in which order the
 channel spin couples the two spins; the module reads
 SCH as AZURE2's (light particle first). No cross section or angular distribution an ENDF-6 file holds depends on
 that order: exchanging the two spins changes each channel by a sign, and unpolarized cross sections sum over the
@@ -247,6 +247,9 @@ Reich-Moore files
 LRF=3 (Reich-Moore, pp. 67-68) and LRF=7 with KRM=3 (the first pair gamma + compound nucleus, its width eliminated,
 pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's Reich-Moore option: ``use_rmc=1``,
 ``use_brune=0``, ``use_shift=0``, ``transform=0`` (S - B = 0 on every particle channel, as the files' SHF=0 means).
+An LRF=7 file with SHF=1 on its particle pairs (the shift function computed; ENDF/B-VIII.1 63Cu) is written with
+``use_shift=1`` and the boundary condition BND of each channel as a ``boundary_condition`` record (:math:`L_c = S_c
+- B_c + iP_c`; :doc:`../theory/conventions`, "Fixed boundary values"); the report says where BND is not -l.
 
 - Level energies: E_x = S + ER m_B/(m_A + m_B) (real masses, AWRI times the neutron mass; non-relativistic).
 - A file whose AWRI rounds to another mass number than its ZA names (ENDF/B-VIII.1 154Sm) is converted with a warning:
@@ -259,12 +262,15 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
   reach is taken with s = I - 1/2 (older files write every AJ positive), and for each l a spin group without levels
   is added for every (J, s) the file does not list (their hard-sphere scattering, p. 100). Different AWRI in the
   l-lists: the last is taken, as FUDGE.
-- Radii: the phase radius APE is APL of the channel's l (AP where APL = 0), the penetrability radius APT is AP for
-  NAPS=1 and the radius of eq. D.14 for NAPS=0, a = 0.123 A^(1/3) + 0.08 (1e-12 cm). FUDGE's reconstruction and
+- Radii: the phase radius APE is APL of the channel's l (AP where APL = 0). The penetrability radius APT is that
+  same radius for NAPS=1: a nonzero APL is the channel radius of its l in penetrability, shift and phase, one radius
+  per l, as SAMMY and OpenMC read the file (FUDGE keeps AP in the penetrability and takes APL in the phase only;
+  the conversion did the same until 2026-12-21). For NAPS=0 APT is the radius of eq. D.14 for every l,
+  a = 0.123 A^(1/3) + 0.08 (1e-12 cm), and AP or APL enters the phase only. FUDGE's reconstruction and
   SAMMY take A as the target's mass in u (AWRI times the neutron mass), the manual writes AWRI: the default
   ``formula_mass="u"`` reproduces FUDGE (86Kr of ENDF/B-VIII.1 to 4e-8), ``resonances(formula_mass="awri")`` follows
   the manual's text (1.7e-3 from FUDGE on 86Kr). The pair's radius is the most common APT; ``channel_radius``
-  records (with ``phase_radius`` where APE differs) hold the others.
+  records (with ``phase_radius`` where APE differs: NAPS=0 files) hold the others.
 - IFG=0 widths become amplitudes with the penetrability at abs(ER m_B/(m_A + m_B) + Q), the signed level energy:
   the rule of SAMMY, which made these files (FUDGE reconstructs the same way). ENDF-102's literal rule, P at
   abs(ER) m_B/(m_A + m_B) + Q, differs where a level lies below the threshold of a pair with Q != 0: on the first
@@ -287,11 +293,20 @@ pp. 73-74, D.1.7) are converted to a project in the formal basis with AZURE2's R
 
 Against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1, at E >= 1 eV (up to about 400 points of FUDGE's grid
 per file): 63 of the library's 72 Reich-Moore-form neutron files convert, and 61 agree in total, elastic and capture
-to 1e-4 (48 to 1e-5, 29 to 1e-6). 140Ce differs by 1.3e-4 in capture at 133 keV; 207Pb by 4.5e-2 in elastic, because FUDGE's translation of that file drops APL (its MF=32
+to 1e-4 (48 to 1e-5, 29 to 1e-6); these counts were measured with FUDGE's reading of APL (AP in the penetrability
+of a NAPS=1 file), before 2026-12-21. With APL in the penetrability, six of the files (NAPS=1, APL != AP for an
+l > 0) are no longer FUDGE's reconstruction but SAMMY's: against SAMMY's 0 K cross sections from the ENDF file
+(E >= 1 eV, 532 to 2659 points; largest relative difference in total, elastic or capture, with FUDGE's reading in
+brackets) 27Al 1e-6 (2e-2), 56Fe 4e-5 (1e-2), 58Ni 1.6e-4 (6e-2), 60Ni 1.2e-4 (8e-2), 52Cr 4.8e-4 (3e-3), 53Cr
+1.8e-3 (1e-2; the remaining difference is not explained). A file whose APL differs from AP for l = 0 only
+(207Pb, 208Pb, 235U) gives the same cross sections with either reading: P_0 is proportional to the radius, which
+cancels between the width's conversion and the calculation. 140Ce differs by 1.3e-4 in capture at 133 keV; 207Pb by 4.5e-2 in elastic, because FUDGE's translation of that file drops APL (its MF=32
 l-dependent radius uncertainty resets the channels' radii to AP; with AP in the phase the conversion agrees to
 1e-6); 40Ca agrees in total, elastic and capture (2e-5), and its (n,alpha) and (n,p) differ by 1-2 % below 1e-5 b,
-where FUDGE's Coulomb penetrability is not reliable; 35Cl's (n,p) agrees to 3e-7. Refused: 63Cu (SHF=1 on a KRM=3
-neutron channel: FUDGE 6.13 ignores SHF in its R-Matrix Limited reconstruction, so it is no reference for that file).
+where FUDGE's Coulomb penetrability is not reliable; 35Cl's (n,p) agrees to 3e-7. 63Cu (SHF=1 on a KRM=3
+neutron channel: FUDGE 6.13 ignores SHF in its R-Matrix Limited reconstruction, so it is no reference for that file)
+was refused until 2026-12-21; with its boundary conditions as ``boundary_condition`` records it agrees with SAMMY's
+0 K cross sections from the ENDF file to 4.3e-7 in total, elastic and capture (2069 energies from 1 eV to 100 keV).
 The fission files and 88Sr (LBK=2 backgrounds) were refused until 2026-12-20. Measured since: total, elastic,
 capture and fission agree with FUDGE to 3e-7 (231Pa, 241Pu, 400 points), 5e-6 (240Pu, 400 points) and 2e-6 (239Pu,
 40 points; LRF=7), 88Sr's total, elastic and capture to 2e-7 (400 points); the table is in ``docs/upgrade/endf.md``

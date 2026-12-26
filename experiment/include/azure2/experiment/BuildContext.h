@@ -106,6 +106,11 @@ void BuildChannelRadii(Context &c);
 /// refusals that need the pairs (not a particle pair, a selection given twice, e_up <= e_down, a THM entrance pair).
 void BuildExternalR(Context &c);
 
+/// The `boundary_condition` records of <boundaryConditions> (BoundaryConditions.cpp): one entry per record into
+/// out_.boundaryConditions, and the refusals that need the pairs (not a particle pair, a selection given twice, a
+/// THM data set in the project).
+void BuildBoundaryConditions(Context &c);
+
 /// A fission pair (pair type 30) in a reaction (BuildFission.cpp): refused as an entrance, and as an exit of anything
 /// but an angle-integrated cross section (E_REACTION_NOT_ALLOWED).  After the observable is read.  False after an error.
 bool FissionObservable(Context &c, const ValidatedRecord &r, const ReactionSpec &spec);

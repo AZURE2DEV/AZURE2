@@ -4,7 +4,7 @@ whose width is eliminated, pp. 71-74, Appendix D.1.7 pp. 354-356).
 
 - :func:`read_lrf3`: an LRF=3 subsection as an :class:`~pyazr.endf.resonances.LRF7` record with KRM=3 and IFG=0,
   the way FUDGE's ENDF -> GNDS translation turns it into an R-matrix (the reference the conversion is tested
-  against): one neutron channel per (l, J, s), the channel spin from the sign of AJ (p. 66: AJ < 0 the lower,
+  against; the radius APL of a NAPS=1 file is read as SAMMY does): one neutron channel per (l, J, s), the channel spin from the sign of AJ (p. 66: AJ < 0 the lower,
   AJ > 0 the higher of I -/+ 1/2; AJ = 0 gives s = l), a J the sign cannot reach taken with s = I - 1/2 (older files
   write every AJ positive, p. 61), and for each l a spin group without levels for every (J, s) the file does not
   list ("the hard-sphere contribution from the second channel spin must be added separately", p. 100).  The
@@ -12,7 +12,8 @@ whose width is eliminated, pp. 71-74, Appendix D.1.7 pp. 354-356).
 - :func:`to_project_reich_moore`: such a record (or an LRF=7, KRM=3 file's, or an LRF=1/2 record of
   :mod:`pyazr.endf.breit_wigner`, written in AZURE2's Breit-Wigner mode instead) as a new format-3 project in the formal
   basis with AZURE2's Reich-Moore option (``use_rmc=1``, ``use_brune=0``, ``use_shift=0``, ``transform=0``): the
-  file's S - B = 0 (SHF=0, p. 72), level energies E_x = S + ER m_B/(m_A + m_B), reduced-width amplitudes on the c.m.
+  file's S - B = 0 (SHF=0, p. 72; with SHF=1 on the particle pairs ``use_shift=1`` and the channels' boundary
+  conditions BND as ``boundary_condition`` records), level energies E_x = S + ER m_B/(m_A + m_B), reduced-width amplitudes on the c.m.
   scale, the eliminated width on one photon pair (Gamma_gamma = 2 gamma^2, P = 1), each channel's penetrability
   radius (APT) and phase radius (APE) as ``channel_radius`` records where they differ from the pair's radius.
 
@@ -68,9 +69,11 @@ def _allowed_j(l, s):
 # ------------------------------------------------------------------------------------------------- reading LRF=3
 def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
     """The LRF=3 subsection at cursor ``c`` (after the range CONT ``rng``, pp. 67-68) as an LRF7 record (KRM=3,
-    IFG=0).  ``head``, ``iso``: the HEAD and isotope CONTs.  Radii (p. 63, as FUDGE): the phase radius APE is APL of
-    the channel's l (AP where APL = 0); the penetrability radius APT is AP for NAPS=1 and eq. D.14's radius for
-    NAPS=0, with the mass ``formula_mass`` (:data:`FORMULA_MASSES`).  The fission widths GFA and GFB (p. 67) are two
+    IFG=0).  ``head``, ``iso``: the HEAD and isotope CONTs.  Radii (pp. 63, 67): the phase radius APE is APL of
+    the channel's l (AP where APL = 0); the penetrability radius APT is that same radius for NAPS=1 (a nonzero APL is
+    the channel radius of its l in penetrability, shift and phase: SAMMY's and OpenMC's reading; FUDGE keeps AP in
+    the penetrability) and eq. D.14's radius for NAPS=0, with the mass ``formula_mass`` (:data:`FORMULA_MASSES`).
+    The fission widths GFA and GFB (p. 67) are two
     signed fission channels of a fission pair (MT=18, PNT=-1: P = 1), the third pair, in every spin group with levels
     where the file has such a width (channel labels l = 0 for GFA, 1 for GFB; ENDF-102 eq. D.26, SAMMY's
     ReichMooreCalc).  Refused: NRO=1 (by the caller), NAPS other than 0 and 1, a J that no channel spin of l reaches.
@@ -158,7 +161,7 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
     spin_groups = []
     for l in sorted(by_l):
         a_phase = apl.get(l, ap)
-        a_pen = radius_pen if naps == 0 else ap
+        a_pen = radius_pen if naps == 0 else a_phase   # NAPS=1: one radius per l, APL where the file gives one
         for (J, s) in sorted(by_l[l], key=lambda js: (js[0], js[1])):
             channels = (Channel(1, l, 1.0, 0.0, 0.0, 0.0), Channel(2, l, s, 0.0, a_phase, a_pen))
             rows = sorted(by_l[l][(J, s)])
@@ -167,7 +170,8 @@ def read_lrf3(c, source, head, iso, rng, formula_mass="u"):
             levels = tuple(Level(er, (gg, gn) + tuple((gfa, gfb)[k] for k in fis)) for er, gn, gg, gfa, gfb in rows)
             spin_groups.append(SpinGroup(J, 1 if l % 2 == 0 else -1, channels, levels))
     if any(apl.get(l, ap) != ap for l in by_l) and naps == 1:
-        notes.append("NAPS=1 with APL != AP: AP in the penetrability, APL in the phase (as FUDGE)")
+        notes.append("NAPS=1 with APL != AP: APL is the channel radius of its l in penetrability, shift and phase "
+                     "(as SAMMY and OpenMC; FUDGE keeps AP in the penetrability)")
     notes.append("LRF=3 holds no parity of the target: + taken (the cross sections do not depend on it)")
     return LRF7(head.c1, head.c2, iso.c1, iso.c2, rng.c1, rng.c2, naps, 0, 3, 0, pairs,
                 tuple(spin_groups), source, lrf=3, notes=tuple(notes))
@@ -280,6 +284,52 @@ def _external_r(project, lrf7, key_of, src, notes):
                      "incident pair's channels, E the lab energy in eV (frame lab, unit eV)")
 
 
+def _shift_computed(lrf7):
+    """Whether the particle pairs of the KRM=3 record compute the shift function (SHF=1; the reader refuses a record
+    that mixes SHF=0 and SHF=1 pairs)."""
+    return any(lrf7.pairs[c.pair - 1].shf == 1 for g in lrf7.groups for c in g.channels
+               if c.pair != 1 and not lrf7.pairs[c.pair - 1].is_fission)
+
+
+def _boundary_conditions(project, lrf7, key_of, src, notes):
+    """The boundary values BND of the particle channels of an SHF=1 record (p. 72: L = S - B + iP) as
+    ``boundary_condition`` records: one per (pair, l) where every channel of that l has the same BND, else one per
+    channel (l, s, J).  AZURE2's default B = S_l at the lowest level of the spin group is not the file's."""
+    n, other = 0, []
+    for k, key in key_of.items():
+        if lrf7.pairs[k - 1].is_fission:
+            continue
+        by_channel = {}
+        for g in lrf7.groups:
+            for c in g.channels:
+                if c.pair != k:
+                    continue
+                if by_channel.setdefault((c.l, abs(c.s), g.J), c.boundary) != c.boundary:
+                    raise _refuse(src, f"pair {k}, l={c.l}, s={abs(c.s):g}, J={g.J:g}: two spin groups give the channel "
+                                  "different boundary conditions BND", "one BND per channel",
+                                  "correct the boundary conditions in the file")
+        label = next(p.label for p in project.pairs() if p.key == key)
+        twice = sum(1 for p in project.pairs() if p.label == label) > 1
+        for l in sorted({c[0] for c in by_channel}):
+            chans = {c: b for c, b in by_channel.items() if c[0] == l}
+            rows = [(None, None, next(iter(chans.values())))] if len(set(chans.values())) == 1 else \
+                [(s, J, b) for (_, s, J), b in sorted(chans.items())]
+            for s, J, b in rows:
+                fields = dict(pair=label, l=l, value=repr(float(b)))
+                if s is not None:
+                    fields["s"], fields["J"] = _spin(s), _spin(J)
+                if twice:
+                    fields["pair_key"] = key
+                project.add("boundary_condition", f"bnd_p{key}_l{l}_{n}", **fields)
+                n += 1
+                if b != -l:
+                    other.append(f"pair {k} l={l}: BND={b:g}")
+    notes.append(f"SHF=1: the shift function is computed, L = S - B + iP with the file's boundary conditions BND as "
+                 f"{n} boundary_condition record(s) (p. 72)")
+    if other:
+        notes.append("BND is not -l (SAMMY's default boundary; the file's value is used): " + "; ".join(sorted(set(other))))
+
+
 #: The step (MeV) by which a level is moved off the identical energy of a level of the same J^pi in another spin group:
 #: AZURE2 joins the lines of two such levels into one level (io::LevelGrouper).  On ENDF/B-VIII.1 207Pb (two 1+
 #: levels at ER = 4.98 MeV, l = 0 and l = 2) joining them changed the cross sections by 2e-4; moved, FUDGE is
@@ -356,7 +406,7 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
     if breit_wigner:
         project.set_config(**{"use_mlbw" if lrf7.lrf == 2 else "use_slbw": 1}, use_brune=0, transform=0)
     else:
-        project.set_config(use_rmc=1, use_brune=0, use_shift=0, transform=0)
+        project.set_config(use_rmc=1, use_brune=0, use_shift=1 if _shift_computed(lrf7) else 0, transform=0)
     # the compound nucleus: the heavy partner of the photon pair (its ground state) and of a fission pair
     two_i = round(2 * ent.spin_b) + round(2 * ent.spin_a)
     j_final = 0.5 if two_i % 2 else 1.0
@@ -491,6 +541,8 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
                                          tuple("amplitude" for _ in values), "formal" if not empty else "empty group",
                                          lv.energy > lrf7.eh))
     _external_r(project, lrf7, key_of, src, notes)
+    if not breit_wigner and _shift_computed(lrf7):
+        _boundary_conditions(project, lrf7, key_of, src, notes)
     if moved:
         notes.append(f"{len(moved)} level(s) at the energy of a level of the same J^pi in another spin group moved by "
                      f"{COINCIDENT_STEP_MEV * EV_PER_MEV:g} eV so that AZURE2 keeps them as two levels: "
@@ -505,6 +557,8 @@ def to_project_reich_moore(lrf7, path, *, separation_energy="ame2020", material=
         notes.append(f"widths to amplitudes gamma = sqrt(Gamma / 2P) with P at |ER| m_B/(m_A + m_B) (+ Q of the "
                      f"competitive pair; eq. D.7); {'use_mlbw' if lrf7.lrf == 2 else 'use_slbw'}=1, use_brune=0, "
                      "transform=0, use_shift=1 (E' of eq. D.9)")
+    elif _shift_computed(lrf7):
+        notes.append("formal parameters, the shift computed (SHF=1): use_rmc=1, use_brune=0, use_shift=1, transform=0")
     else:
         notes.append("formal parameters, S - B = 0 (SHF=0): use_rmc=1, use_brune=0, use_shift=0, transform=0")
     notes.append("the particles' g-factors are not in an ENDF file: 0 written")
