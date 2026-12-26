@@ -85,6 +85,7 @@ TargetEffect::TargetEffect(const azure2::experiment::TargetEffectSpec &line, con
     densityFitErrorText_ = line.densityReadError;
     densityGroup_ = line.densityGroup;
     dopplerTemperature_ = line.dopplerTemperature;
+    dopplerRows_ = line.dopplerRows;
     dopplerGroup_ = line.dopplerGroup;
     dopplerError_ = !line.dopplerReadError.empty();
     dopplerErrorText_ = line.dopplerReadError;

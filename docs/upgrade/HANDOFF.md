@@ -40,6 +40,39 @@ From `feat/endf-element` 26d3e3eb.
   than their size, in the one-nucleus Breit-Wigner project as well; found here, not changed). `rmfit` was not run on a project with records. ENDF export
   (`pyazr.endf.from_session`, `write`) of a mixed project was not looked at: it takes one compound nucleus.
 
+## 2026-12-25 — `fix/fold-floor-neutral`: no 1 keV floor for the folds of a neutral entrance pair
+
+- **Why:** the grids of folded points start 1 keV (c.m.) above the entrance threshold, and a point whose kernel lay
+  under that floor was refused. Only a time-of-flight table and a free-gas Doppler window were exempt, so a neutron
+  point below 1 keV with a Gaussian spread, a rectangular or triangular resolution or a target layer could not be
+  folded: most of the resolved-resonance range of most nuclides.
+- **What:** `EffectSupport` (`experiment/src/Kernels.cpp`) gives every kernel of a neutral, non-THM point the floor
+  1e-6 of the point's energy (`SupportPoint::belowFloorNeutral`, until now set for Doppler alone or with a table).
+  The set-up (`src/TargetSetup.cpp`) refuses one case, with its own message: a resolution or target kernel of such a
+  point that reaches zero energy (its support cut at the relative floor), where the nodes do not resolve the 1/v
+  rise: a 10 meV spread at 25.3 meV came out 7 % high, with Doppler 4 times.
+- **Changed for existing input:** a neutron point below 1 keV with such a kernel is computed, not refused; a point
+  just above 1 keV whose kernel reaches under it is no longer cut there. Charged pairs and THM data: unchanged.
+- **Checks:** `tests/doppler_low_energy` (c): Doppler and a 10 meV spread, 43 energies from 0.1 to 30 eV, against the
+  Gaussian fold of SAMMY's free-gas integral, 2.6e-4 (7.1e-5 and 2.1e-5 with 2 and 4 times the nodes); the zero-energy
+  refusal. `tests/fold_below_floor` (b): a spread at 25 meV and 1 eV equals the bare cross section, 1.8e-8.
+  `experiment_kernels`: the support of a charged, a neutral and a THM point at the floor.
+- **Open:** the zero-energy case could be computed with nodes placed for 1/v; nobody has asked for it.
+
+## 2026-12-23 — `perf/doppler-rows`: fewer Doppler rows under a resolution
+
+Asked for by the 238U+n transmission analysis: one evaluation of its 14,980 points costs about 10 CPU-seconds per
+point in Doppler weights (the PI's approval 2026-12-23). From dev aba30f16.
+
+- **What:** the target field `doppler_rows <N>` (`energy_grid.md` section 18): under a resolution the broadened
+  values are computed at N energies per Doppler width and taken linearly between them, instead of at every node
+  (`TermGridKernel`, which now also serves a single grid when the field is given). Without the field every output is
+  as before.
+- **Checks:** `tests/sample_mixture_doppler` (h).
+- **Open:** N is the user's to converge (no error estimate in the run); the Qt program shows the field from the schema
+  but was not built or run here; a point pass that composes the points on one thread is a separate branch
+  (`perf/many-level-setup`).
+
 ## 2026-12-22 — `feat/thickness-spread-fit`: the width of a sample's thickness distribution as a fit parameter
 
 Asked for by the same transmission analysis (the spread of its samples is known as a range, not a number). From

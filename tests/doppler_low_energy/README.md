@@ -9,7 +9,7 @@ window at a neutron point below the floor now is too, with nothing else changed:
 - `DopplerSupport` (`experiment/src/KernelDoppler.cpp`) takes the floor 1e-6 of the point's energy when
   `SupportPoint::belowFloorNeutral` is set (as under a UDR kernel);
 - `EffectSupport` (`experiment/src/Kernels.cpp`) sets it for a neutral, non-THM point whose effect has Doppler alone
-  or Doppler with a UDR kernel (a Gaussian spread or a target layer below the floor stays refused), at the set-up and
+  or Doppler with any resolution kernel (a neutral point's kernels all take the relative floor), at the set-up and
   under an energy shift alike, and for such a point with Doppler alone does not first lift the point's energy to the
   floor (the window is taken around the point, not around 1 keV);
 - `TargetSetup.cpp` gives a point whose support then ends below the floor the fine zero width of a time-of-flight
@@ -35,7 +35,8 @@ E_lab 995 to 1015 eV with a third level at E_cm 1000.3 eV, 0.3 eV above the floo
   peak to 32 % and triples the wing at 6.75 eV, so the bound TOL_DOPPLER (2e-4) tests it; measured 5.0e-5 (capture)
   and 6.4e-5 (elastic), the interpolation between the mesh nodes;
 - (b) the unbroadened capture against the same cross section, 1e-7;
-- (c) the Gaussian spread below 1 keV is still refused, with the floor's message;
+- (c) the Gaussian spread with the Doppler from 0.1 eV up against the Gaussian fold of the free-gas integral
+  (`spread_ev`); with the 25.3 meV point, where the 10 meV kernel reaches zero energy, refused (`spread`);
 - (d) the sample transmission against exp(-N sigma_D) (Doppler first, then the transform, as SAMMY), TOL_DOPPLER;
   measured 1.3e-6;
 - (e) the capture across the floor, TOL_STEP 3e-5, against the integral over the engine's own window (`verify.py

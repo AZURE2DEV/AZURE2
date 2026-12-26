@@ -6,13 +6,19 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <map>
+#include <memory>
 #include <vector>
 
 #include "TaskScratch.h"
 #include "azure2/inference/LinearProfile.h"
 #include "azure2/support/Environment.h"
 
+class Segment;
+
 namespace azure2 {
+
+struct ScatterTable;
 
 /*!
  * What one evaluation of the model produces (docs/upgrade/data_model.md section 2.1, decision M2 (c)): the values
@@ -111,6 +117,11 @@ struct Results {
     bool active = false;
     std::vector<std::vector<double>> weights;
   } foldWeights;
+
+  /// The tables of the yields with single- or multiple-scattering terms (SampleScatter.h), by segment: built at the
+  /// end of a point pass (WorkingCopy::CalculatePointsInParallel) for that pass's parameters, which each table keeps
+  /// (its stamp); read by the model pass when the stamp is its own.
+  std::map<const Segment *, std::shared_ptr<const ScatterTable>> scatter;
 
   /// The scratch of the energy tasks that write this buffer, one per thread (TaskScratch.h): solvers and their
   /// buffers, never a value of the evaluation.  A copy of the buffer starts with empty scratch.

@@ -132,10 +132,67 @@ void DopplerMemoSame() {
       }
   Check("the weights are the ones computed without the memo (" + std::to_string(compared) + " energies)", same);
   Check("and their dw/dT", sameDT);
-  Check("a window cut short by the point's support has other weights (a different key)", cutDiffers);
+  Check("a window cut short by the point's support has other weights", cutDiffers);
   Check("the second pass and the slice inside the mesh are found (hits " + std::to_string(memo.Hits()) + ", misses " +
             std::to_string(memo.Misses()) + ")",
         memo.Hits() > memo.Misses());
+  // A window cut short by the slice is read from the whole window kept for the mesh (one entry per window), and the
+  // whole window stored after the cut one replaces it.
+  for (int order = 0; order < 2; order++) {  // the energies of the mesh's nodes 120..160 = the slice's 1..41
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    const KernelNodes *firstNodes = order ? &slice : &full, *secondNodes = order ? &full : &slice;
+    bool sameHere = true;
+    for (const KernelNodes *nodes : {firstNodes, secondNodes, firstNodes})
+      for (int r = 120; r <= 160; r++) {
+        W dw0, dw1;
+        sameHere = sameHere &&
+                   weights(p, point, *nodes, energy[r - 1], r % 2, dw0) ==
+                       weights(q, point, *nodes, energy[r - 1], r % 2, dw1) &&
+                   dw0 == dw1;
+      }
+    Check(std::string(order ? "cut windows first, then the whole ones" : "whole windows first, then cut ones") +
+              ": the same weights (hits " + std::to_string(m.Hits()) + ", misses " + std::to_string(m.Misses()) + ")",
+          sameHere && m.Misses() <= (order ? 82u : 41u));
+  }
+  {
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 100; r <= 160; r++) weights(q, point, full, energy[r - 1], true, dw);  // whole windows, with d/dT
+    const std::size_t missesBefore = m.Misses();
+    bool sameCut = true, anyCut = false;
+    for (int r = 1; r <= 41; r++) {  // the slice's nodes 1..41 are the mesh's 120..160
+      W dw0, dw1, unused;
+      const W w0 = weights(p, point, slice, energy[118 + r], true, dw0);
+      W onMesh = weights(p, point, full, energy[118 + r], false, unused);
+      for (auto &t : onMesh) t.first -= 119;
+      anyCut = anyCut || onMesh != w0;
+      sameCut = sameCut && weights(q, point, slice, energy[118 + r], true, dw1) == w0 && dw0 == dw1;
+    }
+    Check("a cut window is found in the whole window kept (misses " + std::to_string(m.Misses() - missesBefore) +
+              " after the mesh's), its weights and dw/dT those computed on the slice",
+          sameCut && anyCut && m.Misses() == missesBefore);
+  }
+  {
+    // a mesh's energies are round in binary (low bits 0): its windows still spread over the shards
+    std::vector<double> round;
+    for (double x : energy) round.push_back(std::ldexp(std::nearbyint(std::ldexp(x, 40)), -40));
+    round.erase(std::unique(round.begin(), round.end()), round.end());
+    KernelNodes roundNodes;
+    roundNodes.n = static_cast<int>(round.size());
+    roundNodes.energy = round.data();
+    DopplerMemo m;
+    KernelParameters q = p;
+    q.dopplerMemo = &m;
+    W dw;
+    for (int r = 1; r <= roundNodes.n; r += 2) weights(q, point, roundNodes, round[r - 1], false, dw);
+    Check("windows at energies round in binary spread over the shards (" + std::to_string(m.ShardsInUse()) + " of " +
+              std::to_string(DopplerMemo::kShards) + " for " + std::to_string(m.Entries()) + " entries)",
+          m.ShardsInUse() >= static_cast<std::size_t>(DopplerMemo::kShards) / 2);
+  }
   // a changed temperature, a changed node and a full memo: computed again, never found
   const double e = energy[200];
   W dw0, dw1;
@@ -734,6 +791,20 @@ int main() {
     ek.resolution = nullptr;
     EffectSupport(ek, p, s, hi, lo);
     Check("no kernel: the point itself", hi == 1.0 && lo == 1.0);
+    // the floor: a charged pair's Gaussian support is cut at minimumEnergy; a neutral pair's reaches down to 1e-6 of
+    // the point's energy (no Coulomb barrier near the threshold to keep away from)
+    ek.resolution = KernelNamed("gaussian");
+    s.energy = 0.0011;
+    s.z1 = 1, s.z2 = 6;
+    EffectSupport(ek, p, s, hi, lo);
+    Check("Gaussian, charged pair near the floor: cut at the floor", 0.0011 - 5.0 * sigmaLab < 0.001 && lo == 0.001);
+    s.z1 = 0;
+    EffectSupport(ek, p, s, hi, lo);
+    Check("Gaussian, neutral pair: not cut at the floor",
+          lo == std::max(0.0011 - 5.0 * sigmaLab, 1.0e-6 * 0.0011) && lo < 0.001);
+    s.thm = true;
+    EffectSupport(ek, p, s, hi, lo);
+    Check("Gaussian, neutral THM point: cut at the floor", lo >= 0.001);
   }
 
   // The rule of include/ShiftedFold.h (the owner's answer of 2026-11-18): a point measured at E_n with the shift s

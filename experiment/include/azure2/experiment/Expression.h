@@ -70,6 +70,9 @@ struct SparseRows {
  *   base unit's kernel (SubPointFold::fold); with fold = false there must be one row and F_0 is the model value (a
  *   Doppler line with no kernel after the Doppler step).
  * - premapDT (optional, same rows): d(premap)/dT for a fitted temperature, parameter dopplerParam (backward only).
+ * - scatter: a yield's single- and multiple-scattering terms (SampleScattering.h) are added to F at every row
+ *   (SubPointFold::scattered), after the self-shielding and before the kernel, as SAMMY orders them; the backward
+ *   pass then fails (finite differences).
  * - leafMaps (optional, in place of premap): the terms sit on sub-point grids of their own (a sample of several
  *   compound nuclei: each nucleus has its own nodes and its own Doppler width), and leafMaps[k] maps the sub-point
  *   values of leaf input k, however many it has, to the stage's rows, the same lab energies for every leaf (all maps
@@ -82,6 +85,7 @@ struct TransformStage {
   bool fold = true;
   SparseRows premapDT;
   int dopplerParam = -1;
+  bool scatter = false;
   const SparseRows *leafMaps = nullptr;
   const SparseRows *leafMapsDT = nullptr;
 };
@@ -100,6 +104,9 @@ class SubPointFold {
   /// The exact weights c[0..n) of a linear kernel, fold(f) = sum_r c_r f_r (Unit::TargetEffectWeights); false if
   /// the kernel is not linear (backward then fails).
   virtual bool weights(std::size_t i, double *c, std::size_t n) const = 0;
+  /// With TransformStage::scatter: Y1 + Y2 at row r of point i (the point itself without sub-points), for sample
+  /// thickness n and the row's total cross section sigmaT.
+  virtual double scattered(std::size_t, std::size_t, double, double) const { return 0.0; }
 };
 
 /// One term of a Transform: weight w_i = (c J_i) a (J_i = 1 without a factor array, a = 1 without an abundance);

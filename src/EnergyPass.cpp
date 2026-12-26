@@ -16,6 +16,7 @@
 #include "BreitWigner.h"
 #include "CompoundSystem.h"
 #include "CalculationPlan.h"
+#include "SampleScatter.h"
 #include "Config.h"
 #include "JGroup.h"
 #include "NodeTable.h"
@@ -392,6 +393,8 @@ int WorkingCopy::CalculatePointsInParallel(const std::vector<const Segment *> &s
       runFold(k);
     }
   }
+  // The tables of the yields' scattering terms, for this pass's parameters (SampleScatter.h).
+  azure2::BuildScatterTables(*this, segments, compound, state, configure, results, ownTeam);
   // NaN on the point of a failed plan task, reported once (Unit::MarkFailed); the CLI's objective then recalculates
   // point by point (PrecalculatePoints).
   int failed = 0;

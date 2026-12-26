@@ -76,6 +76,7 @@ add_library(azure2_experiment STATIC
   src/ReferenceTable.cpp
   src/LevelTables.cpp
   src/Quantities.cpp
+  src/SampleScattering.cpp
   src/ReactionParser.cpp
   src/Schema.cpp
   src/SchemaJson.cpp
