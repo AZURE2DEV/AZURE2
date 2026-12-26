@@ -135,6 +135,14 @@ add_test(NAME pyazr_endf_reich_moore
                  ${CMAKE_CURRENT_SOURCE_DIR}/endf_reich_moore_test.py)
 set_tests_properties(pyazr_endf_reich_moore PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# boundary_condition records (a fixed boundary value B_c of the formal level matrix): the residual Jacobian and the
+# chi2 gradient of the tests/fixed_boundary models against central differences, with and without an eliminated
+# width, and the same without records (about 3 s).
+add_test(NAME pyazr_fixed_boundary_gradient
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/fixed_boundary_gradient_test.py)
+set_tests_properties(pyazr_fixed_boundary_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # pyazr.endf's Breit-Wigner files (LRF=2, LRF=1): two ENDF/B-VIII.1 MF=2 sections converted to the Breit-Wigner mode
 # (use_mlbw=1) against FUDGE 6.13.0's 0 K reconstruction (1e-4), SLBW and no-shift mutations, LRX=1, refusals (about
 # 2 s).

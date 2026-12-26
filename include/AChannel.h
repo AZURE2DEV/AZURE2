@@ -61,6 +61,11 @@ class AChannel {
   /// energy by folding it into the channel's row (Site::CalcEDependentValues); nullptr when it has none.
   const azure2::physics::ExternalR *GetExternalR() const { return has_external_r_ ? &external_r_ : nullptr; }
   void SetExternalR(const azure2::physics::ExternalR &x) { external_r_ = x, has_external_r_ = true; }
+  /// A boundary value B_c the project fixes for this channel (a `boundary_condition` record), which
+  /// CompoundSystem::CalcBoundaryConditions then sets in place of S_c at the group's lowest level; nullptr when the
+  /// channel has none.
+  const double *FixedBoundary() const { return has_fixed_boundary_ ? &fixed_boundary_ : nullptr; }
+  void SetFixedBoundary(double value) { fixed_boundary_ = value, has_fixed_boundary_ = true; }
 
  private:
   int l_;
@@ -75,6 +80,8 @@ class AChannel {
   double phase_radius_ = 0.0;  ///< 0: the hard-sphere phase at radius_
   azure2::physics::ExternalR external_r_;
   bool has_external_r_ = false;
+  double fixed_boundary_ = 0.0;
+  bool has_fixed_boundary_ = false;
 };
 
 #endif

@@ -220,6 +220,9 @@ class CompoundSystem {
   int ApplyChannelRadii(const Config &);
   /// The `external_r` records onto the channels they name (CompoundSystemBuild.cpp); -1 after an error.
   int ApplyExternalR(const Config &);
+  /// The `boundary_condition` records onto the channels they name, and the refusals of what a fixed boundary value
+  /// cannot hold with (BoundaryConditions.cpp); after the isospin records are read; -1 after an error.
+  int ApplyBoundaryConditions(const Config &);
   /// Read the external-capture file into the ECLevel vector and check each
   /// final state against the nuclear file.
   int ParseExternalCapture(const Config &, std::map<int, int> &, const std::vector<azure2::io::LevelRow> &rows);

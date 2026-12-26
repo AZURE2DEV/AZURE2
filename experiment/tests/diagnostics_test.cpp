@@ -531,6 +531,7 @@ int main() {
                                             "E_POTENTIAL_TWICE", "E_POTENTIAL_PAIR_KIND", "E_POTENTIAL_WAVE", "E_POTENTIAL_RELATIVISTIC",
                                             "E_CHANNEL_RADIUS_TWICE", "E_CHANNEL_RADIUS_PAIR_KIND", "E_CHANNEL_RADIUS_THM",
                                             "E_EXTERNAL_R_TWICE", "E_EXTERNAL_R_PAIR_KIND", "E_EXTERNAL_R_RANGE", "E_EXTERNAL_R_THM",
+                                            "E_BOUNDARY_CONDITION_TWICE", "E_BOUNDARY_CONDITION_PAIR_KIND", "E_BOUNDARY_CONDITION_THM",
                                             "E_ISOSPIN_RECORD", "E_ISOSPIN_PAIR",
                                             "E_THM_HYBRID_POTENTIAL", "E_OLD_POTENTIAL_BLOCK", "E_CONFIG_KEY_REMOVED", "E_CONFIG_OPTION_VALUE",
                                             "E_UNKNOWN_SECTION", "E_UNREAD_LINE", "E_SECTION_NOT_CLOSED", "W_SECTION_STRUCTURE",

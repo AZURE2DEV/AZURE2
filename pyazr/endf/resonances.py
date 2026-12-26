@@ -249,7 +249,8 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
     or has NRO=1, KRM other than 3 and 4, KRL=1, IFG other than 0 and 1, a fission pair outside KRM=3 or with PNT=1,
     KPS > 0, KBK > 0 outside KRM=3 or with LBK other than 2;
     with KRM=4 a photon pair, APE != APT, two radii in one pair, SHF=0 or PNT=-1 on a particle channel; with KRM=3 a
-    first pair that is not gamma + compound nucleus, a second photon pair, SHF=1 or PNT=-1 on a particle channel.
+    first pair that is not gamma + compound nucleus, a second photon pair, PNT=-1 on a particle channel, SHF=0 on
+    one particle pair and SHF=1 on another.
     An IFG=0 record keeps its widths (eV); :func:`pyazr.endf.to_project` converts them (p. 73).  ``formula_mass``:
     the mass of the NAPS=0 radius formula of an LRF=3 file, "u" (FUDGE, SAMMY) or "awri" (ENDF-102 eq. D.14 as
     written); :data:`pyazr.endf.reich_moore.FORMULA_MASSES`."""
@@ -338,6 +339,7 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                           "a fission pair of a KRM=3 file with PNT=-1 or 0: P = 1, S - B = 0, no phase (pp. 72-73)",
                           "a fission channel with a computed penetrability has no meaning (the pair has no masses)")
     groups = []
+    shift_flags = {}  # KRM=3: the SHF of the particle pairs that have a channel, with where each was first seen
     for _ in range(njs):
         clist = c.list()
         aj, pj, kbk, kps, nch = clist.c1, clist.c2, clist.l1, clist.l2, clist.n2
@@ -357,11 +359,14 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                               f"a pair 1 ... {len(pairs)}", "correct PPI in the file")
             p = pairs[ch.pair - 1]
             if krm == 3:
-                if ch.pair != 1 and not p.is_fission and (p.shf != 0 or p.pnt == -1):
+                if ch.pair != 1 and not p.is_fission and (p.shf not in (0, 1) or p.pnt == -1):
                     raise _refuse(source, f"spin group {jpi}, channel {k + 1}: pair {ch.pair} has SHF={p.shf}, "
-                                  f"PNT={p.pnt} with KRM=3", "SHF=0 and PNT=1 (or 0) on particle channels: S - B = 0 "
-                                  "and the penetrability computed (p. 72), as AZURE2's use_shift=0 takes them",
-                                  "a Reich-Moore file with the shift computed is not read yet")
+                                  f"PNT={p.pnt} with KRM=3", "SHF=0 or 1 and PNT=1 (or 0) on particle channels: the "
+                                  "penetrability computed, and S - B = 0 (SHF=0, AZURE2's use_shift=0) or the shift "
+                                  "computed with the channel's BND (SHF=1, boundary_condition records) (p. 72)",
+                                  "a particle channel without a computed penetrability is not read")
+                if ch.pair != 1 and not p.is_fission:
+                    shift_flags.setdefault(p.shf, f"pair {ch.pair} (spin group {jpi})")
                 channels.append(ch)
                 continue
             if ch.radius_phase != ch.radius:
@@ -380,6 +385,10 @@ def read_resonances(material, isotope=0, energy_range=0, *, formula_mass="u"):
                        for i in range(nrs))
         backgrounds = tuple(_read_background(c, source, jpi, nch) for _ in range(kbk))
         groups.append(SpinGroup(J, parity, tuple(channels), levels, kbk, kps, backgrounds))
+    if len(shift_flags) > 1:
+        raise _refuse(source, f"KRM=3 with SHF=0 on {shift_flags[0]} and SHF=1 on {shift_flags[1]}",
+                      "one SHF for every particle pair with a channel (AZURE2's use_shift is one switch of the "
+                      "calculation)", "a file that computes the shift in some particle channels only is not read")
     radii = {}
     for g in groups if krm == 4 else ():
         for ch in g.channels:

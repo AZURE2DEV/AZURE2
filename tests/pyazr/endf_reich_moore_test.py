@@ -17,7 +17,8 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     is recomputed here.
 (d) Two levels of one J^pi at the same ER in two spin groups (other l) are written as two levels (the second moved by
     COINCIDENT_STEP_MEV; AZURE2 would read lines at the identical energy as one level), with a note.
-(e) Refusals: NAPS=2, NRO=1, SHF=1 on a KRM=3 particle channel, a background R-matrix with LBK=3 (88Sr edited).
+(e) Refusals: NAPS=2, NRO=1, PNT=-1 on a KRM=3 particle channel, a background R-matrix with LBK=3 (88Sr edited).
+    30Si with SHF=1 on its neutron pair (refused until 2026-12-21) is read, with the file's BND as records.
 (f) Fission (pair type 30): ENDF/B-VIII.1 241Pu (LRF=3, GFA and GFB) converted with one fission pair and two signed
     fission channels per J^pi; total, elastic, capture and fission at 40 energies >= 1 eV against FUDGE, 1e-4.  The
     same record with the GFB sign of every second level flipped is NOT FUDGE (> 1e-4): the levels interfere in each fission
@@ -29,6 +30,12 @@ KRM=3 read by Material.resonances() and written by to_project as formal projects
     one l = 1 level.  Total, elastic and capture at 14 energies against the closed-form one-channel Reich-Moore
     collision functions computed here (P_1 and phi_1 at 7 fm), 1e-5; the same formula with P_1 at AP (FUDGE's reading,
     the reader's until 2026-12-21) is more than 1e-4 away in each.  NAPS=0 with the same radii keeps eq. D.14's radius in P.
+(i) LRF=7, KRM=3 with SHF=1 (the shift computed, L = S - B + iP with the channels' BND): a hand-written file,
+    n + 56Fe, 5 fm, spin groups 1/2+ (l = 0, BND 0), 1/2- (l = 1, BND -1, two levels), 3/2- (l = 1, BND -1) and
+    3/2+ (l = 2, BND -2).  Total, elastic and capture at 19 energies against the closed-form one-channel Reich-Moore
+    collision functions computed here with S_l(E) - BND, 1e-6; the same formula with B = S_l at the lowest level
+    (AZURE2's default, what the project would compute without the records) and with S - B = 0 (SHF=0) is more than
+    1e-3 away in each.  A file with SHF=1 on one particle pair and SHF=0 on another is refused.
 (z) A record whose ZA names another mass number than its mass (ENDF/B-VIII.1 154Sm: AWRI of mass number 155): one
     warning and note, the AME2020 separation energy of the ZA nuclide, the cross sections unchanged.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_reich_moore_test.py
@@ -245,8 +252,24 @@ fields = [vals[11 * i:11 * i + 11] for i in range(len(vals) // 11)]
 fields[12 + 8] = "1".rjust(11)          # pair 2: SHF, the 9th of MA MB ZA ZB IA IB Q PNT SHF MT PA PB (p. 71)
 flat = "".join(fields)
 si2 = si[:pairs_line + 1] + [flat[66 * i:66 * i + 66] for i in range(4)] + si[pairs_line + 5:]
-ok, text = raises(lambda: E.read(wrap("n-014_Si_030", si2, "_shf")).resonances(), pyazr.FormatRefused, "SHF=1")
-check("refused: SHF=1 on a KRM=3 particle channel", ok, text)
+# SHF=1 on the KRM=3 neutron pair was refused until 2026-12-21; it is read since (section (i)): the shift computed,
+# the channels' BND (0 in this file, for every l) as boundary_condition records
+rec_shf = E.read(wrap("n-014_Si_030", si2, "_shf")).resonances()
+proj_shf, conv_shf = E.to_project(rec_shf, os.path.join(TMP, "si30_shf.azr"))
+text_shf = open(os.path.join(TMP, "si30_shf.azr")).read()
+ls_shf = sorted({c.l for g in rec_shf.groups for c in g.channels if c.pair == 2})
+bnd_shf = sorted({c.boundary for g in rec_shf.groups for c in g.channels if c.pair == 2})
+check(f"30Si with SHF=1 on the neutron pair is read: use_shift=1, one boundary_condition record per l {ls_shf} with "
+      f"the file's BND {bnd_shf}, and the note that BND is not -l",
+      "use_shift=1" in text_shf and text_shf.count("boundary_condition bnd_") == len(ls_shf) and bnd_shf == [0.0]
+      and any("BND is not -l" in n for n in conv_shf.notes) and any("SHF=1" in n for n in conv_shf.notes),
+      (text_shf.count("boundary_condition bnd_"), bnd_shf, conv_shf.notes))
+fields[12 + 8] = "0".rjust(11)
+fields[12 + 7] = "-1".rjust(11)         # pair 2: PNT=-1, no penetrability computed on a particle pair
+flat = "".join(fields)
+si3 = si[:pairs_line + 1] + [flat[66 * i:66 * i + 66] for i in range(4)] + si[pairs_line + 5:]
+ok, text = raises(lambda: E.read(wrap("n-014_Si_030", si3, "_pnt")).resonances(), pyazr.FormatRefused, "PNT=-1")
+check("refused: PNT=-1 on a KRM=3 particle channel", ok, text)
 sr = mf2_rows("n-038_Sr_088")
 at = next(k for k, r in enumerate(sr) if r[22:44] == "          2          2")  # CONT [0, 0, LCH=2, LBK=2, 0, 0]
 sr3 = sr[:at] + [sr[at][:33] + "3".rjust(11) + sr[at][44:]] + sr[at + 1:]
@@ -369,6 +392,112 @@ check(f"the separation energy is the ZA nuclide's: {conv1.separation_MeV:.6f} Me
       (conv0.separation_MeV, conv1.separation_MeV))
 worst_f = max(float(np.max(np.abs(xs1[q] / xs0[q] - 1.0))) for q in xs0)
 check(f"the cross sections follow the file's mass: max rel. change {worst_f:.1e} (<= 1e-8)", worst_f <= 1e-8, worst_f)
+
+# --------------------------------------------------- (i) LRF=7 KRM=3 with SHF=1: the shift computed, B = BND
+print("(i) LRF=7, KRM=3, SHF=1: L = S - BND + iP, against closed-form Reich-Moore")
+SYNTHETIC["shf"] = ("shf_synthetic", "56Fe", "57Fe")
+A_FM = 5.0
+# spin groups: (J, parity, l, BND, [(ER eV lab, GG eV, GN eV), ...])
+GROUPS_I = [(0.5, 1, 0, 0.0, [(3.0e4, 1.0, 400.0)]), (0.5, -1, 1, -1.0, [(5.0e4, 0.8, 500.0), (1.2e5, 0.6, 1500.0)]),
+            (1.5, -1, 1, -1.0, [(8.0e4, 0.5, 800.0)]), (1.5, 1, 2, -2.0, [(1.0e5, 1.2, 60.0)])]
+
+
+def shf_file(tag, shf=1, inelastic_shf=None):
+    """The LRF=7 section: gamma + 57Fe (eliminated), n + 56Fe with SHF ``shf``; with ``inelastic_shf`` a third pair
+    (n' + 56Fe*, MT=51, Q = -10 keV) with that SHF and a channel in the 1/2+ group."""
+    w = Writer("classic")
+    w.cont(26056.0, AWRI, 0, 0, 1, 0).cont(26056.0, 1.0, 0, 0, 1, 0).cont(1e-5, 3.0e5, 1, 7, 0, 0)
+    w.cont(0.0, 0.0, 0, 3, len(GROUPS_I), 0)   # IFG=0, KRM=3, NJS, KRL=0
+    pairs = [0.0, AWRI + 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, -1.0, 0.0, 102.0, 0.0, 0.0,
+             1.0, AWRI, 0.0, 0.0, 0.5, 0.0, 0.0, 1.0, float(shf), 2.0, 1.0, 1.0]
+    if inelastic_shf is not None:
+        pairs += [1.0, AWRI, 0.0, 0.0, 0.5, 0.0, -1.0e4, 1.0, float(inelastic_shf), 51.0, 1.0, 1.0]
+    w.list(0.0, 0.0, len(pairs) // 12, 0, 2 * (len(pairs) // 12), pairs)
+    for n, (J, parity, l, bnd, levels) in enumerate(GROUPS_I):
+        chans = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, float(l), 0.5, bnd, A_FM / 10, A_FM / 10]
+        if inelastic_shf is not None and n == 0:
+            chans += [3.0, 0.0, 0.5, 0.0, A_FM / 10, A_FM / 10]
+        nch = len(chans) // 6
+        w.list(J, float(parity), 0, 0, nch, chans)
+        rows = []
+        for er, gg, gn in levels:
+            rows += [er, gg, gn] + [0.0] * (nch - 2) + [0.0] * (6 - (1 + nch) % 6 if (1 + nch) % 6 else 0)
+        w.cont(0.0, 0.0, 0, len(levels), len(rows), len(rows) // 6)
+        for k in range(0, len(rows), 6):
+            w.rows.append("".join(w.f(v) for v in rows[k:k + 6]))
+    return material(os.path.join(TMP, f"shf{tag}.endf"), {(2, 151): w}, mat=2631, za=26056.0, awr=AWRI, awi=1.0,
+                    nsub=10, lrp=1)
+
+
+def spl(l, rho):
+    """(S_l, P_l, phi_l) of a neutron channel, l = 0, 1, 2."""
+    if l == 0:
+        return 0.0 * rho, rho, rho
+    if l == 1:
+        return -1.0 / (1.0 + rho ** 2), rho ** 3 / (1.0 + rho ** 2), rho - np.arctan(rho)
+    d = 9.0 + 3.0 * rho ** 2 + rho ** 4
+    return -(18.0 + 3.0 * rho ** 2) / d, rho ** 5 / d, rho - np.arctan2(3.0 * rho, 3.0 - rho ** 2)
+
+
+def closed_form_shf(e_lab, boundary):
+    """(total, elastic, capture) in b at lab energy e_lab (eV), per spin group U = exp(-2i phi) (1 - L* R)/(1 - L R),
+    R = sum (GN / 2 P(ER)) / (ER - E - i GG/2), L = S(E) - B + i P(E) (lab widths and energies: gamma^2 L is
+    frame-free); one level: the denominator ER - E - gamma^2 (S - B) - i (gamma^2 P + GG/2).  ``boundary``: "bnd"
+    (the file's), "lowest" (S_l at the group's lowest level) or "noshift" (S - B = 0)."""
+    f = AWRI / (AWRI + 1.0)
+    k = lambda e: np.sqrt(2.0 * M_N * f * 931.49410242 * e * 1e-6 * f) / 197.3269804   # fm^-1
+    area = np.pi / k(e_lab) ** 2 / 100.0   # fm^2 -> b
+    tot = el = 0.0
+    for J, _, l, bnd, levels in GROUPS_I:
+        S, P, phi = spl(l, k(e_lab) * A_FM)
+        if boundary == "noshift":
+            S, B = 0.0 * S, 0.0
+        else:
+            B = bnd if boundary == "bnd" else spl(l, k(min(lv[0] for lv in levels)) * A_FM)[0]
+        R = sum(gn / (2.0 * spl(l, k(er) * A_FM)[1]) / (er - e_lab - 0.5j * gg) for er, gg, gn in levels)
+        L = S - B + 1j * P
+        u = np.exp(-2j * phi) * (1.0 - np.conj(L) * R) / (1.0 - L * R)
+        g = J + 0.5
+        tot = tot + 2.0 * area * g * (1.0 - u.real)
+        el = el + area * g * abs(1.0 - u) ** 2
+    return tot, el, tot - el
+
+
+grid_i = np.array([1e3, 5e3, 2e4, 2.9e4, 3.0e4, 3.2e4, 4.9e4, 4.99e4, 5.0e4, 5.1e4, 7e4, 7.95e4, 8.0e4, 9.99e4, 1.0e5,
+                   1.19e5, 1.2e5, 1.5e5, 2.5e5])
+rec = E.read(shf_file("_1")).resonances()
+conv, s, xs = cross_sections("shf", rec, "_1", grid_i)
+names = ("total", "elastic", "capture")
+exact = closed_form_shf(grid_i, "bnd")
+worst = {q: float(np.max(np.abs(xs[q] / exact[k] - 1.0))) for k, q in enumerate(names)}
+check("SHF=1: closed form with L = S - BND + iP, max rel. diff " + ", ".join(f"{q} {v:.1e}" for q, v in worst.items())
+      + " (<= 1e-6)", max(worst.values()) <= 1e-6, worst)
+for other, why in (("lowest", "B = S_l at the lowest level (the engine's default without the records)"),
+                   ("noshift", "S - B = 0 (the SHF=0 reading)")):
+    wrong = closed_form_shf(grid_i, other)
+    away = {q: float(np.max(np.abs(xs[q] / wrong[k] - 1.0))) for k, q in enumerate(names)}
+    check(f"the closed form with {why} is not the project: " + ", ".join(f"{q} {v:.1e}" for q, v in away.items())
+          + " (each > 1e-3)", min(away.values()) > 1e-3, away)
+text = open(os.path.join(TMP, "shf_synthetic_1.azr")).read()
+check("the project: use_rmc=1, use_brune=0, transform=0, use_shift=1; three boundary_condition records (l = 0, 1, 2: "
+      "0, -1, -2); the SHF=1 note and none that BND is not -l",
+      all(k in text for k in ("use_rmc=1", "use_brune=0", "transform=0", "use_shift=1"))
+      and text.count("boundary_condition bnd_") == 3 and [line.split() for line in text.split("\n") if
+                                                         line.strip().startswith(("l ", "value "))] ==
+      [["l", "0"], ["value", "0.0"], ["l", "1"], ["value", "-1.0"], ["l", "2"], ["value", "-2.0"]]
+      and any("SHF=1" in n and "boundary_condition" in n for n in conv.notes)
+      and not any("BND is not -l" in n for n in conv.notes), (text.count("boundary_condition bnd_"), conv.notes))
+rec0 = E.read(shf_file("_0", shf=0)).resonances()
+conv0, s0, xs0 = cross_sections("shf", rec0, "_0", grid_i)
+noshift = closed_form_shf(grid_i, "noshift")
+worst0 = {q: float(np.max(np.abs(xs0[q] / noshift[k] - 1.0))) for k, q in enumerate(names)}
+text0 = open(os.path.join(TMP, "shf_synthetic_0.azr")).read()
+check("the same file with SHF=0 is unchanged: use_shift=0, no boundary_condition record, the closed form with "
+      "S - B = 0, " + ", ".join(f"{q} {v:.1e}" for q, v in worst0.items()) + " (<= 1e-6)",
+      max(worst0.values()) <= 1e-6 and "use_shift=0" in text0 and "boundary_condition" not in text0, worst0)
+ok, text = raises(lambda: E.read(shf_file("_mixed", shf=1, inelastic_shf=0)).resonances(), pyazr.FormatRefused,
+                  "SHF=0 on", "SHF=1 on")
+check("refused: SHF=1 on one particle pair and SHF=0 on another (KRM=3)", ok, text)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")
