@@ -188,6 +188,13 @@ class AZURECalcMCMC {
   /// Ends the running RunMCMCSampling after the step in progress (any thread may call it; a run clears it at its
   /// start).  The run writes its walkers, as on completion, and returns true.
   void RequestStop() { stopRequested_ = true; }
+  /// Whether RunMCMCSampling returns the chain in `samples` (true, the default) or leaves it empty (false): the
+  /// chain is in samples.mcmc either way, and kept in memory it grows with every step (a row per walker and step,
+  /// then a copy of the file's rows at the end).  The program and pyazr read the file and do not keep it.
+  void SetKeepChain(bool keep) { keepChain_ = keep; }
+  /// The rows of samples.mcmc after the last RunMCMCSampling that ran (its steps times the walkers; a continued
+  /// chain's earlier steps included).
+  long long SampleRows() const { return sampleRows_; }
 
   /*!
    * Returns a reference to the Config structure.
@@ -304,6 +311,8 @@ class AZURECalcMCMC {
   ProgressCallback progressCallback_;
   IterationCallback iterationCallback_;
   std::atomic<bool> stopRequested_{false};
+  bool keepChain_ = true;
+  long long sampleRows_ = 0;
 
   // Prior information for Bayesian analysis, indexed over varying parameters
   std::vector<double> priorMeans_;

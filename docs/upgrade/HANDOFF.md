@@ -2,6 +2,34 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-25 — `fix/mcmc-stop-resume-memory`: the sampler's chain across killed runs, its memory, its progress line
+
+From `dev` 089ab51d. Three reports of a long production chain (128 walkers, 45 parameters, 150,000 steps), each
+reproduced on a copy of `tests/13N`.
+
+- **A killed run restarted from an older ensemble.** `walkers.mcmc` was written at a run's end only, and the command
+  had no signal handler: after a kill the next run continued the numbering of `samples.mcmc` from the ensemble of
+  the run before. Now `walkers.mcmc` is rewritten after every step (`SaveWalkerState`, temporary file and rename); a
+  continued run takes its ensemble from the last whole step of `samples.mcmc` (`ReadChainFileEnd`,
+  `ChainStepPositions`, `src/AZURECalcMCMCChain.cpp`) and says so when `walkers.mcmc` is not that step; a file that
+  ends inside a step or a row is cut back to its last whole step; `AZURE2 mcmc` ends after the step in progress on
+  SIGINT/SIGTERM (`Config::stopSignal`, the handler in `src/AZURE2.cpp`) with exit status 128 + the signal.
+- **Memory grew with every step.** `nu::Walker` kept every position; the only reader was `get_chain()` at the end.
+  `Walker::setKeepHistory`, `Mcmc::set_keep_history`, `AZURECalcMCMC::SetKeepChain(false)`: `RunSampler` (the command
+  and pyazr) keeps no chain and returns the number of rows of `samples.mcmc` (its last argument, a vector before).
+  `RunMCMCSampling` called directly keeps the chain as before.
+- **Progress line.** `PrintMcmcProgress` sets `std::right` (a left-adjusted table before it made 65 s read
+  "00:10:50") and restores the stream's flags.
+- **State outside the rule:** one row added to `tests/consistency/allowed_state.tsv`, `receivedStopSignal` in
+  `src/AZURE2.cpp`: a signal handler can reach process-wide state only. To review.
+- **Changed for existing output:** "Total samples generated" of a fresh run is steps x walkers (the rows of the
+  file; it counted the initial ensemble too); the exit status of a run stopped by a signal.
+- **Checks:** `tests/mcmc_stop_resume` (an older `walkers.mcmc`, none, a file cut inside a row, SIGTERM, the
+  progress line), `sampler_objective` (the chain not kept: same file byte for byte, no history).
+- **Open:** `samples.mcmc` is text, 17 digits: 150 kB per step at 128 walkers and 45 parameters; no thinning option
+  and no binary form. pyazr's `sample_with_engine` still reads the whole file back for its return value. The memory
+  of a long run was not measured again here.
+
 ## 2026-12-25 — `fix/fold-floor-neutral`: no 1 keV floor for the folds of a neutral entrance pair
 
 - **Why:** the grids of folded points start 1 keV (c.m.) above the entrance threshold, and a point whose kernel lay

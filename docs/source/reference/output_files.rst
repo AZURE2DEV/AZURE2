@@ -663,7 +663,9 @@ load it and what to check before using it.
 walkers.mcmc
 ^^^^^^^^^^^^
 
-The final position of every walker, written at the end of an MCMC run and when
-one is stopped early. Its purpose is resuming: with it, a continued run picks
-the ensemble up where it left off instead of re-scattering the walkers and
-splicing a fresh burn-in into the middle of the chain.
+The position of every walker after the last step of an MCMC run, rewritten
+after every step. Its purpose is resuming: a continued run picks the ensemble
+up where it left off instead of re-scattering the walkers and splicing a fresh
+burn-in into the middle of the chain. A continued run reads the ensemble from
+the last whole step of ``samples.mcmc`` first and uses this file only if that
+cannot be read (:doc:`../user_guide/mcmc`, "Resuming").

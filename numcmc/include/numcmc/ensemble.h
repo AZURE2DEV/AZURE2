@@ -37,6 +37,10 @@ class Ensemble {
     int includeWalker(Walker walker);
     int substituteWalker(int k, Walker walker);
     int cleanEnsembleHistory();
+    /*! Every walker keeps (true) or drops (false) its history: Walker::setKeepHistory. */
+    void setKeepHistory(bool keep) {
+        for (Walker &walker : this->walkers) walker.setKeepHistory(keep);
+    };
     std::vector<Ensemble> divideEnsemble();
 
     Ensemble(int K, int N, std::vector<Walker> intial_walkers);

@@ -129,6 +129,11 @@ class Mcmc {
      *  the ensemble. */
     std::vector<Walker> get_walkers() { return sample.getWalkers(); };
 
+    /*! Keep (true, the default) or drop the walkers' histories.  Dropped, a run's memory does not grow with its
+     *  steps; the chain is then what the sample callback of run_*_with_callback was handed, and get_chain(),
+     *  get_chain_walkers() and the save_chain functions return nothing.  Set before a run. */
+    void set_keep_history(bool keep) { sample.setKeepHistory(keep); };
+
     std::vector<std::vector<double>> get_chain();
     std::vector<std::vector<double>> get_chain_walkers();
     int save_chain(char *file_name, char *header);

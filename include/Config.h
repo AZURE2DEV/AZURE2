@@ -1,6 +1,7 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#include <atomic>
 #include <string>
 #include <fstream>
 #include <map>
@@ -127,6 +128,10 @@ class Config {
   const ProgramObserver *observer = nullptr;
   /// stopFlag, or the observer's stop request.
   bool StopRequested() const;
+  /// The command line's own stop of a sampler run: the number of a SIGINT or SIGTERM the process received (0: none),
+  /// set by the program's handler (src/AZURE2.cpp, command mcmc only) and read after each step, so that the run ends
+  /// with its files complete.  Null for a front end (its stop is the observer's).  Owned by the caller.
+  const std::atomic<int> *stopSignal = nullptr;
   /// A bitmask for the encoding of configuration flags
   unsigned int paramMask;
   /// The fitter the program's switches chose: the name of a row of Fitters() (include/Fitters.h), empty for none (the

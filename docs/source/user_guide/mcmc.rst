@@ -256,9 +256,9 @@ Output files
    ``Session.scattering_lengths`` on the chain's rows in pyazr.
 
 ``walkers.mcmc``
-   The final position of every walker, so a later run continues the same
-   ensemble rather than re-scattering it. Written on normal completion and on
-   an early stop.
+   The position of every walker after the last step, so a later run continues
+   the same ensemble rather than re-scattering it. Rewritten after every step
+   (through a temporary file, so it is always a whole ensemble).
 
 Check files
    The check files the project asks for (:doc:`configure_menu`, "Check
@@ -282,10 +282,43 @@ Resuming
 --------
 
 Leaving **Fresh Start** unchecked continues an existing run: AZURE2 counts the
-steps already in ``samples.mcmc``, restores the ensemble from
-``walkers.mcmc``, and appends. If the walker state is missing or does not match
-the current model, the walkers restart from a fresh spread and the log says so
-— the steps that follow are then a new burn-in rather than a continuation.
+whole steps already in ``samples.mcmc``, takes the ensemble of the last of
+them, and appends. On the command line that is the same command again (with
+the total number of steps wanted, and without ``--overwrite-samples``).
+
+The ensemble comes from ``samples.mcmc`` itself, so the chain continues from
+its own last step whatever ``walkers.mcmc`` holds; the log says so when
+``walkers.mcmc`` is missing or is not that step. Only if the last step of
+``samples.mcmc`` cannot be read is ``walkers.mcmc`` used, and if that is
+missing too or does not match the current model, the walkers restart from a
+fresh spread and the log says so — the steps that follow are then a new
+burn-in rather than a continuation.
+
+Interrupted runs
+^^^^^^^^^^^^^^^^
+
+``AZURE2 mcmc`` ends in order on ``SIGTERM`` and ``SIGINT`` (a batch system's
+eviction or deletion, Ctrl-C): it finishes the step in progress, leaves
+``samples.mcmc`` and ``walkers.mcmc`` complete, says ``MCMC sampling stopped by
+signal N`` and exits with 128 + N (143 for ``SIGTERM``, 130 for ``SIGINT``), so
+a script does not take the chain for a finished one. A second signal ends the
+process at once. A step of a large project can take longer than a batch system
+waits before it kills the job; that, like ``SIGKILL`` or a crash of the node,
+costs at most the step in progress: a ``samples.mcmc`` that ends inside a step
+is cut back to its last whole step by the next run, which says what it
+removed.
+
+The sampler's memory does not grow with the length of the chain: every step
+goes to ``samples.mcmc`` as it is made and is not kept. (Reading the chain
+back, as ``sample_with_engine`` does for its return value, takes the memory of
+the chain.) Before this, the command kept every step of the run as well
+(about 0.5 kB per walker and step for 45 parameters), and a run that was
+killed left ``walkers.mcmc`` at the end of the run before it: the next run
+continued from that older ensemble while it went on numbering the steps of
+``samples.mcmc``. In a chain made by such runs, the steps between the older
+ensemble and the kill are a branch the later steps do not continue; they are
+found where a step's rows do not follow from the step before (a walker's row
+is either the row before or a new point).
 
 Analysing the chain
 -------------------
