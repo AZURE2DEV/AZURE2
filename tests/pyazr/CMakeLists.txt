@@ -955,6 +955,15 @@ add_test(NAME pyazr_secondary_correlation
                  ${CMAKE_CURRENT_SOURCE_DIR}/secondary_correlation_test.py)
 set_tests_properties(pyazr_secondary_correlation PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# pyazr.doppler_profile: the Doppler-broadened profile of the gamma ray of a recoiling residual nucleus, on models
+# written by the test (12C(a,a' gamma), 15N(p,a1 gamma)): single levels against |Y_(l' 1)|^2 at 0 deg, off the axis
+# against the alpha particle's amplitudes and the quadrupole radiation pattern, and the profile's integral against the
+# secondary_gamma data kind and the reaction's cross section.
+add_test(NAME pyazr_doppler_profile
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/doppler_profile_test.py)
+set_tests_properties(pyazr_doppler_profile PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # pyazr.physics.optical_scattering: elastic scattering in an optical potential (physics/transfer through
 # api/src/pybind_optical.cpp) against FRESCO's reference files of physics/tests/data/fresco, closed forms, the errors.
 add_test(NAME pyazr_optical_scattering

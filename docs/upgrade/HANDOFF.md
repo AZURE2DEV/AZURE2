@@ -2,6 +2,23 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-26 — `feat/doppler-profile`: Doppler-broadened gamma-ray profiles (`pyazr.doppler_profile`)
+
+Asked for by the PI (2026-12-26): the line shapes of the 4.44 MeV gamma ray in the ANU papers on 12C(alpha, alpha'
+gamma) and 15N(p, alpha1 gamma) (Cloud and Ophel 1969; Ophel et al. 1971; Bray et al. 1977). From dev c9bd2b92.
+
+- **What:** `pyazr/doppler_profile.py`, a calculation on top of `Session.secondary_correlation` (no engine change):
+  the photon's decay amplitudes as a substate sum over the residual nucleus's density matrix, two-body kinematics,
+  the Doppler shift to first order in beta, a Gaussian resolution. Returns d^2 sigma/dOmega_gamma dE_gamma at a
+  detector angle, and at 0 or 180 deg the correlation over the primary's angle with its Legendre coefficients.
+- **Checks:** `pyazr_doppler_profile` (`tests/pyazr/doppler_profile_test.py`): single levels 1-, 3-, 4+ at 0 deg
+  against |Y_(l' 1)|^2 (1e-15); a 2+ level with l' = 0 gives nothing at 0 deg; off the axis (45, 90 deg) against a
+  calculation from the alpha particle's amplitudes and the quadrupole radiation pattern (1e-13); the profile's
+  integral against the `secondary_gamma` data kind at five angles and, summed over directions, against the cross
+  section, with two interfering levels and with 15N + p's two channel spins (1e-15).
+- **Open:** not a data kind (a profile cannot be fitted with the other data yet); no slowing of the recoil before
+  emission (Cockburn, Stark and Krone's correction); a point detector; the mixing ratio of L + 1 is carried but its
+  sign convention has no reference test; no comparison with the published profiles (they exist as figures only).
 ## 2026-12-26 — `perf/capture-integral-reuse`: capture amplitudes that do not depend on what changed are kept
 
 On top of `feat/absorptive-interior-capture` (below). A joint fit with 18 numbers of a hybrid potential free spent
