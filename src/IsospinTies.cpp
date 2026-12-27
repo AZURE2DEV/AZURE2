@@ -104,7 +104,7 @@ std::shared_ptr<const IsospinSet> IsospinSet::Read(const CompoundSystem &c, cons
   if (configure.paramMask & Config::USE_PARK_FORMALISM)
     return fail("isospin levels are not available in Park's basis: run in the Brune basis (the default) or the formal "
                 "one (--no-brune, Hale's B = -l).");
-  if (configure.paramMask & Config::USE_RMC_FORMALISM) return fail("isospin levels are not available with the RMC formalism.");
+  if (c.Modes().AnyRmc()) return fail("isospin levels are not available with the RMC formalism.");
   set->brune_ = (configure.paramMask & Config::USE_BRUNE_FORMALISM) != 0;
   const bool brune = set->brune_;
   // tie_basis formal: in a Brune run the soft ties compare formal parameters (IsospinFormal.h).  A hard tie would make a

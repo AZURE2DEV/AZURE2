@@ -499,9 +499,16 @@ def describe_session(session):
                       for d in description.get("extrapolations", [])]
     options = dict(s.options)
     options["cwd"] = s.cwd
+    # the calculation mode of each compound nucleus (the project's options with its nucleus_mode record's values)
+    nucleus_modes = {}
+    for q in pairs:
+        if q.get("nucleus_Z") is not None and q.get("pair_kind") != "beta":
+            nucleus_modes.setdefault((q["nucleus_Z"], q["nucleus_A"]), {
+                "Z": q["nucleus_Z"], "A": q["nucleus_A"],
+                **{k: bool(q[k]) for k in ("use_rmc", "use_shift", "use_mlbw", "use_slbw")}})
     return json.loads(json.dumps({
         "project": s.file, "cwd": s.cwd, "output_dir": s.output_dir, "mode": s.mode, "options": options,
-        "option_sources": dict(s.option_sources),
+        "option_sources": dict(s.option_sources), "nucleus_modes": list(nucleus_modes.values()),
         "coulomb_table": coulomb_table(s.options.get("use_coulomb_table", True), s.options.get("coulomb_table", "")),
         "pairs": pairs, "levels": levels, "datasets": datasets, "extrapolations": extrapolations,
         "parameters": parameters, "free_parameters": int(sum(1 for p in parameters if not p["fixed"])),

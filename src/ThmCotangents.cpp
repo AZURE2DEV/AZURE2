@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "AZUREGrad.h"
+#include "CompoundSystem.h"
 #include "Config.h"
 #include "ModelPass.h"
 #include "Results.h"
@@ -16,8 +17,8 @@
 
 namespace azure2 {
 
-bool ThmThroughEnergyTasks(const WorkingCopy &data, const Config &config) {
-  if (ThmFiniteDifferencesRequested(config) || (config.paramMask & Config::USE_RMC_FORMALISM)) return false;
+bool ThmThroughEnergyTasks(const CompoundSystem *compound, const WorkingCopy &data, const Config &config) {
+  if (ThmFiniteDifferencesRequested(config) || compound->Modes().AnyRmc()) return false;
   if (data.Data().NumThmCoherentParams() > 0) return false;
   for (int s = 1; s <= data.Data().NumSegments(); s++) {
     const Segment *segment = data.Data().GetSegment(s);
@@ -35,7 +36,7 @@ std::unique_ptr<ThmAdjointContext> ThmGradientContext(const CompoundSystem *comp
     any = true;
     lineshape = lineshape || segment->GetThmLineshape();
   }
-  if (!any || !ThmThroughEnergyTasks(data, config)) return nullptr;
+  if (!any || !ThmThroughEnergyTasks(compound, data, config)) return nullptr;
   return std::unique_ptr<ThmAdjointContext>(
       new ThmAdjointContext(BuildThmAdjointContext(compound, state, data.ThmCoherentValues(), config, shiftDeriv, lineshape)));
 }

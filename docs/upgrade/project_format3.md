@@ -798,6 +798,18 @@ and kind; the implications and contradictions are two small tables beside it. Th
 (`pyazr.kinds()["options"]`) is derived: the option rows of `ConfigKeys()`, then the three that are not project
 state (`data_mode`, `coulomb_table`, `cwd`), each with its reason. The program's flags are parsed from the rows; the
 engine's storage of each option in `Config` (a bit of `paramMask` or a member) is one row of `src/ProjectOptions.cpp`.
+
+**Four options per compound nucleus** (2026-12-25; `endf.md` section 13.22). `use_rmc`, `use_shift`, `use_mlbw` and
+`use_slbw` say how one compound nucleus is calculated, and a project can hold several (the isotopes of an element,
+evaluated in different formalisms). A record `nucleus_mode <name>` of the section `<nucleusModes>` (`nucleus
+<A><Symbol>`, then any of the four as `0` or `1`) states them for one nucleus; what it does not state, and every
+other option, is the project's as above (the key, or the flag or keyword that replaced it). The contradictions of
+the table hold for each nucleus's resolved mode against the project's `use_brune` and `transform`
+(`E_NUCLEUS_MODE_OPTIONS`, in the same three parts; the reader with the file's keys, the engine again with the
+run's); a record of a nucleus no pair forms and a second record of a nucleus are refused
+(`E_NUCLEUS_MODE_NUCLEUS`, `E_NUCLEUS_MODE_TWICE`). The engine reads the four through one table of the compound
+system (`CompoundSystem::Modes()`), never from `Config`, once the system is filled. `--describe` lists the modes of
+the records after the options. No flag and no session keyword sets a nucleus's mode: it is project state only.
 A unit test fails when a row has no storage, when a default of the row differs from `Config::Reset`, or when a field
 of `RuntimeOptions` is neither a row nor on the list of options that are not project state.
 

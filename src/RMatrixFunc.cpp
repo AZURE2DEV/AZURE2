@@ -230,7 +230,7 @@ void RMatrixFunc::FillMatrices(Site *point) {
           for (size_t i = 0; i < coupled.size(); i++) {
             const int level = coupled[i];
             double gammaSum = 0.;
-            if (configure().paramMask & Config::USE_RMC_FORMALISM)
+            if (compound()->ModeOfGroup(j).rmc)
               for (int chpp = 1; chpp <= theJGroup->NumChannels(); chpp++)
                 if (theJGroup->GetChannel(chpp)->GetRadType() == 'M' || theJGroup->GetChannel(chpp)->GetRadType() == 'E')
                   gammaSum += pow(state.Gamma(j, level, chpp), 2.0);
@@ -249,7 +249,7 @@ void RMatrixFunc::FillMatrices(Site *point) {
                 if (gammaCh == 0.0 || gammaChp == 0.0) continue;
                 double resenergy = state.E(j, la);
                 double gammaSum = 0.;
-                if (configure().paramMask & Config::USE_RMC_FORMALISM)
+                if (compound()->ModeOfGroup(j).rmc)
                   for (int chpp = 1; chpp <= compound()->GetJGroup(j)->NumChannels(); chpp++)
                     if (compound()->GetJGroup(j)->GetChannel(chpp)->GetRadType() == 'M' ||
                         compound()->GetJGroup(j)->GetChannel(chpp)->GetRadType() == 'E')
@@ -345,7 +345,7 @@ void RMatrixFunc::CalculateTMatrix(Site *point) {
   int irEnd;
   int irStart;
   bool isRMC = false;
-  if ((configure().paramMask & Config::USE_RMC_FORMALISM) && compound()->GetPair(exitPairNum)->GetPType() == 10) {
+  if (compound()->ModeOfPair(aa).rmc && compound()->GetPair(exitPairNum)->GetPType() == 10) {
     irStart = 1;
     irEnd = (int)P.exits.size();
     isRMC = true;

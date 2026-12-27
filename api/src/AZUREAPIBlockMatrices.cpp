@@ -180,7 +180,7 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
     tables.rad_type = radType.data();
     tables.brune = brune;
     tables.park = park;
-    tables.rmc = (configure().paramMask & Config::USE_RMC_FORMALISM);
+    tables.rmc = lc->ModeOfGroup(jgroup).rmc;
     azure2::physics::LevelMatrixSolver::matrix_c inverse;
     azure2::physics::fill_level_matrix(tables, ex, inverse);
     r.detInverse[e] = azure2::physics::level_matrix_determinant(inverse);

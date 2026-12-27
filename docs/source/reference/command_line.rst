@@ -241,6 +241,16 @@ same way.  pyazr sets a key with
 ``Project.set_config(use_brune=False)``; the converter, ``Project.new`` and
 ``save_fit`` write no key they did not find.
 
+Four of the options, ``use_rmc``, ``use_shift``, ``use_mlbw`` and
+``use_slbw``, can be stated for one compound nucleus of a project that holds
+several, with a ``nucleus_mode`` record of ``<nucleusModes>``
+(:doc:`format3`): the nucleus named is calculated with the record's values,
+every option the record does not state and every other nucleus with the
+project's.  No flag sets a nucleus's mode.  The pairs above that cannot hold
+together are refused for the nucleus's mode too
+(``E_NUCLEUS_MODE_OPTIONS``).  ``--describe`` lists the modes after the
+options.
+
 Not keys (not a property of a project): the fit's and the job's settings
 (``--use-gradient``, ``--use-lm``, ``--max-calls``, ...), the table file of
 ``--coulomb-table=FILE``, the command, threads, and the environment

@@ -968,7 +968,7 @@ BuiltProject Schema::Build(const ValidationResult &validated, const LevelTables 
   build::BuildAngleScales(c);
   build::BuildEffects(c);
   build::BuildPotentials(c);
-  build::BuildChannelRadii(c), build::BuildExternalR(c), build::BuildBoundaryConditions(c);
+  build::BuildChannelRadii(c), build::BuildExternalR(c), build::BuildBoundaryConditions(c), build::BuildNucleusModes(c);
   build::BuildIsospin(c, levels);
   if (options.setUpChecks) build::CheckFinalStates(c, levels);
   if (options.setUpChecks) build::CheckFinalStateBackgrounds(c, levels);

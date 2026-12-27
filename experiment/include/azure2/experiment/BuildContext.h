@@ -111,6 +111,10 @@ void BuildExternalR(Context &c);
 /// THM data set in the project).
 void BuildBoundaryConditions(Context &c);
 
+/// The `nucleus_mode` records of <nucleusModes> (NucleusModes.cpp): one entry per record into out_.nucleusModes, and
+/// the refusals that need the pairs (a nucleus that is no compound nucleus of the project, a nucleus named twice).
+void BuildNucleusModes(Context &c);
+
 /// A fission pair (pair type 30) in a reaction (BuildFission.cpp): refused as an entrance, and as an exit of anything
 /// but an angle-integrated cross section (E_REACTION_NOT_ALLOWED).  After the observable is read.  False after an error.
 bool FissionObservable(Context &c, const ValidatedRecord &r, const ReactionSpec &spec);
