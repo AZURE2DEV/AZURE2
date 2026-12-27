@@ -131,6 +131,7 @@ void CaptureColumnStore::Load(const std::string &file) {
   uint64_t recorded = 0;
   if (!read(&recorded, sizeof(recorded)) || recorded != expected || left != 0) return;
   slots_ = std::move(slots);
+  loaded_ = !slots_.empty();
 }
 
 bool CaptureColumnStore::Save(const std::string &file) const {

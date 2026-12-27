@@ -81,6 +81,7 @@ add_library(azure2_experiment STATIC
   src/ReactionParser.cpp
   src/Schema.cpp
   src/SchemaJson.cpp
+  src/SchemaLookups.cpp
   src/SchemaText.cpp
   src/Units.cpp
   src/Validate.cpp

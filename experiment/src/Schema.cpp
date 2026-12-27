@@ -919,12 +919,6 @@ RecordKind IsospinPairKind() {
 
 }  // namespace
 
-const FieldDef *RecordKind::Find(const std::string &key) const {
-  for (const FieldDef &f : fields)
-    if (f.key == key) return &f;
-  return nullptr;
-}
-
 const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sections() {
   static const std::vector<std::pair<std::string, std::vector<std::string>>> sections = {
       {"data", {"dataset", "normalization", "energy_scale", "angle_scale"}},
@@ -981,33 +975,6 @@ const std::vector<RecordKind> &Schema::Kinds() {
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
                                                 IsospinFactorKind(), IsospinPairKind()};
   return kinds;
-}
-
-bool ValidatedRecord::Has(const std::string &key) const { return Get(key) != nullptr; }
-
-const Value *ValidatedRecord::Get(const std::string &key) const {
-  for (const ValidatedField &f : fields)
-    if (f.key == key) return &f.value;
-  return nullptr;
-}
-
-std::vector<const Value *> ValidatedRecord::GetAll(const std::string &key) const {
-  std::vector<const Value *> out;
-  for (const ValidatedField &f : fields)
-    if (f.key == key) out.push_back(&f.value);
-  return out;
-}
-
-bool ValidationResult::Ok() const {
-  for (const Diagnostic &d : diagnostics)
-    if (d.severity == Severity::Error) return false;
-  return true;
-}
-
-const ValidatedRecord *ValidationResult::Find(const std::string &name) const {
-  for (const ValidatedRecord &r : records)
-    if (r.name == name) return &r;
-  return nullptr;
 }
 
 }  // namespace experiment

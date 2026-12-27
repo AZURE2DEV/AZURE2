@@ -138,6 +138,12 @@ matching matching_radius 15 15.5 0
 step step 0.0275 0.03 0
 LIST
 
+# what the run says of the stale intEC file: with columns to take from, a note in place of "Recalculating the integrals"
+grep -q "^NOTE: .* was computed for different inputs" "$WORK/s_depth/log" &&
+  ! grep -q "Recalculating the integrals" "$WORK/s_depth/log" &&
+  ok "a stale intEC file with columns beside it: the note, not the recalculation warning" ||
+  bad "the report of the stale intEC file: $(awk '/^(NOTE|WARNING)/ && n++ < 2' "$WORK/s_depth/log")"
+
 # base, up, down, base: the third version does not push the first out
 edit up "l 0 J 1/2" "depth 67.5" "depth 67.7"
 edit down "l 0 J 1/2" "depth 67.5" "depth 67.3"

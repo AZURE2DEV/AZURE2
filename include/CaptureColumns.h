@@ -49,6 +49,8 @@ class CaptureColumnStore {
   /// Writes the positions this set-up used (others belong to another layout) to `file`; false when it failed.
   bool Save(const std::string &file) const;
 
+  /// Whether columns of an earlier set-up were read.
+  bool HasEarlier() const { return loaded_; }
   int reused() const { return reused_; }
   int computed() const { return computed_; }
 
@@ -64,6 +66,7 @@ class CaptureColumnStore {
   void Load(const std::string &file);
   std::map<Position, Slot> slots_;
   int reused_ = 0, computed_ = 0;
+  bool loaded_ = false;
 };
 
 /// The columns of one segment's (or leaf's) capture into one final state, during a set-up.

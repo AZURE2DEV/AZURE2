@@ -2,6 +2,17 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-27 — `chore/combine-approved-1227`: seven branches in one, and the report of a stale intEC file
+
+- **What:** `feat/endf-radius-table`, `feat/nucleus-mode`, `fix/mcmc-stop-resume-memory` (with the `--steps` help),
+  `feat/absorptive-interior-capture`, `perf/capture-integral-reuse`, `feat/doppler-profile` and
+  `feat/gamma-profile-data` merged together. Where they met: `Site::CalcEDependentValues` takes the phase radius at
+  the energy (`GetPhaseRadius(E)`), the shift switch of the nucleus's mode (`mode.shift`) and the interior terms.
+- **Changed for existing input:** a run that finds an intEC file with another signature and columns beside it
+  (`<file>.columns`) prints a `NOTE:` that unchanged amplitudes are taken from the columns, in place of the warning
+  ending "Recalculating the integrals", which was untrue there. Every other case prints the warning as before.
+- **Checks:** `tests/ec_columns` (the note); the four signature tests still find the warning.
+
 ## 2026-12-26 — `feat/gamma-profile-data`: gamma-ray profiles fitted with the other data (`quantity gamma_profile`)
 
 Asked for by the PI (2026-12-26). Stacked on `feat/doppler-profile`. Design, equations, numbers: `gamma_profile.md`.

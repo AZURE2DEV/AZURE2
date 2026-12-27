@@ -363,6 +363,7 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
   }
   ecOutputFile_ = outputfile;
   bool usePrevious = (configure.paramMask & Config::USE_PREVIOUS_INTEGRALS) != 0;
+  std::string staleSignature;  // of a file whose signature is not this calculation's
   if (usePrevious) {
     long long expected = CountECAmplitudes(compound, configure);
     std::ifstream check(configure.OpenPath(configure.integralsfile).c_str());
@@ -407,17 +408,7 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
                           << "         Recalculating the integrals." << std::endl;
       usePrevious = false;
     } else if (recorded != "1 " + ecSignature_) {
-      configure.outStream << "WARNING: '" << configure.integralsfile
-                          << "' was computed for a different integration grid or different inputs" << std::endl
-                          << "         (signature " << recorded.substr(recorded.find(' ') + 1)
-                          << ", this calculation needs " << ecSignature_ << ")." << std::endl
-                          << "         The number of amplitudes matches, but their energies or integrands do not:"
-                          << std::endl
-                          << "         straggling, a target thickness, the integration-grid settings, a channel"
-                          << std::endl
-                          << "         radius, a level energy, the Coulomb-function routine or the hybrid potential"
-                          << std::endl
-                          << "         may have changed.  Recalculating the integrals." << std::endl;
+      staleSignature = recorded.substr(recorded.find(' ') + 1);
       usePrevious = false;
     }
   }
@@ -426,6 +417,29 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
   if (!usePrevious)
     ecColumns_ = CaptureColumnStore::ForRun(*compound, configure,
                                             configure.OpenPath(CaptureColumnStore::Path(configure.integralsfile)));
+  if (!staleSignature.empty() && ecColumns_ && ecColumns_->HasEarlier()) {
+    // The whole file's signature differs, but its columns are kept one by one: say so, not "recalculating".
+    configure.outStream << "NOTE: '" << configure.integralsfile << "' was computed for different inputs (signature "
+                        << staleSignature << "," << std::endl
+                        << "      this calculation needs " << ecSignature_ << ").  Amplitudes whose own inputs are"
+                        << std::endl
+                        << "      unchanged are taken from '" << CaptureColumnStore::Path(configure.integralsfile)
+                        << "'; the others are recalculated" << std::endl
+                        << "      (the line \"External capture: ...\" after the set-up counts those taken, if any)."
+                        << std::endl;
+  } else if (!staleSignature.empty()) {
+    configure.outStream << "WARNING: '" << configure.integralsfile
+                        << "' was computed for a different integration grid or different inputs" << std::endl
+                        << "         (signature " << staleSignature << ", this calculation needs " << ecSignature_
+                        << ")." << std::endl
+                        << "         The number of amplitudes matches, but their energies or integrands do not:"
+                        << std::endl
+                        << "         straggling, a target thickness, the integration-grid settings, a channel"
+                        << std::endl
+                        << "         radius, a level energy, the Coulomb-function routine or the hybrid potential"
+                        << std::endl
+                        << "         may have changed.  Recalculating the integrals." << std::endl;
+  }
   ECTable::ResetCounters(configure);
 
   if (usePrevious)

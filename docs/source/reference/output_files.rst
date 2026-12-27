@@ -641,6 +641,12 @@ does at every step, then recomputes only the pathways that read that partial
 wave.  The amplitudes are the same, digit for digit, as those of a full
 computation.
 
+Such a run prints ``NOTE: '<file>' was computed for different inputs`` and,
+after the set-up, ``External capture: R of T columns of amplitudes ... were
+taken from earlier runs``.  Without columns to take from it prints the warning
+that the file was computed for a different integration grid or different
+inputs and recalculates every integral.
+
 The file is binary and is written only for a project with ``wave`` entries in a
 potential, and only by runs that reuse integrals: a ``pyazr`` session, or the
 command line with ``--capture-amplitudes=FILE``.  It holds the last three
