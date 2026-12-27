@@ -787,6 +787,14 @@ snapshot in the project's own directory.
    ``Session.recalculate_external_capture()`` forces it inside a live session.
    See ``pyazr/examples/edit_model.py``.
 
+.. note::
+
+   In a fit that varies the partial waves of a hybrid potential, give each model
+   its own output directory and keep it between sessions.  A new session on a
+   project in which one ``wave`` changed then recomputes only the capture
+   amplitudes that read that wave
+   (``intEC.dat.columns``, :doc:`../reference/output_files`).
+
 Parameter and output files
 --------------------------
 

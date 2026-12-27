@@ -21,7 +21,7 @@ StoppingScale.cpp
 ApparatusParameters.cpp AngleScales.cpp SampleSpreads.cpp
 MeshPlanner.cpp
 MeshSlots.cpp
-ExternalCaptureSetup.cpp
+ExternalCaptureSetup.cpp ECSignatureHash.cpp CaptureColumns.cpp
 DataParameters.cpp
 HandOver.cpp DiagonalPriors.cpp
 TaskScratch.cpp

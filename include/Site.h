@@ -1,5 +1,6 @@
 #ifndef AZURE2_SITE_H
 #define AZURE2_SITE_H
+#include "CaptureColumns.h"
 #include "CalculationPlan.h"
 #include <algorithm>
 #include <array>
@@ -461,7 +462,9 @@ class Site {
   void SetCoulombAmplitude(complex);
   /// Compute the external-capture amplitudes for every matching pathway.
   /// `table`: the stage's channel table, for sqrt(P) and exp(-i phi) at a_c (null: computed).
-  void CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelTable *table = nullptr);
+  /// `known`: this site's place in the stored columns (CaptureColumns.h), whose amplitudes are taken as they are.
+  void CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelTable *table = nullptr,
+                             const CaptureColumnBlock::Site *known = nullptr);
   /// Keep an external-capture amplitude of pathway (k, m) at the point's energy (or at `energy`, MeV c.m.); with
   /// --no-ec-table also in the run's cache (RunECAmplitudes).
   void AddECAmplitude(int, int, complex, const Config &);

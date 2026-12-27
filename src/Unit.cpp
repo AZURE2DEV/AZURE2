@@ -681,10 +681,15 @@ void Unit::CalcCoulombAmplitude(WorkingCopy *data, const CompoundSystem *compoun
     if (data->WritesSlot(*this, i)) GetSubPoint(*data, i)->CalcCoulombAmplitude(data, compound);
 }
 
-void Unit::CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *compound, const Config &configure, const ChannelTable *table) {
-  Site::CalculateECAmplitudes(data, compound, configure, table);
+void Unit::CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *compound, const Config &configure,
+                                 const ChannelTable *table, const CaptureColumnBlock::Site *known) {
+  Site::CalculateECAmplitudes(data, compound, configure, table, known);
   for (int i = 1; i <= NumSubPoints(); i++)
-    if (data->WritesSlot(*this, i)) GetSubPoint(*data, i)->CalculateECAmplitudes(data, compound, configure, table);
+    if (data->WritesSlot(*this, i)) {
+      CaptureColumnBlock::Site slot{};
+      if (known) slot = {known->block, known->at + i};
+      GetSubPoint(*data, i)->CalculateECAmplitudes(data, compound, configure, table, known ? &slot : nullptr);
+    }
 }
 
 // The slots are emptied before any is refilled: a slot keeps the storage of its rows (Site::ClearEDependentRows).

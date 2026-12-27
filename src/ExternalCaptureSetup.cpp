@@ -3,8 +3,6 @@
 // to this calculation, and the progress bar of the amplitude loops.
 #include <atomic>
 #include <chrono>
-#include <cinttypes>
-#include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -21,7 +19,8 @@
 
 #include "CompoundSystem.h"
 #include "Config.h"
-#include "CoulombTable.h"
+#include "CaptureColumns.h"
+#include "ECSignatureHash.h"
 #include "ECTable.h"
 #include "ExternalCaptureExit.h"
 #include "WorkingCopy.h"
@@ -40,43 +39,6 @@ const azure2::ExitRow &ExternalCaptureExit(const CompoundSystem &compound, int e
 }
 
 namespace {
-
-/*!
- * 64-bit FNV-1a over a stream of values, each written as text.  Doubles are
- * printed at fixed precision (%.12e) rather than hashed bit for bit, so the
- * signature survives a value that went through a text file and back, while
- * still moving for any change that matters to the integrals.
- */
-class ECSignatureHash {
- public:
-  void Add(const char *text) {
-    for (const char *c = text; *c; c++) {
-      hash_ ^= (unsigned char)*c;
-      hash_ *= 1099511628211ULL;
-    }
-    // A separator, so that ("1","23") and ("12","3") hash differently.
-    hash_ ^= (unsigned char)';';
-    hash_ *= 1099511628211ULL;
-  }
-  void Add(double value) {
-    char buffer[64];
-    snprintf(buffer, sizeof(buffer), "%.12e", value);
-    Add(buffer);
-  }
-  void Add(int value) {
-    char buffer[32];
-    snprintf(buffer, sizeof(buffer), "%d", value);
-    Add(buffer);
-  }
-  std::string Hex() const {
-    char buffer[32];
-    snprintf(buffer, sizeof(buffer), "%016" PRIx64, hash_);
-    return buffer;
-  }
-
- private:
-  uint64_t hash_ = 14695981039346656037ULL;
-};
 
 /*!
  * Walks the external-capture amplitudes of one set of segments in exactly the
@@ -137,41 +99,8 @@ long long WalkECAmplitudes(WorkingCopy &data, Segments &segments, const Compound
             hash->Add(group.s);
             for (int ecm = 1; ecm <= group.num_external; ecm++) {
               const azure2::ExternalRow &pathway = P.External(group, ecm);
-              const AChannel *finalChannel = compound->GetJGroup(j)->GetChannel(pathway.final_channel);
-              hash->Add(pathway.l);
-              hash->Add(pathway.mult);
-              hash->Add((int)pathway.rad_type);
-              hash->Add(pathway.J);
-              hash->Add(finalChannel->GetL());
-              hash->Add(finalChannel->GetS());
-              hash->Add(compound->GetPair(finalChannel->GetPairNum())->GetPairKey());
-              pairs->insert(finalChannel->GetPairNum());
-              // A channel's own radius (<channelRadii>) only where it is not its pair's, which the pairs' part of the
-              // signature holds: a file written before the records keeps its signature.
-              {
-                const azure2::InternalRow &through = P.internal[pathway.through_row];
-                const AChannel *entranceChannel = compound->GetJGroup(through.group)->GetChannel(through.ch);
-                const double finalRadius = finalChannel->GetRadius(), entranceRadius = entranceChannel->GetRadius();
-                if (finalRadius != compound->GetPair(finalChannel->GetPairNum())->GetPairRadius() ||
-                    entranceRadius != compound->GetPair(entranceChannel->GetPairNum())->GetPairRadius()) {
-                  hash->Add("channel radii");
-                  hash->Add(finalRadius);
-                  hash->Add(entranceRadius);
-                }
-              }
-              // An unbound final state is a narrow resonance (ECIntegral::IntegrateUnbound): marked only then, so
-              // every other file keeps its signature.
-              {
-                const PPair *fp = compound->GetPair(finalChannel->GetPairNum());
-                if (ecLevel->GetECEnergy() > fp->GetSepE() + fp->GetExE()) hash->Add("unbound final state v1");
-              }
-              hash->Add(pathway.channel_capture ? 1 : 0);
-              if (pathway.channel_capture) {
-                const azure2::InternalRow &chanCap = P.internal[pathway.cc_row];
-                const AChannel *initial = compound->GetJGroup(chanCap.group)->GetChannel(chanCap.chp);
-                hash->Add(initial->GetL());
-                hash->Add(initial->GetS());
-              }
+              HashECPathway(*hash, *compound, P, pathway, ecLevel->GetECEnergy());
+              pairs->insert(compound->GetJGroup(j)->GetChannel(pathway.final_channel)->GetPairNum());
             }
           }
         }
@@ -245,47 +174,7 @@ long long WorkingCopy::CountECAmplitudes(const CompoundSystem *compound, const C
 
 std::string WorkingCopy::ECSignature(const CompoundSystem *compound, const Config &configure) {
   ECSignatureHash hash;
-  // Bump the version if what goes into the signature changes, so files written
-  // under the old definition are recomputed rather than wrongly matched.
-  // v2 (2026-10-23): the long-wavelength switch is part of the signature, and
-  // the M1 amplitudes changed (sqrt(16/3) prefactor, no E1 charge function), so
-  // every v1 file is recomputed once.
-  // v3 (2026-10-26): the M1 spin-term sign for a cluster whose partner has
-  // half-integer spin (ECIntegral.cpp), so every v2 file is recomputed once.
-  // v4 (2026-10-26): the M1 orbital term is dropped on channel-spin-flip pathways (ECIntegral.cpp), so every
-  // v3 file with such pathways is recomputed once.
-  // v5 (2026-10-30): the file holds every digit (17 significant, was 6), so every v4 file is recomputed once.
-  // v6 (2026-11-09): the Whittaker function of the final state is physics/coulomb's whittaker, not GSL's U
-  // (coulomb.md section 1.4); the integrals move at ~1e-10 relative, so every v5 file is recomputed once.
-  // v7 (2026-11-16): the Clebsch-Gordan and Racah coefficients of the amplitudes are those of physics/, not GSL's
-  // 3j and 6j (AngCoeff.cpp); the integrals move at ~1e-14 relative, so every v6 file is recomputed once and a
-  // result does not depend on whether a file from before was found.
-  // v8 (2026-11-16): F of a neutral entrance pair (eta = 0) is the Riccati-Bessel function, no longer an upward
-  // recurrence that was wrong for l >= 2 at rho << 1 (docs/upgrade/coulomb.md section 10); the integrals of a neutral
-  // pair move (by ~1e-15 in the test projects), so every v7 file is recomputed once.
-  // v9 (2026-11-18): the M1 amplitudes take the proton mass of CODATA 2018 (physics/ kProtonMass_MeV, 938.27208816 MeV,
-  // 1.007276466617 u; was 1.00727638 u, 8.6e-8 lower; the owner's answer of 2026-11-18), so every v8 file is
-  // recomputed once.
-  hash.Add("AZURE2 EC signature v9");
-  // The place of the option use_gsl_coul, retired on 2026-11-16 (docs/upgrade/coulomb.md section 9.1): a run with the
-  // program's own Coulomb functions hashed 0 here, and they are the only ones now; the constant 0 is kept.
-  hash.Add(0);
-  hash.Add((configure.paramMask & Config::USE_LONGWAVELENGTH_APPROX) ? 1 : 0);
-  // The convection current changes exact-form electric terms only; long-wavelength signatures stay as in v2.
-  if (configure.ecConvectionCurrent && !(configure.paramMask & Config::USE_LONGWAVELENGTH_APPROX))
-    hash.Add("convection current");
-  hash.Add((configure.paramMask & Config::CALCULATE_REACTION_RATE) ? 1 : 0);
-  hash.Add(configure.useHybridMethod ? 1 : 0);
-  // Relativistic kinematics (relativistic=1 in <config>) change eta, rho and the flux factor of every amplitude.
-  // Added only when on, so every non-relativistic file keeps its signature and is not recomputed; a relativistic
-  // run no longer reads back a file written without the switch (2026-10-27, checklist t3-25).
-  if (configure.relativistic) hash.Add("relativistic");
-  // The Coulomb waves of the integrals come from the Coulomb table when one is used and can be read (CoulFunc), else
-  // from the exact functions.  The table is named by what it holds (CoulombTable::ContentIdentity: header and a hash
-  // of its values), not by its file, so a copy of the same table elsewhere reuses this file, and a table with other
-  // values, or none, does not (tests/ec_table_signature).
-  const CoulombTable *table = configure.useCoulombTable ? CoulombTable::Shared(configure.coulombTablePath) : nullptr;
-  hash.Add(table ? ("coulomb table " + table->ContentIdentity()).c_str() : "exact Coulomb functions");
+  HashECOptions(hash, configure);
 
   std::set<int> pairs;
   hash.Add("data segments");
@@ -296,37 +185,7 @@ std::string WorkingCopy::ECSignature(const CompoundSystem *compound, const Confi
 
   for (std::set<int>::const_iterator it = pairs.begin(); it != pairs.end(); ++it) {
     const PPair *pair = compound->GetPair(*it);
-    hash.Add("pair");
-    hash.Add(pair->GetPairKey());
-    hash.Add(pair->GetPType());
-    for (int i = 1; i <= 2; i++) {
-      hash.Add(pair->GetZ(i));
-      hash.Add(pair->GetM(i));
-      hash.Add(pair->GetJ(i));
-      hash.Add(pair->GetPi(i));
-      hash.Add(pair->GetG(i));
-    }
-    hash.Add(pair->GetSepE());
-    hash.Add(pair->GetExE());
-    // the split between the two particles (column 32) only when it is set, so an older cache keeps its signature
-    if (pair->GetLightExE() != 0.) {
-      hash.Add("light excitation");
-      hash.Add(pair->GetLightExE());
-    }
-    hash.Add(pair->GetPairRadius());
-    // The hybrid potential bends the Coulomb functions of this pair, and so
-    // both the entrance-channel phases and the final-state integrand.
-    const std::optional<azure2::physics::HybridPotential> &potential = pair->GetHybridPotential();
-    hash.Add(potential ? 1 : 0);
-    if (potential)
-      for (double v : azure2::physics::PotentialKey(potential)) hash.Add(v);
-    // An interior background: its entrance waves are integrated directly, not from the energy table, since 2026-11-20
-    // (the table was wrong near a pole of R0 and across a narrow resonance of the potential, ECTable.cpp), so a file
-    // written before is recomputed.  Added only for a potential with a background: no other signature moves.
-    bool background = false;
-    if (potential)
-      for (const azure2::physics::PartialWave &w : potential->waves) background = background || w.background.has_value();
-    if (background) hash.Add("background direct v3");
+    HashECPair(hash, *pair, pair->GetHybridPotential());
   }
   return hash.Hex();
 }
@@ -368,6 +227,8 @@ std::string WorkingCopy::ECOpenAppend(const std::string &file, std::ofstream &ou
 }
 
 void WorkingCopy::ECFinishFile(const Config &configure, const std::string &temporary, std::ofstream &out, bool ok) {
+  const std::shared_ptr<CaptureColumnStore> columns = std::move(ecColumns_);
+  ecColumns_.reset();
   std::error_code ignored;
   if (!out.is_open()) {  // nothing written (read back, or the copy failed), or closed by a stopped leaf calculation
     if (!temporary.empty()) std::filesystem::remove(temporary, ignored);
@@ -388,6 +249,15 @@ void WorkingCopy::ECFinishFile(const Config &configure, const std::string &tempo
     configure.ReportWriteFailure(ecOutputFile_);
     ecOutputFile_.clear();
     return;
+  }
+  if (columns && columns->reused() + columns->computed() > 0) {
+    if (columns->reused() > 0)
+      configure.outStream << "External capture: " << columns->reused() << " of " << columns->reused() + columns->computed()
+                          << " columns of amplitudes do not depend on what changed and were taken from earlier runs."
+                          << std::endl;
+    if (!columns->Save(configure.OpenPath(CaptureColumnStore::Path(ecOutputFile_))))
+      configure.outStream << "WARNING: could not write '" << CaptureColumnStore::Path(ecOutputFile_)
+                          << "'; the next set-up computes every external-capture amplitude." << std::endl;
   }
   // The file is complete: record what it was computed for.  (Only when CalculateECAmplitudes started it, which is
   // what set the signature.)
@@ -431,6 +301,12 @@ std::string ECProgressBar(int done, int total) {
 // reaction, both folded, their ranges overlapping).  The reader skips the line of a slot it does not write.
 complex ECSlotLine(const WorkingCopy &data, const Unit &point, int j, int k, int ecm) {
   return data.WritesSlot(point, j) ? point.GetSubPoint(data, j)->GetECAmplitude(k, ecm) : complex(0.0, 0.0);
+}
+
+std::vector<Unit *> PointersTo(UnitRange<Unit> points) {
+  std::vector<Unit *> pointers;
+  for (UnitIterator point = points.begin(); point < points.end(); point++) pointers.push_back(&*point);
+  return pointers;
 }
 
 }  // namespace
@@ -546,6 +422,10 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
     }
   }
   ecUsePrevious_ = usePrevious;
+  ecColumns_.reset();
+  if (!usePrevious)
+    ecColumns_ = CaptureColumnStore::ForRun(*compound, configure,
+                                            configure.OpenPath(CaptureColumnStore::Path(configure.integralsfile)));
   ECTable::ResetCounters(configure);
 
   if (usePrevious)
@@ -596,6 +476,10 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
                   configure.outStream.flush();
                 }
                 int numPoints = segment->NumPoints();
+                CaptureColumnBlock columns(
+                    ecColumns_.get(), 2 * (uint32_t)(segment - Data().GetSegments().begin()), *this, *compound,
+                    configure, aa, j, la, ExternalCaptureExit(*compound, aa, ir, segment->GetSegmentKey()),
+                    PointersTo(segment->GetPoints(*this)));
                 std::atomic<int> pointIndex(0);
                 time_t startTime = time(NULL);
                 bool localStop = false;
@@ -609,7 +493,9 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
                   // then has the same layout with and without point mapping.
                   {
                     try {
-                      point->CalculateECAmplitudes(this, compound, configure, channelTable_.get());
+                      const CaptureColumnBlock::Site known = columns.At(i);
+                      point->CalculateECAmplitudes(this, compound, configure, channelTable_.get(),
+                                                   columns.active() ? &known : nullptr);
                     } catch (GSLException e) {
 #pragma omp critical(ec_progress)
                       {
@@ -627,6 +513,7 @@ int WorkingCopy::CalculateECAmplitudes(const CompoundSystem *compound, const Con
                   if (in.is_open()) in.close();
                   return -1;
                 }
+                columns.Keep();
                 if (!(configure.paramMask & Config::USE_API))
                   configure.outStream << "\r\tSegment #" << std::setw(12) << segmentKeyOut
                                       << std::setw(0) << " [*************************] 100%" << std::endl;
@@ -712,6 +599,12 @@ int WorkingCopy::LeafECAmplitudes(const CompoundSystem *compound, const Config &
                   configure.outStream.flush();
                 }
                 int numPoints = (int)Draft().segments_[leaf.first].TermPoints(*this, leaf.second).size();
+                CaptureColumnBlock columns(
+                    ecColumns_.get(), 2 * (uint32_t)(&leaf - Draft().leafRefs_.data()) + 1, *this, *compound,
+                    configure, aa, j, la,
+                    ExternalCaptureExit(*compound, aa, ir, Draft().segments_[leaf.first].TermKey(leaf.second)),
+                    PointersTo(Draft().segments_[leaf.first].TermPoints(*this, leaf.second)));
+                bool complete = true;  // no point's calculation failed: only then are its columns kept
                 std::atomic<int> pointIndex(0);
                 time_t startTime = time(NULL);
                 bool localStop = false;
@@ -721,7 +614,9 @@ int WorkingCopy::LeafECAmplitudes(const CompoundSystem *compound, const Config &
                   if (configure.StopRequested() || localStop) continue;
                   Unit *point = Draft().segments_[leaf.first].GetTermPoint(*this, leaf.second, i);
                   try {
-                    point->CalculateECAmplitudes(this, compound, configure, channelTable_.get());
+                    const CaptureColumnBlock::Site known = columns.At(i);
+                    point->CalculateECAmplitudes(this, compound, configure, channelTable_.get(),
+                                                 columns.active() ? &known : nullptr);
                   } catch (GSLException e) {
 #pragma omp critical(ec_progress)
                     {
@@ -732,6 +627,7 @@ int WorkingCopy::LeafECAmplitudes(const CompoundSystem *compound, const Config &
 #pragma omp critical(ec_progress)
                     {
                       configure.outStream << "Warning: EC amplitude calculation failed for component segment point" << std::endl;
+                      complete = false;
                     }
                   }
                   ++pointIndex;
@@ -742,6 +638,7 @@ int WorkingCopy::LeafECAmplitudes(const CompoundSystem *compound, const Config &
                   if (in.is_open()) in.close();
                   return -1;
                 }
+                if (complete) columns.Keep();
                 if (!(configure.paramMask & Config::USE_API))
                   configure.outStream << "\r\tSegment #" << std::setw(12) << segmentKeyOut
                                       << std::setw(0) << " [*************************] 100%" << std::endl;
