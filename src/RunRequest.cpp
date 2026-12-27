@@ -86,7 +86,8 @@ std::vector<RunQuestion> MakeQuestions() {
           .Commands(kEvery & ~kRate).When(W::kProjectNeedsCapture).Into(&RunRequest::captureFile),
       Row("--walkers", K::kWholeNumber, "N", "the sampler's walkers")
           .Commands(kMcmc).Required().AtLeast(2.).AtMost(1000.).Into(&RunRequest::walkers),
-      Row("--steps", K::kWholeNumber, "N", "the sampler's steps")
+      Row("--steps", K::kWholeNumber, "N", "the sampler's steps per walker: the chain's total length, which includes "
+                                           "the steps already in samples.mcmc when a chain is continued")
           .Commands(kMcmc).Required().AtLeast(100.).AtMost(10000000.).Into(&RunRequest::steps),
       Row("--parameter-spread", K::kNumber, "P", "the walkers' initial spread, percent of each parameter")
           .Commands(kMcmc).Default(5.).Above(0.).AtMost(50.).Into(&RunRequest::parameterSpread),

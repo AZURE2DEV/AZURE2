@@ -153,7 +153,11 @@ The program takes them as options of ``AZURE2 mcmc``
    above. Two to four times that is a reasonable starting point.
 
 **Number of Steps** (``--steps=N``)
-   Steps per walker. The total sample count is walkers × steps.
+   Steps per walker. The total sample count is walkers × steps. A continued
+   chain (no ``--overwrite-samples``) counts the steps it already has: to add
+   500 steps to a chain of 1000, give ``--steps=1500``. With a number the chain
+   has already reached, the program prints ``Sampling already completed!`` and
+   adds nothing.
 
 **Initial Chain Spread (%)** (``--parameter-spread=P``, default 5)
    Spread of the starting ensemble, as a percentage of each parameter's value.

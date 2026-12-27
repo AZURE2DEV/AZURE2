@@ -141,7 +141,9 @@ The options of the commands:
    * - ``--walkers``
      - ``=N``: the sampler's walkers, 2 to 1000.
    * - ``--steps``
-     - ``=N``: the sampler's steps, 100 to 10000000.
+     - ``=N``: the sampler's steps per walker, 100 to 10000000: the chain's
+       total length, which includes the steps already in ``samples.mcmc``
+       when a chain is continued.
    * - ``--parameter-spread``
      - ``=P``: the walkers' initial spread, percent of each parameter, above 0
        and up to 50; default 5.
