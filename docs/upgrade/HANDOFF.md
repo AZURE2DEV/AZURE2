@@ -2,6 +2,25 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-26 — `perf/capture-integral-reuse`: capture amplitudes that do not depend on what changed are kept
+
+On top of `feat/absorptive-interior-capture` (below). A joint fit with 18 numbers of a hybrid potential free spent
+99.7 % of an iteration in set-ups, nearly all in capture integrals, because the signature of `intEC.dat` covers the
+whole potential and one changed number discarded every amplitude (the PI's approval 2026-12-26).
+
+- **What:** `intEC.dat.columns` beside the file (`include/CaptureColumns.h`, `src/CaptureColumns.cpp`): one column per
+  external pathway of a segment or leaf, with a key of what that column depends on. Of a pair's potential the key takes
+  only the `wave` entries `physics::FindWave` returns for the partial waves the column reads: the entrance pair's own,
+  the wave the capture starts from and the final state's (a bound one without its background and interior terms, which
+  it does not read). Three versions of each are kept (base, up, down).
+- **One list of inputs:** `src/ECSignatureHash.cpp` feeds both the file's signature and the columns' keys, so an input
+  added to the one is in the other. No signature of an existing file changes. A change of the integrals' numbers bumps
+  the version there, which discards the columns too.
+- **When:** only in runs that reuse integrals (pyazr, `--capture-amplitudes`), only for a model with `wave` entries, not
+  in the rate mode or with `--no-ec-table`. A session that finds no `intEC` file computes everything and leaves columns.
+- **Checks:** `tests/ec_columns` (every comparison is byte for byte with a full computation).
+- **Open:** the central term is in every key, although waves with a depth and geometry of their own do not read all of it.
+
 ## 2026-12-26 — `feat/absorptive-interior-capture`: external capture from a wave with interior terms
 
 On top of `feat/absorptive-interior` (below), asked for by the same fit, whose project has 3He(α,γ) capture data (the

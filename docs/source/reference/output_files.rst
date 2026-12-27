@@ -629,6 +629,24 @@ intEC.extrap
 Same as ``intEC.dat``, but for the calculation (extrapolation) segments; its
 signature is ``intEC.extrap.sig``.
 
+intEC.dat.columns, intEC.extrap.columns
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The external-capture amplitudes of the last set-ups, kept a column at a time:
+one capture pathway of one data set at all its energies.  When a file of
+integrals no longer matches the project, the columns that do not depend on what
+changed are taken from here and only the others are computed; the run says how
+many.  Changing one ``wave`` of a hybrid potential, as a fit of the potential
+does at every step, then recomputes only the pathways that read that partial
+wave.  The amplitudes are the same, digit for digit, as those of a full
+computation.
+
+The file is binary and is written only for a project with ``wave`` entries in a
+potential, and only by runs that reuse integrals: a ``pyazr`` session, or the
+command line with ``--capture-amplitudes=FILE``.  It holds the last three
+versions of each column.  It can be deleted at any time; a damaged file is
+ignored and replaced.
+
 reactionrates.out
 ^^^^^^^^^^^^^^^^^
 
