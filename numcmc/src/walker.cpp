@@ -21,19 +21,32 @@ int Walker::setPos(std::vector<double> new_pos) {
 int Walker::setPos(std::vector<double> new_pos, double new_logp) {
     this->pos = new_pos;
     this->logp = new_logp;
-    this->history.push_back(new_pos);
-    this->logpHistory.push_back(new_logp);
+    if (this->keepHistory) {
+        this->history.push_back(new_pos);
+        this->logpHistory.push_back(new_logp);
+    }
     this->steps++;
 
     return 1;
+}
+
+void Walker::setKeepHistory(bool keep) {
+    this->keepHistory = keep;
+    if (!keep) {
+        // Released, not only emptied: a long chain's history is most of the sampler's memory.
+        std::vector<std::vector<double> >().swap(this->history);
+        std::vector<double>().swap(this->logpHistory);
+    }
 }
 
 int Walker::clearHistory() {
     this->history.clear();
     this->logpHistory.clear();
     this->steps = 1;
-    this->history.push_back(pos);
-    this->logpHistory.push_back(logp);
+    if (this->keepHistory) {
+        this->history.push_back(pos);
+        this->logpHistory.push_back(logp);
+    }
     return 1;
 }
 
