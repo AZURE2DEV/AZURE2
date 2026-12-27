@@ -149,7 +149,7 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - optional
      - the <levels> pair key of the exit pair, only where the reaction label names two pairs; on a sum or ratio, of every term whose label names two
    * - ``quantity``
-     - ``sigma|sigma_nuclear|sigma_total|dsigma_domega|sfactor|modified_sfactor|ratio_to_reference|ratio_to_rutherford|ratio_to_mott|legendre|analyzing_power|spin_observable|phase_shift|yield|transmission|neutron_yield|beta_delayed_spectrum``
+     - ``sigma|sigma_nuclear|sigma_total|dsigma_domega|sfactor|modified_sfactor|ratio_to_reference|ratio_to_rutherford|ratio_to_mott|legendre|analyzing_power|spin_observable|gamma_profile|phase_shift|yield|transmission|neutron_yield|beta_delayed_spectrum``
      - required
      - what the numbers are (section 7.2)
    * - ``unit``
@@ -252,6 +252,10 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - ``L <integer >= 1> Ic <J> delta <number>``
      - by quantity
      - UPOS: L, Ic, delta
+   * - ``gamma_line``
+     - ``L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]``
+     - by quantity
+     - the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution
    * - ``secondary_particle``
      - ``l <integer >= 0> s <J> [delta <number>]``
      - by quantity
@@ -468,6 +472,10 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
      - ``L <integer >= 1> Ic <J> delta <number>``
      - by quantity
      - UPOS: L, Ic, delta
+   * - ``gamma_line``
+     - ``L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]``
+     - by quantity
+     - the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution
    * - ``secondary_particle``
      - ``l <integer >= 0> s <J> [delta <number>]``
      - by quantity
@@ -1710,6 +1718,44 @@ Spin observable (``dataset``, ``extrapolation``).  A polarization observable nam
    * - refused (build)
      - a beta pair, a photon entrance, a particle without the spin of its operator, or a capture operator beyond the beam's rank 2: the operator acts on the spins of the four particles of a reaction between particle pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; for capture (a photon exit) it acts on the beam alone, up to rank 2 (Seyler and Weller 1979) (``E_REACTION_NOT_ALLOWED``)
 
+gamma_profile
+~~~~~~~~~~~~~
+
+Gamma-ray Doppler profile (``dataset``).  d2sigma/dOmega_gamma dE_gamma (lab) of the gamma ray of the recoiling residual nucleus: the line's profile in a detector, whose shape is the correlation of the gamma ray with the unobserved particle (docs/upgrade/gamma_profile.md).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - property
+     - value
+   * - engine unit
+     - ``b/sr/MeV``
+   * - units
+     - ``b/sr/MeV`` (1), ``mb/sr/MeV`` (0.001), ``ub/sr/MeV`` (1e-06), ``b/sr/keV`` (1000), ``mb/sr/keV`` (1), ``ub/sr/keV`` (0.001), ``nb/sr/keV`` (1e-06), ``arbitrary`` (--)
+   * - energy column
+     - ``E_lab``, ``E_cm``
+   * - angle column
+     - required: ``E_gamma``
+   * - reaction
+     - one reaction to an excited residual nucleus
+   * - ``gamma_line``
+     - required
+   * - ``target``
+     - allowed
+   * - ``beam``
+     - allowed
+   * - target kinds
+     - ``layer``, ``none``
+   * - tree
+     - ``d2sigma/dOmega_gamma dE_gamma (r, E_gamma)``
+   * - refused (validate)
+     - total: a profile is that of one residual state (``E_REACTION_NOT_ALLOWED``)
+   * - refused (build)
+     - elastic, a photon, beta or fission pair, or L not coupling J to Ic: the gamma ray is that of the excited residual nucleus of a particle reaction (``E_REACTION_NOT_ALLOWED``)
+   * - refused (build)
+     - a gamma-ray energy above the excitation of the residual nucleus: the energy is that of a transition of the exit pair's nucleus (``E_OUT_OF_RANGE``)
+
 phase_shift
 ~~~~~~~~~~~
 
@@ -2197,6 +2243,41 @@ A value written in a unit is multiplied by its factor to give the engine unit of
      - 1e-09
      - ``b/sr``
      -
+   * - ``b/sr/MeV``
+     - ``gamma_profile``
+     - 1
+     - ``b/sr/MeV``
+     -
+   * - ``mb/sr/MeV``
+     - ``gamma_profile``
+     - 0.001
+     - ``b/sr/MeV``
+     -
+   * - ``ub/sr/MeV``
+     - ``gamma_profile``
+     - 1e-06
+     - ``b/sr/MeV``
+     - ``µb/sr/MeV``
+   * - ``b/sr/keV``
+     - ``gamma_profile``
+     - 1000
+     - ``b/sr/MeV``
+     -
+   * - ``mb/sr/keV``
+     - ``gamma_profile``
+     - 1
+     - ``b/sr/MeV``
+     -
+   * - ``ub/sr/keV``
+     - ``gamma_profile``
+     - 0.001
+     - ``b/sr/MeV``
+     - ``µb/sr/keV``
+   * - ``nb/sr/keV``
+     - ``gamma_profile``
+     - 1e-06
+     - ``b/sr/MeV``
+     -
    * - ``MeV*b``
      - ``sfactor``
      - 1
@@ -2367,6 +2448,8 @@ Column roles
      - ``angle`` unit in brackets
    * - ``theta_cm``
      - ``angle`` unit in brackets
+   * - ``E_gamma``
+     - ``energy`` unit in brackets
    * - ``energy_error``
      - ``energy`` unit in brackets
    * - ``order``

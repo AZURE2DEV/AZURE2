@@ -1,6 +1,7 @@
 #ifndef AZURE2_TERMSETTINGS_H
 #define AZURE2_TERMSETTINGS_H
 
+#include "azure2/physics/GammaProfile.h"
 #include "azure2/physics/SpinObservable.h"
 
 struct ThmWeightTable;
@@ -27,6 +28,10 @@ struct TermSettings {
   bool analyzingPower = false;       ///< A_y, or the spin observable below
   /// With analyzingPower: null for A_y, else the general spin observable (owned by the segment's shared pointer).
   const azure2::physics::SpinObservable *spinObservable = nullptr;
+  bool gammaProfile = false;         ///< the profile of the recoiling nucleus's gamma ray (physics/GammaProfile.h)
+  /// With gammaProfile: what a reader contracts a site's amplitudes with -- its gamma ray and detector (owned by the
+  /// segment's shared pointer).  A site holds the amplitudes alone, so profiles in different detectors share it.
+  const azure2::physics::GammaProfileTable *profileTable = nullptr;
   bool total = false;                ///< the total cross section of the entrance pair (optical theorem)
   bool upos = false;                 ///< unobserved primary, observed secondary
   bool secondaryParticle = false;    ///< UPOS: the secondary is a particle (l, channel spin s, delta of l + 2)
@@ -72,7 +77,7 @@ inline bool SameSpinObservable(const azure2::physics::SpinObservable *a, const a
 inline bool SameObservable(const TermSettings &a, const TermSettings &b) {
   return a.entranceKey == b.entranceKey && a.exitKey == b.exitKey && a.differential == b.differential &&
          a.phase == b.phase && a.thm == b.thm && a.angularDist == b.angularDist && a.analyzingPower == b.analyzingPower &&
-         SameSpinObservable(a.spinObservable, b.spinObservable) &&
+         SameSpinObservable(a.spinObservable, b.spinObservable) && a.gammaProfile == b.gammaProfile &&
          a.total == b.total && a.upos == b.upos && a.secondaryParticle == b.secondaryParticle && a.j == b.j && a.l == b.l && a.phaseS == b.phaseS &&
          a.secondaryDecayL == b.secondaryDecayL && a.ic == b.ic && a.delta == b.delta &&
          a.crossSectionComponent == b.crossSectionComponent && a.lineWindow == b.lineWindow &&
@@ -85,6 +90,6 @@ inline bool SameObservable(const TermSettings &a, const TermSettings &b) {
 /// The fields of TermSettings that only the reader applies, and that SameObservable therefore does not compare.  Every
 /// other field must be compared there: a field in neither place would let two different observables share their sites
 /// silently (tests/consistency/repo_consistency_test.py, check 37, reads both lists).
-inline constexpr const char *kReaderOnlyTermSettings[] = {"coefficientAbsolute", "maxAngDistOrder"};
+inline constexpr const char *kReaderOnlyTermSettings[] = {"coefficientAbsolute", "maxAngDistOrder", "profileTable"};
 
 #endif

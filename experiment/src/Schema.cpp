@@ -181,7 +181,7 @@ std::vector<FieldDef> Concat(std::vector<std::vector<FieldDef>> lists) {
 
 // ---------------------------------------------------------------- structured values (sections 3.3-3.10)
 struct Forms {
-  FormSpec shift, quadrature, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
+  FormSpec shift, quadrature, gammaLine, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
       isotope, isotopeSum, thicknessSpread, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
   FormSpec branching, remainder, mixing, decaySign;
   FormSpec reference;
@@ -200,6 +200,12 @@ Forms MakeForms() {
   f.secondaryGamma = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
                                 Kw("delta", Num(), "mixing ratio")},
                                "unobserved primary, observed secondary photon (UPOS)")}};
+  f.gammaLine = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the level fed"),
+                           Kw("energy", PositiveWithUnit("energy"), "the transition's energy"),
+                           Kw("detector", WithUnit("angle"), "the detector's lab angle to the beam"),
+                           Kw("resolution", PositiveWithUnit("energy"), "the detector's Gaussian FWHM at that energy"),
+                           OptionalKw("delta", Num(), "amplitude ratio of L + 1 to L", "0")},
+                          "the residual nucleus's gamma ray and its detector")}};
   f.secondaryParticle = {{Unkeyed({Kw("l", IntAtLeast(0), "orbital angular momentum of the secondary decay"),
                                    Kw("s", Spec(ValueType::Spin), "channel spin of the secondary decay (particle + daughter)"),
                                    OptionalKw("delta", Num(), "amplitude ratio of l + 2 to l (same s)", "0")},
@@ -395,6 +401,8 @@ std::vector<FieldDef> QuantityFields() {
           Rare(ByQ("shape", "Shape constant g", WithUnit("inverse_energy"),
                    "g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C")),
           Rare(ByQ("secondary_gamma", "Secondary gamma", Structured(f.secondaryGamma), "UPOS: L, Ic, delta")),
+          Rare(ByQ("gamma_line", "Gamma-ray line", Structured(f.gammaLine),
+                   "the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution")),
           Rare(ByQ("secondary_particle", "Secondary particle", Structured(f.secondaryParticle),
                    "UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)")),
           ByQ("charge_state", "Charge state", IntAtLeast(1), "the beam's charge state q; per-charge units need it (F8)"),

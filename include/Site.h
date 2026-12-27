@@ -233,6 +233,8 @@ class Site {
   }
   /// Whether the point's angular row depends on the energy: Q coefficients on a particle-to-particle reaction that is
   /// not charged elastic scattering, UPOS or A_y (the detector averages the lab distribution: CalcLegendreP).
+  /// The doubles of the reader's angular row: P_0 .. P_maxL, or the weights of a gamma-ray profile.
+  std::size_t AngularRowLength(int maxL) const;
   bool RowDependsOnEnergy(const CompoundSystem *, const TargetEffect *) const;
   /// The row P_L Q-transformed at c.m. energy `cmEnergy` (MeV) and c.m. angle `cmAngle` (deg; the point's own where
   /// not given), L = 0 .. maxL, into p.
@@ -520,6 +522,10 @@ class Site {
     vector_c exchange;    ///< X_l (b/sr), empty without spin-dependent exchange
   };
   void SetElasticCoefficients(azure2::Results &r, const ElasticCoefficients &e) const;
+  /// The amplitudes of a gamma-ray profile (SiteObservable.h, profile_record): their factor, C(a, l') at a orders + l'.
+  void SetGammaProfileCoefficients(azure2::Results &r, double factor, int orders, const vector_c &coefficients) const;
+  /// fitBar x 2 d(value of `reader` at its slot)/dC* of the bare amplitudes, at the same positions; `orders` out.
+  vector_c GammaProfileCotangent(const Site &reader, int slot, const azure2::Results &r, double fitBar, int &orders) const;
   /// The coefficients of an analysing power (SiteObservable.h, ay_record), written by
   /// GenMatrixFunc::AnalyzingPowerCoefficientsOf.
   struct AnalyzingPowerCoefficients {

@@ -39,6 +39,7 @@ LeafSelector Leaf(const PredictionSetup &s, int t, LeafPart part) {
       kind = r.spinObservable.empty() ? "ay" : "spin";
       if (!r.spinObservable.empty()) options += "; op=" + r.spinObservable;
       break;
+    case Observable::GammaProfile: kind = "gamma_profile"; break;
     case Observable::PhaseShift:
       kind = "phase";
       options += "; J=" + Number(r.phaseJ) + "; l=" + std::to_string(r.phaseL);

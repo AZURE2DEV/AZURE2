@@ -1031,6 +1031,9 @@ extrapolation ph_l3_j7: phase(1->1; J=3.5; l=3; s=0.5)
 == tests/pyazr/data/shift_fn_groups/shift_fn_groups.azr
 data xs_40_lin_mislabelled: dsdo_cm(1->1)
 data xs_90_lin_mislabelled_p3: dsdo_cm(1->1)
+== tests/q_attenuation/models/fold.azr
+data bare: dsdo_cm(1->2)
+data folded: dsdo_cm(1->2)
 == tests/q_attenuation/models/plain.azr
 extrapolation x1: dsdo_cm(2->5)
 == tests/q_attenuation/models/q.azr

@@ -964,6 +964,14 @@ add_test(NAME pyazr_doppler_profile
                  ${CMAKE_CURRENT_SOURCE_DIR}/doppler_profile_test.py)
 set_tests_properties(pyazr_doppler_profile PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# The quantity gamma_profile: Doppler-broadened gamma-ray profiles as data (docs/upgrade/gamma_profile.md): the engine
+# against pyazr.doppler_profile at four detector angles, the Jacobian against differences, a layer target, a joint fit
+# with a cross section that recovers the widths, the refusals.
+add_test(NAME pyazr_gamma_profile_data
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/gamma_profile_data_test.py)
+set_tests_properties(pyazr_gamma_profile_data PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # pyazr.physics.optical_scattering: elastic scattering in an optical potential (physics/transfer through
 # api/src/pybind_optical.cpp) against FRESCO's reference files of physics/tests/data/fresco, closed forms, the errors.
 add_test(NAME pyazr_optical_scattering

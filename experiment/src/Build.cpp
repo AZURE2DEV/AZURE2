@@ -461,6 +461,7 @@ bool ReadObservable(Context &c, const ValidatedRecord &r, const std::string &ang
     }
     return true;
   }
+  if (q == "gamma_profile") return build::GammaProfileObservable(c, r, spec);
   if (q == "phase_shift") {
     spec.observable = O::PhaseShift;
     return PairsDecideElastic(c, r, spec) && ReadPhaseShift(c, r, spec);
@@ -701,7 +702,7 @@ bool BuildDataset(Context &c, const ValidatedRecord &r, DatasetSpec &d, Member &
   bool ok = true;
   const Value *cols = r.Get("columns");
   const ColumnRole *angleRole = cols ? cols->columns.AngleRole() : nullptr;
-  const std::string angleFrame = angleRole ? (angleRole->role == "theta_cm" ? "cm" : "lab") : "";
+  const std::string angleFrame = angleRole ? (angleRole->role == "theta_cm" ? "cm" : angleRole->role == "E_gamma" ? "" : "lab") : "";
   ok = ReadReaction(c, r, angleFrame, d.reaction, m) && ok;
   if (!ok) return false;
   ok = ReadObservable(c, r, angleFrame, d.reaction) && build::FissionObservable(c, r, d.reaction) && ok;

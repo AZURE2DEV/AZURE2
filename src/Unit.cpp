@@ -576,12 +576,13 @@ azure2::RowSet Unit::RowSetOver(const WorkingCopy &data, int first, int count, i
   set.count = count;
   set.valuesPerSlot = kSiteObservables[(int)set.kind].values;
   set.spin = GetSpinObservable();
+  set.profile = Settings().profileTable;
   set.labFrame = labFrame != nullptr;
   set.perSlot = set.labFrame || (maxL >= 0 && RowDependsOnEnergy(compound, targetEffect));
   const int positions = set.perSlot ? count : 1;
   std::vector<azure2::experiment::LabBranches> branchAt;  // per slot where the lab angle has no or two c.m. angles
   if (!set.labFrame) {
-    set.angles.assign(1, GetCMAngle());
+    set.angles.assign((std::size_t)positions, GetCMAngle());  // AngleAt(k) reads one per position
   } else {
     // a lab angle: theta_cm(E_n; theta_lab) and J(E_n; theta_lab) at each slot's energy (energy_grid.md 4.3).  Where
     // LabAngleAt is the only rule (below) a slot whose lab angle is beyond the kinematic maximum is NaN: a fold that
@@ -616,7 +617,7 @@ azure2::RowSet Unit::RowSetOver(const WorkingCopy &data, int first, int count, i
     set.rowLength = values_.legendreP->size();
     set.rows = *values_.legendreP;
   } else {
-    set.rowLength = (std::size_t)std::max(maxL + 1, 0);
+    set.rowLength = AngularRowLength(maxL);
     set.rows.resize(set.rowLength * (std::size_t)count);
     std::vector<double> backward(set.rowLength);
     for (int k = 0; k < count; k++) {

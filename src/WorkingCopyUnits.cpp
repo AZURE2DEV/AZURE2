@@ -99,9 +99,10 @@ struct RowIdentity {
   bool lab;
   std::uint64_t cmAngle, labAngle;
   const TargetEffect *qEffect;
+  const azure2::physics::GammaProfileTable *profile;  // the readers' gamma ray and detector (gamma_profile)
   bool operator<(const RowIdentity &o) const {
-    return std::tie(block, kind, pair, lab, cmAngle, labAngle, qEffect) <
-           std::tie(o.block, o.kind, o.pair, o.lab, o.cmAngle, o.labAngle, o.qEffect);
+    return std::tie(block, kind, pair, lab, cmAngle, labAngle, qEffect, profile) <
+           std::tie(o.block, o.kind, o.pair, o.lab, o.cmAngle, o.labAngle, o.qEffect, o.profile);
   }
 };
 
@@ -144,7 +145,8 @@ void WorkingCopy::BuildRowSets(const CompoundSystem *compound, const Config &con
     const TargetEffect *qEffect = (te && te->IsQCoefficients()) ? te : nullptr;
     const bool lab = ruleOf[(std::size_t)u] >= 0;
     const RowIdentity id{SlotBlockOf(p.SubPointFirst()), (int)p.Observable(), p.GetEntranceKey(), lab,
-                         lab ? 0 : Bits(p.GetCMAngle()), Bits(p.GetLabAngle()), qEffect};
+                         lab ? 0 : Bits(p.GetCMAngle()), Bits(p.GetLabAngle()), qEffect,
+                         p.Settings().profileTable};
     readers[id].push_back(u);
   }
   for (const auto &group : readers) {
@@ -194,7 +196,7 @@ long WorkingCopy::CheckReaderRows(const CompoundSystem *compound, std::ostream &
   long readers = 0, slots = 0, differ = 0;
   std::vector<std::string> reports;
   const int maxL = Config::maxLOrder;
-  std::vector<double> row(maxL + 1);
+  std::vector<double> row;
   std::vector<azure2::experiment::FrameRule> rules;
   const std::vector<int> ruleOf = LabFrameRules(compound, rules);
   auto same = [](const void *a, const void *b, std::size_t n) { return std::memcmp(a, b, n) == 0; };
@@ -235,8 +237,9 @@ long WorkingCopy::CheckReaderRows(const CompoundSystem *compound, std::ostream &
       const double heldAngle = p.SlotAngle(j), heldJacobian = p.SlotJacobian(j);
       if (!same(&angle, &heldAngle, sizeof angle) || !same(&jacobian, &heldJacobian, sizeof jacobian))
         what += " angle or Jacobian";
+      row.resize(p.AngularRowLength(maxL));
       p.LegendreRowAt(e, angle, maxL, compound, qEffect, row.data());
-      for (int l = 0; l <= maxL && what.empty(); l++) {
+      for (int l = 0; l < (int)row.size() && what.empty(); l++) {
         const double held = p.RowP(j, l);
         if (!same(&row[l], &held, sizeof held)) what += " angular row";
       }

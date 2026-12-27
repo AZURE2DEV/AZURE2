@@ -329,7 +329,7 @@ int Validator::Holds(const Condition &c, const Work &w) const {
       const Value *v = w.vr.Get("columns");
       if (!v) return w.given.count("columns") ? -1 : result(0);
       if (v->columns.fromFile) return -1;  // the roles are in the data file (step 3)
-      return result(v->columns.AngleRole() ? 1 : 0);
+      return result(v->columns.AngleRole() && v->columns.AngleRole()->role != "E_gamma" ? 1 : 0);
     }
     case Condition::ThmExperiment: {
       if (!w.given.count("thm")) return result(0);
@@ -482,7 +482,8 @@ void Validator::CheckColumns(Work &w) {
     Emit(d, code, Where(w, "columns") + ": " + message);
   };
   for (const ColumnRole &r : c.roles) {
-    const bool energy = r.role.compare(0, 2, "E_") == 0, angle = r.role.compare(0, 6, "theta_") == 0;
+    const bool angle = r.role.compare(0, 6, "theta_") == 0 || r.role == "E_gamma";  // the second coordinate
+    const bool energy = r.role.compare(0, 2, "E_") == 0 && !angle;
     if (energy && std::find(q.energyRoles.begin(), q.energyRoles.end(), r.role) == q.energyRoles.end())
       problem(codes::kRoleNotAllowed, r.col, r.role, q.energyRoles,
               "quantity '" + q.name + "' takes the energy column " + Joined(q.energyRoles, " or ") + ", not " + r.role);

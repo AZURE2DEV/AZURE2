@@ -333,6 +333,9 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
         }
       }
     }
+  } else if (point->Observable() == SiteObservable::kGammaProfile) {
+    // ---- Gamma-ray profile: a Hermitian form of the amplitudes, which are linear in T(k,m). ----
+    this->GammaProfileTBar(point, results, *angles, rowSlot, fitBar, P, theDecay, aa, exitPairNum, tBar);
   } else if (isPhase) {
     // ---- Phase shift: model = (90/pi) * arg(U) [+ const for identical pairs],
     //      U = sum_{matching k,m} (expCP^2 - T(k,m)) / expCP^2, matched by
