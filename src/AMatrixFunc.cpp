@@ -498,7 +498,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
                                                       point->GetExpHardSpherePhase(jNum, chNum)};
         const azure2::physics::ChannelPhases exit{point->GetExpCoulombPhase(jNum, chpNum),
                                                   point->GetExpHardSpherePhase(jNum, chpNum)};
-        const complex umatrix = azure2::physics::pathway_amplitude(point->GetSqrtPenetrability(jNum, chNum),
+        const complex umatrix = azure2::physics::pathway_amplitude(point->GetOuterFactor(jNum, chNum),
                                                                    this->ExitSqrtPenetrability(point, jNum, chpNum),
                                                                    this->LineFedBilinear(jNum, chNum, chpNum));
         if (isRMC)
@@ -529,7 +529,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
           const azure2::InternalRow &chanMGroup = P.internal[theECMGroup.cc_row];
           int maskChannel = (configure().paramMask & Config::IGNORE_ZERO_WIDTHS) ? internalChannel : 0;
           complex umatrix = azure2::physics::channel_capture_factor(
-              point->GetSqrtPenetrability(chanMGroup.group, chanMGroup.ch),
+              point->GetOuterFactor(chanMGroup.group, chanMGroup.ch),
               this->GetChannelCaptureBilinear(chanMGroup.group, chanMGroup.ch, chanMGroup.chp, maskChannel));
           tmatrix = tmatrix * umatrix;
         }

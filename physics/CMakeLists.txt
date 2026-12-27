@@ -34,6 +34,7 @@ add_library(azure2_physics STATIC
   src/ExternalR.cpp
   src/ExternalCapture.cpp
   src/HybridPotential.cpp
+  src/InteriorTerms.cpp
   src/JpiBlock.cpp
   src/LevelMatrixDeterminant.cpp
   src/LevelMatrixSolver.cpp
@@ -233,6 +234,16 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(physics_potential_background_test PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_test(NAME physics_potential_background COMMAND physics_potential_background_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/potential_background.csv)
+
+# Absorption and a depth slope inside the channel radius: the complex interior R-function against a closed form (a
+# constant complex well) and a Runge-Kutta integration written in the test, and the fold into a channel's row
+# (docs/upgrade/potential_background.md section 15).
+add_executable(physics_interior_terms_test tests/interior_terms_test.cpp)
+target_link_libraries(physics_interior_terms_test PRIVATE azure2_physics)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(physics_interior_terms_test PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME physics_interior_terms COMMAND physics_interior_terms_test)
 
 # The interior direct capture of a background partial wave: the kernel against closed forms of the zero potential
 # (with and without a subtracted box pole), the bound-state rule on the 3He + 4He Gaussian potential against scipy

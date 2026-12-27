@@ -62,7 +62,7 @@ class GenMatrixFunc {
   /// The exit channel's sqrt(P) for CalculateTMatrix: the point's own; at a node of the line-shape integration, for a
   /// photon channel, that of the photon at E - E_x(E_f) times the final-state amplitude A(E_f), zero below E_x
   /// (LineWindow.cpp).
-  double ExitSqrtPenetrability(Site *point, int jNum, int chNum) const;
+  complex ExitSqrtPenetrability(Site *point, int jNum, int chNum) const;
   /// The external-capture T element (k, m) for CalculateTMatrix: `element`; at a node the node's own, that of the
   /// scattering state at E_f (LineWindow.cpp).
   complex ExternalElementAt(int k, int m, const complex &element) const;

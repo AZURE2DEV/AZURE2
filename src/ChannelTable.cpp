@@ -8,6 +8,7 @@
 #include "ChannelFunc.h"
 #include "Config.h"
 #include "CoulFunc.h"
+#include "InteriorTermsRow.h"
 #include "Kinematics.h"
 #include "PPair.h"
 #include "azure2/support/FloatingPointPrecision.h"
@@ -22,7 +23,9 @@ ChannelTable::Row ChannelTable::Compute(const PPair *pair, int l, int two_j, dou
   if (channelFunc.IsClosed(energy)) {
     // At and below threshold, and just above it where the Coulomb barrier makes P = 0 to double precision: the
     // shift function continued through E = 0 (ChannelFunc).  The Coulomb-wave routines are not usable there.
-    return Row{0.0, channelFunc.Shift(l, two_j, energy), 1.0, 1.0};
+    Row closed{0.0, channelFunc.RealShift(l, two_j, energy), 1.0, 1.0};
+    closed.deltaR = InteriorTermsDeltaR(pair, l, two_j, radius, energy);
+    return closed;
   }
   CoulFunc coulomb(pair);
   Row row;
@@ -36,6 +39,7 @@ ChannelTable::Row ChannelTable::Compute(const PPair *pair, int l, int two_j, dou
                                   eta / sqrt(pow(eta, 2.0) + pow((double)ll, 2.0)));
   row.expCP = expCP;
   row.expHSP = coulomb.HardSpherePhase(l, two_j, phase_radius, energy);
+  row.deltaR = InteriorTermsDeltaR(pair, l, two_j, radius, energy);
   return row;
 }
 

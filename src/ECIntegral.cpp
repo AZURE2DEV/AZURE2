@@ -1,5 +1,6 @@
 #include "Kinematics.h"
 #include "ECIntegral.h"
+#include "InteriorTermsRow.h"
 #include "ChannelFunc.h"
 #include "AngCoeff.h"
 #include "EffectiveCharge.h"
@@ -385,6 +386,15 @@ bool ECIntegral::IntegrateUnbound(double chanrad, double finalEnergy) {
          std::isfinite(std::imag(GWc_));
 }
 
+namespace {
+/// cos(delta) F + sin(delta) G for e = e^{i delta}, delta complex (|e| < 1 with absorption): the exterior wave of a
+/// background with interior terms per unit of e.  For |e| = 1 this is Re(e) F + Im(e) G.
+complex StandingWave(complex e, complex fw, complex gw) {
+  const complex inv = 1.0 / e;
+  return 0.5 * (e + inv) * fw + complex(0.0, -0.5) * (e - inv) * gw;
+}
+}  // namespace
+
 /*!
  * Overloaded operator to make the class instance callable as a function.  The intial and final orbital
  * angular momentum, the gamma multipolarity, and the incoming energy and final state energy in the
@@ -495,6 +505,10 @@ complex ECIntegral::CalculateDirect(int theInitialLValue, int theFinalLValue,
   // for an N=Z pair) before 2026-10-23.
   params_.useChargeFunction = !params_.useLongWavelengthApprox && radType == 'E';
 
+  // Absorption or a depth slope inside a_c of the entrance wave (potential_background.md section 15.5): the wave a
+  // level feeds is divided by D, and the background's own wave has a complex phase shift.  Unit without them.
+  const InteriorCaptureFactors fold =
+      InteriorTermsCaptureFactors(pair(), theInitialLValue, params_.twoJi, chanRad, outEnergy);
   complex overlapIntegral(0., 0.);
   complex overlapF(0., 0.), overlapG(0., 0.);  // StandingParts
   if (unboundFinal) {
@@ -510,7 +524,8 @@ complex ECIntegral::CalculateDirect(int theInitialLValue, int theFinalLValue,
       if (isChannelCapture)
         return complex(0.0, -0.5) *
                sqrt(coulfunction()->Penetrability(theInitialLValue, params_.twoJi, chanRad, outEnergy)) * flux * hsp *
-               (gw + complex(0.0, 1.0) * fw);
+               (gw + complex(0.0, 1.0) * fw) * fold.inverseD;
+      if (fold.acts) return StandingWave(hsp * fold.s, fw, gw) * flux;
       return (std::real(hsp) * fw + std::imag(hsp) * gw) * flux;
     };
     AddInteriorCapture(chanRad, radType == 'E', finalEnergy);
@@ -529,11 +544,12 @@ complex ECIntegral::CalculateDirect(int theInitialLValue, int theFinalLValue,
       overlapIntegral = complex(0.0, -0.5) *
           sqrt(coulfunction()->Penetrability(theInitialLValue, params_.twoJi, chanRad, outEnergy)) *
           Kinematics::Channel(pair()).FluxFactor(fabs(outEnergy)) / sqrt(hbarc) *
-          chanExpHSP * (GW() + complex(0.0, 1.0) * FW());
+          chanExpHSP * (GW() + complex(0.0, 1.0) * FW()) * fold.inverseD;
     } else {
       const complex hsp = CoulombHardSpherePhase(coul);
-      overlapIntegral = (std::real(hsp) * FW() + std::imag(hsp) * GW()) *
-          Kinematics::Channel(pair()).FluxFactor(fabs(outEnergy)) / sqrt(hbarc);
+      const complex standing =
+          fold.acts ? StandingWave(hsp * fold.s, FW(), GW()) : std::real(hsp) * FW() + std::imag(hsp) * GW();
+      overlapIntegral = standing * Kinematics::Channel(pair()).FluxFactor(fabs(outEnergy)) / sqrt(hbarc);
     }
     // FW_/GW_ were integrated with the bound-state Whittaker rescaled by
     // 10^-log10RefOut; restore it.  When the reference is far enough below the
@@ -577,7 +593,7 @@ complex ECIntegral::CalculateDirect(int theInitialLValue, int theFinalLValue,
                                                     theInitialLValue, params_.twoJi,
                                                     pair()->SpinOrbitFactor(theInitialLValue, params_.twoJi), chanRad,
                                                     outEnergy);
-    overlapIntegral = complex(0.0, -0.5) * ratio *
+    overlapIntegral = complex(0.0, -0.5) * ratio * fold.inverseD *
         sqrt(redMass * uconv * chanRad) / hbarc;
   }
 

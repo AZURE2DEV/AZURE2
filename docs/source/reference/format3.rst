@@ -781,7 +781,7 @@ Hybrid potential, in ``<potentials>``.  The nuclear potential of one particle pa
      - optional
      - a spin-orbit term for a pair with one spinning particle (spin_orbit_potential.md section 2.1); absent: none
    * - ``wave``
-     - ``l <integer >= 0> [J <J>] [depth <number> <energy unit>] [width <number> <length unit>] [radius <number> <length unit>] [diffuseness <number> <length unit>] [background interior] [boundary <number>] [subtract <integer >= 0>] [capture interior] [charge_e1 <number>] [charge_e2 <number>] [only bound_state]``
+     - ``l <integer >= 0> [J <J>] [depth <number> <energy unit>] [width <number> <length unit>] [radius <number> <length unit>] [diffuseness <number> <length unit>] [background interior] [boundary <number>] [subtract <integer >= 0>] [capture interior] [charge_e1 <number>] [charge_e2 <number>] [only bound_state] [absorption <number> <energy unit>] [absorption_shape volume|surface] [absorption_radius <number> <length unit>] [absorption_diffuseness <number> <length unit>] [absorption_width <number> <length unit>] [absorption_above <particle>+<nucleus>[<E_x>]] [absorption_onset <number> <energy unit>] [absorption_rise <number> <energy unit>] [depth_slope <number>] [depth_reference <number> <energy unit>]``
      - optional; repeatable
      - a depth of its own and/or the interior background for the partial wave l (J) of the pair (docs/upgrade/potential_background.md); absent: neither
    * - ``matching_radius``

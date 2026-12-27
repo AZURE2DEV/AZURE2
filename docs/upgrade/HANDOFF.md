@@ -2,6 +2,51 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-26 — `feat/absorptive-interior-capture`: external capture from a wave with interior terms
+
+On top of `feat/absorptive-interior` (below), asked for by the same fit, whose project has 3He(α,γ) capture data (the
+PI's approval 2026-12-26).
+
+- **What:** the refusal of external capture for a wave with absorption or a depth slope is replaced by the
+  calculation (`potential_background.md` section 15.5): the background's own wave outside a_c with its complex phase
+  shift (`StandingWave` in `src/ECIntegral.cpp`), the wave a level feeds divided by D
+  (`InteriorTermsCaptureFactors`, `src/InteriorTermsRow.cpp`), the entrance factor of channel capture complex
+  (`Site::GetOuterFactor` in `AMatrixFunc.cpp` and the adjoint; `channel_capture_factor` takes a complex factor).
+- **Unchanged:** every project without terms that act (both factors are 1 and the old expressions are taken).
+- **Refused** (E_POTENTIAL_WAVE, `CheckInteriorTermsCapture`): the rate mode, an unbound final state, terms that act
+  at a bound final state's energy.
+- **Checks:** `tests/absorptive_interior` part 8 against `make_capture_reference.py`: direct capture 4e-5, through a
+  level 1.3e-3 (the same without the terms), zero terms digit for digit, gradient, threads, the refusals.
+- **Open:** no independent reference for channel capture through another pair's channel, a closed entrance channel,
+  E2/M1, a final state in a background wave of its own; the capture inside a_c of such a wave is not computed.
+
+## 2026-12-26 — `feat/absorptive-interior`: absorption and an energy-dependent depth inside the channel radius
+
+Asked for by a fit of 3He + 4He elastic scattering and A_y that reaches the 6Li + p region with no open reaction
+channel in the model (the PI's approval 2026-12-26). From dev 9ea99e3f.
+
+- **What:** a `wave` of a `potential` record with `background interior` can carry, inside its channel radius only,
+  `absorption <W0>` (−i W f_I; `absorption_shape volume|surface`, its own radius/diffuseness/width; an onset by
+  `absorption_above <pair>` or `absorption_onset <energy>`, with `absorption_rise`) and `depth_slope <V1>` with
+  `depth_reference <E0>` (`potential_background.md` section 15). The change of the interior R-function, ΔR = R_t −
+  R_pot (complex), is folded into the channel's row on top of the real dressing, like an `external_r`
+  (`physics/src/InteriorTerms.cpp`, `src/InteriorTermsRow.cpp`); the level term's outer factor becomes complex: the
+  row's √P holds its modulus and a new per-channel outer phase the rest (`Site::GetOuterFactor`,
+  `ChannelTablesAtE::outer_phase`, `pathway_amplitude` with complex factors). At a level energy `ChannelFunc::Shift`,
+  `Penetrability` and `ShiftDerivative` are those of the folded element (Brune's parameters use them).
+- **Unchanged:** a project without the keywords, and one whose terms do not act (W0 = 0, slope 0, below the onset):
+  ΔR is exactly 0 and every number is as before.
+- **Refused** (E_POTENTIAL_WAVE, with the reason) for a wave with terms that act: the R-matrix route, `use_shift=0`,
+  Park's parameters, a Breit-Wigner mode, an `external_r` on the same channel (external capture: the entry above); and
+  when read: no `background`, with `subtract` or `capture interior`, a negative W0, a rise without an onset.
+- **Checks:** `physics_interior_terms` (closed form, a Runge-Kutta integration, the fold against the collision
+  function of the whole well); `tests/absorptive_interior` (scipy's complex potential: phases 7e-6 deg, dσ/dΩ 2e-7;
+  the same with a level in Brune's parameters; zero terms digit for digit; gradient; threads; refusals).
+- **Open:** the lost flux appears in no channel (no reaction cross section for it); a coupled-channel potential
+  coupling that would route it is not built; the numbers are fitted from outside (`pyazr.record_fit`), not by the
+  engine; a depth slope makes the potential jump at a_c; not tested: a reaction channel with an absorptive entrance
+  wave, internal capture from such a wave, the surface form in the engine, a fit of W. The Qt program shows the
+  keywords from the schema but was not built or run here.
 ## 2026-12-25 — `fix/mcmc-stop-resume-memory`: the sampler's chain across killed runs, its memory, its progress line
 
 From `dev` 089ab51d. Three reports of a long production chain (128 walkers, 45 parameters, 150,000 steps), each

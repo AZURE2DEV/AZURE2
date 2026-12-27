@@ -457,7 +457,9 @@ int CompoundSystem::Fill(const Config &configure, LevelState &state, LevelInputs
   if (RefuseForbiddenIdenticalChannels(*this, configure) == -1) return -1;
   if (CheckPotentialWaves(*this, configure) == -1) return -1;
   if ((configure.paramMask & Config::USE_EXTERNAL_CAPTURE) && this->NumJGroups() > 0 && this->NumPairs() > 0)
-    if (this->ParseExternalCapture(configure, ecPairs, section.rows) == -1) return -1;
+    if (this->ParseExternalCapture(configure, ecPairs, section.rows) == -1 ||
+        CheckInteriorTermsCapture(*this, configure) == -1)
+      return -1;
 
   if (this->NumNuclei() > 1)
     for (int j = 1; j <= this->NumJGroups(); j++) this->Group(j)->SetNucleusLabelled(true);

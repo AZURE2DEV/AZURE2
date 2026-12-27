@@ -296,6 +296,9 @@ class Site {
   double GetSFactorConversion() const;
   /// \f$\sqrt{P_c}\f$ for the channel at (J-group, channel), both 1-based.
   double GetSqrtPenetrability(int, int) const;
+  /// The channel's factor in the level term of the collision matrix: sqrt(P) times its outer phase (1 unless the
+  /// channel's wave has interior terms, physics/InteriorTerms.h).
+  complex GetOuterFactor(int, int) const;
   /// THM entrance transfer form factor M_l = (b-1) j_l - rho dj_l/drho + C_l for
   /// JGroup/channel, assembled with the given (possibly complex) boundary b;
   /// C_l is the external Coulomb term, 0 unless requested (0 if not stored).
@@ -447,6 +450,7 @@ class Site {
   void AddLoElement(int, int, complex);
   /// Store a \f$\sqrt{P_c}\f$ at (J-group, channel).
   void AddSqrtPenetrability(int, int, double);
+  void AddOuterPhase(int, int, complex);
   /// Store a Coulomb phase factor at (J-group, channel).
   void AddExpCoulombPhase(int, int, complex);
   /// Store a hard-sphere phase factor at (J-group, channel).

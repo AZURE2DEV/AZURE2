@@ -2,6 +2,7 @@
 // of the exit in the pathway table, PathwayTable.h) at the point's
 // energy and at each of its sub-points, their storage, and their value at an energy an energy shift has moved the
 // point to (from the energy tables, or interpolated between the segment's points).
+#include "InteriorTermsRow.h"
 #include "RunScratch.h"
 #include <cmath>
 #include <complex>
@@ -153,6 +154,8 @@ static complex ECPathwayAmplitude(const CompoundSystem *compound, const Config &
                                        : nullptr;
   complex expHSP = (row && row->P > 0.0) ? row->expHSP
                                          : theCoulombFunction.HardSpherePhase(pathway.l, entranceTwoJ, entranceRadius, cmEnergy);
+  // interior terms of the entrance wave: its phase factor is e^{-i phi~} s, as the channel's row holds it
+  expHSP *= InteriorTermsCaptureFactors(entrancePair, pathway.l, entranceTwoJ, entranceRadius, cmEnergy).s;
 
   // No photon below the final level (an unbound final state above the entrance energy): the pathway is closed.
   if (!(inEnergy - levelEnergy > 0.0)) return complex(0.0, 0.0);
