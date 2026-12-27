@@ -123,6 +123,7 @@ const std::vector<DiagnosticCode> &DiagnosticCodes() {
       {kChannelRadiusTwice, E, "two channel_radius records for one selection of channels (pair, l, s, J)"},
       {kChannelRadiusPairKind, E, "a channel_radius record on a photon or beta pair (a radius belongs to a particle channel)"},
       {kChannelRadiusThm, E, "a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)"},
+      {kChannelRadiusPhaseTable, E, "a phase_radius_table that is not pairs of ascending energy and positive radius, or given with phase_radius"},
       {kExternalRTwice, E, "two external_r records for one selection of channels (pair, l, s, J)"},
       {kExternalRPairKind, E, "an external_r record on a photon, beta or fission pair (R_ext belongs to a particle channel)"},
       {kExternalRRange, E, "an external_r record with e_up <= e_down"},

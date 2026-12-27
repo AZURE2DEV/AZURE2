@@ -13,11 +13,16 @@
 (c) 20Ne without the level shift (use_shift=0 in the project, SAMMY's form, which leaves out eq. D.9's term; its
     p and d waves have S != 0) is NOT FUDGE (> 1e-4); 20Ne with every GN sign flipped is FUDGE still (widths enter
     squared, the amplitudes' signs do not matter in Breit-Wigner).
-(d) Refusals: NRO=1, NAPS=2, a negative AJ, LRX=1 with GT < GN + GG + GF (20Ne edited); writing the record as LRF=7.
+(d) Refusals: NRO=1 with NAPS=1, NAPS=2, a negative AJ, LRX=1 with GT < GN + GG + GF (20Ne edited); writing the record as LRF=7.
 (e) LRX=1 (no ENDF/B-VIII.1 file has it): 20Ne with LRX=1 in its l = 0 list, QX = -2.5 MeV (a threshold above
     the range) and GT = 1.1 (GN + GG + GF) on its first positive level: one competitive pair (MT=51, Q = QX) with
     GX = GT - (GN + GG + GF) on that level only, a note, and FUDGE's cross sections unchanged below the threshold
     (the competitive channel is closed there).  Its cross section above the threshold: tests/breit_wigner.
+(f) NRO=1 (an energy-dependent scattering radius AP(E), p. 63; 52 ENDF/B-VIII.1 files, all LRF=2 with NAPS=0):
+    232U (NAPS=0) with a TAB1 of AP(E) before its subsection.  A table of the file's own AP at every point is FUDGE's
+    cross sections still, with phase_radius_table records and a note; a table that varies (0.6 to 1.4 of AP) gives at
+    each of three energies the elastic and total cross sections of the record with the constant radius AP(E) there,
+    and not FUDGE's; a table with another interpolation law than linear-linear is refused.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_breit_wigner_test.py
 """
 import dataclasses
@@ -165,7 +170,7 @@ rows = mf2_rows("n-010_Ne_020")
 # (AWRI QX L LRX 6NRS NRS), 5... its levels (ER AJ GT GN GG GF)
 first = next(k for k in range(5, len(rows)) if E.read_float(rows[k][0:11]) > 0)
 for what, edit, parts in (
-        ("NRO=1", {2: (4, "1")}, ("NRO",)),
+        ("NRO=1 with NAPS=1", {2: (4, "1")}, ("NRO=1", "NAPS=1")),
         ("NAPS=2", {2: (5, "2")}, ("NAPS=2",)),
         ("a negative AJ", {first: (1, "-5.000000-1")}, ("AJ=",)),
         ("LRX=1 with GT < GN + GG + GF", {4: (3, "1"), first: (2, "1.000000-9")}, ("GT",))):
@@ -195,6 +200,49 @@ check(f"20Ne LRX=1: one MT=51 pair with Q = QX = -2.5 MeV, GX {gx} on one level 
 _, s, worst = compare("20Ne", rec, tag="_lrx")
 check(f"20Ne LRX=1: below the threshold FUDGE's still ({max(worst.values()):.1e} <= {TOL:g})",
       max(worst.values()) <= TOL, worst)
+
+# ------------------------------------------------------------------------- (f) NRO=1: AP(E) as a phase radius
+print("(f) NRO=1 with NAPS=0: the scattering radius AP(E) as the neutron channels' phase radius against energy")
+rows = mf2_rows("n-092_U_232")
+ap = E.read_float(rows[3][11:22])
+e_tab = [1.0e-5, 1.0, 30.0, 100.0, 2.0e5]
+
+
+def with_table(aps, law=2, tag="_nro"):
+    w = Writer("classic")
+    w.tab1(0.0, 0.0, 0, 0, [len(e_tab)], [law], e_tab, aps)
+    r = rows[:2] + [put(rows[2], 4, "1")] + list(w.rows) + rows[3:]
+    return E.read(wrap("n-092_U_232", r, tag)).resonances()
+
+
+rec = with_table([ap] * len(e_tab))
+conv, s, worst = compare("232U", rec, tag="_nro_flat")
+text = open(os.path.join(TMP, "n-092_U_232_nro_flat.azr")).read()
+check(f"232U, AP(E) = AP at every point: FUDGE's still ({max(worst.values()):.1e} <= {TOL:g}); the record holds the "
+      "table, the project phase_radius_table records and no phase_radius, a note says NRO=1",
+      max(worst.values()) <= TOL and len(rec.radius_table) == len(e_tab) and "phase_radius_table" in text
+      and "phase_radius " not in text and any("NRO=1" in n for n in conv.notes), (worst, conv.notes))
+aps = [0.6 * ap, 1.4 * ap, 0.8 * ap, 1.3 * ap, ap]
+rec = with_table(aps, tag="_nro_var")
+_, s_var, worst = compare("232U", rec, tag="_nro_var")
+check(f"232U, AP(E) from 0.6 to 1.4 AP: not FUDGE's elastic ({worst['elastic']:.1e} > {TOL:g}); capture and fission "
+      f"unchanged ({worst['capture']:.1e}, {worst['fission']:.1e})",
+      worst["elastic"] > TOL and worst["capture"] <= TOL and worst["fission"] <= TOL, worst)
+ref_e = np.loadtxt(os.path.join(DATA, "n-092_U_232_fudge.csv"), delimiter=",", skiprows=1)[:, 0]
+model_var = {d.name: np.asarray(d.model) for d in s_var.evaluate().data}
+worst_const = 0.0
+for i in (3, len(ref_e) // 2, len(ref_e) - 4):
+    a_here = float(np.interp(ref_e[i], e_tab, aps))
+    const = dataclasses.replace(rec, radius_table=(), groups=tuple(dataclasses.replace(g, channels=tuple(
+        dataclasses.replace(c, radius_phase=a_here) if c.pair == 2 else c for c in g.channels)) for g in rec.groups))
+    _, s_c, _ = compare("232U", const, tag=f"_nro_const{i}")
+    for d in s_c.evaluate().data:
+        if d.name in ("total", "elastic"):
+            worst_const = max(worst_const, abs(float(np.asarray(d.model)[i]) / float(model_var[d.name][i]) - 1.0))
+check(f"232U, AP(E) varying: at three energies the total and elastic of the constant radius AP(E) there "
+      f"(max rel. diff {worst_const:.1e} <= 1e-9)", worst_const <= 1e-9, worst_const)
+ok, text = raises(lambda: with_table(aps, law=5, tag="_nro_log"), pyazr.FormatRefused, "NRO=1", "law")
+check("refused: AP(E) with a log-log interpolation law", ok, text)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print("PASS" if not failures else f"FAIL: {len(failures)} check(s): {failures}")

@@ -193,7 +193,7 @@ void Site::ChannelKeys(WorkingCopy *data, const CompoundSystem *compound, std::v
       double localEnergy = inEnergy - thePair->GetSepE() - thePair->GetExE();
       if (ScatteringLength::AtThreshold(thePair, localEnergy, inEnergy)) continue;
       keys.push_back({theChannel->GetPairNum(), theChannel->GetL(), thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                      theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy});
+                      theChannel->GetRadius(), theChannel->GetPhaseRadius(localEnergy), localEnergy});
     }
   }
 }
@@ -322,7 +322,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
             // P, S, exp(-i phi), exp(i(sigma_l - sigma_0)) of (pair, l, E_c): from the stage's channel table, or
             // computed once per (pair, l, E_c) of this point (docs/upgrade/channel_table.md).
             const ChannelTable::Row row = channelRow(theChannel->GetPairNum(), thePair, lValue, thePair->SpinOrbitTwoJ(theJGroup->GetJ()),
-                                                     theChannel->GetRadius(), theChannel->GetPhaseRadius(), localEnergy);
+                                                     theChannel->GetRadius(), theChannel->GetPhaseRadius(localEnergy), localEnergy);
             loElement = complex((configure.useShift ? row.S : 0.0) - theChannel->GetBoundaryCondition(), row.P);
             sqrtP = sqrt(row.P), expCP = row.expCP, expHSP = row.expHSP;
           }

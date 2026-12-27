@@ -1,6 +1,9 @@
 #ifndef ACHANNEL_H
 #define ACHANNEL_H
 
+#include <vector>
+
+#include "azure2/experiment/ChannelRadii.h"
 #include "azure2/physics/ExternalR.h"
 
 namespace azure2 {
@@ -48,10 +51,20 @@ class AChannel {
   /// A radius of the hard-sphere phase alone (fm), when it differs from a_c: ENDF's APE != APT (the "effective"
   /// radius of SAMMY); the penetrability, shift and everything else stay at a_c (`phase_radius` of channel_radius).
   void SetPhaseRadius(double phaseRadius) { phase_radius_ = phaseRadius; }
+  /// A phase radius that depends on the channel's c.m. energy (`phase_radius_table` of channel_radius; ENDF's
+  /// AP(E) of NRO=1): pairs (energy in MeV, radius in fm), experiment::PhaseRadiusAt.  Empty: none.
+  void SetPhaseRadiusTable(const std::vector<double> &table) { phase_radius_table_ = table; }
   /// The radius of the hard-sphere phase: the phase radius if one is set, else a_c.
   double GetPhaseRadius() const { return phase_radius_ > 0.0 ? phase_radius_ : GetRadius(); }
+  /// The radius of the hard-sphere phase at the channel's c.m. energy (MeV): the table's where the channel has one.
+  double GetPhaseRadius(double energy) const {
+    if (phase_radius_table_.empty()) return GetPhaseRadius();
+    return azure2::experiment::PhaseRadiusAt(phase_radius_table_, energy);
+  }
   /// Whether the hard-sphere phase is taken at a radius of its own.
-  bool HasPhaseRadius() const { return phase_radius_ > 0.0 && phase_radius_ != radius_; }
+  bool HasPhaseRadius() const {
+    return (phase_radius_ > 0.0 && phase_radius_ != radius_) || !phase_radius_table_.empty();
+  }
   /// Wigner limit on the *reduced width* \f$\gamma^2\f$ in MeV, i.e.
   /// \f$3\hbar^2 / (2 m_{red} a^2)\f$ (Teichmann-Wigner, with the 3/2 factor)
   /// -- not a bound on the partial width.
@@ -78,6 +91,7 @@ class AChannel {
   double radius_ = 0.0;
   bool hasRadius_ = false;  ///< set by SetRadius; GetRadius refuses before
   double phase_radius_ = 0.0;  ///< 0: the hard-sphere phase at radius_
+  std::vector<double> phase_radius_table_;  ///< (E, radius) pairs of an energy-dependent phase radius; empty: none
   azure2::physics::ExternalR external_r_;
   bool has_external_r_ = false;
   double fixed_boundary_ = 0.0;

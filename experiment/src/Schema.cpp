@@ -710,6 +710,10 @@ RecordKind ChannelRadiusKind() {
               Req("radius", "Radius", PositiveWithUnit("length"), "the channel radius a_c of these channels"),
               Rare(Opt("phase_radius", "Phase radius", PositiveWithUnit("length"),
                        "the radius of their hard-sphere phase alone; absent: radius")),
+              Rare(Opt("phase_radius_table", "Phase radius against energy", Spec(ValueType::NumberList),
+                       "a phase radius that depends on energy, in place of phase_radius: pairs '<channel energy in MeV, "
+                       "c.m.> <radius in fm>', energies ascending; linear between two points, the end values outside "
+                       "(ENDF's AP(E) of NRO=1)")),
               Opt("s", "Channel spin", Spec(ValueType::Spin), "only the channels with this channel spin; absent: every s"),
               Opt("J", "Total J", Spec(ValueType::Spin), "only the channels of this total angular momentum; absent: every J")};
   return k;

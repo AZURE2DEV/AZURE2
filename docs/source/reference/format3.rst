@@ -878,6 +878,10 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<number> <length unit>``
      - optional
      - the radius of their hard-sphere phase alone; absent: radius
+   * - ``phase_radius_table``
+     - ``<number> ...``
+     - optional
+     - a phase radius that depends on energy, in place of phase_radius: pairs '<channel energy in MeV, c.m.> <radius in fm>', energies ascending; linear between two points, the end values outside (ENDF's AP(E) of NRO=1)
    * - ``s``
      - ``<J>``
      - optional
@@ -2635,6 +2639,9 @@ Diagnostic codes
    * - ``E_CHANNEL_RADIUS_THM``
      - error
      - a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)
+   * - ``E_CHANNEL_RADIUS_PHASE_TABLE``
+     - error
+     - a phase_radius_table that is not pairs of ascending energy and positive radius, or given with phase_radius
    * - ``E_EXTERNAL_R_TWICE``
      - error
      - two external_r records for one selection of channels (pair, l, s, J)

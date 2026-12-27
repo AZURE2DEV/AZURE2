@@ -530,6 +530,7 @@ int main() {
                                             "E_THM_EXPERIMENT_UNKNOWN", "E_THM_OLD_LIST", "E_LAB_JACOBIAN_AT_LIMIT",
                                             "E_POTENTIAL_TWICE", "E_POTENTIAL_PAIR_KIND", "E_POTENTIAL_WAVE", "E_POTENTIAL_RELATIVISTIC",
                                             "E_CHANNEL_RADIUS_TWICE", "E_CHANNEL_RADIUS_PAIR_KIND", "E_CHANNEL_RADIUS_THM",
+                                            "E_CHANNEL_RADIUS_PHASE_TABLE",
                                             "E_EXTERNAL_R_TWICE", "E_EXTERNAL_R_PAIR_KIND", "E_EXTERNAL_R_RANGE", "E_EXTERNAL_R_THM",
                                             "E_BOUNDARY_CONDITION_TWICE", "E_BOUNDARY_CONDITION_PAIR_KIND", "E_BOUNDARY_CONDITION_THM",
                                             "E_ISOSPIN_RECORD", "E_ISOSPIN_PAIR",

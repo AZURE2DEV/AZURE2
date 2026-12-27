@@ -2791,6 +2791,14 @@
      "positive": true,
      "doc": "the radius of their hard-sphere phase alone; absent: radius"
     },
+    "phase_radius_table": {
+     "title": "Phase radius against energy",
+     "type": "number_list",
+     "grammar": "<number> ...",
+     "required": false,
+     "rare": true,
+     "doc": "a phase radius that depends on energy, in place of phase_radius: pairs '<channel energy in MeV, c.m.> <radius in fm>', energies ascending; linear between two points, the end values outside (ENDF's AP(E) of NRO=1)"
+    },
     "s": {
      "title": "Channel spin",
      "type": "spin",
@@ -5355,6 +5363,10 @@
   "E_CHANNEL_RADIUS_THM": {
    "severity": "error",
    "meaning": "a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)"
+  },
+  "E_CHANNEL_RADIUS_PHASE_TABLE": {
+   "severity": "error",
+   "meaning": "a phase_radius_table that is not pairs of ascending energy and positive radius, or given with phase_radius"
   },
   "E_EXTERNAL_R_TWICE": {
    "severity": "error",
