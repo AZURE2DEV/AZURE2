@@ -223,9 +223,11 @@ try:
                               f"(max {dev:.1e} of the peak)", dev < 1e-5, str(dev))
         with pyazr.Session(write(tmp, "two_plus", c12_level(2, 1, 14.0, 2, 0), "12C(a,a)12C[4.43982]", 9.118)) as s:
             r = dp.doppler_profile(s, 1, 2, 14.0, EG, 2, 0.0)
-            r90 = dp.doppler_profile(s, 1, 2, 14.0, EG, 2, 0.0, detector_angle=90.0, n_theta=48)
+            # m = 0 only, so the pattern is sin^2 cos^2: it vanishes at 90 deg too and peaks at 45 deg
+            r45 = dp.doppler_profile(s, 1, 2, 14.0, EG, 2, 0.0, detector_angle=45.0, n_theta=48)
             check("(a) a 2+ level decaying by l' = 0 gives no gamma ray at 0 deg",
-                  r["dsigma_domega_gamma"] < 1e-12 * r90["dsigma_domega_gamma"], str(r["dsigma_domega_gamma"]))
+                  r["dsigma_domega_gamma"] < 1e-12 * r45["dsigma_domega_gamma"],
+                  f"{r['dsigma_domega_gamma']} against {r45['dsigma_domega_gamma']} at 45 deg")
         # ---- (c) interference and non-zero spins: against the engine's secondary_gamma data set and cross section
         cases = (("c12 3- + 1-", c12_level(3, -1, 14.0, 3, 1) + c12_level(1, -1, 14.3, 1, 3, 90000.0, 2000.0),
                   "12C(a,a)12C[4.43982]", 9.25, 14.1),
