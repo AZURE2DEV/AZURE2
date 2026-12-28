@@ -497,6 +497,45 @@ void TimeOfFlight() {
   Expect(MeshLadderStep(usual) == std::ldexp(1.0, e - 1), "time of flight: the usual support's step is unchanged");
 }
 
+/// A level too narrow for a lattice (an anchor without a particle width) on a ladder node: that node, and no other,
+/// moves kMeshAvoidReach off it; an anchor away from every node, or on an exact or hard-edge node, changes nothing.
+void NarrowLevels() {
+  const std::vector<MeshSupport> supports{Support(19.0, 19.5, 40, 50.0, 20.0)};
+  const std::vector<MeshAnchor> wide{Anchor(19.4, 0.002, 1001)};
+  const MeshPlan base = azure2::PlanMesh(wide, supports, Tails());
+  Expect(std::binary_search(base.nodes.begin(), base.nodes.end(), 19.25), "narrow: 19.25 is a ladder node");
+  std::vector<MeshAnchor> with = wide;
+  with.push_back(MeshAnchor{19.25, 0.0, 0.0, 0});
+  const MeshPlan moved = azure2::PlanMesh(with, supports, Tails());
+  Expect(moved.nodes.size() == base.nodes.size(), "narrow: the same number of nodes");
+  size_t differ = 0;
+  bool ascending = true, off = true;
+  for (size_t i = 0; i < base.nodes.size() && i < moved.nodes.size(); i++) {
+    if (base.nodes[i] != moved.nodes[i]) differ++;
+    if (i > 0 && !(moved.nodes[i] > moved.nodes[i - 1])) ascending = false;
+    if (std::fabs(moved.nodes[i] - 19.25) < 0.999 * azure2::kMeshAvoidReach) off = false;
+  }
+  Expect(differ == 1 && ascending && off, "narrow: one node moved off the level, the nodes still ascending");
+  Expect(moved.ranges[0].first == base.ranges[0].first && moved.ranges[0].last == base.ranges[0].last,
+         "narrow: the support's range is the same");
+  std::vector<MeshAnchor> away = wide;
+  away.push_back(MeshAnchor{19.2501, 0.0, 0.0, 0});
+  Expect(azure2::PlanMesh(away, supports, Tails()).nodes == base.nodes, "narrow: a level between nodes moves none");
+  Expect(azure2::MeshNarrowAnchor(19.25) && azure2::MeshNarrowAnchor(13.5) && !azure2::MeshNarrowAnchor(19.2) &&
+             !azure2::MeshNarrowAnchor(13.6),
+         "narrow: only a level where a ladder can have a node is passed to the planner");
+  // the region where the two plans differ holds the moved node and nothing else of the mesh
+  const auto region = azure2::MeshChangedRegion(wide, with, supports, Tails());
+  Expect(region.size() == 1 && region[0].first < 19.25 && region[0].second > 19.25 &&
+             region[0].second - region[0].first < 1.0e-8,
+         "narrow: the changed region is the level's reach");
+  // a hard edge on the level stays where it is
+  std::vector<MeshSupport> hard{Support(19.25, 19.5, 20, 50.0, 20.0)};
+  hard[0].lowHard = true;
+  const MeshPlan edge = azure2::PlanMesh(with, hard, Tails());
+  Expect(std::binary_search(edge.nodes.begin(), edge.nodes.end(), 19.25), "narrow: a hard edge is not moved");
+}
+
 int main() {
   std::printf("mesh planner: named cases\n");
   NamedCases();
@@ -507,6 +546,7 @@ int main() {
   Ladder();
   HardEdges();
   TimeOfFlight();
+  NarrowLevels();
   std::printf("mesh planner: %d checks, %d failures\n", checks, failures);
   return failures == 0 ? 0 : 1;
 }

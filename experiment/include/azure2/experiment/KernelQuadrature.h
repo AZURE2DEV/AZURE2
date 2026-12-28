@@ -83,7 +83,9 @@ void GridQuadrature(const KernelNodes &nodes, const V *values, double lo, double
     if (Eb >= hi || Ea <= lo) continue;
     const double a = std::min(Ea, hi), b = std::max(Eb, lo);
     const double mid = 0.5 * (a + b), half = 0.5 * (a - b);
-    if (half < 1.0e-12) continue;
+    // an interval of no width (two nodes at one energy) adds nothing; relative below 10 keV, so that the nodes of
+    // a window at eV energies (a neutron resolution kernel: 1e-11 MeV wide) are not all skipped
+    if (half < std::min(1.0e-12, 1.0e-10 * std::fabs(mid))) continue;
     for (int gp = 0; gp < 2; gp++) {
       const double e = mid + half * (gp == 0 ? x1 : x2);
       const double frac = (Ea - e) / (Ea - Eb);  // 0 at node j, 1 at node j + 1

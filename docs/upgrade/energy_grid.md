@@ -609,6 +609,25 @@ overflow table, the kernel rows of the points whose support meets it rebuilt.
 - `MeshChangedRegion` widens by twice the largest ladder step of the nucleus; with a thick target whose smooth step is
   tens of keV the region re-placed after an anchor change is that much wider than the anchor's own reach.
 
+### 2.8a Nodes kept off levels too narrow for a lattice (2026-12-27)
+
+A level whose widths are all at or below 1e-6 eV has no anchor, so no lattice, and its resonance is a spike that no
+node resolves. That is right as long as no node meets it: its contribution to a fold is of the order of its width.
+But the ladders' nodes are multiples of a power of two, and a level entered at a binary-round energy (13.5, 19.25 MeV)
+sat exactly on one. At E = E_lambda the level's term is its peak whatever the width, and the quadrature weighed that
+value with the node's whole interval: on `tests/beam_spread_ay` a 1- level of 1e-9 eV at 19.25 MeV moved chi2 from
+3760.95 to 3761.14, the same level at 19.2501 MeV not at all.
+
+`MeshAnchorsOf` now also passes these levels to the planner, as anchors without a particle width
+(`AdaptiveIntegrationGrid::NarrowLevels`), and `PlanMesh` moves every node within `kMeshAvoidReach` = 1e-9 MeV of one
+to that distance from it, away from the level (at 1e-9 MeV from a level 1e-12 MeV wide the term is 2.5e-7 of its
+peak). Not moved: a node whose neighbour is nearer than twice the reach, the first and last node of a plan, and the
+nodes a support names itself (a hard edge, the single node of a support narrower than `MeshZeroWidth()`). A level is
+passed only when it lies within the reach of a multiple of 2^-24 MeV (`MeshNarrowAnchor`), the only places a ladder
+of that step or coarser has nodes, so a fitted energy elsewhere leaves the anchor list and the plan as they were; a
+ladder finer than 2^-24 MeV is not covered. `MeshChangedRegion` gives such an anchor twice the reach on each side.
+Tests: `NarrowLevels` in `tests/upgrade/mesh_planner_test.cpp`, `tests/narrow_level_node`.
+
 ## 3. Observables on the grid and the kernels
 
 ### 3.1 The three lines, concretely

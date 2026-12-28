@@ -94,8 +94,12 @@ std::vector<azure2::MeshAnchor> MeshAnchorsOf(const CompoundSystem *nucleus, con
     AdaptiveIntegrationGrid::GridConfig gc;
     gc.entranceKey = frame.first;
     gc.inputWidthsArePhysical = inputWidthsArePhysical;
-    for (const auto &r : AdaptiveIntegrationGrid(gc).Anchors(nucleus, inputs, -frame.second))
+    AdaptiveIntegrationGrid grid(gc);
+    for (const auto &r : grid.Anchors(nucleus, inputs, -frame.second))
       anchors.push_back({r.energy, r.totalWidth, r.particleWidth, r.id});
+    // the levels too narrow for an anchor, where a ladder can have a node: no lattice, the nodes kept off them
+    for (double e : grid.NarrowLevels(nucleus, inputs, -frame.second))
+      if (azure2::MeshNarrowAnchor(e)) anchors.push_back({e, 0.0, 0.0, 0});
   }
   auto key = [](const azure2::MeshAnchor &a) { return std::make_tuple(a.energy, a.particleWidth, a.totalWidth, a.id); };
   std::sort(anchors.begin(), anchors.end(),

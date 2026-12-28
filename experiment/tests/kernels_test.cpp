@@ -228,6 +228,41 @@ void DopplerMemoSame() {
 
 /// Doppler before a resolution kernel: the fold broadens only at the nodes the kernel reads (ResolutionReadRange), and
 /// is the fold of values broadened at every node, bit for bit -- on values, on forms and for d/dT.
+/// A neutron resolution kernel at eV energies: sigma/E = 1e-6 at 1 eV, so the window is 1e-11 MeV wide and its 200
+/// intervals 5e-14 MeV each.  The quadrature must not skip them as intervals of no width (it did while its test was
+/// an absolute 1e-12 MeV: every interval dropped, the fold 0); and a spread with no node inside its window gives the
+/// value at the point.
+void EvWindow() {
+  std::printf("Gaussian beam spread at 1 eV, sigma/E = 1e-6\n");
+  const double e0 = 1.0e-6, sigma = 1.0e-12;
+  KernelParameters p;
+  p.sigma.at = ConstantSigma;
+  p.sigma.owner = &sigma;
+  p.gaussian = true;
+  KernelPoint point;
+  point.energy = e0;
+  point.labEnergy = e0;
+  point.nominalLabEnergy = e0;
+  point.cmFactor = 1.0;
+  const Kernel &k = *KernelNamed("gaussian");
+  Grid g(e0 + 5.0 * sigma, e0 - 5.0 * sigma, 200, 1.0);
+  double v, w;
+  FoldBoth(k, p, point, g, std::vector<double>(g.energy.size(), 0.59), v, w);
+  Close("a constant survives", v, 0.59, 1e-13);
+  Close("the weights give the same value", w, v, 1e-13);
+  std::vector<double> linear;
+  for (double e : g.energy) linear.push_back(2.0 + 5.0e9 * (e - e0));
+  FoldBoth(k, p, point, g, linear, v, w);
+  Close("a linear cross section about the centre is its value there", v, 2.0, 1e-9);
+  // two nodes far outside a window 1e-17 MeV wide, which their one interval cannot resolve: the value at the point
+  const double tiny = 1.0e-18;
+  p.sigma.owner = &tiny;
+  Grid wide(2.0e-6, 0.5e-6, 1, 1.0);
+  FoldBoth(k, p, point, wide, {4.0, 1.0}, v, w);
+  Check("a spread narrower than the nodes can resolve: not 0", v > 1.0 && v < 4.0);
+  Close("... and the weights agree", w, v, 1e-13);
+}
+
 void DopplerBeforeResolution() {
   std::printf("Doppler before a resolution kernel: broadened only where the kernel reads\n");
   const double sigmaLab = 2e-9;  // MeV: a resolution narrower than the Doppler window (238U+n at a few eV)
@@ -851,6 +886,7 @@ int main() {
   FineCore();
   DopplerMemoSame();
   DopplerBeforeResolution();
+  EvWindow();
 
   std::printf("%s\n", failures ? "FAILED" : "all passed");
   return failures ? 1 : 0;

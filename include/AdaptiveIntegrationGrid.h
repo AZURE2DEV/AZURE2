@@ -109,6 +109,14 @@ class AdaptiveIntegrationGrid {
   std::vector<ResonanceInfo> Anchors(const CompoundSystem *compound, const LevelInputs &inputs, double frameShift = 0.0);
 
   /*!
+   * \brief The c.m. energies (less frameShift) of the levels that get no anchor because every width is at or below
+   * the threshold of a resonance, yet not all are zero.  Such a level is a spike no grid resolves: at a node exactly
+   * on its energy the cross section is the resonance's peak whatever the width, and a fold would weigh it with the
+   * node's whole interval, so the mesh keeps its nodes off these energies (MeshPlanner.h, kMeshAvoidReach).
+   */
+  std::vector<double> NarrowLevels(const CompoundSystem *compound, const LevelInputs &inputs, double frameShift = 0.0);
+
+  /*!
    * \brief The anchors that shape the grid of a window (see GenerateGrid).
    */
   std::vector<ResonanceInfo> AnchorsInReach(double startEnergy, double endEnergy,
@@ -137,7 +145,10 @@ class AdaptiveIntegrationGrid {
   GridConfig config_;  ///< Grid generation configuration
 
   /// Every level with a width, unquantized, sorted by energy.
-  std::vector<ResonanceInfo> LevelResonances(const CompoundSystem *compound, const LevelInputs &inputs);
+  /// `tooNarrow`, when given, receives the c.m. energies of the levels left out because every width is at or below
+  /// the threshold but not all are zero (NarrowLevels).
+  std::vector<ResonanceInfo> LevelResonances(const CompoundSystem *compound, const LevelInputs &inputs,
+                                             std::vector<double> *tooNarrow = nullptr);
 
   /// The levels within resonanceWidthMultiplier widths of the range.
   std::vector<ResonanceInfo> IdentifyResonances(double startEnergy, double endEnergy, const CompoundSystem *compound, const LevelInputs &inputs);

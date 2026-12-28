@@ -210,6 +210,25 @@ void CheckNodeBudget(const Coverage &cover, const std::vector<MeshSupport> &supp
 }
 }  // namespace
 
+namespace {
+/// Moves the nodes within kMeshAvoidReach of an anchor without a particle width to that distance from it
+/// (MeshPlanner.h, kMeshAvoidReach).  `nodes` ascending and distinct, and still so afterwards.
+void KeepOffNarrowLevels(const std::vector<MeshAnchor> &anchors, std::vector<double> fixed,
+                         std::vector<double> &nodes) {
+  std::sort(fixed.begin(), fixed.end());
+  for (const MeshAnchor &a : anchors) {
+    if (a.particleWidth > 0.0 || nodes.size() < 3) continue;
+    const double r = kMeshAvoidReach;
+    const size_t from = (size_t)(std::lower_bound(nodes.begin(), nodes.end(), a.energy - r) - nodes.begin());
+    for (size_t i = std::max<size_t>(from, 1); i + 1 < nodes.size() && nodes[i] <= a.energy + r; i++) {
+      if (std::binary_search(fixed.begin(), fixed.end(), nodes[i])) continue;
+      if (nodes[i] - nodes[i - 1] <= 2.0 * r || nodes[i + 1] - nodes[i] <= 2.0 * r) continue;
+      nodes[i] = nodes[i] >= a.energy ? a.energy + r : a.energy - r;
+    }
+  }
+}
+}  // namespace
+
 MeshPlan PlanMesh(const std::vector<MeshAnchor> &anchors, const std::vector<MeshSupport> &supports,
                   const MeshTailConstants &tails) {
   const Coverage cover = Cover(supports);
@@ -320,19 +339,22 @@ MeshPlan PlanMesh(const std::vector<MeshAnchor> &anchors, const std::vector<Mesh
   }
 
   // Supports narrower than MeshZeroWidth: their exact high edge.
+  std::vector<double> fixed;  // nodes a support names itself: never moved
   for (size_t i = 0; i < supports.size(); i++) {
     const double low = std::min(supports[i].low, supports[i].high), high = std::max(supports[i].low, supports[i].high);
     if (cover.facts[i].exact) {
-      nodes.push_back(high);
+      fixed.push_back(high);
       continue;
     }
     // A hard edge is a node; the range below then starts (ends) at it (the last node <= low is low itself).
-    if (supports[i].lowHard) nodes.push_back(low);
-    if (supports[i].highHard) nodes.push_back(high);
+    if (supports[i].lowHard) fixed.push_back(low);
+    if (supports[i].highHard) fixed.push_back(high);
   }
+  nodes.insert(nodes.end(), fixed.begin(), fixed.end());
 
   std::sort(nodes.begin(), nodes.end());
   nodes.erase(std::unique(nodes.begin(), nodes.end()), nodes.end());
+  KeepOffNarrowLevels(anchors, fixed, nodes);
 
   MeshPlan plan;
   plan.nodes = std::move(nodes);
@@ -363,7 +385,10 @@ std::vector<std::pair<double, double>> MeshChangedRegion(const std::vector<MeshA
   const Coverage cover = Cover(supports);
   std::vector<Stretch> region;
   for (const MeshAnchor &r : changed) {
-    if (!(r.particleWidth > 0.0)) continue;
+    if (!(r.particleWidth > 0.0)) {  // a level too narrow for a lattice: the nodes it keeps off its energy
+      region.emplace_back(r.energy - 2.0 * kMeshAvoidReach, r.energy + 2.0 * kMeshAvoidReach);
+      continue;
+    }
     for (const auto &kv : cover.classLongest) {
       const MeshSettings settings{kv.first.first, kv.first.second};
       if (!(settings.pointsPerWidth > 0.0)) continue;

@@ -59,6 +59,14 @@ std::vector<AdaptiveIntegrationGrid::ResonanceInfo> AdaptiveIntegrationGrid::Anc
   return anchors;
 }
 
+std::vector<double> AdaptiveIntegrationGrid::NarrowLevels(const CompoundSystem *compound, const LevelInputs &inputs,
+                                                          double frameShift) {
+  std::vector<double> narrow;
+  LevelResonances(compound, inputs, &narrow);
+  for (double &e : narrow) e -= frameShift;
+  return narrow;
+}
+
 /*!
  * \brief Growth of the tail step with distance: step = TailFactor() x distance.
  *
@@ -258,7 +266,8 @@ AdaptiveIntegrationGrid::IdentifyResonances(double startEnergy, double endEnergy
  * the separation energy of the entrance channel.
  */
 std::vector<AdaptiveIntegrationGrid::ResonanceInfo>
-AdaptiveIntegrationGrid::LevelResonances(const CompoundSystem *compound, const LevelInputs &inputs) {
+AdaptiveIntegrationGrid::LevelResonances(const CompoundSystem *compound, const LevelInputs &inputs,
+                                         std::vector<double> *tooNarrow) {
   std::vector<ResonanceInfo> resonances;
 
   if (!compound) return resonances;
@@ -301,14 +310,18 @@ AdaptiveIntegrationGrid::LevelResonances(const CompoundSystem *compound, const L
       auto levelEnergy = [&](const ALevel *) { return levelExcitationEnergy; };
 
       // Check if level has widths (Γ > 0) to be considered a resonance
-      bool hasWidth = false;
+      bool hasWidth = false, anyWidth = false;
       for (int ch = 1; ch <= numChannels; ch++) {
+        if (std::abs(inputs.Gamma(j, l, ch)) > 0.0) anyWidth = true;
         if (std::abs(inputs.Gamma(j, l, ch)) > 1.0e-6) {
           hasWidth = true;
           break;
         }
       }
-      if (!hasWidth) continue;  // skip levels with no widths
+      if (!hasWidth) {  // skip levels with no widths; one with widths too small for an anchor is reported
+        if (anyWidth && tooNarrow) tooNarrow->push_back(levelExcitationEnergy - separationEnergy - excitationEnergy);
+        continue;
+      }
 
       // Convert to CM energy: E_cm = E_excitation - S - E_ex
       double levelCMEnergy = levelExcitationEnergy - separationEnergy - excitationEnergy;

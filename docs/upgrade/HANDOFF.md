@@ -2,6 +2,29 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-27 — mesh nodes kept off levels too narrow for a lattice (branch `fix/unanchored-level-node`)
+
+A level with every width at or below 1e-6 eV gets no nodes of its own; at a binary-round E_x a ladder node lay exactly
+on it, where the resonance term is its peak whatever the width, and a fold weighed it with the node's interval (a
+1e-9 eV level at 19.25 MeV moved chi2 of `tests/beam_spread_ay` by +0.19; reported from a d + t level search).
+`PlanMesh` now moves a node within 1e-9 MeV of such a level to 1e-9 MeV from it (`kMeshAvoidReach`); the levels reach
+it as anchors without a particle width (`AdaptiveIntegrationGrid::NarrowLevels`, `MeshAnchorsOf`, filtered by
+`MeshNarrowAnchor`). Design note: `energy_grid.md` section 2.8a. Tests: `NarrowLevels` in
+`tests/upgrade/mesh_planner_test.cpp`; `tests/narrow_level_node` (fails on the engine before the fix). Projects
+without such a level on a node keep their bits.
+
+## 2026-12-27 — a resolution window at eV energies folded to 0 (branch `fix/narrow-kernel-fold`)
+
+The kernels' one quadrature (`KernelQuadrature.h`, `GridQuadrature`) skipped an interval whose half-width was under
+1e-12 MeV, meant for two nodes at one energy. A neutron resolution kernel at eV energies with sigma/E near 1e-6 has
+a window about 1e-11 MeV wide, so every one of its intervals was skipped, the kernel's own normalisation was 0, and
+the fold returned 0 with no message (a transmission of exactly 0 at 1-3 eV on n + 103Rh with 200 quadrature points;
+2000 points happened to work). The test is now `min(1e-12, 1e-10 |E|)`: unchanged at 10 keV and above, relative
+below. The Gaussian kernel also returns the value at the point, interpolated on the nodes, when no interval carries
+weight. Test: `EvWindow` in `experiment/tests/kernels_test.cpp` (fails without the fix).
+Not addressed: a kernel much narrower than the Doppler width is folded on few rows, and the folded transmission then
+differs from the unfolded one by up to 5e-4 at 200 quadrature points (more points remove it).
+
 ## 2026-12-27 — `chore/combine-approved-1227`: seven branches in one, and the report of a stale intEC file
 
 - **What:** `feat/endf-radius-table`, `feat/nucleus-mode`, `fix/mcmc-stop-resume-memory` (with the `--steps` help),
