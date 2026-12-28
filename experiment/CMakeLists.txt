@@ -36,6 +36,7 @@ add_library(azure2_experiment STATIC
   src/ChannelRadii.cpp
   src/BuildFission.cpp
   src/BuildGammaProfile.cpp
+  src/BuildSecondary.cpp
   src/ExternalR.cpp
   src/BoundaryConditions.cpp
   src/NucleusModes.cpp

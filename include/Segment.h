@@ -237,6 +237,9 @@ class Segment {
   /// Add a leaf with these pairs, a fixed lab angle (deg; a RATIO denominator) or none, a scale factor and its key:
   /// its points are the segment's (at the rows, with the frame at load) with the leaf's pairs.  Returns its term.
   int AddLeaf(WorkingCopy &data, int entranceKey, int exitKey, std::optional<double> fixedAngle, double scaling, int key);
+  /// Leaf t has a secondary gamma ray of its own (ComponentSpec::ownSecondary): its L, I_c and delta in place of the
+  /// segment's.
+  void SetLeafSecondary(WorkingCopy &data, int t, const azure2::experiment::ComponentSpec &term);
   /// Make leaf t the total-cross-section term of a yield segment.
   void MakeYieldTotalLeaf(WorkingCopy &data, int t);
   /// E_c.m. / E_lab of the segment's points, non-relativistic: (M1 + M2) / M2 of the decay pair for a beta-delayed
@@ -572,6 +575,7 @@ class Segment {
     std::optional<double> fixedAngle;  ///< deg lab
     double scaling = 1.0;
     bool yieldTotal = false;
+    std::optional<azure2::experiment::ComponentSpec> secondary;  ///< its own secondary gamma ray (SetLeafSecondary)
     int targetEffectNum = 0;
     TermFixed fixed;
   };
@@ -584,7 +588,7 @@ class Segment {
   void SetTermSettings(WorkingCopy &data, int t, std::shared_ptr<const TermSettings> settings);
   /// After a set-up change of the segment's pairs or THM attachments.
   void RefreshOwnSettings(WorkingCopy &data);
-  /// Leaf t's settings: the segment's with the leaf's pairs and role.
+  /// Leaf t's settings: the segment's with the leaf's pairs, role and own secondary gamma ray.
   void SetLeafSettings(WorkingCopy &data, int t);
   const TermFixed &Fixed(int t) const { return t ? leaves_[t - 1].fixed : own_; }
   static ChannelRowSource ShiftRowSource(TermState &term, int i);

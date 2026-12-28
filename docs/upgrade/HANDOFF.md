@@ -2,6 +2,25 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-28 — a secondary gamma ray of its own for each term of a sum (branch `feat/secondary-gamma-per-term`)
+
+- **What:** `secondary_gamma` is repeatable and has a second form, `secondary_gamma term <n> L .. Ic .. delta ..`,
+  for term n of the reaction (1 = the first). The line without `term` is the secondary gamma ray of every term that
+  has none of its own. Two unresolved lines of different multipolarity (a sum of two residual states) can now be
+  one data set; before, a sum gave its one L, Ic, delta to every term.
+- **Where:** the reader `experiment/src/BuildSecondary.cpp` (out of `Build.cpp`, which is near its size limit);
+  `ComponentSpec::ownSecondary` with the three numbers; `Segment::SetLeafSecondary` writes them into the leaf's
+  `TermSettings`, which the points already read per term (`Site::GetSecondaryDecayL`...). The leaf code of
+  `Segment.cpp` moved to `src/SegmentLeaves.cpp` for room. `UPOSTermAllowed` checks each leaf with its own
+  settings; the prediction text shows them per term.
+- **Refused:** two lines without `term`, two for one term (E_FIELD_TWICE), a term the reaction has not
+  (E_OUT_OF_RANGE), a term left without a secondary gamma ray (E_NOT_BUILT: a sum of a secondary and a primary
+  radiation is not built).
+- **Changed for existing input:** nothing; a project with one `secondary_gamma` line reads as before.
+- **Checks:** `tests/secondary_gamma` (g): three sums against their terms computed alone (6e-11), four refusals.
+- **Open:** `secondary_particle` has no per-term form. A line also fed through a higher state (a cascade with an
+  unobserved gamma ray in between) is the next branch.
+
 ## 2026-12-28 — a secondary gamma ray whose L cannot connect the two spins (branch `fix/secondary-gamma-impossible-l`)
 
 - **What was wrong:** `secondary_gamma L <L> Ic <Ic> delta <d>` with an L that does not couple the decaying state's

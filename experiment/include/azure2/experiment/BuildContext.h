@@ -137,6 +137,12 @@ void BuildAngleScales(Context &c);
 /// After the reaction is read.  False after an error.
 bool AngleShiftInto(Context &c, const ValidatedRecord &r, const std::string &angleFrame, DatasetSpec &d);
 
+/// The data set's secondary decay (BuildSecondary.cpp): secondary_particle, or secondary_gamma, which may be written
+/// once for every term and once more with `term <n>` for each term of a sum or ratio that has its own L, Ic and
+/// delta (ComponentSpec::ownSecondary; term 1 is the data set's).  Refused: both fields, two lines for one term, a
+/// term the reaction has not, and a term left without a secondary gamma ray.  After the reaction is read.
+bool SecondaryInto(Context &c, const ValidatedRecord &r, DatasetSpec &d);
+
 /// The effects of targets, beams and detectors on the data sets and extrapolations, the abundances of the targets'
 /// isotopes and the sample thicknesses (BuildEffects.cpp).
 void BuildEffects(Context &c);

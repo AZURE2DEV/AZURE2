@@ -122,6 +122,84 @@ else
   bad "(f) the allowed L 2 did not run"
 fi
 
+# ---- (g) a sum whose terms have their own secondary gamma rays -------------------------------------------------
+# twolevel with the n + 16O(6.13, 3-) channels of spin2_multil on its 5/2+ level: two residual states whose gamma
+# rays have different multipolarities (3/2- -> 1/2-, M1/E2; 3- -> 0+, E3).  A sum with `secondary_gamma term <n>`
+# must be the two data sets added; one secondary_gamma for both terms cannot describe it and is refused.
+G="$WORK/g"
+mkdir -p "$G"
+cp "$HERE/models/data/twolevel_upos2.dat" "$G/t.dat"
+awk 'NR == FNR { if (NF > 20 && $6 == 5) extra[++n] = $0; next }
+     /^<data>/ { exit }
+     { print }
+     NF > 20 && $1 == 2.5 && $6 == 6 && $8 == 6 && !done { for (i = 1; i <= n; i++) print extra[i]; done = 1 }' \
+  "$HERE/models/spin2_multil.azr" "$HERE/models/twolevel.azr" > "$G/head.txt"
+RA='13C(a,a)13C[3.6845]'
+RB='13C(a,n)16O[6.12989]'
+GA='secondary_gamma L 1 Ic 1/2 delta -0.094'
+GB='secondary_gamma L 3 Ic 0 delta 0'
+dataset() {  # <name> <reaction> <secondary line> [<secondary line>]
+  printf 'dataset %s\n    reaction %s\n    quantity dsigma_domega\n    unit b/sr\n    %s\n' "$1" "$2" "$3"
+  [ -n "${4:-}" ] && printf '    %s\n' "$4"
+  printf '    file t.dat\n    columns E_lab[MeV] theta_cm[deg] value error\n    energy_window 5.904580 6.366143 MeV\n'
+  printf '    angle_window 0 180 deg\n    norm 1 fixed\n\n'
+}
+project() {  # <dir> <data sets...>: $WORK/<dir>/t.azr
+  local dir="$WORK/$1"
+  shift
+  mkdir -p "$dir/output" "$dir/checks"
+  cp "$G/t.dat" "$dir/"
+  { cat "$G/head.txt"; echo "<data>"; cat; echo "</data>"
+    printf '<extrapolations>\n</extrapolations>\n<targets>\n</targets>\n'; } > "$dir/t.azr"
+  (cd "$dir" && run_limited 300 "$AZURE2_BIN" calculate --no-gui t.azr > run.log 2>&1)
+}
+{ dataset a "$RA" "$GA"; dataset b "$RB" "$GB"
+  dataset s "$RA + $RB" "${GA/secondary_gamma/secondary_gamma term 1}" "${GB/secondary_gamma/secondary_gamma term 2}"
+  dataset s_shared "$RA + $RB" "$GA" "${GB/secondary_gamma/secondary_gamma term 2}"
+  dataset s_rev "$RB + 0.5 * $RA" "$GB" "${GA/secondary_gamma/secondary_gamma term 2}"; } | project g_sum
+if [ -s "$WORK/g_sum/output/AZUREOut_aa=2_R=6.out" ] && [ -s "$WORK/g_sum/output/AZUREOut_aa=2_R=5.out" ]; then
+  # the file of exit pair 6 holds a, s, s_shared in that order; that of pair 5 holds b, s_rev (blank lines between)
+  worst="$(awk 'function isnum(x) { return x ~ /^[-+]?[0-9.]+([eE][-+]?[0-9]+)?$/ }
+    FNR == 1 { f++; blk = 0; row = 0; open = 0 }
+    NF > 5 && isnum($4) { if (!open) { blk++; row = 0; open = 1 } v[f, blk, ++row] = $4; rows = row; next }
+    { open = 0 }
+    function rel(x, y) { d = (x - y) / y; return d < 0 ? -d : d }
+    END { w = 0
+      for (i = 1; i <= rows; i++) {
+        a = v[1, 1, i]; s = v[1, 2, i]; sh = v[1, 3, i]; b = v[2, 1, i]; r = v[2, 2, i]
+        if (!(a > 0 && b > 0 && s > 0 && sh > 0 && r > 0)) { print "nan"; exit }
+        if (rel(s, a + b) > w) w = rel(s, a + b)
+        if (rel(sh, a + b) > w) w = rel(sh, a + b)
+        if (rel(r, b + 0.5 * a) > w) w = rel(r, b + 0.5 * a)
+      }
+      printf "%.2e %d", w, rows }' "$WORK/g_sum/output/AZUREOut_aa=2_R=6.out" \
+    "$WORK/g_sum/output/AZUREOut_aa=2_R=5.out")"
+  if awk -v w="${worst% *}" 'BEGIN { exit !(w ~ /^[0-9.]+e[-+][0-9]+$/ && w + 0 < 1e-9) }'; then
+    ok "(g) sums with a secondary gamma ray per term = the terms added (${worst#* } points, worst ${worst% *})"
+  else
+    bad "(g) sums with a secondary gamma ray per term differ from the terms added (worst, points: $worst)"
+  fi
+else
+  bad "(g) the sums with a secondary gamma ray per term did not run"
+  tail -n 5 "$WORK/g_sum/run.log" | sed 's/^/        /'
+fi
+g_refused() {  # <dir> <text the log must hold> <what>; the data sets on stdin
+  project "$1"
+  if grep -q "$2" "$WORK/$1/run.log" && [ -z "$(ls "$WORK/$1/output")" ]; then ok "(g) $3: refused"
+  else
+    bad "(g) $3: not refused ('$2' missing, or output written)"
+    tail -n 5 "$WORK/$1/run.log" | sed 's/^/        /'
+  fi
+}
+dataset s "$RA + $RB" "$GA" | g_refused g_one "(secondary_gamma, exit pair 5): L = 1 does not couple" \
+  "one secondary_gamma that the second term's spins cannot take"
+dataset s "$RA + $RB" "$GA" "${GB/secondary_gamma/secondary_gamma term 3}" | g_refused g_three \
+  "E_OUT_OF_RANGE.*term 3: the reaction has 2 terms" "a term the reaction has not"
+dataset s "$RA + $RB" "${GB/secondary_gamma/secondary_gamma term 2}" "${GB/secondary_gamma/secondary_gamma term 2}" |
+  g_refused g_twice "E_FIELD_TWICE.*two secondary_gamma lines for term 2" "two lines for one term"
+dataset s "$RA + $RB" "${GB/secondary_gamma/secondary_gamma term 2}" | g_refused g_missing \
+  "E_NOT_BUILT.*term 1 has no secondary gamma ray" "a term left without a secondary gamma ray"
+
 echo
 [ "$failures" -eq 0 ] && echo "secondary_gamma: PASS" || echo "secondary_gamma: $failures FAILURE(S)"
 exit "$failures"

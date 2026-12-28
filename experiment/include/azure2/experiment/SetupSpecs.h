@@ -96,6 +96,12 @@ struct ComponentSpec {
   bool hasAngle = false; ///< false: the term is evaluated at the data set's own angles
   double angle = 0.0;    ///< fixed lab angle (deg) when hasAngle
   double scaling = 1.0;  ///< the term's factor (1 when none is given)
+  /// The term's own secondary gamma ray (`secondary_gamma term <n> L .. Ic .. delta ..`): its L, I_c and delta in
+  /// place of the data set's (DatasetSpec::secondaryDecayL ...), which every other term takes.
+  bool ownSecondary = false;
+  int secondaryDecayL = 0;
+  double secondaryFinalSpin = 0.0;
+  double secondaryMixingRatio = 0.0;
 };
 
 /// The scattering corrections of a self-shielded yield (a `kind sample` target's fields scattering, thickness, radius;

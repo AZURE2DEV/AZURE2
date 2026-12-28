@@ -10,6 +10,7 @@
 #include "Config.h"
 #include "PPair.h"
 #include "Segment.h"
+#include "TermSettings.h"
 
 static std::string Text(double x) {
   std::ostringstream o;
@@ -74,10 +75,10 @@ static bool SecondaryParticleAllowed(const PPair *exitPair, const Segment &segme
  * when delta is not 0), or every R_k vanishes and the data set is 0 at every angle without a word (with delta, the
  * L + 1 part vanishes and the rest is divided by 1 + delta^2).
  */
-static bool SecondaryGammaAllowed(const PPair *exitPair, const Segment &segment, int key, bool isTest,
+static bool SecondaryGammaAllowed(const PPair *exitPair, const TermSettings &term, int key, bool isTest,
                                   const Config &configure) {
-  const double J = exitPair->GetJ(2), Ic = segment.GetIc();
-  const int L = segment.GetSecondaryDecayL();
+  const double J = exitPair->GetJ(2), Ic = term.ic;
+  const int L = term.secondaryDecayL;
   auto couples = [&](int ll) {  // a triangle, and J + Ic an integer
     return ll >= 1 && std::fabs(J - Ic) <= ll + 1e-9 && ll <= J + Ic + 1e-9 && std::lround(2. * (J + Ic)) % 2 == 0;
   };
@@ -86,12 +87,12 @@ static bool SecondaryGammaAllowed(const PPair *exitPair, const Segment &segment,
     why = "L = " + std::to_string(L) + " is not a photon's multipolarity (L >= 1)";
   else if (!couples(L))
     why = "L = " + std::to_string(L) + " does not couple the decaying state's J = " + Text(J) + " to Ic = " + Text(Ic);
-  else if (segment.GetDelta() != 0. && !couples(L + 1))
+  else if (term.delta != 0. && !couples(L + 1))
     why = "delta mixes L + 1 = " + std::to_string(L + 1) + ", which does not couple J = " + Text(J) + " to Ic = " +
           Text(Ic) + "; give delta 0";
   if (why.empty()) return true;
-  configure.outStream << "ERROR: " << (isTest ? "test segment #" : "segment #") << key << " (secondary_gamma, exit pair "
-                      << exitPair->GetPairKey() << "): " << why << "." << std::endl;
+  configure.outStream << "ERROR: " << (isTest ? "test segment #" : "segment #") << key
+                      << " (secondary_gamma, exit pair " << exitPair->GetPairKey() << "): " << why << "." << std::endl;
   return false;
 }
 
@@ -101,12 +102,27 @@ static bool SecondaryGammaAllowed(const PPair *exitPair, const Segment &segment,
  * <levels> line, 2026-11-05) the gamma ray would come from the light particle, which that formula does not
  * describe -- refuse instead of computing the heavy partner's correlation silently.
  */
+static bool TermAllowed(const CompoundSystem *compound, const Segment &segment, const TermSettings &term, int key,
+                        bool isTest, const Config &configure);
+
 bool UPOSAllowed(const CompoundSystem *compound, const Segment &segment, int key, bool isTest, const Config &configure) {
-  return UPOSTermAllowed(compound, segment, segment.GetExitKey(), key, isTest, configure);
+  if (!segment.IsUPOS() || !compound->IsPairKey(segment.GetExitKey())) return true;
+  TermSettings own;  // before the segment is filled it has no term settings: its members
+  own.exitKey = segment.GetExitKey();
+  own.secondaryDecayL = segment.GetSecondaryDecayL();
+  own.ic = segment.GetIc();
+  own.delta = segment.GetDelta();
+  return TermAllowed(compound, segment, own, key, isTest, configure);
 }
 
-bool UPOSTermAllowed(const CompoundSystem *compound, const Segment &segment, int exitKey, int key, bool isTest,
+bool UPOSTermAllowed(const CompoundSystem *compound, const Segment &segment, int t, int key, bool isTest,
                      const Config &configure) {
+  return TermAllowed(compound, segment, *segment.TermSettingsOf(t), key, isTest, configure);
+}
+
+static bool TermAllowed(const CompoundSystem *compound, const Segment &segment, const TermSettings &term, int key,
+                        bool isTest, const Config &configure) {
+  const int exitKey = term.exitKey;
   if (!segment.IsUPOS() || !compound->IsPairKey(exitKey)) return true;
   const PPair *exitPair = compound->GetPair(compound->GetPairNumFromKey(exitKey));
   if (exitPair->GetPType() != 10 && exitPair->GetLightExE() != 0.) {
@@ -118,7 +134,7 @@ bool UPOSTermAllowed(const CompoundSystem *compound, const Segment &segment, int
   }
   const bool particle = segment.IsSecondaryParticle();
   if (particle && !SecondaryParticleAllowed(exitPair, segment, key, isTest, configure)) return false;
-  if (!particle && !SecondaryGammaAllowed(exitPair, segment, key, isTest, configure)) return false;
+  if (!particle && !SecondaryGammaAllowed(exitPair, term, key, isTest, configure)) return false;
   if (exitPair->GetPType() == 10) {
     // A capture cascade (the secondary gamma ray of the capture final state, primary photon unobserved).
     std::string why;

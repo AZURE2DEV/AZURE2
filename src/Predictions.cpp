@@ -79,6 +79,12 @@ experiment::PredictionSetup PredictionSetupOf(const Segment &segment, const Comp
       t.hasAngle = true;
       t.angle = line[k].angle;
     }
+    if (k < line.size() && line[k].ownSecondary) {
+      t.ownUpos = true;
+      t.uposL = line[k].secondaryDecayL;
+      t.uposIc = line[k].secondaryFinalSpin;
+      t.uposDelta = line[k].secondaryMixingRatio;
+    }
     t.nucleus = NucleusOf(compound, t.entranceKey);
     t.total = segment.IsTermTotal(leaf);
     t.yieldTotal = segment.IsYieldTotalLeaf(leaf);
