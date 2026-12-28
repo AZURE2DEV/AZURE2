@@ -44,6 +44,7 @@ struct PredictionTerm {
   bool ownUpos = false;
   int uposL = 0;
   double uposIc = 0.0, uposDelta = 0.0;
+  SecondaryFeeding uposVia;  ///< with ownUpos
 };
 
 /// What the tree of one data set or extrapolation is built from.
@@ -55,6 +56,7 @@ struct PredictionSetup {
   int uposL = 0;
   double uposIc = 0.0, uposDelta = 0.0;
   bool uposParticle = false;  ///< the secondary is a particle (uposL = l, uposIc = channel spin s)
+  SecondaryFeeding uposVia;   ///< the gamma ray comes from a state the residual state feeds (L = 0: not)
   std::vector<PredictionTerm> terms;  ///< term 0 first (never empty)
   int sample = 0;            ///< the 1-based sample of the abundances weighting the terms, 0 for none
   std::string sampleName;    ///< its name as written ("1" for the default sample), for the text form

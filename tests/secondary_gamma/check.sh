@@ -200,6 +200,64 @@ dataset s "$RA + $RB" "${GB/secondary_gamma/secondary_gamma term 2}" "${GB/secon
 dataset s "$RA + $RB" "${GB/secondary_gamma/secondary_gamma term 2}" | g_refused g_missing \
   "E_NOT_BUILT.*term 1 has no secondary gamma ray" "a term left without a secondary gamma ray"
 
+# ---- (h) the gamma ray of a lower state fed through an unobserved gamma ray --------------------------------------
+# spin2_plus, 16O(6.13, 3-): the observed gamma ray is that of a state of spin via_J which the 3- state feeds by a
+# photon of multipolarity via_L (the statistical tensors times the deorientation coefficient U_k).
+feeding() {  # <dir> <secondary_gamma value>: spin2_plus with it, run with calculate
+  mkdir -p "$WORK/$1/output" "$WORK/$1/checks"
+  cp -r "$HERE/models/data" "$WORK/$1/"
+  awk -v v="$2" '/secondary_gamma/ { print "    secondary_gamma " v; next } { print }' "$HERE/models/spin2_plus.azr" \
+    > "$WORK/$1/t.azr"
+  (cd "$WORK/$1" && run_limited 300 "$AZURE2_BIN" calculate --no-gui t.azr > run.log 2>&1)
+}
+feeding h_pure "L 2 Ic 0 delta 0 via_J 2 via_L 1"
+feeding h_fed_mixed "L 2 Ic 0 delta 0 via_J 2 via_L 1 via_delta 0.7"
+feeding h_observed_mixed "L 1 Ic 2 delta 0.3 via_J 3 via_L 1"
+if [ -n "$PYTHON" ] && "$PYTHON" -c "import numpy" > /dev/null 2>&1; then
+  "$PYTHON" "$HERE/verify.py" "$WORK" cascade || failures=$((failures + $?))
+else
+  echo "  skip  (h) distributions: no python3 with numpy"
+fi
+h_refused() {  # <dir> <secondary_gamma value> <text the log must hold>
+  feeding "$1" "$2"
+  if grep -q "$3" "$WORK/$1/run.log" && [ -z "$(ls "$WORK/$1/output")" ]; then ok "(h) secondary_gamma $2: refused"
+  else
+    bad "(h) secondary_gamma $2: not refused ('$3' missing, or output written)"
+    tail -n 5 "$WORK/$1/run.log" | sed 's/^/        /'
+  fi
+}
+h_refused h_no_feed "L 2 Ic 0 delta 0 via_J 1 via_L 1" \
+  "via_L = 1 does not couple the residual state's J = 3 to via_J = 1"
+h_refused h_no_mix "L 2 Ic 0 delta 0 via_J 2 via_L 5 via_delta 0.2" \
+  "via_delta mixes via_L + 1 = 6, which does not couple J = 3"
+h_refused h_no_decay "L 3 Ic 0 delta 0 via_J 2 via_L 1" "L = 3 does not couple the decaying state's J = 2 to Ic = 0"
+h_refused h_half "L 2 Ic 0 delta 0 via_J 2" "E_PART_MISSING.*via_J and via_L go together"
+# a line also fed from above: the direct gamma ray plus a branching times the fed one, two terms of one exit pair
+{ dataset direct "$RB" "$GB"
+  dataset fed "$RB" "secondary_gamma L 2 Ic 0 delta 0 via_J 2 via_L 1"
+  dataset both "$RB + 0.363 * $RB" "$GB" "secondary_gamma term 2 L 2 Ic 0 delta 0 via_J 2 via_L 1"; } | project h_sum
+if [ -s "$WORK/h_sum/output/AZUREOut_aa=2_R=5.out" ]; then
+  worst="$(awk 'function isnum(x) { return x ~ /^[-+]?[0-9.]+([eE][-+]?[0-9]+)?$/ }
+    NF > 5 && isnum($4) { if (!open) { blk++; row = 0; open = 1 } v[blk, ++row] = $4; rows = row; next }
+    { open = 0 }
+    END { w = 0
+      for (i = 1; i <= rows; i++) {
+        want = v[1, i] + 0.363 * v[2, i]
+        if (!(want > 0 && v[3, i] > 0)) { print "nan"; exit }
+        d = (v[3, i] - want) / want; if (d < 0) d = -d
+        if (d > w) w = d
+      }
+      printf "%.2e", w }' "$WORK/h_sum/output/AZUREOut_aa=2_R=5.out")"
+  if awk -v w="$worst" 'BEGIN { exit !(w ~ /^[0-9.]+e[-+][0-9]+$/ && w + 0 < 1e-9) }'; then
+    ok "(h) a line and 0.363 of the same line fed from above, in one sum = the two added (worst $worst)"
+  else
+    bad "(h) the sum of a line and its fed part differs from the two added (worst $worst)"
+  fi
+else
+  bad "(h) the sum of a line and its fed part did not run"
+  tail -n 5 "$WORK/h_sum/run.log" | sed 's/^/        /'
+fi
+
 echo
 [ "$failures" -eq 0 ] && echo "secondary_gamma: PASS" || echo "secondary_gamma: $failures FAILURE(S)"
 exit "$failures"

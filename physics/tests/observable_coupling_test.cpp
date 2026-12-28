@@ -18,7 +18,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "azure2/physics/AngularCoupling.h"
 #include "azure2/physics/ObservableCoupling.h"
@@ -281,6 +283,56 @@ int main() {
     close("secondary particle R_" + std::to_string(r.k) + " 2J=" + std::to_string(r.two_J) + " l=" +
               std::to_string(r.l) + std::to_string(r.lp) + " 2s=" + std::to_string(r.two_s),
           azure2::physics::secondary_particle_rk(r.two_J, r.l, r.lp, r.two_s, r.k), r.want, 1e-13);
+
+  // The deorientation coefficient of an unobserved gamma ray against a substate sum: populations P(M1) of the state
+  // J1 (aligned: P(M) = P(-M)) become P2(M2) = sum_M1 P(M1) (J2 M2 L M1-M2 | J1 M1)^2 after a photon of
+  // multipolarity L summed over its direction, and the tensors t_k = (2J+1)^(1/2) sum_M (-1)^(J-M) (J M J -M | k 0)
+  // P(M) (statistical_tensors for a diagonal rho) must obey t_k(J2) = U_k t_k(J1).
+  long uCases = 0;
+  double uWorst = 0.0;
+  {
+    using azure2::physics::clebsch_gordan;
+    auto tensor = [](int two_J, const std::vector<double> &P, int k) {
+      double t = 0.0;
+      for (int i = 0; i <= two_J; i++) {
+        const int two_M = two_J - 2 * i;
+        t += (((two_J - two_M) / 2) % 2 ? -1.0 : 1.0) * clebsch_gordan(two_J, two_M, two_J, -two_M, 2 * k, 0) * P[i];
+      }
+      return std::sqrt(two_J + 1.0) * t;
+    };
+    for (int two_J1 = 1; two_J1 <= 9; two_J1++)
+      for (int two_J2 = two_J1 % 2; two_J2 <= 9; two_J2 += 2)
+        for (int L = 1; L <= 4; L++) {
+          if (std::abs(two_J1 - two_J2) > 2 * L || two_J1 + two_J2 < 2 * L) {
+            close("U_2 of an L that does not couple", azure2::physics::gamma_deorientation_uk(two_J1, two_J2, L, 2),
+                  0.0, 0.0);
+            continue;
+          }
+          std::vector<double> P1(two_J1 + 1), P2(two_J2 + 1, 0.0);
+          for (int i = 0; i <= two_J1; i++) {
+            const int two_M = two_J1 - 2 * i;
+            P1[i] = 1.0 + 0.37 * two_M * two_M - 0.011 * two_M * two_M * two_M * two_M / (two_J1 + 1.0);
+            if (P1[i] < 0.05) P1[i] = 0.05;
+          }
+          for (int i = 0; i <= two_J1; i++)
+            for (int j = 0; j <= two_J2; j++) {
+              const int two_M1 = two_J1 - 2 * i, two_M2 = two_J2 - 2 * j;
+              const double c = clebsch_gordan(two_J2, two_M2, 2 * L, two_M1 - two_M2, two_J1, two_M1);
+              P2[j] += P1[i] * c * c;
+            }
+          for (int k = 0; k <= two_J2 && k <= two_J1; k += 2) {
+            const double U = azure2::physics::gamma_deorientation_uk(two_J1, two_J2, L, k);
+            const double d = std::fabs(tensor(two_J2, P2, k) - U * tensor(two_J1, P1, k));
+            uWorst = std::max(uWorst, d);
+            uCases++;
+            close("t_k of the state fed = U_k t_k, 2J1=" + std::to_string(two_J1) + " 2J2=" + std::to_string(two_J2) +
+                      " L=" + std::to_string(L) + " k=" + std::to_string(k),
+                  tensor(two_J2, P2, k), U * tensor(two_J1, P1, k), 1e-12);
+          }
+          close("U_0 = 1", azure2::physics::gamma_deorientation_uk(two_J1, two_J2, L, 0), 1.0, 1e-13);
+        }
+  }
+  std::printf("  deorientation U_k:      %ld cases, largest difference %.2g\n", uCases, uWorst);
 
   std::printf("  9j with a zero:         %ld checks, largest difference %.2g\n", zeroChecks, zeroWorst);
   std::printf("  9j vs six-3j sum:       %ld checks (%ld non-zero), largest difference %.2g\n", sumChecks, nonzero,

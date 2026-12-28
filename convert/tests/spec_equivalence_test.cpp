@@ -173,6 +173,9 @@ void CompareReaction(const std::string &w, const ReactionSpec &a, const Reaction
     Eq(c + " secondary L", x.secondaryDecayL, y.secondaryDecayL);
     Bits(c + " secondary Ic", x.secondaryFinalSpin, y.secondaryFinalSpin);
     Bits(c + " secondary delta", x.secondaryMixingRatio, y.secondaryMixingRatio);
+    Eq(c + " secondary via L", x.secondaryVia.L, y.secondaryVia.L);
+    Bits(c + " secondary via J", x.secondaryVia.J, y.secondaryVia.J);
+    Bits(c + " secondary via delta", x.secondaryVia.delta, y.secondaryVia.delta);
   }
   Eq(w + " sample given", a.sample != "0", b.sample != "0");
   Eq(w + " total", a.total, b.total);

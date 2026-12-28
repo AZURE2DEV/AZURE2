@@ -15,13 +15,26 @@ namespace {
 struct Gamma {
   int L = 0;
   double Ic = 0.0, delta = 0.0;
+  SecondaryFeeding via;
 };
-Gamma GammaOf(const Value &g) {
-  Gamma x;
+/// The line's numbers; false (after an error) when via_J, via_L and via_delta are not all or none of J and L.
+bool GammaOf(Context &c, const ValidatedRecord &r, const Value &g, Gamma &x) {
   if (const Value *L = g.Get("L")) x.L = (int)L->integer;
   if (const Value *Ic = g.Get("Ic")) x.Ic = Ic->spin.twice / 2.0;
   if (const Value *delta = g.Get("delta")) x.delta = delta->number.value;
-  return x;
+  const Value *J = g.Get("via_J"), *viaL = g.Get("via_L"), *viaDelta = g.Get("via_delta");
+  if (!J != !viaL || (viaDelta && viaDelta->number.value != 0.0 && !viaL)) {
+    c.Error(codes::kPartMissing, r, "secondary_gamma",
+            "via_J and via_L go together (the spin of the lower state that emits the gamma ray, and the multipolarity "
+            "of the unobserved gamma ray into it); via_delta only with them");
+    return false;
+  }
+  if (J) {
+    x.via.J = J->spin.twice / 2.0;
+    x.via.L = (int)viaL->integer;
+    if (viaDelta) x.via.delta = viaDelta->number.value;
+  }
+  return true;
 }
 }  // namespace
 
@@ -81,20 +94,24 @@ bool SecondaryInto(Context &c, const ValidatedRecord &r, DatasetSpec &d) {
   }
   if (!ok) return false;
   d.upos = true;
-  const Gamma first = GammaOf(own.count(1) ? *own[1] : *all);
+  Gamma first;
+  ok = GammaOf(c, r, own.count(1) ? *own[1] : *all, first);
   d.secondaryDecayL = first.L;
   d.secondaryFinalSpin = first.Ic;
   d.secondaryMixingRatio = first.delta;
+  d.secondaryVia = first.via;
   for (int n = 2; n <= numTerms; n++) {
     if (!own.count(n)) continue;
-    const Gamma x = GammaOf(*own[n]);
+    Gamma x;
+    ok = GammaOf(c, r, *own[n], x) && ok;
     ComponentSpec &t = d.reaction.components[n - 2];
     t.ownSecondary = true;
     t.secondaryDecayL = x.L;
     t.secondaryFinalSpin = x.Ic;
     t.secondaryMixingRatio = x.delta;
+    t.secondaryVia = x.via;
   }
-  return true;
+  return ok;
 }
 
 }  // namespace build

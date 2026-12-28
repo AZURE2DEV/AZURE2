@@ -57,6 +57,11 @@ double secondary_particle_rk(int two_J, int l, int lp, int two_s, int k) {
          racah_w(2 * l, 2 * lp, two_J, two_J, 2 * k, two_s);
 }
 
+double gamma_deorientation_uk(int two_J1, int two_J2, int L, int k) {
+  return PhaseOfTwice(two_J1 + two_J2 + 2 * (L + k)) * HatOfTwice(two_J1) * HatOfTwice(two_J2) *
+         racah_w(two_J1, two_J1, two_J2, two_J2, 2 * k, 2 * L);
+}
+
 std::vector<std::complex<double>> statistical_tensors(int two_J, const std::vector<std::complex<double>> &rho) {
   const int d = two_J + 1;
   std::complex<double> trace(0.0, 0.0);

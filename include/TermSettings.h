@@ -42,6 +42,10 @@ struct TermSettings {
   double phaseS = -1.0;              ///< channel spin of a phase shift (< 0: none given)
   int secondaryDecayL = 0;           ///< UPOS
   double ic = 0.0, delta = 0.0;      ///< UPOS: final spin, mixing ratio
+  /// UPOS: the gamma ray comes from a state of spin viaJ that the residual state feeds through an unobserved gamma
+  /// ray of multipolarity viaL (mixing viaDelta with viaL + 1); viaL = 0: from the residual state itself.
+  int viaL = 0;
+  double viaJ = 0.0, viaDelta = 0.0;
   int crossSectionComponent = 0;     ///< 0 full, 1 E1, 2 E2
   double lineWindow = 0.0;           ///< > 0: capture into a broad unbound final state, E_f in E_R +- this (keV; LineWindow.h)
   bool lineGroup = false;            ///< that window's line shape from the level matrix of the final J^pi group
@@ -80,6 +84,7 @@ inline bool SameObservable(const TermSettings &a, const TermSettings &b) {
          SameSpinObservable(a.spinObservable, b.spinObservable) && a.gammaProfile == b.gammaProfile &&
          a.total == b.total && a.upos == b.upos && a.secondaryParticle == b.secondaryParticle && a.j == b.j && a.l == b.l && a.phaseS == b.phaseS &&
          a.secondaryDecayL == b.secondaryDecayL && a.ic == b.ic && a.delta == b.delta &&
+         a.viaL == b.viaL && a.viaJ == b.viaJ && a.viaDelta == b.viaDelta &&
          a.crossSectionComponent == b.crossSectionComponent && a.lineWindow == b.lineWindow &&
          a.lineGroup == b.lineGroup &&
          SameThmWeight(a.thmWeight, b.thmWeight) &&

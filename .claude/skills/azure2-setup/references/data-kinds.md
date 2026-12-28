@@ -69,7 +69,10 @@ A secondary γ ray of a state the exit pair is left in (the 4.44 MeV γ of ¹²C
 the primary reaction does not reproduce it. An L that cannot connect the two spins is refused at set-up. Two lines
 measured as one peak are a sum `reaction A + B` with one `secondary_gamma term <n> L .. Ic .. delta ..` line per term
 (a line without `term` serves every term that has none of its own); one shared line is right only when both
-transitions have the same L, Ic and δ.
+transitions have the same L, Ic and δ. A line that the residual state feeds through an unobserved γ ray (a state
+above the emitting one) takes `via_J <spin of the emitting state> via_L <multipolarity of the unobserved γ ray>`
+(`via_delta` for its mixing) on its `secondary_gamma` line, with L, Ic and δ of the observed transition, and the
+feeding branching as the term's factor (`A + 0.36 * B`; the first term takes no factor).
 
 ## 3. Totals, sums and ratios
 
