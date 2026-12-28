@@ -53,7 +53,8 @@ void Segment::SetReaction(const azure2::experiment::ReactionSpec &r) {
   }
   lineWindow_ = r.lineWindow_keV;
   lineGroup_ = r.lineGroup;
-  iscmdifferential_ = (r.observable == Observable::DifferentialCM || r.observable == Observable::AnalyzingPower);
+  iscmdifferential_ = (r.observable == Observable::DifferentialCM || r.observable == Observable::AnalyzingPower ||
+                       r.observable == Observable::GammaProfile);  // a profile's "angle" is its gamma-ray energy (MeV)
   isdifferential_ = iscmdifferential_ || r.observable == Observable::DifferentialLab;
   isphase_ = (r.observable == Observable::PhaseShift);
   if (isphase_) {
@@ -780,6 +781,7 @@ std::shared_ptr<TermSettings> Segment::MakeOwnSettings() const {
   t->angularDist = IsAngularDist() || IsCoefficients();
   t->analyzingPower = IsAnalyzingPower();
   t->spinObservable = GetSpinObservable();
+  t->gammaProfile = (t->profileTable = gammaProfile_.get()) != nullptr;
   t->lineWindow = GetLineWindow();
   t->lineGroup = IsLineGroup();
   t->total = IsTotalTerm();

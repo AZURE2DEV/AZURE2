@@ -8,7 +8,7 @@ ReactionRate.cpp AZUREMain.cpp RunSetUp.cpp ProgramFit.cpp RunOutputs.cpp
 Fitters.cpp FitEvaluations.cpp FitMigrad.cpp MigradSeed.cpp FitLeastSquares.cpp FitNLopt.cpp FitErrors.cpp
 WorkingCopy.cpp WorkingCopyFill.cpp DataCovariance.cpp ShftFunc.cpp ScatteringLength.cpp ModelData.cpp LevelTransforms.cpp LevelParameterVector.cpp GammaDecayMap.cpp IsospinTies.cpp IsospinFormal.cpp GradFreeMask.cpp
 RMatrixFunc.cpp AZUREOutput.cpp    TargetEffect.cpp
-AZUREParams.cpp ParameterFileLevels.cpp PosteriorSupport.cpp Unit.cpp SiteObservables.cpp CompoundSystemBuild.cpp AbundanceSamples.cpp Equation.cpp
+AZUREParams.cpp ParameterFileLevels.cpp PosteriorSupport.cpp Unit.cpp SiteObservables.cpp GammaProfileSetup.cpp CompoundSystemBuild.cpp AbundanceSamples.cpp Equation.cpp
 JGroup.cpp Config.cpp ProjectOptions.cpp Segment.cpp ModelPass.cpp SampleScatter.cpp CoulombReference.cpp ReferenceTableLeaf.cpp Predictions.cpp CalculationPlan.cpp EnergyPass.cpp IntegratedFermiFunc.cpp
 EffectiveCharge.cpp  GSLException.cpp ParameterLimitsManager.cpp
 AdaptiveIntegrationGrid.cpp LevelPoles.cpp AdaptiveExtrapolation.cpp AZUREGrad.cpp AZUREGradThm.cpp GradEnergyTasks.cpp ThmFunc.cpp
@@ -21,7 +21,7 @@ StoppingScale.cpp
 ApparatusParameters.cpp AngleScales.cpp SampleSpreads.cpp
 MeshPlanner.cpp
 MeshSlots.cpp
-ExternalCaptureSetup.cpp
+ExternalCaptureSetup.cpp ECSignatureHash.cpp CaptureColumns.cpp
 DataParameters.cpp
 HandOver.cpp DiagonalPriors.cpp
 TaskScratch.cpp
@@ -32,7 +32,7 @@ PointPass.cpp
 PointFold.cpp
 TermGridFold.cpp
 TargetLayer.cpp
-ChannelTables.cpp ChannelRowFill.cpp BreitWigner.cpp BoundaryConditions.cpp
+ChannelTables.cpp ChannelRowFill.cpp BreitWigner.cpp BoundaryConditions.cpp NucleusModes.cpp
 UnitLegendre.cpp
 UnitExternalCapture.cpp
 SegmentParameters.cpp
@@ -40,7 +40,7 @@ ShiftFrames.cpp
 ShiftedFold.cpp
 THMMatrixFunc.cpp ThmCotangents.cpp ThmVertexBoundary.cpp ThmNumerics.cpp ThmNorm.cpp ConfigThm.cpp ThmBlockEdits.cpp ThmExperiment.cpp ThmKeys.cpp ThmLineshape.cpp ThmDistortion.cpp ThmDwVertex.cpp ThmFormFactor.cpp ThmAngular.cpp CovarianceBand.cpp PriorCovarianceFile.cpp ParameterLabel.cpp PolarizationFunc.cpp ChannelFunc.cpp CoulombTable.cpp SpinObservableChecks.cpp
 ThmReports.cpp
-SystemOfCompound.cpp EngineChannelFunctions.cpp ExternalCaptureAmplitudes.cpp ExternalCaptureFinalStates.cpp LineWindow.cpp UposChecks.cpp LevelReport.cpp CompoundSystemChecks.cpp LevelsOnPotential.cpp LevelsOutOfReach.cpp
+SystemOfCompound.cpp EngineChannelFunctions.cpp ExternalCaptureAmplitudes.cpp ExternalCaptureFinalStates.cpp LineWindow.cpp UposChecks.cpp LevelReport.cpp CompoundSystemChecks.cpp InteriorTermsRow.cpp LevelsOnPotential.cpp LevelsOutOfReach.cpp
 LevelInputMessages.cpp ProjectSetup.cpp
 RunRequest.cpp)
 

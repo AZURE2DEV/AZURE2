@@ -89,6 +89,11 @@ Brune, Park: the ``#parametrization`` tag of ``param.sav``). With ``transform=Fa
 converted: the numbers of the file are taken as they stand as formal level energies and reduced-width amplitudes, so a
 file that holds physical widths (eV) and energies is a different model.
 
+``use_rmc``, ``use_shift``, ``use_mlbw`` and ``use_slbw`` can also be a single compound nucleus's, in a project that
+holds several: ``project.add_nucleus_mode("mode_61Ni", nucleus="61Ni", use_rmc=0, use_mlbw=1)`` writes the record,
+no session keyword does.  ``session.describe()["nucleus_modes"]`` lists the mode of every compound nucleus, and each
+pair record (``session.pairs``) carries the four of its nucleus.
+
 Asking the package about itself
 -------------------------------
 
@@ -781,6 +786,14 @@ snapshot in the project's own directory.
    output directory) so the integrals are recomputed;
    ``Session.recalculate_external_capture()`` forces it inside a live session.
    See ``pyazr/examples/edit_model.py``.
+
+.. note::
+
+   In a fit that varies the partial waves of a hybrid potential, give each model
+   its own output directory and keep it between sessions.  A new session on a
+   project in which one ``wave`` changed then recomputes only the capture
+   amplitudes that read that wave
+   (``intEC.dat.columns``, :doc:`../reference/output_files`).
 
 Parameter and output files
 --------------------------
@@ -1653,7 +1666,8 @@ lists): the classes and functions above, the libraries' functions of ``pyazr.sou
 ``system``, ``sources``, ``stopping``, ``physics``, ``endf``, ``priors`` (:doc:`prior_builder`), ``covariance``
 (:doc:`covariance_builder`), ``rate`` and ``rate_formats`` (:doc:`reaction_rate`), ``surrogate`` (surrogate
 posteriors, above), ``resolution_orela`` (the ORELA resolution function as a UDR table,
-:doc:`experimental_effects`), and the error classes.
+:doc:`experimental_effects`), ``doppler_profile`` (the Doppler-broadened profile of a recoiling nucleus's
+gamma ray, :doc:`segments`), and the error classes.
 
 .. code-block:: text
 
@@ -1670,6 +1684,7 @@ posteriors, above), ``resolution_orela`` (the ORELA resolution function as a UDR
    DescribedExtrapolations kinds Error ParameterError ParameterKeyError ParameterIndexError ParameterVectorError
    EngineError AZURE2Error DomainError DomainZeroDivision SessionClosed MissingFile FormatRefused EngineWarning
    Objective Evaluation EvaluatedData endf SpinOperatorError spin_operator surrogate resolution_orela
+   doppler_profile
 
 Earlier names
 -------------

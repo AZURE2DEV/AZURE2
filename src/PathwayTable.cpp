@@ -206,7 +206,6 @@ std::shared_ptr<const PathwayTable> BuildPathwayTable(const SystemOfCompound &st
   std::vector<phys::FinalState> states;
   for (const PathwayFinalState &f : finalStates) states.push_back(f.state);
   phys::PathwayOptions pathwayOptions;
-  pathwayOptions.rmatrix_capture = options.rmatrix_capture;
 
   auto table = std::make_shared<PathwayTable>();
   table->entrances_.resize(system.num_partitions());
@@ -215,6 +214,7 @@ std::shared_ptr<const PathwayTable> BuildPathwayTable(const SystemOfCompound &st
       throw std::logic_error("BuildPathwayTable: entrance pair " + std::to_string(aa) + " does not exist");
     EntrancePathways &P = table->entrances_[aa - 1];
     if (!P.exits.empty()) continue;  // named twice
+    pathwayOptions.rmatrix_capture = aa <= (int)options.rmatrix_capture.size() && options.rmatrix_capture[aa - 1];
     const std::vector<phys::ExitPathways> exits = phys::reaction_pathways(system, aa - 1, states, pathwayOptions);
     // Internal pathways first, exit by exit (the external rows refer to them by position).
     std::vector<std::vector<int> > groupRow(exits.size());  // index into P.groups of exit e's group g

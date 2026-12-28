@@ -580,6 +580,9 @@ class WorkingCopy {
   bool ecUsePrevious_;
   std::string ecSignature_;   // Signature of the calculation being set up (see ECSignature)
   std::string ecOutputFile_;  // The intEC file being written, when not reading one back
+  // The stored columns of amplitudes of the set-up under way (CaptureColumns.h); null outside it or where they do not
+  // apply.  From CalculateECAmplitudes to ECFinishFile, single-threaded there and only read in the loops between.
+  std::shared_ptr<CaptureColumnStore> ecColumns_;
   /// Builds thmGroups_ from the <thm> experiments once the segments are read; -1 after an ERROR.
   int BuildThmGroups(const Config &, const CompoundSystem *);
   /// Writes output/thm_experiments.out.

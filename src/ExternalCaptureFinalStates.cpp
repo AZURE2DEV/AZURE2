@@ -411,7 +411,7 @@ void CompoundSystem::SetUpECFinalBlocks(const Config &configure, const LevelInpu
     return;
   auto record = std::make_shared<ECFinalBlocks>(ECFinalBlocks{
       this->SystemStructureHandle(), {},
-      !!(configure.paramMask & Config::USE_RMC_FORMALISM),
+      this->Modes().Project().rmc,  // one mode with external capture (the run preparation refuses others)
       configure.printedOnce});
   for (std::size_t b = 0; b < record->structure->system.num_blocks(); b++) {
     const std::vector<int> &levels = record->structure->map.levelOfBlockLevel[b];
@@ -509,7 +509,7 @@ void CompoundSystem::SetUpFormalCaptureMasks(const Config &configure, LevelState
     return;
   auto setup = std::make_shared<CaptureMaskSetup>(CaptureMaskSetup{
       this->SystemStructureHandle(), {},
-      !!(configure.paramMask & Config::USE_RMC_FORMALISM),
+      this->Modes().Project().rmc,
       configure.printedOnce});
   const SystemOfCompoundMap &map = setup->structure->map;
   for (int p = 1; p <= this->NumPairs(); p++) {

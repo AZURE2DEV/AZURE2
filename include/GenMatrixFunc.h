@@ -62,7 +62,7 @@ class GenMatrixFunc {
   /// The exit channel's sqrt(P) for CalculateTMatrix: the point's own; at a node of the line-shape integration, for a
   /// photon channel, that of the photon at E - E_x(E_f) times the final-state amplitude A(E_f), zero below E_x
   /// (LineWindow.cpp).
-  double ExitSqrtPenetrability(Site *point, int jNum, int chNum) const;
+  complex ExitSqrtPenetrability(Site *point, int jNum, int chNum) const;
   /// The external-capture T element (k, m) for CalculateTMatrix: `element`; at a node the node's own, that of the
   /// scattering state at E_f (LineWindow.cpp).
   complex ExternalElementAt(int k, int m, const complex &element) const;
@@ -144,6 +144,9 @@ class GenMatrixFunc {
   void BuildCoulombInterference(const azure2::EntrancePathways &P, const azure2::ExitRow &exit, bool elastic);
   /// rt_wl_ (and for elastic scattering rt_it_) for the T-matrix held now, once per T-matrix.
   void BuildOrderProducts(const azure2::EntrancePathways &P, const azure2::ExitRow &exit, bool particleExit, bool elastic);
+  /// The record of a gamma-ray profile at the T-matrix held now (SiteObservable.h, profile_record).
+  void WriteGammaProfile(const Site *point, azure2::Results &results, const azure2::EntrancePathways &P,
+                         const azure2::ExitRow &theDecay, int aa, int exitPairNum);
   /// The record of an analysing power at the T-matrix held now (SiteObservable.h, ay_record): the cross section's
   /// coefficients and A_y's -- the amplitude matrix's per exit orbital momentum (Polarization::AmplitudeMatrix::
   /// AddPathwayCoefficients) for a particle exit, Seyler and Weller's per order for capture.

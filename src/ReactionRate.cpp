@@ -300,7 +300,8 @@ std::vector<double> BuildRateCrossSectionGrid(const CompoundSystem *compound, co
       RateResonances(compound, state, inputs, configure, entranceKey);
 
   // sigma(E) has width Gamma_particle (non-RMC) or Gamma_total (RMC).
-  bool rmc = (configure.paramMask & Config::USE_RMC_FORMALISM);
+  const PPair *entrance = compound->GetPairFromKey(entranceKey);
+  const bool rmc = entrance && compound->Mode(entrance->GetNucleus()).rmc;
 
   // Symmetric cluster per resonance: the peak e0 itself, plus geometric offsets
   // on both sides from the core (~w/32) to the wings (~64w).  The ln-sigma spline of

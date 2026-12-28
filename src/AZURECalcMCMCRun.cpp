@@ -29,6 +29,9 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstdio>
+#include <cstdint>
+#include <filesystem>
+#include <system_error>
 #include "AZURECalcMCMCRun.h"
 #include "azure2/support/FloatingPointPrecision.h"
 #ifdef _OPENMP
@@ -70,22 +73,6 @@ static bool load_walker_state(const std::string &filename, int nwalkers, int ndi
   if ((int)loaded.size() != nwalkers) return false;
 
   positions = loaded;
-  return true;
-}
-
-static bool save_walker_state(const std::string &filename,
-                              const std::vector<std::vector<double>> &positions) {
-  std::ofstream file(filename);
-  if (!file.is_open()) return false;
-
-  for (size_t k = 0; k < positions.size(); k++) {
-    for (size_t j = 0; j < positions[k].size(); j++) {
-      // Full precision: a rounded restart position is a different model.
-      file << std::scientific << std::setprecision(17) << positions[k][j];
-      if (j + 1 != positions[k].size()) file << ",";
-    }
-    file << "\n";
-  }
   return true;
 }
 
@@ -159,32 +146,40 @@ bool AZURECalcMCMC::RunMCMCSampling(int nwalkers, int nsteps, const std::vector<
     int startStep = 0;
 
     // Check if samples file exists for resuming
-    std::ifstream existingFile(configure().OpenPath(samplesFile));
-    if (existingFile.good()) {
+    ChainFileEnd chain;
+    if (std::ifstream(configure().OpenPath(samplesFile)).good()) {
       configure().outStream << "Found existing samples file: " << samplesFile << "\n";
       configure().outStream << "Counting existing samples for resume capability...\n";
+      chain = ReadChainFileEnd(configure().OpenPath(samplesFile), nwalkers);
 
-      std::string line;
-      int lineCount = 0;
-      bool hasHeader = false;
-      while (std::getline(existingFile, line)) {
-        if (!hasHeader && line.find("step,walker,logprob,loglikelihood,logprior") == 0) {
-          hasHeader = true;
-          continue;
+      if (chain.steps > 0) {
+        startStep = (int)chain.steps;
+
+        configure().outStream << "Found " << chain.steps * nwalkers << " existing samples (" << startStep
+                              << " steps)\n";
+        // A run that was killed while it wrote a step: the chain is its whole steps.
+        if (chain.fileBytes != chain.keepBytes) {
+          std::error_code failed;
+          std::filesystem::resize_file(configure().OpenPath(samplesFile), (std::uintmax_t)chain.keepBytes, failed);
+          if (failed) {
+            configure().outStream << "ERROR: " << samplesFile << " ends inside a step (an interrupted run) and could "
+                                  << "not be cut back to its last whole step: " << failed.message()
+                                  << ".\nMCMC sampling not started." << std::endl;
+            return false;
+          }
+          configure().outStream << "Note: " << samplesFile << " ended inside step " << startStep
+                                << " (an interrupted run); its " << (chain.fileBytes - chain.keepBytes)
+                                << " bytes after step " << (startStep - 1) << " were removed.\n";
         }
-        if (hasHeader) lineCount++;
-      }
-      existingFile.close();
-
-      if (lineCount > 0) {
-        int samplesPerStep = nwalkers;
-        startStep = lineCount / samplesPerStep;
-
-        configure().outStream << "Found " << lineCount << " existing samples (" << startStep << " steps)\n";
 
         if (startStep >= nsteps) {
-          configure().outStream << "Sampling already completed! Loading existing samples.\n";
-          LoadExistingSamples(samplesFile, samples);
+          sampleRows_ = chain.steps * nwalkers;
+          if (keepChain_) {
+            configure().outStream << "Sampling already completed! Loading existing samples.\n";
+            LoadExistingSamples(samplesFile, samples);
+          } else {
+            configure().outStream << "Sampling already completed!\n";
+          }
           return true;
         }
 
@@ -247,7 +242,21 @@ bool AZURECalcMCMC::RunMCMCSampling(int nwalkers, int nsteps, const std::vector<
     // Resuming continues the ensemble where it stopped, when that state is
     // available and matches this model; otherwise fall back to a fresh ball.
     const std::string walkerStateFile = configure().outputdir + "walkers.mcmc";
-    if (resuming && load_walker_state(configure().OpenPath(walkerStateFile), nwalkers, ndim, initial_positions)) {
+    // The chain's own last step first: it is the ensemble to continue whatever became of walkers.mcmc (a run that
+    // was killed between two writes of it, or by an engine that wrote it only at a run's end, leaves an older one).
+    if (resuming && ChainStepPositions(chain.lastStep, ndim, startStep - 1, initial_positions) &&
+        (int)initial_positions.size() == nwalkers) {
+      std::vector<std::vector<double>> saved;
+      if (load_walker_state(configure().OpenPath(walkerStateFile), nwalkers, ndim, saved) &&
+          saved == initial_positions) {
+        configure().outStream << "Resumed walker positions from " << walkerStateFile << "\n";
+      } else {
+        configure().outStream << "Resumed walker positions from the last step of " << samplesFile << " ("
+                              << walkerStateFile << " is missing or is not that step's ensemble: an interrupted "
+                              << "run; it is not used)\n";
+      }
+    } else if (resuming &&
+               load_walker_state(configure().OpenPath(walkerStateFile), nwalkers, ndim, initial_positions)) {
       configure().outStream << "Resumed walker positions from " << walkerStateFile << "\n";
     } else {
       if (resuming) {
@@ -343,12 +352,16 @@ bool AZURECalcMCMC::RunMCMCSampling(int nwalkers, int nsteps, const std::vector<
     run.currentStep = startStep;
     run.stepOffset = startStep;  // Continue the chain numbering when resuming
     run.useRWA = useRWA;
+    run.walkerFile = configure().OpenPath(walkerStateFile);
     stopRequested_ = false;  // a stop requested before this run does not stop it
 
     // Create numcmc sampler
     nu::Mcmc mcmc_sampler(nwalkers, ndim, initial_positions);
     // Deterministic given the starting step, so a run is reproducible while a
     // resumed run still draws a fresh stretch of the random stream.
+    // Every step goes to samples.mcmc as it is made: without a caller that wants the chain in memory, the walkers
+    // keep no history (one row per walker and step otherwise, for the whole run).
+    mcmc_sampler.set_keep_history(keepChain_);
     mcmc_sampler.set_seed(0x9E3779B97F4A7C15ull ^ (std::uint64_t)(startStep + 1));
 
     configure().outStream << "Starting MCMC sampling with enhanced progress tracking";
@@ -389,7 +402,7 @@ bool AZURECalcMCMC::RunMCMCSampling(int nwalkers, int nsteps, const std::vector<
       for (size_t k = 0; k < finalWalkers.size(); k++) {
         finalPositions.push_back(finalWalkers[k].getPos());
       }
-      if (!save_walker_state(configure().OpenPath(walkerStateFile), finalPositions)) {
+      if (!SaveWalkerState(configure().OpenPath(walkerStateFile), finalPositions)) {
         configure().outStream << "Warning: could not write walker state to "
                               << walkerStateFile << "; a later resume will restart "
                               << "the walkers instead of continuing them.\n";
@@ -422,20 +435,22 @@ bool AZURECalcMCMC::RunMCMCSampling(int nwalkers, int nsteps, const std::vector<
       return false;
     }
 
-    // Get samples from the sampler
-    std::vector<std::vector<double>> newSamples = mcmc_sampler.get_chain();
-
-    // Return all samples
-    if (resuming) {
-      std::vector<std::vector<double>> existingSamples;
-      LoadExistingSamples(samplesFile, existingSamples);
-      samples = existingSamples;
+    sampleRows_ = (long long)run.currentStep * nwalkers;
+    if (keepChain_) {
+      // Return all samples
+      if (resuming) {
+        std::vector<std::vector<double>> existingSamples;
+        LoadExistingSamples(samplesFile, existingSamples);
+        samples = existingSamples;
+      } else {
+        samples = mcmc_sampler.get_chain();
+      }
+      configure().outStream << "MCMC sampling completed successfully. Generated "
+                            << samples.size() << " total samples.\n";
     } else {
-      samples = newSamples;
+      configure().outStream << "MCMC sampling completed successfully. " << samplesFile << " holds " << sampleRows_
+                            << " samples (" << run.currentStep << " steps).\n";
     }
-
-    configure().outStream << "MCMC sampling completed successfully. Generated "
-                          << samples.size() << " total samples.\n";
     configure().outStream << "Samples saved to: " << samplesFile << "\n";
     return true;
 

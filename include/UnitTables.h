@@ -27,6 +27,9 @@ struct EDependentTables {
   vector_r penetrabilities;
   vector_c coulombphase;
   vector_c hardspherephase;
+  /// The phase of a channel's outer factor beside sqrt(P) (physics/InteriorTerms.h): empty unless a channel has one
+  /// that is not 1; a slot beyond its end is 1.
+  vector_c outerphase;
   /// Slot of (J group, channel); rows and channels are filled in order and extended here.
   int Slot(int jGroupNum, int channelNum) {
     while ((int)rowStart.size() < jGroupNum + 1) rowStart.push_back(rowStart.back());
@@ -49,6 +52,7 @@ struct EDependentTables {
     penetrabilities.clear();
     coulombphase.clear();
     hardspherephase.clear();
+    outerphase.clear();
   }
   void ShrinkToFit() {
     rowStart.shrink_to_fit();
@@ -56,6 +60,7 @@ struct EDependentTables {
     penetrabilities.shrink_to_fit();
     coulombphase.shrink_to_fit();
     hardspherephase.shrink_to_fit();
+    outerphase.shrink_to_fit();
   }
 };
 /// The THM (HOES) entrance-vertex pieces of a THM point (Site::GetThmFormFactor), for the channels of its entrance

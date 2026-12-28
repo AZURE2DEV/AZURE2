@@ -629,6 +629,30 @@ intEC.extrap
 Same as ``intEC.dat``, but for the calculation (extrapolation) segments; its
 signature is ``intEC.extrap.sig``.
 
+intEC.dat.columns, intEC.extrap.columns
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The external-capture amplitudes of the last set-ups, kept a column at a time:
+one capture pathway of one data set at all its energies.  When a file of
+integrals no longer matches the project, the columns that do not depend on what
+changed are taken from here and only the others are computed; the run says how
+many.  Changing one ``wave`` of a hybrid potential, as a fit of the potential
+does at every step, then recomputes only the pathways that read that partial
+wave.  The amplitudes are the same, digit for digit, as those of a full
+computation.
+
+Such a run prints ``NOTE: '<file>' was computed for different inputs`` and,
+after the set-up, ``External capture: R of T columns of amplitudes ... were
+taken from earlier runs``.  Without columns to take from it prints the warning
+that the file was computed for a different integration grid or different
+inputs and recalculates every integral.
+
+The file is binary and is written only for a project with ``wave`` entries in a
+potential, and only by runs that reuse integrals: a ``pyazr`` session, or the
+command line with ``--capture-amplitudes=FILE``.  It holds the last three
+versions of each column.  It can be deleted at any time; a damaged file is
+ignored and replaced.
+
 reactionrates.out
 ^^^^^^^^^^^^^^^^^
 
@@ -663,7 +687,9 @@ load it and what to check before using it.
 walkers.mcmc
 ^^^^^^^^^^^^
 
-The final position of every walker, written at the end of an MCMC run and when
-one is stopped early. Its purpose is resuming: with it, a continued run picks
-the ensemble up where it left off instead of re-scattering the walkers and
-splicing a fresh burn-in into the middle of the chain.
+The position of every walker after the last step of an MCMC run, rewritten
+after every step. Its purpose is resuming: a continued run picks the ensemble
+up where it left off instead of re-scattering the walkers and splicing a fresh
+burn-in into the middle of the chain. A continued run reads the ensemble from
+the last whole step of ``samples.mcmc`` first and uses this file only if that
+cannot be read (:doc:`../user_guide/mcmc`, "Resuming").

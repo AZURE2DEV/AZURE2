@@ -88,13 +88,13 @@ const ColumnRole *Columns::Find(const std::string &role) const {
 
 const ColumnRole *Columns::EnergyRole() const {
   for (const ColumnRole &r : roles)
-    if (r.role.compare(0, 2, "E_") == 0) return &r;
+    if (r.role.compare(0, 2, "E_") == 0 && r.role != "E_gamma") return &r;
   return nullptr;
 }
 
 const ColumnRole *Columns::AngleRole() const {
   for (const ColumnRole &r : roles)
-    if (r.role.compare(0, 6, "theta_") == 0) return &r;
+    if (r.role.compare(0, 6, "theta_") == 0 || r.role == "E_gamma") return &r;
   return nullptr;
 }
 

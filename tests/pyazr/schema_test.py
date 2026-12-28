@@ -56,6 +56,7 @@ check("sections", s["sections"] == {"data": ["dataset", "normalization", "energy
                                     "extrapolations": ["extrapolation"], "modelData": ["datum"],
                                     "potentials": ["potential"], "gammaDecays": ["gamma_decay"], "channelRadii": ["channel_radius"],
                                     "externalR": ["external_r"], "boundaryConditions": ["boundary_condition"],
+                                    "nucleusModes": ["nucleus_mode"],
                                     "isospin": ["isospin_reference", "isospin_shift", "isospin_level", "isospin_mix",
                                                 "isospin_factor", "isospin_pair"]})
 pot = s["records"]["potential"]["fields"]

@@ -16,6 +16,9 @@ struct ChannelRadiusEntry {
   int l = 0;               ///< orbital angular momentum
   double radius_fm = 0.0;  ///< the channels' radius (fm)
   double phase_radius_fm = 0.0;  ///< the radius of their hard-sphere phase (fm); 0: radius_fm
+  /// A phase radius that depends on energy: pairs (channel energy in MeV c.m., radius in fm), energies ascending;
+  /// empty: none (PhaseRadiusAt).
+  std::vector<double> phase_radius_table;
   bool has_s = false;      ///< the record names one channel spin
   int two_s = 0;           ///< 2s
   bool has_J = false;      ///< the record names one total J
@@ -45,6 +48,12 @@ struct ChannelRadiusEntry {
  */
 const ChannelRadiusEntry *ChannelRadiusFor(const std::vector<ChannelRadiusEntry> &entries, int key, int l, int twoS,
                                            int twoJ, bool *ambiguous);
+
+/*!
+ * The phase radius (fm) of a `phase_radius_table` at the channel's c.m. energy (MeV): linear between two points of the
+ * table (pairs energy, radius; at least two, energies ascending), the first or last radius outside it.
+ */
+double PhaseRadiusAt(const std::vector<double> &table, double energy);
 
 }  // namespace experiment
 }  // namespace azure2

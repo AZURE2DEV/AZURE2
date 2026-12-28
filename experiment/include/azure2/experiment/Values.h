@@ -147,8 +147,9 @@ struct Columns {
   bool fromFile = false;  ///< 'from_file': the roles are in the data file's header line (read in step 3)
   std::vector<ColumnRole> roles;
   const ColumnRole *Find(const std::string &role) const;
-  const ColumnRole *EnergyRole() const;  ///< the E_* role, or nullptr
-  const ColumnRole *AngleRole() const;   ///< the theta_* role, or nullptr
+  const ColumnRole *EnergyRole() const;  ///< the E_* role of the beam or decay energy (not E_gamma), or nullptr
+  /// The role of the second coordinate: theta_*, or E_gamma of a gamma-ray profile; or nullptr.
+  const ColumnRole *AngleRole() const;
 };
 
 struct Grid {

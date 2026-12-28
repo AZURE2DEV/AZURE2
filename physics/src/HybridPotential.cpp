@@ -54,7 +54,14 @@ bool operator==(const InteriorBackground &a, const InteriorBackground &b) {
 bool operator==(const PartialWave &a, const PartialWave &b) {
   return a.l == b.l && a.two_j == b.two_j && a.depth_MeV == b.depth_MeV && a.width_fm == b.width_fm &&
          a.radius_fm == b.radius_fm && a.diffuseness_fm == b.diffuseness_fm &&
-         a.background == b.background && a.bound_state_only == b.bound_state_only;
+         a.background == b.background && a.bound_state_only == b.bound_state_only &&
+         a.interior_terms == b.interior_terms;
+}
+
+bool operator==(const InteriorTerms &a, const InteriorTerms &b) {
+  return a.absorption_MeV == b.absorption_MeV && a.shape == b.shape && a.radius_fm == b.radius_fm &&
+         a.diffuseness_fm == b.diffuseness_fm && a.width_fm == b.width_fm && a.onset_MeV == b.onset_MeV &&
+         a.rise_MeV == b.rise_MeV && a.depth_slope == b.depth_slope && a.depth_reference_MeV == b.depth_reference_MeV;
 }
 
 double TwoLDotI(int l, int two_j, int two_i) {
@@ -160,6 +167,15 @@ std::vector<double> PotentialKey(const std::optional<HybridPotential> &p) {
                              w.diffuseness_fm.value_or(0.0)});
     // bound state only: a mark only when set, so that every other key stays as it was
     if (w.bound_state_only) key.insert(key.end(), {-3.0, 1.0});
+    // interior terms: a mark only when given, for the same reason
+    if (w.interior_terms) {
+      const InteriorTerms &t = *w.interior_terms;
+      key.insert(key.end(), {-6.0, t.absorption_MeV, t.shape == AbsorptionShape::Surface ? 1.0 : 0.0,
+                             t.radius_fm ? 1.0 : 0.0, t.radius_fm.value_or(0.0), t.diffuseness_fm ? 1.0 : 0.0,
+                             t.diffuseness_fm.value_or(0.0), t.width_fm ? 1.0 : 0.0, t.width_fm.value_or(0.0),
+                             t.onset_MeV ? 1.0 : 0.0, t.onset_MeV.value_or(0.0), t.rise_MeV, t.depth_slope,
+                             t.depth_reference_MeV});
+    }
   }
   return key;
 }

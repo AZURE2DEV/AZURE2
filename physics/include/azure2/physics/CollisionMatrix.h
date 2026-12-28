@@ -64,7 +64,9 @@ inline std::complex<double> width_bilinear(const double *g, const std::complex<d
 }
 
 /// The resonant amplitude of the pathway c -> c': 2 i sqrt(P_c) sqrt(P_c') g_c^T A g_c'.
-inline std::complex<double> pathway_amplitude(double sqrt_pen_in, double sqrt_pen_out, std::complex<double> bilinear) {
+/// (The factors are complex: real square roots but for a channel whose wave has interior terms, InteriorTerms.h.)
+inline std::complex<double> pathway_amplitude(std::complex<double> sqrt_pen_in, std::complex<double> sqrt_pen_out,
+                                              std::complex<double> bilinear) {
   const std::complex<double> sqrtPenEn = sqrt_pen_in, sqrtPenEx = sqrt_pen_out;
   return 2.0 * std::complex<double>(0.0, 1.0) * sqrtPenEn * sqrtPenEx * bilinear;
 }
@@ -110,7 +112,7 @@ inline std::complex<double> external_capture_element(double ec_gamma, double sqr
 
 /// The factor of channel capture (the external integral fed through the resonant entrance channel):
 /// 2 i sqrt(P_c) u^T A v.
-inline std::complex<double> channel_capture_factor(double sqrt_pen, std::complex<double> bilinear) {
+inline std::complex<double> channel_capture_factor(std::complex<double> sqrt_pen, std::complex<double> bilinear) {
   return 2.0 * std::complex<double>(0.0, 1.0) * sqrt_pen * bilinear;
 }
 
@@ -119,6 +121,8 @@ struct ChannelTablesAtE {
   const std::complex<double> *coulomb_phase = nullptr;      ///< exp(i omega_c)
   const std::complex<double> *hard_sphere_phase = nullptr;  ///< exp(-i phi_c)
   const double *sqrt_penetrability = nullptr;               ///< sqrt(P_c)
+  /// the phase of the level term's factor beside sqrt(P_c) (InteriorTerms.h); nullptr: 1 for every channel
+  const std::complex<double> *outer_phase = nullptr;
 };
 
 /// The level matrix A and the collision and T-matrices of one block at one energy.

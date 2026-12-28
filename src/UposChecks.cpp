@@ -81,7 +81,7 @@ bool UPOSAllowed(const CompoundSystem *compound, const Segment &segment, int key
   if (exitPair->GetPType() == 10) {
     // A capture cascade (the secondary gamma ray of the capture final state, primary photon unobserved).
     std::string why;
-    if (configure.paramMask & Config::USE_RMC_FORMALISM)
+    if (compound->Mode(exitPair->GetNucleus()).rmc)
       why = "not with the R-matrix-for-capture formalism (--use-rmc)";
     else if (segment.GetLineWindow() > 0.0)
       why = "not together with a line window (the line-shape integration has no secondary-gamma form yet)";

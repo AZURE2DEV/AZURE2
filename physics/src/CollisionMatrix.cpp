@@ -126,7 +126,11 @@ CollisionMatrix collision_matrix(const LevelMatrixTables &t, double E_MeV, const
     const ChannelPhases exitPhases{channels.coulomb_phase[cp], channels.hard_sphere_phase[cp]};
     for (int c = 0; c < nc; c++) {
       const ChannelPhases entrancePhases{channels.coulomb_phase[c], channels.hard_sphere_phase[c]};
-      const complex umatrix = pathway_amplitude(channels.sqrt_penetrability[c], channels.sqrt_penetrability[cp],
+      const complex pc = channels.outer_phase ? channels.sqrt_penetrability[c] * channels.outer_phase[c]
+                                              : complex(channels.sqrt_penetrability[c], 0.0);
+      const complex pcp = channels.outer_phase ? channels.sqrt_penetrability[cp] * channels.outer_phase[cp]
+                                               : complex(channels.sqrt_penetrability[cp], 0.0);
+      const complex umatrix = pathway_amplitude(pc, pcp,
                                                 width_bilinear(&g[(std::size_t)c * n], solve.data(), (std::size_t)n));
       out.U[(std::size_t)c * nc + cp] = collision_element(c == cp, entrancePhases, exitPhases, umatrix);
       out.T[(std::size_t)c * nc + cp] = t_matrix_element(c == cp, entrancePhases, exitPhases, umatrix);

@@ -36,7 +36,7 @@ namespace azure2 {
 /// Whether the scalar pass takes the THM data (ThmModelCotangents, the HOES adjoint per site): every THM data set of
 /// `data` has no components, the experiments carry no coherent-background parameter, the formalism is not RMC, and
 /// AZURE2_THM_FD is not set.  Otherwise the THM data stay outside it (ComputeTHMRows, central differences).
-bool ThmThroughEnergyTasks(const WorkingCopy &data, const Config &config);
+bool ThmThroughEnergyTasks(const CompoundSystem *compound, const WorkingCopy &data, const Config &config);
 
 /// The context of the HOES adjoint for the scalar pass (BuildThmAdjointContext at the compound as filled, shiftDeriv
 /// its Brune table or null) where ThmThroughEnergyTasks holds and `data` has THM data; null otherwise.

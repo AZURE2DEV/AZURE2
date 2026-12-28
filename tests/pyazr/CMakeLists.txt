@@ -143,6 +143,15 @@ add_test(NAME pyazr_fixed_boundary_gradient
                  ${CMAKE_CURRENT_SOURCE_DIR}/fixed_boundary_gradient_test.py)
 set_tests_properties(pyazr_fixed_boundary_gradient PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
 
+# nucleus_mode records (the calculation mode of one compound nucleus of a project) in a session, on the models of
+# tests/nucleus_mode: Reich-Moore with multilevel Breit-Wigner, use_shift=1 with use_shift=0 (formal and Reich-Moore)
+# against the one-nucleus projects and their abundance-weighted sums (1e-12), what describe() and the pair records
+# say, Project.add_nucleus_mode, and the objective's derivatives against central differences (about 10 s).
+add_test(NAME pyazr_nucleus_mode
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/nucleus_mode_test.py)
+set_tests_properties(pyazr_nucleus_mode PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=2" SKIP_RETURN_CODE 77)
+
 # pyazr.endf's Breit-Wigner files (LRF=2, LRF=1): two ENDF/B-VIII.1 MF=2 sections converted to the Breit-Wigner mode
 # (use_mlbw=1) against FUDGE 6.13.0's 0 K reconstruction (1e-4), SLBW and no-shift mutations, LRX=1, refusals (about
 # 2 s).
@@ -153,8 +162,9 @@ set_tests_properties(pyazr_endf_breit_wigner PROPERTIES ENVIRONMENT "OMP_NUM_THR
 
 # pyazr.endf.to_project_element: several evaluations (29Si + 30Si; 73As, 86Kr, 88Sr; two Breit-Wigner files; two
 # Brune-basis records) in one project, every cross section of every nuclide against the same evaluation converted
-# alone (1e-9) and against FUDGE (1e-4), the transmission of a two-isotope sample, refusals (about 30 s: the
-# conversion of 88Sr's 443 levels, alone and in a project).
+# alone (1e-9) and against FUDGE (1e-4), the transmission of a two-isotope sample, evaluations of different
+# calculation modes with nucleus_mode records, refusals (about 40 s: the conversion of 88Sr's 443 levels, alone and
+# in a project).
 add_test(NAME pyazr_endf_element
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/endf_element_test.py)
@@ -929,6 +939,13 @@ add_test(NAME pyazr_collision_matrix_session
                  ${CMAKE_CURRENT_SOURCE_DIR}/collision_matrix_session_test.py)
 set_tests_properties(pyazr_collision_matrix_session PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
+# A wave with absorption inside the channel radius through the binding: jpi_block's U (the API's own assembly of the
+# channel rows) against the reference of tests/absorptive_interior, and the waves' interior_terms dictionaries.
+add_test(NAME pyazr_interior_terms_session
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/interior_terms_session_test.py)
+set_tests_properties(pyazr_interior_terms_session PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
 # Session.secondary_correlation (api/src/AZUREAPISecondary.cpp): the primary's dsigma/dOmega and the residual nucleus's
 # density matrix and tensors on the single-level models of tests/secondary_particle, against the engine's cross
 # section, Seyler's amplitudes rebuilt from jpi_block's T, a substate sum off the xz plane, and (integrated over the
@@ -937,6 +954,23 @@ add_test(NAME pyazr_secondary_correlation
          COMMAND ${Python3_EXECUTABLE}
                  ${CMAKE_CURRENT_SOURCE_DIR}/secondary_correlation_test.py)
 set_tests_properties(pyazr_secondary_correlation PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
+# pyazr.doppler_profile: the Doppler-broadened profile of the gamma ray of a recoiling residual nucleus, on models
+# written by the test (12C(a,a' gamma), 15N(p,a1 gamma)): single levels against |Y_(l' 1)|^2 at 0 deg, off the axis
+# against the alpha particle's amplitudes and the quadrupole radiation pattern, and the profile's integral against the
+# secondary_gamma data kind and the reaction's cross section.
+add_test(NAME pyazr_doppler_profile
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/doppler_profile_test.py)
+set_tests_properties(pyazr_doppler_profile PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
+
+# The quantity gamma_profile: Doppler-broadened gamma-ray profiles as data (docs/upgrade/gamma_profile.md): the engine
+# against pyazr.doppler_profile at four detector angles, the Jacobian against differences, a layer target, a joint fit
+# with a cross section that recovers the widths, the refusals.
+add_test(NAME pyazr_gamma_profile_data
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/gamma_profile_data_test.py)
+set_tests_properties(pyazr_gamma_profile_data PROPERTIES ENVIRONMENT "OMP_NUM_THREADS=1" SKIP_RETURN_CODE 77)
 
 # pyazr.physics.optical_scattering: elastic scattering in an optical potential (physics/transfer through
 # api/src/pybind_optical.cpp) against FRESCO's reference files of physics/tests/data/fresco, closed forms, the errors.

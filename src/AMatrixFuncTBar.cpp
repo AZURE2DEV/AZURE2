@@ -73,7 +73,7 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
   bar.rmc.clear();
   // Reich-Moore capture: the absorption less the particle exits (RmcCaptureTBar); every other observable reads the
   // T-matrix of its own exit as without --use-rmc, with the photon widths inside the level matrix (LevelMatrixAdjoint).
-  if ((configure().paramMask & Config::USE_RMC_FORMALISM) &&
+  if (compound()->ModeOfPair(compound()->GetPairNumFromKey(point->GetEntranceKey())).rmc &&
       compound()->GetPair(compound()->GetPairNumFromKey(point->GetExitKey()))->GetPType() == 10) {
     if (xsComponent != 0 || ayCrossSection || point->IsDifferential() || point->IsPhase() || point->IsAnalyzingPower() ||
         angles->IsCoefficient() || point->GetScreeningParam() > 0)
@@ -333,6 +333,9 @@ bool AMatrixFunc::PointTBar(Site *point, const azure2::Results &results, double 
         }
       }
     }
+  } else if (point->Observable() == SiteObservable::kGammaProfile) {
+    // ---- Gamma-ray profile: a Hermitian form of the amplitudes, which are linear in T(k,m). ----
+    this->GammaProfileTBar(point, results, *angles, rowSlot, fitBar, P, theDecay, aa, exitPairNum, tBar);
   } else if (isPhase) {
     // ---- Phase shift: model = (90/pi) * arg(U) [+ const for identical pairs],
     //      U = sum_{matching k,m} (expCP^2 - T(k,m)) / expCP^2, matched by

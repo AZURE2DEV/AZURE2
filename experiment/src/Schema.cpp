@@ -181,7 +181,7 @@ std::vector<FieldDef> Concat(std::vector<std::vector<FieldDef>> lists) {
 
 // ---------------------------------------------------------------- structured values (sections 3.3-3.10)
 struct Forms {
-  FormSpec shift, quadrature, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
+  FormSpec shift, quadrature, gammaLine, secondaryGamma, secondaryParticle, orders, function, param, epoch, stopping, straggling,
       isotope, isotopeSum, thicknessSpread, doppler, spread, profile, resolution, udr, channelSpin, central, spinOrbit, wave;
   FormSpec branching, remainder, mixing, decaySign;
   FormSpec reference;
@@ -200,6 +200,12 @@ Forms MakeForms() {
   f.secondaryGamma = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
                                 Kw("delta", Num(), "mixing ratio")},
                                "unobserved primary, observed secondary photon (UPOS)")}};
+  f.gammaLine = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the level fed"),
+                           Kw("energy", PositiveWithUnit("energy"), "the transition's energy"),
+                           Kw("detector", WithUnit("angle"), "the detector's lab angle to the beam"),
+                           Kw("resolution", PositiveWithUnit("energy"), "the detector's Gaussian FWHM at that energy"),
+                           OptionalKw("delta", Num(), "amplitude ratio of L + 1 to L", "0")},
+                          "the residual nucleus's gamma ray and its detector")}};
   f.secondaryParticle = {{Unkeyed({Kw("l", IntAtLeast(0), "orbital angular momentum of the secondary decay"),
                                    Kw("s", Spec(ValueType::Spin), "channel spin of the secondary decay (particle + daughter)"),
                                    OptionalKw("delta", Num(), "amplitude ratio of l + 2 to l (same s)", "0")},
@@ -313,7 +319,25 @@ Forms MakeForms() {
                       OptionalKw("charge_e2", Num(), "as charge_e1 for the E2 operator (q r^2); left out: 0"),
                       OptionalKw("only", Words({"bound_state"}), "the depth and width of this wave give the bound-state shape of the "
                                                                  "interior capture only; the wave's channel functions are the point-Coulomb "
-                                                                 "ones (potential_background.md section 5.9); left out: they act on both")},
+                                                                 "ones (potential_background.md section 5.9); left out: they act on both"),
+                      OptionalKw("absorption", WithUnit("energy"), "W0 >= 0 of an absorptive (imaginary) term -i W(E) f_I(r) of this wave's "
+                                                                   "potential inside the channel radius: flux leaves the wave and appears in no "
+                                                                   "channel (potential_background.md section 15); needs background; left out: none"),
+                      OptionalKw("absorption_shape", Words({"volume", "surface"}), "f_I: volume, the form of the central term; surface, the "
+                                                                                   "derivative Woods-Saxon 4 e^x/(1 + e^x)^2, x = (r - R)/a; "
+                                                                                   "left out: volume"),
+                      OptionalKw("absorption_radius", PositiveWithUnit("length"), "R of a Woods-Saxon f_I (left out: the wave's radius)"),
+                      OptionalKw("absorption_diffuseness", PositiveWithUnit("length"), "a of a Woods-Saxon f_I (left out: the wave's diffuseness)"),
+                      OptionalKw("absorption_width", PositiveWithUnit("length"), "r0 of a Gaussian f_I (left out: the wave's width)"),
+                      OptionalKw("absorption_above", Spec(ValueType::Pair), "the absorption acts above the threshold of this particle pair of "
+                                                                            "<levels> only (its label, section 3.5); left out: at every energy"),
+                      OptionalKw("absorption_onset", WithUnit("energy"), "the same by a number: the channel energy of this wave's pair (c.m.) "
+                                                                         "above which the absorption acts; not with absorption_above"),
+                      OptionalKw("absorption_rise", PositiveWithUnit("energy"), "with an onset: W(E) = W0 x^2/(x^2 + rise^2), x the energy above "
+                                                                                "the onset; left out: a step"),
+                      OptionalKw("depth_slope", Num(), "V1 (MeV per MeV): inside the channel radius the wave's real depth is "
+                                                       "V0 + V1 (E - E0), E the channel energy (c.m.); needs background; left out: 0"),
+                      OptionalKw("depth_reference", WithUnit("energy"), "E0 of depth_slope (channel energy, c.m.); left out: 0")},
                      "what one partial wave of the pair has of its own (docs/upgrade/potential_background.md)")}};
   return f;
 }
@@ -377,6 +401,8 @@ std::vector<FieldDef> QuantityFields() {
           Rare(ByQ("shape", "Shape constant g", WithUnit("inverse_energy"),
                    "g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C")),
           Rare(ByQ("secondary_gamma", "Secondary gamma", Structured(f.secondaryGamma), "UPOS: L, Ic, delta")),
+          Rare(ByQ("gamma_line", "Gamma-ray line", Structured(f.gammaLine),
+                   "the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution")),
           Rare(ByQ("secondary_particle", "Secondary particle", Structured(f.secondaryParticle),
                    "UPOS with a particle as the secondary: l, channel spin s, delta (l + 2 to l)")),
           ByQ("charge_state", "Charge state", IntAtLeast(1), "the beam's charge state q; per-charge units need it (F8)"),
@@ -710,6 +736,10 @@ RecordKind ChannelRadiusKind() {
               Req("radius", "Radius", PositiveWithUnit("length"), "the channel radius a_c of these channels"),
               Rare(Opt("phase_radius", "Phase radius", PositiveWithUnit("length"),
                        "the radius of their hard-sphere phase alone; absent: radius")),
+              Rare(Opt("phase_radius_table", "Phase radius against energy", Spec(ValueType::NumberList),
+                       "a phase radius that depends on energy, in place of phase_radius: pairs '<channel energy in MeV, "
+                       "c.m.> <radius in fm>', energies ascending; linear between two points, the end values outside "
+                       "(ENDF's AP(E) of NRO=1)")),
               Opt("s", "Channel spin", Spec(ValueType::Spin), "only the channels with this channel spin; absent: every s"),
               Opt("J", "Total J", Spec(ValueType::Spin), "only the channels of this total angular momentum; absent: every J")};
   return k;
@@ -757,6 +787,28 @@ RecordKind BoundaryConditionKind() {
   k.fields = ExternalRKind().fields;  // pair, pair_key, l, s, J: the selection of channels, as external_r's
   k.fields.resize(5);
   k.fields.push_back(Req("value", "B_c", Num(), "the boundary value B_c of these channels (dimensionless; -l is the usual choice)"));
+  return k;
+}
+
+RecordKind NucleusModeKind() {
+  RecordKind k;
+  k.kind = "nucleus_mode";
+  k.sections = {"nucleusModes"};
+  k.title = "Calculation mode of a compound nucleus";
+  k.doc = "The options of the calculation of one compound nucleus of a project that holds several (the isotopes of an "
+          "element): use_rmc, use_shift, use_mlbw and use_slbw for the levels, channels and reactions of that nucleus, "
+          "in place of the <config> values.  An option the record does not state is the project's.  The level basis "
+          "and the input (use_brune, transform) are the project's for every nucleus, and the nucleus's options must "
+          "hold together with them as the <config> options must.  At most one record per nucleus.";
+  auto option = [](const char *key, const char *title, const std::string &doc) {
+    return Opt(key, title, Words({"0", "1"}), doc + "; absent: the project's " + key);
+  };
+  k.fields = {Req("nucleus", "Nucleus", Spec(ValueType::Nucleus),
+                  "the compound nucleus (target plus projectile), e.g. 59Ni for n + 58Ni"),
+              option("use_rmc", "Reich-Moore capture", "the Reich-Moore approximation for capture in this nucleus"),
+              option("use_shift", "Shift function", "the shift function in this nucleus's level matrix (0: S - B = 0)"),
+              option("use_mlbw", "Multilevel Breit-Wigner", "multilevel Breit-Wigner cross sections (ENDF LRF=2)"),
+              option("use_slbw", "Single-level Breit-Wigner", "single-level Breit-Wigner cross sections (ENDF LRF=1)")};
   return k;
 }
 
@@ -867,12 +919,6 @@ RecordKind IsospinPairKind() {
 
 }  // namespace
 
-const FieldDef *RecordKind::Find(const std::string &key) const {
-  for (const FieldDef &f : fields)
-    if (f.key == key) return &f;
-  return nullptr;
-}
-
 const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sections() {
   static const std::vector<std::pair<std::string, std::vector<std::string>>> sections = {
       {"data", {"dataset", "normalization", "energy_scale", "angle_scale"}},
@@ -884,6 +930,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>> &Schema::Sec
       {"channelRadii", {"channel_radius"}},
       {"externalR", {"external_r"}},
       {"boundaryConditions", {"boundary_condition"}},
+      {"nucleusModes", {"nucleus_mode"}},
       {"isospin", {"isospin_reference", "isospin_shift", "isospin_level", "isospin_mix", "isospin_factor", "isospin_pair"}},
   };
   return sections;
@@ -923,37 +970,11 @@ const std::vector<RecordKind> &Schema::Kinds() {
                                                 ExtrapolationKind(), TargetKind(),        TemperatureKind(),
                                                 BeamKind(),
                                                 DetectorKind(),      DatumKind(),         PotentialKind(),
-                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(), BoundaryConditionKind(), IsospinReferenceKind(),
+                                                GammaDecayKind(),    ChannelRadiusKind(), ExternalRKind(), BoundaryConditionKind(),
+                                                NucleusModeKind(),   IsospinReferenceKind(),
                                                 IsospinShiftKind(),  IsospinLevelKind(),  IsospinMixKind(),
                                                 IsospinFactorKind(), IsospinPairKind()};
   return kinds;
-}
-
-bool ValidatedRecord::Has(const std::string &key) const { return Get(key) != nullptr; }
-
-const Value *ValidatedRecord::Get(const std::string &key) const {
-  for (const ValidatedField &f : fields)
-    if (f.key == key) return &f.value;
-  return nullptr;
-}
-
-std::vector<const Value *> ValidatedRecord::GetAll(const std::string &key) const {
-  std::vector<const Value *> out;
-  for (const ValidatedField &f : fields)
-    if (f.key == key) out.push_back(&f.value);
-  return out;
-}
-
-bool ValidationResult::Ok() const {
-  for (const Diagnostic &d : diagnostics)
-    if (d.severity == Severity::Error) return false;
-  return true;
-}
-
-const ValidatedRecord *ValidationResult::Find(const std::string &name) const {
-  for (const ValidatedRecord &r : records)
-    if (r.name == name) return &r;
-  return nullptr;
 }
 
 }  // namespace experiment

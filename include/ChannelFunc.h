@@ -51,8 +51,12 @@ class ChannelFunc {
   bool IsClosed(double e) const;
 
   /// The functions below are of a channel (l, two_j), two_j the key PPair::SpinOrbitTwoJ makes from its J.
-  /// Shift function S_l(e), continuous through threshold.
+  /// Shift function S_l(e), continuous through threshold.  For a wave with interior terms (InteriorTermsRow.h) this
+  /// and Penetrability are what the levels read: Re and Im of the element the level matrix holds, L_b/D + B_bg.
   double Shift(int l, int two_j, double e);
+  /// The shift function without the interior terms (dressed by the real background alone): what a channel row is
+  /// made from before Delta R is folded into it.  Equal to Shift for a wave without terms.
+  double RealShift(int l, int two_j, double e);
   /// Penetrability P_l(e); 0 wherever IsClosed(e).
   double Penetrability(int l, int two_j, double e);
   /// dS_l/dE at e (MeV^-1).

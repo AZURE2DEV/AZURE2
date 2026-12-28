@@ -32,6 +32,8 @@
 #include <cstdio>
 #include "AZURECalcMCMCRun.h"
 #include <clocale>
+#include <filesystem>
+#include <system_error>
 
 // Records one completed MCMC step: every walker's accepted position, exactly
 // once. Called from the sampler's serial section, so it needs no locking.
@@ -71,6 +73,8 @@ void AZURECalcMCMC::RecordStep(Run &run, int current_step, const std::vector<std
   }
 
   if (run.sampleFile && run.sampleFile->is_open()) run.sampleFile->flush();  // Ensure data is written immediately
+  // The ensemble of this step, after its rows: a run killed from here on continues from this step.
+  if (!run.walkerFile.empty()) SaveWalkerState(run.walkerFile, positions);
 
   // Best walker of the step drives the GUI readouts and the periodic output
   // files, which is more informative than whichever proposal happened to be
@@ -80,6 +84,80 @@ void AZURECalcMCMC::RecordStep(Run &run, int current_step, const std::vector<std
     run.lastLogprob = bestLogProb;
   }
   run.currentStep = absStep + 1;
+}
+
+bool SaveWalkerState(const std::string &filename, const std::vector<std::vector<double>> &positions) {
+  const std::string temporary = filename + ".tmp";
+  {
+    std::ofstream file(temporary);
+    if (!file.is_open()) return false;
+    for (size_t k = 0; k < positions.size(); k++) {
+      for (size_t j = 0; j < positions[k].size(); j++) {
+        // Full precision: a rounded restart position is a different model.
+        file << std::scientific << std::setprecision(17) << positions[k][j];
+        if (j + 1 != positions[k].size()) file << ",";
+      }
+      file << "\n";
+    }
+    file.flush();
+    if (!file.good()) return false;
+  }
+  std::error_code failed;
+  std::filesystem::rename(temporary, filename, failed);
+  if (failed) {  // a file system whose rename does not replace
+    std::filesystem::remove(filename, failed);
+    std::filesystem::rename(temporary, filename, failed);
+  }
+  return !failed;
+}
+
+ChainFileEnd ReadChainFileEnd(const std::string &path, int nwalkers) {
+  ChainFileEnd end;
+  std::ifstream file(path, std::ios::binary);  // binary: the offsets are the file's bytes
+  if (!file.good() || nwalkers < 1) return end;
+  std::vector<std::string> step;
+  std::string line;
+  while (std::getline(file, line)) {
+    const bool whole = !file.eof();  // ended by its newline, not by the end of the file
+    end.fileBytes += (long long)line.size() + (whole ? 1 : 0);
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (!end.header) {
+      if (!whole || line.find("step,walker,logprob,loglikelihood,logprior") != 0) continue;
+      end.header = true;
+      end.keepBytes = end.fileBytes;
+      continue;
+    }
+    if (!whole || line.empty()) continue;  // a row cut by a kill is the file's last
+    step.push_back(line);
+    if ((int)step.size() == nwalkers) {
+      end.lastStep.swap(step);
+      step.clear();
+      end.steps++;
+      end.keepBytes = end.fileBytes;
+    }
+  }
+  return end;
+}
+
+bool ChainStepPositions(const std::vector<std::string> &rows, int ndim, long long step,
+                        std::vector<std::vector<double>> &positions) {
+  std::vector<std::vector<double>> read;
+  for (size_t k = 0; k < rows.size(); k++) {
+    std::vector<double> cells;
+    std::stringstream ss(rows[k]);
+    std::string cell;
+    try {
+      while (std::getline(ss, cell, ',')) cells.push_back(robust_stod(cell));
+    } catch (const std::exception &) {
+      return false;
+    }
+    // step, walker, ln P, ln L, ln prior, then the parameters
+    if ((int)cells.size() != 5 + ndim || cells[0] != (double)step || cells[1] != (double)k) return false;
+    read.push_back(std::vector<double>(cells.begin() + 5, cells.end()));
+  }
+  if (read.empty()) return false;
+  positions.swap(read);
+  return true;
 }
 
 // Custom robust string-to-double parser for scientific notation

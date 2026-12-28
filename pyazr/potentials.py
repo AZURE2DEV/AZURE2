@@ -21,7 +21,9 @@ class _HybridPotentials:
         this pair carries a setting of its own or is following the default, and
         ``waves``, one dict per ``wave`` field of the record (``l``, ``J`` or None,
         ``depth`` MeV or None, ``width`` fm or None, ``background`` None or
-        ``{"boundary", "subtract", "capture_interior"}``, ``only_bound_state``;
+        ``{"boundary", "subtract", "capture_interior"}``, ``only_bound_state``,
+        ``interior_terms`` None or a dict of the absorption and depth slope
+        inside the channel radius, section 15 of
         ``docs/upgrade/potential_background.md``).
 
         ``pair=0`` addresses that default: the setting every pair falls back to

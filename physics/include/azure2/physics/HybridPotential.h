@@ -96,6 +96,34 @@ struct InteriorBackground {
 };
 bool operator==(const InteriorBackground &a, const InteriorBackground &b);
 
+/// The shape of the absorptive term of a partial wave's interior (InteriorTerms).
+enum class AbsorptionShape {
+  Volume,   ///< the form factor of the central term (Woods-Saxon or Gaussian)
+  Surface,  ///< 4 e^x / (1 + e^x)^2, x = (r - R)/a: the derivative Woods-Saxon, 1 at r = R
+};
+
+/*!
+ * Energy-dependent terms of a partial wave's potential inside the channel radius
+ * (docs/upgrade/potential_background.md section 15): an absorptive (imaginary) term -i W(E) f_I(r) and a change of
+ * the real depth, V0 -> V0 + V1 (E - E0), both acting at r <= a_c only.  E is the channel energy of the pair
+ * (MeV, c.m.).  They change the interior R-function of the wave's background by a complex amount (InteriorTerms.h),
+ * which is folded into the channel's functions on top of the real background; the exterior between a_c and the
+ * matching radius keeps the energy-independent potential.  W(E) = W0 above the onset (everywhere when there is
+ * none), W0 x^2 / (x^2 + rise^2) with x = E - onset when a rise is given, 0 at and below the onset.
+ */
+struct InteriorTerms {
+  double absorption_MeV = 0.0;             ///< W0 >= 0 (MeV): flux is removed for W0 > 0
+  AbsorptionShape shape = AbsorptionShape::Volume;
+  std::optional<double> radius_fm;         ///< R of the absorptive Woods-Saxon form (fm); none: the wave's real one
+  std::optional<double> diffuseness_fm;    ///< a of the absorptive Woods-Saxon form (fm); none: the wave's real one
+  std::optional<double> width_fm;          ///< r0 of the absorptive Gaussian form (fm); none: the wave's real one
+  std::optional<double> onset_MeV;         ///< the channel energy above which W acts (MeV, c.m.); none: every energy
+  double rise_MeV = 0.0;                   ///< the width of the rise above the onset (MeV); 0: a step
+  double depth_slope = 0.0;                ///< V1 (MeV per MeV): the real depth is V0 + V1 (E - E0) inside a_c
+  double depth_reference_MeV = 0.0;        ///< E0 (MeV, c.m. channel energy)
+};
+bool operator==(const InteriorTerms &a, const InteriorTerms &b);
+
 /// What one partial wave of a pair has of its own: a depth in place of the central one and an interior background.
 struct PartialWave {
   int l = 0;
@@ -112,6 +140,9 @@ struct PartialWave {
   /// shape of the interior capture only; the channel functions of the wave are the point-Coulomb ones, as if the pair
   /// had no potential in it (BoundStateOnly).  false: the potential acts on the wave's channel functions.
   bool bound_state_only = false;
+  /// Absorption and a depth slope inside the channel radius (InteriorTerms); none: the potential is real and does
+  /// not depend on the energy.  Only with `background`.
+  std::optional<InteriorTerms> interior_terms;
 };
 bool operator==(const PartialWave &a, const PartialWave &b);
 

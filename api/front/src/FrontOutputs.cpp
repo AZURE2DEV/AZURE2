@@ -75,6 +75,7 @@ std::string ObservableWord(ex::Observable o) {
     case ex::Observable::DifferentialLab:
     case ex::Observable::DifferentialCM: return "differential";
     case ex::Observable::AnalyzingPower: return "analyzing_power";
+    case ex::Observable::GammaProfile: return "gamma_profile";
     case ex::Observable::PhaseShift: return "phase_shift";
     case ex::Observable::AngularCoefficients:
     case ex::Observable::AngularDistribution: return "legendre";

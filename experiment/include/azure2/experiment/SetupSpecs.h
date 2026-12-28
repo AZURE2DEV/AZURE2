@@ -17,6 +17,7 @@
 #include "azure2/experiment/ModelQuantity.h"
 #include "azure2/experiment/ReferenceTable.h"
 #include "azure2/experiment/ThicknessSpread.h"
+#include "azure2/physics/GammaProfile.h"
 
 namespace azure2 {
 namespace experiment {
@@ -31,6 +32,7 @@ enum class Observable {
   DifferentialCM,        ///< dsigma/dOmega (b/sr) at a c.m. angle
   AnalyzingPower,        ///< vector analyzing power A_y at a c.m. angle
   PhaseShift,            ///< the nuclear phase shift (deg) of one partial wave
+  GammaProfile,          ///< d2sigma/dOmega dE (b/sr/MeV) of a recoiling nucleus' gamma ray at an energy E (data sets only)
   AngularCoefficients,   ///< Legendre coefficients of the c.m. angular distribution as data (data sets only)
   AngularDistribution,   ///< Legendre coefficients up to an order, computed (extrapolations only)
 };
@@ -122,6 +124,8 @@ struct ReactionSpec {
   /// AnalyzingPower: "" for A_y of a spin-1/2 projectile, else the operator token of a general spin observable
   /// (azure2/physics/SpinObservable.h: b:y, t:y, b:y*t:y, b:yy, b:iT11, e1:y, b:y>e1:y ...), computed on A_y's route.
   std::string spinObservable;
+  /// GammaProfile: the gamma ray and its detector (physics/GammaProfile.h)
+  physics::GammaLine gammaLine;
   /// > 0: a capture into a broad unbound final state, integrated over the final state's line shape for E_f within
   /// E_R +- this (keV; the field line_window, the engine's LineWindow.h)
   double lineWindow_keV = 0.0;

@@ -198,7 +198,7 @@ void AMatrixFunc::FillMatrices(Site *point) {
         formal_jgroup_[j - 1] = jGroup;
       }
       ChannelSpace::FormalLevels &f = (*formal_[j - 1]);
-      ChannelSpace::Update(jGroup, state(), j, active_levels_[j - 1], configure(), f);
+      ChannelSpace::Update(jGroup, state(), j, active_levels_[j - 1], configure(), compound()->ModeOfGroup(j).rmc, f);
       if (f.usable) {
         if (this->SolveChannelSpace(j, point, inEnergy)) {
           route_[j - 1] = kRouteChannel;
@@ -286,7 +286,7 @@ void AMatrixFunc::FillLevelMatrix(int j, Site *point, double inEnergy) {
   tables.rad_type = g.radType.data();
   tables.brune = brune;
   tables.park = park;
-  tables.rmc = (configure().paramMask & Config::USE_RMC_FORMALISM);
+  tables.rmc = compound()->ModeOfGroup(j).rmc;
   azure2::physics::fill_level_matrix(tables, inEnergy, a_inv_matrices_[j - 1]);
 }
 
@@ -474,7 +474,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
   int irEnd;
   int irStart;
   bool isRMC = false;
-  if ((configure().paramMask & Config::USE_RMC_FORMALISM) &&
+  if (compound()->ModeOfPair(aa).rmc &&
       compound()->GetPair(exitPairNum)->GetPType() == 10) {
     irStart = 1;
     irEnd = (int)P.exits.size();
@@ -498,7 +498,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
                                                       point->GetExpHardSpherePhase(jNum, chNum)};
         const azure2::physics::ChannelPhases exit{point->GetExpCoulombPhase(jNum, chpNum),
                                                   point->GetExpHardSpherePhase(jNum, chpNum)};
-        const complex umatrix = azure2::physics::pathway_amplitude(point->GetSqrtPenetrability(jNum, chNum),
+        const complex umatrix = azure2::physics::pathway_amplitude(point->GetOuterFactor(jNum, chNum),
                                                                    this->ExitSqrtPenetrability(point, jNum, chpNum),
                                                                    this->LineFedBilinear(jNum, chNum, chpNum));
         if (isRMC)
@@ -529,7 +529,7 @@ void AMatrixFunc::CalculateTMatrix(Site *point) {
           const azure2::InternalRow &chanMGroup = P.internal[theECMGroup.cc_row];
           int maskChannel = (configure().paramMask & Config::IGNORE_ZERO_WIDTHS) ? internalChannel : 0;
           complex umatrix = azure2::physics::channel_capture_factor(
-              point->GetSqrtPenetrability(chanMGroup.group, chanMGroup.ch),
+              point->GetOuterFactor(chanMGroup.group, chanMGroup.ch),
               this->GetChannelCaptureBilinear(chanMGroup.group, chanMGroup.ch, chanMGroup.chp, maskChannel));
           tmatrix = tmatrix * umatrix;
         }
