@@ -328,6 +328,8 @@ int WorkingCopy::Fill(const Config &configure, const CompoundSystem *compound, c
                 // One leaf per component (spec: entrance, exit, optional fixed angle, scaling)
                 for (const azure2::experiment::ComponentSpec &c : NewSegment.GetComponents()) {
                   if (!this->CheckComponentPairs(compound, *filledSegment, c.entranceKey, c.exitKey, configure)) return -1;
+                  if (!UPOSTermAllowed(compound, *filledSegment, c.exitKey, numTotalSegments, false, configure))
+                    return -1;
                   this->AddLeaf(*filledSegment, c.entranceKey, c.exitKey,
                                 c.hasAngle ? std::optional<double>(c.angle) : std::nullopt, c.scaling);
                 }
@@ -479,6 +481,7 @@ int WorkingCopy::MakePoints(const Config &configure, const CompoundSystem *compo
               // One leaf per component (spec: entrance, exit, optional fixed angle, scaling)
               for (const azure2::experiment::ComponentSpec &c : NewSegment.GetComponents()) {
                 if (!this->CheckComponentPairs(compound, *theSegment, c.entranceKey, c.exitKey, configure)) return -1;
+                if (!UPOSTermAllowed(compound, *theSegment, c.exitKey, numTotalSegments, true, configure)) return -1;
                 this->AddLeaf(*theSegment, c.entranceKey, c.exitKey,
                               c.hasAngle ? std::optional<double>(c.angle) : std::nullopt, c.scaling);
               }

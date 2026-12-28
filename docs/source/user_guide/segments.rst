@@ -531,6 +531,15 @@ appears with the following fields:
    ``isUPOS L Ic delta``, e.g. ``... data/n2g.dat 0 1 3 0 0`` for the E3 decay
    of :math:`^{16}`\ O(6.13, :math:`3^-`) to its :math:`0^+` ground state.
 
+   The multipolarity must be able to connect the two spins: :math:`|J_B -
+   I_c| \le L \le J_B + I_c`, and :math:`L + 1` as well when :math:`\delta`
+   is not 0. A data set whose :math:`L` cannot is refused when the run is set
+   up (``ERROR: segment #n (secondary_gamma, exit pair k): L = ... does not
+   couple ...``); every term of a sum or ratio is checked with its own exit
+   pair. Before December 2026 such a data set was computed as 0 at every
+   angle, and a :math:`\delta` whose :math:`L + 1` cannot couple divided the
+   result by :math:`1 + \delta^2`, both without a message.
+
    When the exit pair has more than one channel spin (both :math:`b` and
    :math:`B` with nonzero spin), the gamma-ray angular distribution contains
    interference terms between the channel spins, so it depends on the

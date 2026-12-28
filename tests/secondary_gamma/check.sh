@@ -92,6 +92,36 @@ if [ -n "$REF_BIN" ]; then
   done
 fi
 
+# ---- (f) a multipolarity that cannot connect the two spins is refused ------------------------------------------
+# twolevel: 13C(3.68, 3/2-) -> 1/2-, so L = 1 and 2 couple and nothing else does.  Before the check every R_k was 0
+# and the data set 0 at every angle without a word (with delta, the L + 1 part vanished silently).
+variant() {  # <dir> <secondary_gamma value> -> $WORK/<dir>/t.azr, run with calculate
+  mkdir -p "$WORK/$1/output" "$WORK/$1/checks"
+  cp -r "$HERE/models/data" "$WORK/$1/"
+  awk -v v="$2" '/secondary_gamma/ { print "    secondary_gamma " v; next } { print }' "$HERE/models/twolevel.azr" \
+    > "$WORK/$1/t.azr"
+  (cd "$WORK/$1" && run_limited 300 "$AZURE2_BIN" calculate --no-gui t.azr > run.log 2>&1)
+}
+refused() {  # <dir> <secondary_gamma value> <text of the ERROR>
+  variant "$1" "$2"
+  if grep -q "^ERROR: segment #1 (secondary_gamma, exit pair 6): $3" "$WORK/$1/run.log" &&
+    [ -z "$(ls "$WORK/$1/output")" ]; then
+    ok "(f) secondary_gamma $2: refused"
+  else
+    bad "(f) secondary_gamma $2: not refused ('$3' missing, or output written)"
+    tail -n 5 "$WORK/$1/run.log" | sed 's/^/        /'
+  fi
+}
+refused f_L3 "L 3 Ic 1/2 delta 0" "L = 3 does not couple the decaying state's J = 1.5 to Ic = 0.5"
+refused f_L2d "L 2 Ic 1/2 delta 0.5" "delta mixes L + 1 = 3, which does not couple J = 1.5 to Ic = 0.5"
+refused f_Ic "L 1 Ic 1 delta 0" "L = 1 does not couple the decaying state's J = 1.5 to Ic = 1"
+variant f_L2 "L 2 Ic 1/2 delta 0"
+if [ -s "$WORK/f_L2/output/chiSquared.out" ] && ! grep -q "^ERROR" "$WORK/f_L2/run.log"; then
+  ok "(f) secondary_gamma L 2 Ic 1/2 delta 0 (allowed) runs"
+else
+  bad "(f) the allowed L 2 did not run"
+fi
+
 echo
 [ "$failures" -eq 0 ] && echo "secondary_gamma: PASS" || echo "secondary_gamma: $failures FAILURE(S)"
 exit "$failures"
