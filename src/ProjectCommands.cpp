@@ -288,7 +288,7 @@ int describeProject(const std::string &file, bool json, const std::string &recor
   const azure2::support::Environment &environment = azure2::support::ProcessEnvironment();
   std::string described =
       WithOptions(json ? azure2::experiment::DescribeJson(c, record) : azure2::experiment::DescribeText(c, record), json,
-                  options);
+                  options, c.built.nucleusModes);
   // --json: the threads and the switches that can move a number with their sources, beside the options; the program's
   // commands and their options (include/RunRequest.h)
   const std::size_t close = described.rfind('}');

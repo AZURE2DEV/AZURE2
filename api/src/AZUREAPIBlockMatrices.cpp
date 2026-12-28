@@ -22,6 +22,7 @@
 #include "ChannelTable.h"
 #include "CompoundSystem.h"
 #include "Config.h"
+#include "InteriorTermsRow.h"
 #include "JGroup.h"
 #include "JpiBlockReport.h"
 #include "LevelState.h"
@@ -127,7 +128,7 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
   r.eta.assign(ne * nc, nan);
   r.detInverse.assign(ne, cnan);
   r.singular.assign(ne, 0);
-  std::vector<std::complex<double>> lo(nc), expCP(nc), expHSP(nc);
+  std::vector<std::complex<double>> lo(nc), expCP(nc), expHSP(nc), outerPhase(nc);
   std::vector<double> sqrtP(nc);
   for (size_t e = 0; e < ne; e++) {
     const double ex = excitation[e];
@@ -138,7 +139,7 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
       const double ec = ex - pair->GetSepE() - pair->GetExE();
       const size_t k = e * nc + ch - 1;
       r.ec[k] = ec;
-      lo[ch - 1] = 0.0, expCP[ch - 1] = 1.0, expHSP[ch - 1] = 1.0, sqrtP[ch - 1] = 0.0;
+      lo[ch - 1] = 0.0, expCP[ch - 1] = 1.0, expHSP[ch - 1] = 1.0, sqrtP[ch - 1] = 0.0, outerPhase[ch - 1] = 1.0;
       if (pair->GetPType() == kFissionPair)
         lo[ch - 1] = r.lo[k] = std::complex<double>(0.0, 1.0), sqrtP[ch - 1] = r.P[k] = 1.0;
       if (pair->GetPType() != kParticlePair) continue;  // photon, beta: lo = 0; fission: lo = i, as Site makes them
@@ -149,13 +150,19 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
         lo[ch - 1] = std::complex<double>(r.S[k] - channel->GetBoundaryCondition(), 0.0);
       } else {
         const ChannelTable::Row row = ChannelTable::Compute(pair, l, pair->SpinOrbitTwoJ(group->GetJ()),
-                                                            channel->GetRadius(), channel->GetPhaseRadius(), ec,
+                                                            channel->GetRadius(), channel->GetPhaseRadius(ec), ec,
                                                             configure());
         r.P[k] = row.P, r.S[k] = row.S;
         lo[ch - 1] = std::complex<double>(row.S - channel->GetBoundaryCondition(), row.P);
         sqrtP[ch - 1] = std::sqrt(row.P);
         expCP[ch - 1] = row.expCP;
         expHSP[ch - 1] = row.expHSP;
+        // interior terms of the wave, folded as Site folds them: S and P are then those of the folded element
+        outerPhase[ch - 1] =
+            FoldInteriorTermsIntoRow(pair, l, pair->SpinOrbitTwoJ(group->GetJ()), row.deltaR, row.S, row.P,
+                                     channel->GetBoundaryCondition(), lo[ch - 1], sqrtP[ch - 1], expHSP[ch - 1]);
+        if (row.deltaR != std::complex<double>(0.0, 0.0))
+          r.S[k] = lo[ch - 1].real() + channel->GetBoundaryCondition(), r.P[k] = lo[ch - 1].imag();
       }
       if (const azure2::physics::ExternalR *x = channel->GetExternalR()) {  // folded as Site folds it
         const azure2::physics::FoldedRow f =
@@ -180,7 +187,7 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
     tables.rad_type = radType.data();
     tables.brune = brune;
     tables.park = park;
-    tables.rmc = (configure().paramMask & Config::USE_RMC_FORMALISM);
+    tables.rmc = lc->ModeOfGroup(jgroup).rmc;
     azure2::physics::LevelMatrixSolver::matrix_c inverse;
     azure2::physics::fill_level_matrix(tables, ex, inverse);
     r.detInverse[e] = azure2::physics::level_matrix_determinant(inverse);
@@ -188,6 +195,7 @@ JpiBlockReport AZUREAPI::JpiBlockAllRWA(const vector_r &p, int jgroup, const vec
     functions.coulomb_phase = expCP.data();
     functions.hard_sphere_phase = expHSP.data();
     functions.sqrt_penetrability = sqrtP.data();
+    functions.outer_phase = outerPhase.data();
     const azure2::physics::CollisionMatrix m = azure2::physics::collision_matrix(tables, ex, functions);
     r.singular[e] = m.singular ? 1 : 0;
     for (size_t i = 0; i < m.A.size(); i++) r.A[e * n * n + i] = m.A[i];

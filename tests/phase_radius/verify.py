@@ -9,7 +9,8 @@ model with the capture eliminated (Reich-Moore), written out with TWO radii per 
 
 S_0 = 0 above threshold and -kappa a below, S_1 = -1/(1 + rho^2), P_0 = rho, P_1 = rho^3/(1 + rho^2) with rho = k a
 (the channel radius of channel_radius `radius`), and phi_0 = rho', phi_1 = rho' - atan(rho') with rho' = k a_phi (its
-`phase_radius`, else a).  Every J^pi with l <= maxOrbitalMomentum scatters (includeAllJPi=1); a group with no level has
+`phase_radius`, else a; or its `phase_radius_table`, pairs (c.m. energy in MeV, radius in fm), linear between two
+points and the end values outside).  Every J^pi with l <= maxOrbitalMomentum scatters (includeAllJPi=1); a group with no level has
 R = 0.  shift0: S - B = 0; shift1: B = S_l(E of the group's lowest level; a).  The level lines hold gamma and gamma_g
 (MeV^1/2) and E_x (transform=0).
 
@@ -47,12 +48,29 @@ def model(path):
         f = dict(line.split(None, 1) for line in rec.split("\n")[1:] if line.strip())
         if "l" in f:
             a = float(f["radius"].split()[0])
-            radii[int(f["l"])] = (a, float(f["phase_radius"].split()[0]) if "phase_radius" in f else a)
+            aphi = float(f["phase_radius"].split()[0]) if "phase_radius" in f else a
+            if "phase_radius_table" in f:
+                t = [float(x) for x in f["phase_radius_table"].split()]
+                aphi = list(zip(t[0::2], t[1::2]))
+            radii[int(f["l"])] = (a, aphi)
     return groups, kin, radii
 
 
+def at(table, e):
+    """The radius of a table [(energy, radius)] at e: linear between two points, the end values outside."""
+    if e <= table[0][0]:
+        return table[0][1]
+    for (e0, a0), (e1, a1) in zip(table, table[1:]):
+        if e <= e1:
+            return a0 + (a1 - a0) * (e - e0) / (e1 - e0)
+    return table[-1][1]
+
+
 def functions(l, e, mn, mu, a, aphi):
-    """(S, P, phi, k) of a neutron channel of orbital l at c.m. energy e (MeV): S and P at a, phi at aphi."""
+    """(S, P, phi, k) of a neutron channel of orbital l at c.m. energy e (MeV): S and P at a, phi at aphi (a radius,
+    or a table of it against e)."""
+    if isinstance(aphi, list):
+        aphi = at(aphi, e)
     k = math.sqrt(2.0 * mn * mu / (mn + mu) * UCONV * abs(e)) / HBARC
     rho, rhop = k * a, k * aphi
     if e < 0:

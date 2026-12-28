@@ -23,5 +23,8 @@ resonances, one p-wave level), `includeAllJPi=1 maxOrbitalMomentum=1` (3/2- scat
 - (c) phase_radius equal to radius: files identical to the records without it.
 - (d) capture identical with and without the phase radius; the elastic moves (90 % here).
 - (e) `verify.py` with the phase at the radius fails on the output of (a): the check can tell.
+- (f) `phase_radius_table` on l = 0 (`table_shift0`: 8 fm at 1 eV, 9 at 10 eV, 7.5 at 1 keV, 10.5 at 50 keV):
+  against `verify.py` with the radius interpolated at each energy; the truth with a constant radius fails on it.
+- (g) a table of one radius (`flat_table_shift0`): files identical to the constant `phase_radius`.
 
 Before phase_radius (pointer build 90771f27) every model is refused (unknown field): 0 of 7 pass.

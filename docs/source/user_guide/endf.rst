@@ -228,7 +228,7 @@ channel at the level, at abs(ER) for a negative ER (the channel's c.m. energy ab
 eq. D.82); a width on a channel closed there cannot be converted and is refused.
 
 Refused, each with what, what is allowed and how to fix it: a range that is not LRF=7, 3, 2 or 1 (LRF=1 and 2 are
-read for the Breit-Wigner mode, below) or has NRO=1 (energy-dependent radius), KRM other than 3 and 4, KRL=1 (no equations in
+read for the Breit-Wigner mode, below) or has NRO=1 (energy-dependent radius; read for LRF=1 and 2 with NAPS=0, below), KRM other than 3 and 4, KRL=1 (no equations in
 the manual), KPS > 0 (tabulated phases), a background R-matrix other than LBK=2 (LBK=1 tabulated, LBK=3 with SAMMY's
 imaginary term) or on a channel of another pair than the incident one, a fission pair with KRM=4 or with PNT=1;
 with KRM=4 also a photon pair (its channels would enter the level matrix; AZURE2 keeps radiative widths out
@@ -352,7 +352,12 @@ equations (D.2-D.21), not the R-matrix the parameters would make.
   radius of eq. D.14, the phase at AP).
 - With LRX=0 the file's GT is not read (Gamma = GN + GG + GF, p. 67): the report counts the levels where GT differs.
 
-Refused: NRO=1, NAPS=2, a negative AJ (it has no meaning in LRF=1 and 2; FUDGE refuses it too), a J no channel
+- NRO=1 with NAPS=0 (an energy-dependent scattering radius AP(E), p. 63; every ENDF/B-VIII.1 file with NRO=1 is
+  of this kind): P and S stay at the radius of eq. D.14 and the phase is taken at AP(E).  The table becomes the
+  ``phase_radius_table`` of the neutron channels' ``channel_radius`` records: pairs of channel energy (c.m., MeV)
+  and radius (fm), linear between two points as the file's (interpolation law 2; another law is refused).
+
+Refused: NRO=1 with NAPS=1 or 2, NAPS=2 with NRO=0, a negative AJ (it has no meaning in LRF=1 and 2; FUDGE refuses it too), a J no channel
 spin of l reaches, LRX=1 with GT < GN + GG + GF, two QX in one file. Such a record is not written back as LRF=7.
 Against FUDGE 6.13.0's 0 K reconstruction of ENDF/B-VIII.1 at E >= 1 eV (up to 400 points of FUDGE's grid), total,
 elastic, capture and fission agree to 6e-6 (13 of 15 files to 1e-6; light to heavy, NAPS=0 and 1, bound
@@ -390,14 +395,46 @@ the next free level IDs, and its ``channel_radius`` and ``boundary_condition`` r
 names, its ``external_r`` records the next free number. A note of each report lists the records its evaluation
 added. The function writes no target and no abundance: those are the sample's, added afterwards as above.
 
+Isotopes evaluated in different formalisms are one project too. The calculation mode (``use_rmc``, ``use_shift``,
+``use_mlbw``, ``use_slbw``) can be stated for one compound nucleus with a ``nucleus_mode`` record
+(:doc:`../reference/format3`); the function writes the options most evaluations need in ``<config>`` (the first
+evaluation's at a tie) and a record ``mode_<compound nuclide>`` for every isotope that needs others, and says so
+in that isotope's report. Natural nickel of ENDF/B-VIII.1 (58Ni and 60Ni are Reich-Moore, LRF=3; 61Ni, 62Ni and
+64Ni multilevel Breit-Wigner, LRF=2) becomes::
+
+    <config>
+    ...
+    use_mlbw=1
+    use_brune=0
+    transform=0
+    </config>
+    ...
+    <nucleusModes>
+    nucleus_mode mode_59Ni
+        nucleus        59Ni
+        use_rmc        1
+        use_shift      0
+        use_mlbw       0
+
+    nucleus_mode mode_61Ni
+        nucleus        61Ni
+        use_rmc        1
+        use_shift      0
+        use_mlbw       0
+    </nucleusModes>
+
+and natural copper (63Cu has SHF=1, 65Cu SHF=0) a Reich-Moore project with ``use_shift=1`` and one record,
+``mode_66Cu`` with ``use_shift 0``. ``AZURE2 --describe`` and ``session.describe()["nucleus_modes"]`` list the modes. What a
+project with different modes does not compute is refused when it is run, with the reason: external capture,
+``gamma_decay`` records, isospin records, model data, THM data and the reaction rate; a ``boundary_condition``
+record or a differential cross section is refused only for the nucleus whose mode has none (use_shift 0, a
+Breit-Wigner mode). Derivatives are finite differences for the whole project when one nucleus is Breit-Wigner.
+
 Refused (``pyazr.FormatRefused``, both files named, nothing written):
 
-- evaluations that need different ``<config>`` options. The calculation mode is the project's, not a compound
-  nucleus's: Reich-Moore (``use_rmc=1``) cannot share a project with Breit-Wigner (``use_mlbw=1``,
-  ``use_slbw=1``) or with the Brune basis of an LRF=7 KRM=4 file, and a Reich-Moore file with SHF=0
-  (``use_shift=0``) cannot share one with SHF=1 (``use_shift=1``). In ENDF/B-VIII.1 this refuses natural nickel
-  (58Ni and 60Ni are LRF=3, 61Ni, 62Ni and 64Ni LRF=2) and natural copper (63Cu has SHF=1, 65Cu SHF=0); convert
-  such isotopes into projects of their own;
+- evaluations that need a different level basis or form of the input (``use_brune``, ``transform``): the Brune
+  basis of an LRF=7 KRM=4 file cannot share a project with a Reich-Moore or Breit-Wigner file, the two being the
+  project's and not a compound nucleus's; convert such evaluations into projects of their own;
 - a target nuclide or a compound nucleus given twice (the levels of two evaluations would share one R-matrix);
 - a file that exists, unless ``overwrite=True``; a record, pair or level the engine refuses because an earlier
   evaluation holds it; a compound nucleus whose level count in the project is not its conversion's.

@@ -96,7 +96,7 @@ int FindMcmcPriorParameter(const std::string &token, const AZUREParams &params) 
 
 SamplerOutcome RunSampler(const Config &configure, WorkingCopy *data, const CompoundSystem *compound, LevelState &state,
                           LevelInputs &inputs, AZUREParams &params, const RunRequest &request,
-                          const SamplerHooks &hooks, std::vector<std::vector<double>> &samples) {
+                          const SamplerHooks &hooks, long long &sampleRows) {
   // What the sampler's walkers are evaluated on (idle levels and working copies).
   SamplerStates walkerPool;
 
@@ -350,9 +350,12 @@ SamplerOutcome RunSampler(const Config &configure, WorkingCopy *data, const Comp
     if (hooks.afterStep && hooks.afterStep(step, total, logprob, loglik, logprior)) mcmcCalc.RequestStop();
   });
 
-  // Run MCMC sampling
+  // Run MCMC sampling.  The chain is samples.mcmc: not kept in memory, where it would grow with every step.
+  mcmcCalc.SetKeepChain(false);
+  std::vector<std::vector<double>> notKept;
   const bool sampled = mcmcCalc.RunMCMCSampling(request.walkers, request.steps, initialParams,
-                                                samples, request.parameterSpread, request.samplerThreads,
+                                                notKept, request.parameterSpread, request.samplerThreads,
                                                 request.reducedWidthAmplitudes, request.energySpread);
+  sampleRows = mcmcCalc.SampleRows();
   return sampled ? SamplerOutcome::kSampled : SamplerOutcome::kNotSampled;
 }

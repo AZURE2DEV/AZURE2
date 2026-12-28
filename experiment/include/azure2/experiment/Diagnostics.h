@@ -172,6 +172,7 @@ constexpr const char *kPotentialWave = "E_POTENTIAL_WAVE";
 constexpr const char *kChannelRadiusTwice = "E_CHANNEL_RADIUS_TWICE";
 constexpr const char *kChannelRadiusPairKind = "E_CHANNEL_RADIUS_PAIR_KIND";
 constexpr const char *kChannelRadiusThm = "E_CHANNEL_RADIUS_THM";
+constexpr const char *kChannelRadiusPhaseTable = "E_CHANNEL_RADIUS_PHASE_TABLE";
 constexpr const char *kExternalRTwice = "E_EXTERNAL_R_TWICE";
 constexpr const char *kExternalRPairKind = "E_EXTERNAL_R_PAIR_KIND";
 constexpr const char *kExternalRRange = "E_EXTERNAL_R_RANGE";
@@ -179,6 +180,11 @@ constexpr const char *kExternalRThm = "E_EXTERNAL_R_THM";
 constexpr const char *kBoundaryConditionTwice = "E_BOUNDARY_CONDITION_TWICE";
 constexpr const char *kBoundaryConditionPairKind = "E_BOUNDARY_CONDITION_PAIR_KIND";
 constexpr const char *kBoundaryConditionThm = "E_BOUNDARY_CONDITION_THM";
+// A nucleus_mode record (NucleusModeEntry.h): a nucleus the project does not form, a second record of a nucleus, a
+// mode that cannot hold together with the project's options (ReadFormat3Project, and the set-up with the flags)
+constexpr const char *kNucleusModeNucleus = "E_NUCLEUS_MODE_NUCLEUS";
+constexpr const char *kNucleusModeTwice = "E_NUCLEUS_MODE_TWICE";
+constexpr const char *kNucleusModeOptions = "E_NUCLEUS_MODE_OPTIONS";
 constexpr const char *kIsospinRecord = "E_ISOSPIN_RECORD";
 constexpr const char *kIsospinPair = "E_ISOSPIN_PAIR";
 constexpr const char *kPotentialRelativistic = "E_POTENTIAL_RELATIVISTIC";

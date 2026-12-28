@@ -14,6 +14,8 @@ namespace experiment {
 
 namespace {
 
+std::string Fmt(double x);
+
 const char *ObservableName(Observable o) {
   switch (o) {
     case Observable::CrossSection: return "angle-integrated cross section";
@@ -23,6 +25,7 @@ const char *ObservableName(Observable o) {
     case Observable::DifferentialLab: return "differential cross section, lab angle";
     case Observable::DifferentialCM: return "differential cross section, c.m. angle";
     case Observable::AnalyzingPower: return "analyzing power, c.m. angle";
+    case Observable::GammaProfile: return "gamma-ray Doppler profile";
     case Observable::PhaseShift: return "phase shift";
     case Observable::AngularCoefficients: return "Legendre coefficients (data)";
     case Observable::AngularDistribution: return "Legendre coefficients (computed)";
@@ -34,6 +37,12 @@ const char *ObservableName(Observable o) {
 std::string ObservableName(const ReactionSpec &r) {
   if (r.observable == Observable::AnalyzingPower && !r.spinObservable.empty())
     return "spin observable " + r.spinObservable + ", c.m. angle";
+  if (r.observable == Observable::GammaProfile) {
+    const physics::GammaLine &g = r.gammaLine;
+    return "Doppler profile of the " + Fmt(g.energy_MeV) + " MeV gamma ray (L = " + std::to_string(g.multipole) + ", Ic = " +
+           Fmt(g.finalSpin) + ", delta = " + Fmt(g.mixing) + ") at " + Fmt(g.detector_deg) + " deg lab, FWHM " +
+           Fmt(1.0e3 * g.fwhm_MeV) + " keV";
+  }
   return ObservableName(r.observable);
 }
 
@@ -161,8 +170,6 @@ std::vector<Parameter> DatasetParameters(const DatasetSpec &d, bool profiled) {
     out.push_back({SampleSpreadSpec::Name(d.sampleSpread), "thickness spread", d.sampleSpreadVary ? "fit" : "fixed"});
   return out;
 }
-
-std::string Fmt(double x);
 
 std::vector<std::string> Effects(const SpecList<TargetEffectSpec> &effects, int key, const ReactionSpec &reaction) {
   std::vector<std::string> out;
@@ -356,6 +363,25 @@ std::string DescribeText(const Format3Project &p, const std::string &only) {
         out << ";";
       }
       if (w.bound_state_only) out << " only bound_state (point-Coulomb channel functions; the bound-state shape of interior capture);";
+      if (w.interior_terms) {
+        const physics::InteriorTerms &t = *w.interior_terms;
+        out << " inside the channel radius:";
+        if (t.absorption_MeV != 0.0) {
+          out << " absorption W0 " << Fmt(t.absorption_MeV) << " MeV ("
+              << (t.shape == physics::AbsorptionShape::Surface ? "surface" : "volume");
+          if (t.radius_fm) out << ", radius " << Fmt(*t.radius_fm) << " fm";
+          if (t.diffuseness_fm) out << ", diffuseness " << Fmt(*t.diffuseness_fm) << " fm";
+          if (t.width_fm) out << ", width " << Fmt(*t.width_fm) << " fm";
+          out << ")";
+          if (t.onset_MeV) {
+            out << " above the channel energy " << Fmt(*t.onset_MeV) << " MeV";
+            if (t.rise_MeV > 0.0) out << ", rise " << Fmt(t.rise_MeV) << " MeV";
+          }
+          out << ";";
+        }
+        if (t.depth_slope != 0.0)
+          out << " depth slope " << Fmt(t.depth_slope) << " MeV/MeV about " << Fmt(t.depth_reference_MeV) << " MeV;";
+      }
       out << "\n";
     }
   }
@@ -470,7 +496,21 @@ std::string DescribeJson(const Format3Project &p, const std::string &only) {
           if (w.background->charge_e2 != 0.0) j.Key("charge_e2").Number(w.background->charge_e2);
           j.EndObject();
         }
-        j.Key("only_bound_state").Bool(w.bound_state_only).EndObject();
+        j.Key("only_bound_state").Bool(w.bound_state_only);
+        // the key only for a wave that has them, so that the others' JSON is as before
+        if (w.interior_terms) {
+          const physics::InteriorTerms &t = *w.interior_terms;
+          j.Key("interior_terms").BeginObject().Key("absorption_MeV").Number(t.absorption_MeV)
+              .Key("absorption_shape").String(t.shape == physics::AbsorptionShape::Surface ? "surface" : "volume");
+          if (t.radius_fm) j.Key("absorption_radius_fm").Number(*t.radius_fm);
+          if (t.diffuseness_fm) j.Key("absorption_diffuseness_fm").Number(*t.diffuseness_fm);
+          if (t.width_fm) j.Key("absorption_width_fm").Number(*t.width_fm);
+          if (t.onset_MeV)
+            j.Key("absorption_onset_MeV").Number(*t.onset_MeV).Key("absorption_rise_MeV").Number(t.rise_MeV);
+          j.Key("depth_slope").Number(t.depth_slope).Key("depth_reference_MeV").Number(t.depth_reference_MeV);
+          j.EndObject();
+        }
+        j.EndObject();
       }
       j.EndArray();
     }

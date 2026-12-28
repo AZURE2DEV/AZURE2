@@ -1,0 +1,56 @@
+<config>
+true #Perform A-Matrix Calculation
+output/ #Full Path to Output Directory
+checks/ #Full Path to Checks Directory
+none #Compond Nucleus Check
+none #Boundary Condition Check
+none #Data Check
+none #Lo-Matrix and Penetrability Check
+none #Legendre Polynomial Check
+none #Coulomb Amplitudes Check
+none #Reaction Pathway Check
+none #Angular Distributions Check
+format=3
+</config>
+<levels>
+3  -1  14.0  0  1  1  0  6  1  1  0  50000.0  0  1  0  1  0  4.0026  12.0  2  6  7.16192  7.16192  0  0  0.0  0  5.4  0  0  0
+3  -1  14.0  0  1  2  4  2  1  1  0  50000.0  0  1  2  1  4.43982  4.0026  12.0  2  6  7.16192  7.16192  0  0  0.0  0  5.4  0  0  0
+
+1  -1  14.3  0  1  1  0  2  1  1  0  90000.0  0  1  0  1  0  4.0026  12.0  2  6  7.16192  7.16192  0  0  0.0  0  5.4  0  0  0
+1  -1  14.3  0  1  2  4  6  1  1  0  2000.0  0  1  2  1  4.43982  4.0026  12.0  2  6  7.16192  7.16192  0  0  0.0  0  5.4  0  0  0
+
+</levels>
+<data>
+dataset bare
+    reaction       12C(a,a)12C[4.43982]
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/fold.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0.1 20 MeV
+    norm           1 fixed
+    detector       det
+dataset folded
+    reaction       12C(a,a)12C[4.43982]
+    quantity       dsigma_domega
+    unit           b/sr
+    file           data/fold.dat
+    columns        E_lab[MeV] theta_cm[deg] value error
+    energy_window  0.1 20 MeV
+    norm           1 fixed
+    detector       det
+    target         foil
+    quadrature     points 60
+</data>
+<extrapolations>
+</extrapolations>
+<targets>
+target foil
+    kind            layer
+    active          12C
+    areal_density   3e14 atoms/cm2 fixed
+    stopping        formula "a0+0*x" a0=2e-20 MeV*cm2/atom
+    straggling      none
+detector det
+    attenuation    1 0.97 0.92 0.85 0.75
+</targets>

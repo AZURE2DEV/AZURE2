@@ -357,6 +357,31 @@ Quantity AnalyzingPower() {
   return q;
 }
 
+Quantity GammaProfile() {
+  Quantity q;
+  q.name = "gamma_profile";
+  q.title = "Gamma-ray Doppler profile";
+  q.doc = "d2sigma/dOmega_gamma dE_gamma (lab) of the gamma ray of the recoiling residual nucleus: the line's profile in "
+          "a detector, whose shape is the correlation of the gamma ray with the unobserved particle "
+          "(docs/upgrade/gamma_profile.md).";
+  q.recordKinds = {"dataset"};
+  q.engineUnit = "b/sr/MeV";
+  q.units = {AnyUnitOf("gamma_profile"), OneUnit("arbitrary")};
+  q.energyRoles = {"E_lab", "E_cm"};
+  q.angleRoles = {"E_gamma"};
+  q.angle = Quantity::RequiredAngle;
+  q.reaction = {R::kNoTotal, "one reaction to an excited residual nucleus"};
+  q.fields = {Requires("gamma_line"), Allows("target"), Allows("beam")};
+  q.targetKinds = {"layer", "none"};
+  q.tree = "d2sigma/dOmega_gamma dE_gamma (r, E_gamma)";
+  q.refusals = {RefusedAtValidation("E_REACTION_NOT_ALLOWED", "total", "a profile is that of one residual state"),
+                RefusedAtBuild("E_REACTION_NOT_ALLOWED", "elastic, a photon, beta or fission pair, or L not coupling J to Ic",
+                               "the gamma ray is that of the excited residual nucleus of a particle reaction"),
+                RefusedAtBuild("E_OUT_OF_RANGE", "a gamma-ray energy above the excitation of the residual nucleus",
+                               "the energy is that of a transition of the exit pair's nucleus")};
+  return q;
+}
+
 Quantity SpinObservable() {
   Quantity q;
   q.name = "spin_observable";
@@ -622,7 +647,7 @@ const std::vector<Quantity> &Quantities() {
   static const std::vector<Quantity> rows = {
       // data sets and extrapolations
       Sigma(), SigmaNuclear(), SigmaTotal(), DsigmaDomega(), SFactor(), ModifiedSFactor(), RatioToReference(), RatioToRutherford(), RatioToMott(), Legendre(),
-      AnalyzingPower(), SpinObservable(), PhaseShift(), Yield(), Transmission(), NeutronYield(), BetaDelayedSpectrum(),
+      AnalyzingPower(), SpinObservable(), GammaProfile(), PhaseShift(), Yield(), Transmission(), NeutronYield(), BetaDelayedSpectrum(),
       // model data
       ResonanceStrength(), ResonanceEnergy(), TotalWidth(), PartialWidth(), BranchingRatio(), Anc(),
       ScatteringLength(),

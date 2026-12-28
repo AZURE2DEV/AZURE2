@@ -140,7 +140,7 @@ bool CompoundSystem::ConvertAmplitudeBasis(ROOT::Minuit2::MnUserParameters &p, i
   // physics/ park_from_brune, brune_from_park on each R-matrix block (level_parameters.md Eq. 2.3); the errors
   // scale with the amplitudes, by J^1/2 or J^-1/2.
   const SystemOfCompound &structure = this->SystemStructure();
-  const phys::ChannelFunctions cf = EngineChannelFunctions(*this, structure.map, configure);
+  const phys::ChannelFunctions cf = EngineChannelFunctions(*this, structure.map);
   for (std::size_t b = 0; b < structure.system.num_blocks(); b++) {
     const int j = structure.map.groupOfBlock[b];
     const std::vector<int> &levels = structure.map.levelOfBlockLevel[b];

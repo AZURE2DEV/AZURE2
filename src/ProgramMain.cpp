@@ -174,6 +174,11 @@ static void PrintMcmcProgress(std::ostream &out, time_t start, int current_step,
   int minutes = (int)((estimated_remaining_seconds - hours * 3600) / 60);
   int seconds = (int)(estimated_remaining_seconds - hours * 3600 - minutes * 60);
 
+  // Right-adjusted whatever the stream was left with (std::left of a table made "00:01:05" read "00:10:50"), and the
+  // stream's own flags and precision back afterwards.
+  const std::ios_base::fmtflags flags = out.flags();
+  const std::streamsize precision = out.precision();
+  out << std::right;
   out << "\rStep " << std::setw(6) << current_step << "/" << total_steps
             << " (" << std::fixed << std::setprecision(1)
             << (100.0 * current_step / total_steps) << "%)"
@@ -183,6 +188,8 @@ static void PrintMcmcProgress(std::ostream &out, time_t start, int current_step,
             << " | ETA: " << std::setfill('0') << std::setw(2) << hours << ":"
             << std::setw(2) << minutes << ":" << std::setw(2) << seconds
             << std::setfill(' ') << std::flush;
+  out.flags(flags);
+  out.precision(precision);
 }
 
 static int runMCMC(Config &configure, const RunRequest &request) {
@@ -245,17 +252,25 @@ static int runMCMC(Config &configure, const RunRequest &request) {
     SamplerHooks hooks;
     hooks.afterStep = [mcmcStart, &lastPrintedStep, &configure](int step, int total, double logprob, double loglik,
                                                                 double logprior) {
-      // A front end's stop request (ProgramObserver::stop) ends the run after this step; the command line has none.
-      if (step == lastPrintedStep) return configure.StopRequested();
+      // A front end's stop request (ProgramObserver::stop) ends the run after this step; so does a SIGINT or SIGTERM
+      // of the command line (Config::stopSignal).
+      const auto stop = [&configure]() {
+        return configure.StopRequested() || (configure.stopSignal && configure.stopSignal->load() != 0);
+      };
+      if (step == lastPrintedStep) return stop();
       lastPrintedStep = step;
       if (configure.observer && configure.observer->samplerStep)
         configure.observer->samplerStep(step, total, logprob, loglik, logprior);
       PrintMcmcProgress(configure.outStream, mcmcStart, step, total, logprob, loglik, logprior);
-      return configure.StopRequested();
+      // the line is rewritten in place (it starts with a carriage return): end it after the last step, so that what
+      // the run prints next does not continue it ("ETA: 00:00:00Acceptance fraction: ...")
+      const bool ending = stop();
+      if (step == total || ending) configure.outStream << std::endl;
+      return ending;
     };
-    std::vector<std::vector<double>> samples;
+    long long sampleRows = 0;
     const SamplerOutcome outcome = RunSampler(configure, data, compound.get(), state, inputs, params, request, hooks,
-                                              samples);
+                                              sampleRows);
     if (outcome == SamplerOutcome::kRefused) {
       delete data;
       return -1;
@@ -268,11 +283,20 @@ static int runMCMC(Config &configure, const RunRequest &request) {
       return -1;
     }
 
+    // Stopped by a signal: the chain's files are complete up to the last step, and the exit value is the shell's for
+    // that signal (128 + its number), so that a script does not take the chain for a finished one.
+    const int stopSignal = configure.stopSignal ? configure.stopSignal->load() : 0;
     configure.outStream << std::endl
                         << std::endl;
-    configure.outStream << "MCMC sampling completed successfully!" << std::endl;
+    if (stopSignal != 0) {
+      configure.outStream << "MCMC sampling stopped by signal " << stopSignal
+                          << " after a whole step; samples.mcmc and walkers.mcmc are complete, and the same command "
+                          << "continues the chain." << std::endl;
+    } else {
+      configure.outStream << "MCMC sampling completed successfully!" << std::endl;
+    }
     configure.outStream << "Results saved to: " << configure.outputdir << "samples.mcmc" << std::endl;
-    configure.outStream << "Total samples generated: " << samples.size() << std::endl;
+    configure.outStream << "Total samples generated: " << sampleRows << std::endl;
 
     // Cleanup EC amplitude cache if it was used
     if (configure.paramMask & Config::USE_EXTERNAL_CAPTURE) {
@@ -283,7 +307,7 @@ static int runMCMC(Config &configure, const RunRequest &request) {
     // Cleanup
     delete data;
 
-    return 0;
+    return stopSignal != 0 ? 128 + stopSignal : 0;
   } catch (const std::exception &e) {
     configure.outStream << "Error during MCMC sampling: " << e.what() << std::endl;
     return -1;
@@ -390,7 +414,7 @@ int RunProgram(Config &configure, const std::vector<std::string> &arguments, con
       startMessage(configure);
       returnValue = runMCMC(configure, request);
 
-      if (returnValue != 0) {
+      if (returnValue != 0 && !(configure.stopSignal && configure.stopSignal->load() != 0)) {
         configure.outStream << "MCMC sampling failed." << std::endl;
       }
     } else {
@@ -427,5 +451,7 @@ int RunProgram(Config &configure, const std::vector<std::string> &arguments, con
 
   // a result file that could not be written whole (Config::ReportWriteFailure) fails the run
   if (returnValue == 0 && configure.OutputWriteFailed()) returnValue = 1;
+  // a sampler stopped by a signal ends with the shell's value for it (128 + the signal's number)
+  if (returnValue > 128 && configure.stopSignal && configure.stopSignal->load() != 0) return returnValue;
   return returnValue != 0 ? 1 : 0;
 }

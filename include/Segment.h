@@ -110,6 +110,10 @@ class Segment {
    * dimensionless and bounded by one.
    */
   bool IsAnalyzingPower() const { return isAnalyzingPower_; };
+  /// A gamma-ray profile (quantity gamma_profile): its readers' table from the pairs of `compound`, before the points
+  /// are made (src/GammaProfileSetup.cpp); nothing for another observable.
+  void BuildGammaProfile(const CompoundSystem *compound);
+  bool IsGammaProfile() const { return reaction_.observable == azure2::experiment::Observable::GammaProfile; }
   /// With IsAnalyzingPower: the general spin observable of the data set (ReactionSpec::spinObservable), null for A_y.
   const azure2::physics::SpinObservable *GetSpinObservable() const { return spinObservable_.get(); };
   /// True when the segment has no general spin observable, or has one that can be computed: particle pairs on both
@@ -605,6 +609,7 @@ class Segment {
   bool isAngDist_;
   bool isAnalyzingPower_;
   std::shared_ptr<const azure2::physics::SpinObservable> spinObservable_;
+  std::shared_ptr<const azure2::physics::GammaProfileTable> gammaProfile_;
   double lineWindow_ = 0.0;
   bool lineGroup_ = false;
   bool isUPOS_;

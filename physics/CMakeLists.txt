@@ -33,7 +33,9 @@ add_library(azure2_physics STATIC
   src/Elements.cpp
   src/ExternalR.cpp
   src/ExternalCapture.cpp
+  src/GammaProfile.cpp
   src/HybridPotential.cpp
+  src/InteriorTerms.cpp
   src/JpiBlock.cpp
   src/LevelMatrixDeterminant.cpp
   src/LevelMatrixSolver.cpp
@@ -127,7 +129,8 @@ add_test(NAME physics_system_unit COMMAND physics_system_unit_test)
 # determinant of the inverse level matrix against the 2 x 2 and 3 x 3 closed forms and the one-level denominator.
 # The spin observables of capture by Seyler and Weller's sums against the trace of the m-scheme amplitude and the
 # s-wave E1 closed form of Balbes et al. (1994) (capture_spin_test).  The Breit-Wigner cross sections of ENDF LRF=1
-# and LRF=2 against ENDF-102 Appendix D written out (breit_wigner_test).
+# and LRF=2 against ENDF-102 Appendix D written out (breit_wigner_test).  The Doppler-broadened gamma-ray profile
+# against a sum over the directions of the primary written out (gamma_profile_test).
 # (Sources named in full: repo_consistency checks that every tests/*_test.cpp is named here.)
 foreach(_src angular_coupling_test.cpp symmetric_eigen_test.cpp level_parameters_unit_test.cpp
              external_capture_unit_test.cpp observable_coupling_test.cpp pathways_unit_test.cpp
@@ -135,7 +138,7 @@ foreach(_src angular_coupling_test.cpp symmetric_eigen_test.cpp level_parameters
              collision_matrix_test.cpp channel_solve_test.cpp observables_test.cpp
              collision_matrix_adjoint_test.cpp channel_solve_adjoint_test.cpp
              observables_adjoint_test.cpp spin_observable_test.cpp level_matrix_determinant_test.cpp
-             capture_spin_test.cpp breit_wigner_test.cpp)
+             capture_spin_test.cpp breit_wigner_test.cpp gamma_profile_test.cpp)
   string(REPLACE "_test.cpp" "" _t ${_src})
   add_executable(physics_${_t}_test tests/${_src})
   target_link_libraries(physics_${_t}_test PRIVATE azure2_physics)
@@ -233,6 +236,16 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(physics_potential_background_test PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 add_test(NAME physics_potential_background COMMAND physics_potential_background_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/potential_background.csv)
+
+# Absorption and a depth slope inside the channel radius: the complex interior R-function against a closed form (a
+# constant complex well) and a Runge-Kutta integration written in the test, and the fold into a channel's row
+# (docs/upgrade/potential_background.md section 15).
+add_executable(physics_interior_terms_test tests/interior_terms_test.cpp)
+target_link_libraries(physics_interior_terms_test PRIVATE azure2_physics)
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(physics_interior_terms_test PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME physics_interior_terms COMMAND physics_interior_terms_test)
 
 # The interior direct capture of a background partial wave: the kernel against closed forms of the zero potential
 # (with and without a subtracted box pole), the bound-state rule on the 3He + 4He Gaussian potential against scipy

@@ -424,6 +424,27 @@ int main(int argc, char **argv) {
     check("the project without the priors: its chain in a thread beside another sampler = its chain alone (" +
               std::to_string(soloB.size()) + " bytes)",
           !soloB.empty() && pairB == soloB);
+    // The chain not kept in memory (what the program and pyazr ask for): the same file, nothing returned, and the
+    // walkers of the sampler library without a history.
+    {
+      Model m(withPriors, false, "solo_a");
+      RemoveChain(m.cfg.outputdir);
+      AZURECalcMCMC mc(m.data, m.compound, m.state, m.inputs, m.walkers, m.cfg);
+      mc.SetKeepChain(false);
+      std::vector<std::vector<double>> samples;
+      const bool ran = m.ok && mc.RunMCMCSampling(8, 60, m.Start(false), samples, 1.0, 1, false, 0.5);
+      check("SetKeepChain(false): the run returns no chain and counts the file's rows (" +
+                std::to_string(mc.SampleRows()) + ")",
+            ran && samples.empty() && mc.SampleRows() == 8 * 60);
+      check("SetKeepChain(false): samples.mcmc is the chain of the run that kept it, byte for byte",
+            !soloA.empty() && readFile("solo_a/samples.mcmc") == soloA);
+      nu::Walker walker(2, {1.0, 2.0});
+      walker.setKeepHistory(false);
+      for (int i = 0; i < 100; i++) walker.setPos({1.0 + i, 2.0}, -0.5 * i);
+      check("a walker told to keep no history holds its position and ln P only",
+            walker.historyRef().empty() && walker.logpHistoryRef().empty() && walker.getPos()[0] == 100.0 &&
+                walker.getLogP() == -49.5 && walker.getSteps() == 101);
+    }
   }
 
   std::printf("== (d) the support is the fit's limits, of every kind, in both bases\n");

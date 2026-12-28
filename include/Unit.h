@@ -139,7 +139,8 @@ class Unit : public Site {
   void CalcEDependentValues(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelRowSource *rows = nullptr);
   void ChannelKeys(WorkingCopy *data, const CompoundSystem *, std::vector<ChannelTable::Key> &);
   void CalcCoulombAmplitude(WorkingCopy *data, const CompoundSystem *);
-  void CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelTable *table = nullptr);
+  void CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelTable *table = nullptr,
+                             const CaptureColumnBlock::Site *known = nullptr);
   /// Site::RecalcEDependentValues for the point and, when the point's own values were not current, each slot
   /// emptied and recomputed at its present energy (rows and Coulomb amplitude).
   void RecalcEDependentValues(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelRowSource *rows = nullptr);

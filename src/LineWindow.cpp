@@ -324,7 +324,8 @@ std::shared_ptr<const LineNodeSet> LineNodesOf(const Site &site, const CompoundS
 
 std::string LineWindowProblem(int entranceKey, int exitKey, bool otherObservable, bool group, const CompoundSystem *compound,
                               const Config &configure) {
-  if (configure.paramMask & Config::USE_RMC_FORMALISM) return "the RMC formalism is not supported";
+  const PPair *in = compound->GetPairFromKey(entranceKey);  // (an unknown key is refused below)
+  if (in ? compound->Mode(in->GetNucleus()).rmc : compound->Modes().AnyRmc()) return "the RMC formalism is not supported";
   if (group && (!(configure.paramMask & Config::USE_BRUNE_FORMALISM) || (configure.paramMask & Config::USE_PARK_FORMALISM)))
     return "line_shape group is built for the Brune parametrization only";
   if (group && !(configure.paramMask & Config::USE_AMATRIX)) return "line_shape group is built for the A-matrix route only";
@@ -683,7 +684,7 @@ LineShapeChain LineShapeChainOf(const Site &site, const CompoundSystem *c, const
 
 }  // namespace azure2
 
-double GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) const {
+complex GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) const {
   if (lineNode_) {
     const AChannel *exitChannel = compound()->GetJGroup(jNum)->GetChannel(chNum);
     if (compound()->GetPair(exitChannel->GetPairNum())->GetPType() == 10)
@@ -691,7 +692,7 @@ double GenMatrixFunc::ExitSqrtPenetrability(Site *point, int jNum, int chNum) co
                  ? lineNode_->amp * pow(lineNode_->photonEnergy / hbarc, (double)exitChannel->GetL() + 0.5)
                  : 0.0;
   }
-  return point->GetSqrtPenetrability(jNum, chNum);
+  return point->GetOuterFactor(jNum, chNum);
 }
 
 complex GenMatrixFunc::ExternalElementAt(int k, int m, const complex &element) const {

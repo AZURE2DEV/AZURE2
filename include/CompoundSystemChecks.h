@@ -21,6 +21,10 @@ int RefuseForbiddenIdenticalChannels(const CompoundSystem &compound, const Confi
 /// box state the channel does not have are refused (-1, after the message); a `wave` whose (l, J) is no channel of
 /// its pair is warned about (it does nothing).
 int CheckPotentialWaves(const CompoundSystem &compound, const Config &configure);
+/// After the external-capture levels are made: what external capture with a wave that has interior terms (absorption,
+/// a depth slope) is not built for -- the rate mode, an unbound final state, terms that act at a bound final state's
+/// energy -- is refused (-1, with the reason).
+int CheckInteriorTermsCapture(const CompoundSystem &compound, const Config &configure);
 /// Warns of a channel with L+S odd on an identical spin-0 pair (it is kept: such a model is refused only with spin).
 void WarnForbiddenSpinlessChannels(const CompoundSystem &compound, const Config &configure);
 /// Warns of a particle channel with l > Config::maxLOrder / 2, whose Legendre terms above maxLOrder are dropped.

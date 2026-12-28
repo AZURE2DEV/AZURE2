@@ -636,7 +636,13 @@ observable but the angle-integrated and total cross section (differential
 cross sections, analysing powers, phases, Legendre coefficients, THM, line
 windows, E1/E2 parts). The analytic gradient is not available: fits and
 Jacobians take finite differences. The scattering-length report is not
-written. Tested by ``tests/breit_wigner`` (an independent closed form of
+written. In a project of several compound nuclei the mode can be one
+nucleus's (a ``nucleus_mode`` record with ``use_mlbw 1`` or ``use_slbw 1``;
+:doc:`../user_guide/endf`, "Several isotopes in one project"): the formulas
+are then used for the reactions of that nucleus, the refusals of pairs,
+levels and observables apply to it alone, and the other nuclei are computed
+with the level matrix; derivatives are finite differences for the whole
+project. Tested by ``tests/breit_wigner`` (an independent closed form of
 Appendix D) and ``tests/pyazr/endf_breit_wigner_test.py`` (ENDF/B-VIII.1
 files against FUDGE).
 

@@ -111,9 +111,18 @@ void BuildExternalR(Context &c);
 /// THM data set in the project).
 void BuildBoundaryConditions(Context &c);
 
+/// The `nucleus_mode` records of <nucleusModes> (NucleusModes.cpp): one entry per record into out_.nucleusModes, and
+/// the refusals that need the pairs (a nucleus that is no compound nucleus of the project, a nucleus named twice).
+void BuildNucleusModes(Context &c);
+
 /// A fission pair (pair type 30) in a reaction (BuildFission.cpp): refused as an entrance, and as an exit of anything
 /// but an angle-integrated cross section (E_REACTION_NOT_ALLOWED).  After the observable is read.  False after an error.
 bool FissionObservable(Context &c, const ValidatedRecord &r, const ReactionSpec &spec);
+
+/// The quantity gamma_profile (BuildGammaProfile.cpp): the observable and its gamma_line into spec, refused for a
+/// reaction that is not between two different particle pairs, a photon that does not couple the residual nucleus's
+/// spin to Ic, or an energy above its excitation.  False after an error.
+bool GammaProfileObservable(Context &c, const ValidatedRecord &r, ReactionSpec &spec);
 
 /// The records of <isospin> (Isospin.cpp): into out_.isospin, with the refusals that need the pairs and level IDs of
 /// <levels> or another record (a nucleus or a level named twice, no reference, a mix or a factor on a level without

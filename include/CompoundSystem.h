@@ -17,6 +17,7 @@
 #include "ObservedLevelTable.h"
 #include "LevelInputs.h"
 #include "LevelState.h"
+#include "NucleusModes.h"
 #include "InferenceTypes.h"
 #include "azure2/experiment/SetupSpecs.h"
 
@@ -71,6 +72,14 @@ class CompoundSystem {
   const CompoundNucleus *GetNucleus(int) const;
   /// "Z=10 A=23" style label of nucleus \p i.
   std::string NucleusLabel(int) const;
+  /// The calculation modes of the nuclei (NucleusModes.h): use_rmc, use_shift, use_mlbw and use_slbw per compound
+  /// nucleus, the project's options with the nucleus_mode records.  Every read of those four options asks here, with
+  /// the nucleus (1-based) of the J^pi group, the pair or the energy task at hand.  Resolved by Fill.
+  const NucleusModes &Modes() const { return *modes_; }
+  const NucleusMode &Mode(int nucleus) const { return modes_->Of(nucleus); }
+  /// The mode of the nucleus of pair `pair` (1-based position) and of J^pi group `group` (1-based).
+  const NucleusMode &ModeOfPair(int pair) const { return modes_->Of(pairs_[pair - 1].GetNucleus()); }
+  const NucleusMode &ModeOfGroup(int group) const { return modes_->Of(jgroups_[group - 1].GetNucleus()); }
   /// The model data (ModelData.h): the rows of the objective's term T9, read by Fill.
   const ModelDataSet &GetModelData() const { return *modelData_; }
   /// The gamma_decay records (GammaDecayMap.h), read by Fill; empty without <gammaDecays>.
@@ -281,6 +290,8 @@ class CompoundSystem {
   std::vector<PPair> pairs_;
   std::vector<JGroup> jgroups_;
   std::vector<CompoundNucleus> nuclei_;
+  /// The modes of nuclei_ (Modes()); empty until Fill resolves them.
+  std::shared_ptr<const NucleusModes> modes_ = std::make_shared<NucleusModes>();
   /// Set-up state.
   std::shared_ptr<const ModelDataSet> modelData_ = std::make_shared<ModelDataSet>();
   std::shared_ptr<const GammaDecaySet> gammaDecays_ = std::make_shared<GammaDecaySet>();

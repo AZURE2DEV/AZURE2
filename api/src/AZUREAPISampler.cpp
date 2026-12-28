@@ -202,9 +202,9 @@ EngineSample SampleWithEngine(AZUREAPI &api, const EngineSampleRequest &request)
   sample.outputDirectory = configure.OpenPath(configure.outputdir);
   sample.samplesFile = configure.OpenPath(configure.outputdir + "samples.mcmc");
   sample.walkersFile = configure.OpenPath(configure.outputdir + "walkers.mcmc");
-  std::vector<std::vector<double>> samples;
+  long long sampleRows = 0;
   sample.outcome = RunSampler(configure, api.data(), api.compound(), state, inputs, params, request.options,
-                              request.hooks, samples);
+                              request.hooks, sampleRows);
   if (sample.outcome == SamplerOutcome::kSampled) ReadSampleFile(sample.samplesFile, sample);
   return sample;
 }

@@ -43,10 +43,11 @@ struct SamplerHooks {
  * free parameters and the run's configuration on configure.outStream; samples.mcmc removed when overwriteSamples;
  * the sampler (AZURECalcMCMC on `data`, `compound` and copies of `state` and `inputs`), its priors, the run.
  * Writes samples.mcmc and walkers.mcmc, and every 10 steps the best walker's output files and param.mcmc, into
- * configure.outputdir.  `samples` receives the chain (every step of the file for a continued run).
+ * configure.outputdir.  The chain is that file's, not kept in memory (AZURECalcMCMC::SetKeepChain); `sampleRows`
+ * receives its number of rows after the run (every step of the file for a continued run).
  */
 SamplerOutcome RunSampler(const Config &configure, WorkingCopy *data, const CompoundSystem *compound, LevelState &state,
                           LevelInputs &inputs, AZUREParams &params, const RunRequest &request,
-                          const SamplerHooks &hooks, std::vector<std::vector<double>> &samples);
+                          const SamplerHooks &hooks, long long &sampleRows);
 
 #endif

@@ -196,6 +196,11 @@ class AMatrixFunc : public GenMatrixFunc {
    */
   bool PointTBar(Site *point, const azure2::Results &results, double fitBar, TMatrixCotangent &bar,
                  int xsComponent, bool ayCrossSection, const Site &rows, int rowSlot);
+  /// PointTBar's part for a gamma-ray profile (src/GammaProfileSetup.cpp): the internal cotangents of the value of
+  /// `reader` at its slot, added to tBar.
+  void GammaProfileTBar(const Site *point, const azure2::Results &results, const Site &reader, int slot, double fitBar,
+                        const azure2::EntrancePathways &P, const azure2::ExitRow &theDecay, int aa, int exitPairNum,
+                        std::vector<vector_c> &tBar);
   /*!
    * Reverse mode, second half: back-propagates T-matrix cotangents to the
    * level energies and reduced widths, at the energy of `energyPoint` (whose
