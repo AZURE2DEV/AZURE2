@@ -2,6 +2,7 @@
 // of the exit in the pathway table, PathwayTable.h) at the point's
 // energy and at each of its sub-points, their storage, and their value at an energy an energy shift has moved the
 // point to (from the energy tables, or interpolated between the segment's points).
+#include "InteriorTermsRow.h"
 #include "RunScratch.h"
 #include <cmath>
 #include <complex>
@@ -153,6 +154,8 @@ static complex ECPathwayAmplitude(const CompoundSystem *compound, const Config &
                                        : nullptr;
   complex expHSP = (row && row->P > 0.0) ? row->expHSP
                                          : theCoulombFunction.HardSpherePhase(pathway.l, entranceTwoJ, entranceRadius, cmEnergy);
+  // interior terms of the entrance wave: its phase factor is e^{-i phi~} s, as the channel's row holds it
+  expHSP *= InteriorTermsCaptureFactors(entrancePair, pathway.l, entranceTwoJ, entranceRadius, cmEnergy).s;
 
   // No photon below the final level (an unbound final state above the entrance energy): the pathway is closed.
   if (!(inEnergy - levelEnergy > 0.0)) return complex(0.0, 0.0);
@@ -203,7 +206,8 @@ static complex ECPathwayAmplitude(const CompoundSystem *compound, const Config &
  * entrance and exit pairs.
  */
 
-void Site::CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *compound, const Config &configure, const ChannelTable *table) {
+void Site::CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *compound, const Config &configure, const ChannelTable *table,
+                                 const CaptureColumnBlock::Site *known) {
   int aa = compound->GetPairNumFromKey(this->GetEntranceKey());
   if (compound->GetPair(aa)->GetPType() == 20) return;
   if (compound->GetPair(aa)->IsEntrance()) {
@@ -215,9 +219,14 @@ void Site::CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *compou
           int ir = compound->GetPairNumFromKey(this->GetExitKey());
           if (ecLevel->GetECPairNum() == ir) {
             const azure2::ExitRow &exit = ExternalCaptureExit(*compound, aa, ir, segment_key_);
+            std::size_t column = 0;
             for (int k = 1; k <= exit.num_groups; k++) {
               const azure2::SpinGroupRow &group = P.Group(exit, k);
-              for (int ecm = 1; ecm <= group.num_external; ecm++) {
+              for (int ecm = 1; ecm <= group.num_external; ecm++, column++) {
+                if (const complex *stored = known ? known->Find(column) : nullptr) {
+                  this->AddECAmplitude(k, ecm, *stored, configure);
+                  continue;
+                }
                 complex ecAmplitude = ECPathwayAmplitude(compound, configure, aa, P, group, P.External(group, ecm),
                                                          ecLevel->GetECEnergy(), this->GetCMEnergy(), table);
                 this->AddECAmplitude(k, ecm, ecAmplitude, configure);

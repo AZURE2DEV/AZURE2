@@ -194,7 +194,7 @@ void CheckProject(const std::string &name, const std::string &azr) {
   const SystemOfCompound builtF = BuildSystemOfCompound(*refF->compound, refF->inputs, refF->cfg);
   const phys::System &sys = built.system;
   const SystemOfCompoundMap &map = built.map;
-  const phys::ChannelFunctions cf = EngineChannelFunctions(*filled->compound, map, filled->cfg);
+  const phys::ChannelFunctions cf = EngineChannelFunctions(*filled->compound, map);
 
   Stat bruneG, bruneB, parkG, parkJ, formalE, formalG, formalB, parkFormalE, parkFormalG, outE, outG;
   Stat rtObs, rtPark, rtFormalE, rtFormalG, photonShift;

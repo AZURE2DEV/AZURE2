@@ -58,7 +58,78 @@ std::string DefaultNote(const ValidatedRecord &r, const std::string &field) {
 
 /// The `wave` fields of the record (l, J, depth, width, background interior boundary subtract capture, only) into s.waves; false after an
 /// error (reported).
-bool ReadWaves(Context &c, const ValidatedRecord &r, HybridPotentialSetting &s) {
+/// The interior terms of a wave (absorption*, depth_slope, depth_reference; potential_background.md section 15), or
+/// none.  `own` is the potential's pair.  False on an error (reported).
+bool ReadInteriorTerms(Context &c, const ValidatedRecord &r, const Value &w, const physics::PartialWave &pw,
+                       const HybridPotentialSetting &s, const PairInfo *own,
+                       std::optional<physics::InteriorTerms> &out) {
+  const Value *abs = w.Get("absorption"), *slope = w.Get("depth_slope"), *ref = w.Get("depth_reference");
+  const Value *above = w.Get("absorption_above"), *onset = w.Get("absorption_onset"), *rise = w.Get("absorption_rise");
+  const Value *shape = w.Get("absorption_shape");
+  const std::string wave = "wave l " + std::to_string(pw.l) + ": ";
+  auto fail = [&](const std::string &message) {
+    c.Error(codes::kPotentialWave, r, "wave", wave + message);
+    return false;
+  };
+  const bool gaussian = s.shape == physics::FormShape::Gaussian;
+  if (!abs) {
+    for (const char *word : {"absorption_shape", "absorption_radius", "absorption_diffuseness", "absorption_width",
+                             "absorption_above", "absorption_onset", "absorption_rise"})
+      if (w.Get(word)) return fail(std::string(word) + " belongs to an absorption: give absorption <W0>");
+  }
+  if (ref && !slope) return fail("depth_reference is the E0 of depth_slope: give depth_slope <V1>");
+  if (!abs && !slope) return true;
+  if (!pw.background)
+    return fail("absorption and depth_slope act through the interior background (they change its R-function inside the "
+                "channel radius): the wave needs background interior boundary <B_bg>");
+  if (!pw.background->subtract_nodes.empty() || pw.background->capture)
+    return fail("absorption and depth_slope are not built together with subtract or capture interior (the box states "
+                "and the interior capture are those of the real, energy-independent potential)");
+  physics::InteriorTerms t;
+  if (abs) {
+    t.absorption_MeV = InBase(*abs);
+    if (!(t.absorption_MeV >= 0.0)) return fail("absorption W0 must not be negative (W0 > 0 removes flux)");
+    if (shape && shape->word == "surface") {
+      if (gaussian)
+        return fail("absorption_shape surface is the derivative Woods-Saxon: it belongs to a woods_saxon central term");
+      t.shape = physics::AbsorptionShape::Surface;
+    }
+    for (const char *word : {"absorption_radius", "absorption_diffuseness"})
+      if (const Value *g = w.Get(word)) {
+        if (gaussian) return fail(std::string(word) + " belongs to a woods_saxon central term");
+        (std::string(word) == "absorption_radius" ? t.radius_fm : t.diffuseness_fm) = InBase(*g);
+      }
+    if (const Value *g = w.Get("absorption_width")) {
+      if (!gaussian) return fail("absorption_width belongs to a gaussian central term");
+      t.width_fm = InBase(*g);
+    }
+    if (above && onset) return fail("absorption_above and absorption_onset both give the onset: write one");
+    if (onset) t.onset_MeV = InBase(*onset);
+    if (above) {
+      const std::string text = PairText(above->pair);
+      const std::vector<int> keys = PairsNamed(above->pair.light, above->pair.heavy, above->pair.state, c.pairs_);
+      if (keys.empty()) return fail("absorption_above: no pair of <levels> is " + text);
+      if (keys.size() > 1)
+        return fail("absorption_above: the label " + text + " names " + std::to_string(keys.size()) +
+                    " pairs of <levels>; give the onset as a number, absorption_onset <energy>");
+      const PairInfo *named = c.Pair(keys[0]);
+      if (!named || !own) return fail("absorption_above: the pair " + text + " has no threshold to read");
+      t.onset_MeV = named->threshold - own->threshold;
+    }
+    if (rise) {
+      if (!t.onset_MeV)
+        return fail("absorption_rise is the width of the rise above an onset: give absorption_above or "
+                    "absorption_onset");
+      t.rise_MeV = InBase(*rise);
+    }
+  }
+  if (slope) t.depth_slope = slope->number.value;
+  if (ref) t.depth_reference_MeV = InBase(*ref);
+  out = t;
+  return true;
+}
+
+bool ReadWaves(Context &c, const ValidatedRecord &r, HybridPotentialSetting &s, const PairInfo *own) {
   for (const Value *w : r.GetAll("wave")) {
     physics::PartialWave pw;
     if (const Value *l = w->Get("l")) pw.l = (int)l->integer;
@@ -113,6 +184,7 @@ bool ReadWaves(Context &c, const ValidatedRecord &r, HybridPotentialSetting &s) 
       c.Error(codes::kPotentialWave, r, "wave", "wave l " + std::to_string(pw.l) + ": boundary, subtract, capture and the interior charges belong to a background");
       return false;
     }
+    if (!ReadInteriorTerms(c, r, *w, pw, s, own, pw.interior_terms)) return false;
     for (const physics::PartialWave &o : s.waves)
       if (o.l == pw.l && o.two_j == pw.two_j) {
         c.Error(codes::kPotentialWave, r, "wave", "wave l " + std::to_string(pw.l) + " is given twice for the same J");
@@ -186,7 +258,7 @@ void BuildPotentials(Context &c) {
         continue;
       }
     }
-    if (!ReadWaves(c, r, s)) continue;
+    if (!ReadWaves(c, r, s, info)) continue;
     s.coulomb_radius_fm = InBase(*coulomb);
     // r_m and the step: the table's defaults (HybridPotentialSetting's, the solver's) when absent, written to the log
     if (const Value *m = r.Get("matching_radius"))

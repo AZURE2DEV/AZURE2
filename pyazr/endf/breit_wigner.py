@@ -21,7 +21,8 @@ it, with ``use_mlbw=1`` (LRF=2) or ``use_slbw=1`` (LRF=1), ``use_brune=0``, ``tr
 - widths to amplitudes: gamma = sqrt(GN / (2 P_l(|E_r|))) (eq. D.7: Gamma_n(E) = P(E) GN / P(|E_r|)), as the
   Reich-Moore reader with Q = 0.
 
-Refused: NRO=1 (by the caller), NAPS other than 0 and 1, a negative AJ (no channel spin in LRF=1 and 2; FUDGE refuses
+NRO=1 with NAPS=0: the caller hands the table AP(E), the neutron channels' phase radius against energy.
+Refused: NRO=1 with another NAPS or interpolation law than linear-linear (by the caller), NAPS other than 0 and 1, a negative AJ (no channel spin in LRF=1 and 2; FUDGE refuses
 it too), a J no channel spin of l reaches, LRX=1 with GT < GN + GG + GF.  With LRX=0, GT is not read: Gamma = GN + GG
 + GF (p. 67).
 """
@@ -41,17 +42,19 @@ def _refuse(source, what, allowed, fix):
     return FormatRefused(what=f"{source}: {what}", allowed=allowed, fix=fix)
 
 
-def read_lrf12(c, source, head, iso, rng, formula_mass="u"):
+def read_lrf12(c, source, head, iso, rng, formula_mass="u", radius_table=()):
     """The LRF=1 or LRF=2 subsection at cursor ``c`` (after the range CONT ``rng``, pp. 66-67) as an LRF7 record
     (KRM=3, IFG=0, ``lrf`` the file's).  ``head``, ``iso``: the HEAD and isotope CONTs; ``formula_mass`` as
     :func:`pyazr.endf.reich_moore.read_lrf3`.  Where the l-lists give different AWRI the last is the target's mass,
-    and the competitive pair takes the first nonzero QX (as FUDGE, which reads one AWRI)."""
+    and the competitive pair takes the first nonzero QX (as FUDGE, which reads one AWRI).  ``radius_table``: the
+    pairs (E in eV lab, AP in 1e-12 cm) of an NRO=1 range (NAPS=0), the neutron channels' phase radius against
+    energy; the record's ``radius_table``."""
     from .material import M_NEUTRON_U
     if formula_mass not in FORMULA_MASSES:
         raise ValueError(f"formula_mass is one of {FORMULA_MASSES}, not {formula_mass!r}")
     lrf, naps = rng.l2, rng.n2
     if naps not in (0, 1):
-        raise _refuse(source, f"LRF={lrf} with NRO=0 and NAPS={naps}", "NAPS=0 (P and S at the radius of eq. D.14, "
+        raise _refuse(source, f"LRF={lrf} with NAPS={naps}", "NAPS=0 (P and S at the radius of eq. D.14, "
                       "the phase at AP) or NAPS=1 (AP everywhere), p. 349", "NAPS=2 belongs to NRO=1; correct the file")
     spi_rec = c.cont()
     spi, ap, nls = spi_rec.c1, spi_rec.c2, spi_rec.n1
@@ -135,7 +138,12 @@ def read_lrf12(c, source, head, iso, rng, formula_mass="u"):
     if naps == 0:
         notes.append(f"NAPS=0: penetrability radius {radius_pen * 10.0:.6g} fm (eq. D.14, the target mass "
                      + ("in u, AWRI x m_n, as FUDGE and SAMMY" if formula_mass == "u" else "AWRI as ENDF-102 writes it")
-                     + f"); phase radius AP = {ap * 10.0:.6g} fm")
+                     + (f"); phase radius AP = {ap * 10.0:.6g} fm" if not radius_table else
+                        f"); NRO=1: the neutron channels' phase radius is the file's AP(E), {len(radius_table)} points "
+                        f"from {radius_table[0][0]:.6g} to {radius_table[-1][0]:.6g} eV, linear between them "
+                        f"({min(a for _, a in radius_table) * 10.0:.6g} to "
+                        f"{max(a for _, a in radius_table) * 10.0:.6g} fm); the AP of the SPI record "
+                        f"({ap * 10.0:.6g} fm) is not used for them"))
     spin_groups = []
     for l, groups in by_l.items():
         parity = 1 if l % 2 == 0 else -1
@@ -154,4 +162,4 @@ def read_lrf12(c, source, head, iso, rng, formula_mass="u"):
     notes.append(f"LRF={lrf} holds no channel spin and no parity of the target: the lowest channel spin that reaches "
                  "J, and + (the cross sections depend on neither)")
     return LRF7(head.c1, head.c2, iso.c1, iso.c2, rng.c1, rng.c2, naps, 0, 3, 0, tuple(pairs), tuple(spin_groups),
-                source, lrf=lrf, notes=tuple(notes))
+                source, lrf=lrf, notes=tuple(notes), radius_table=tuple(radius_table))

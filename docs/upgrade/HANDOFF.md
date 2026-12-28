@@ -14,6 +14,191 @@ weight. Test: `EvWindow` in `experiment/tests/kernels_test.cpp` (fails without t
 Not addressed: a kernel much narrower than the Doppler width is folded on few rows, and the folded transmission then
 differs from the unfolded one by up to 5e-4 at 200 quadrature points (more points remove it).
 
+## 2026-12-27 — `chore/combine-approved-1227`: seven branches in one, and the report of a stale intEC file
+
+- **What:** `feat/endf-radius-table`, `feat/nucleus-mode`, `fix/mcmc-stop-resume-memory` (with the `--steps` help),
+  `feat/absorptive-interior-capture`, `perf/capture-integral-reuse`, `feat/doppler-profile` and
+  `feat/gamma-profile-data` merged together. Where they met: `Site::CalcEDependentValues` takes the phase radius at
+  the energy (`GetPhaseRadius(E)`), the shift switch of the nucleus's mode (`mode.shift`) and the interior terms.
+- **Changed for existing input:** a run that finds an intEC file with another signature and columns beside it
+  (`<file>.columns`) prints a `NOTE:` that unchanged amplitudes are taken from the columns, in place of the warning
+  ending "Recalculating the integrals", which was untrue there. Every other case prints the warning as before.
+- **Checks:** `tests/ec_columns` (the note); the four signature tests still find the warning.
+
+## 2026-12-26 — `feat/gamma-profile-data`: gamma-ray profiles fitted with the other data (`quantity gamma_profile`)
+
+Asked for by the PI (2026-12-26). Stacked on `feat/doppler-profile`. Design, equations, numbers: `gamma_profile.md`.
+
+- **What:** a data kind for the Doppler-broadened line of a recoiling nucleus's gamma ray: the required field
+  `gamma_line`, the column role `E_gamma`, the unit family `b/sr/MeV`; `physics/GammaProfile` (the quadrature and its
+  cotangent), `SiteObservable::kGammaProfile`, `src/GammaProfileSetup.cpp`, `experiment/src/BuildGammaProfile.cpp`.
+  Analytic gradient, target folding, screening.
+- **Found and fixed on the way (in dev since e7d86bfa, 2026-11-12):** `Unit::RowSetOver` stored one angle for a row
+  set whose rows differ per slot without a lab angle, and `RowSet::AngleAt` read past it. Hit by a folded particle exit
+  with Q coefficients (`detector ... attenuation`) and `theta_cm` data: 12C(a,a')12C\* behind a 6 eV foil gave 5.597e-3
+  or nan instead of 5.762e-3 b/sr. Test: `tests/q_attenuation`.
+- **Open:** `gamma_profile.md` section 4; the ANU profiles exist as figures only and would have to be digitized.
+
+## 2026-12-26 — `feat/doppler-profile`: Doppler-broadened gamma-ray profiles (`pyazr.doppler_profile`)
+
+Asked for by the PI (2026-12-26): the line shapes of the 4.44 MeV gamma ray in the ANU papers on 12C(alpha, alpha'
+gamma) and 15N(p, alpha1 gamma) (Cloud and Ophel 1969; Ophel et al. 1971; Bray et al. 1977). From dev c9bd2b92.
+
+- **What:** `pyazr/doppler_profile.py`, a calculation on top of `Session.secondary_correlation` (no engine change):
+  the photon's decay amplitudes as a substate sum over the residual nucleus's density matrix, two-body kinematics,
+  the Doppler shift to first order in beta, a Gaussian resolution. Returns d^2 sigma/dOmega_gamma dE_gamma at a
+  detector angle, and at 0 or 180 deg the correlation over the primary's angle with its Legendre coefficients.
+- **Checks:** `pyazr_doppler_profile` (`tests/pyazr/doppler_profile_test.py`): single levels 1-, 3-, 4+ at 0 deg
+  against |Y_(l' 1)|^2 (1e-15); a 2+ level with l' = 0 gives nothing at 0 deg; off the axis (45, 90 deg) against a
+  calculation from the alpha particle's amplitudes and the quadrupole radiation pattern (1e-13); the profile's
+  integral against the `secondary_gamma` data kind at five angles and, summed over directions, against the cross
+  section, with two interfering levels and with 15N + p's two channel spins (1e-15).
+- **Open:** no slowing of the recoil before
+  emission (Cockburn, Stark and Krone's correction); a point detector; the mixing ratio of L + 1 is carried but its
+  sign convention has no reference test; no comparison with the published profiles (they exist as figures only).
+## 2026-12-26 — `perf/capture-integral-reuse`: capture amplitudes that do not depend on what changed are kept
+
+On top of `feat/absorptive-interior-capture` (below). A joint fit with 18 numbers of a hybrid potential free spent
+99.7 % of an iteration in set-ups, nearly all in capture integrals, because the signature of `intEC.dat` covers the
+whole potential and one changed number discarded every amplitude (the PI's approval 2026-12-26).
+
+- **What:** `intEC.dat.columns` beside the file (`include/CaptureColumns.h`, `src/CaptureColumns.cpp`): one column per
+  external pathway of a segment or leaf, with a key of what that column depends on. Of a pair's potential the key takes
+  only the `wave` entries `physics::FindWave` returns for the partial waves the column reads: the entrance pair's own,
+  the wave the capture starts from and the final state's (a bound one without its background and interior terms, which
+  it does not read). Three versions of each are kept (base, up, down).
+- **One list of inputs:** `src/ECSignatureHash.cpp` feeds both the file's signature and the columns' keys, so an input
+  added to the one is in the other. No signature of an existing file changes. A change of the integrals' numbers bumps
+  the version there, which discards the columns too.
+- **When:** only in runs that reuse integrals (pyazr, `--capture-amplitudes`), only for a model with `wave` entries, not
+  in the rate mode or with `--no-ec-table`. A session that finds no `intEC` file computes everything and leaves columns.
+- **Checks:** `tests/ec_columns` (every comparison is byte for byte with a full computation).
+- **Open:** the central term is in every key, although waves with a depth and geometry of their own do not read all of it.
+
+## 2026-12-26 — `feat/absorptive-interior-capture`: external capture from a wave with interior terms
+
+On top of `feat/absorptive-interior` (below), asked for by the same fit, whose project has 3He(α,γ) capture data (the
+PI's approval 2026-12-26).
+
+- **What:** the refusal of external capture for a wave with absorption or a depth slope is replaced by the
+  calculation (`potential_background.md` section 15.5): the background's own wave outside a_c with its complex phase
+  shift (`StandingWave` in `src/ECIntegral.cpp`), the wave a level feeds divided by D
+  (`InteriorTermsCaptureFactors`, `src/InteriorTermsRow.cpp`), the entrance factor of channel capture complex
+  (`Site::GetOuterFactor` in `AMatrixFunc.cpp` and the adjoint; `channel_capture_factor` takes a complex factor).
+- **Unchanged:** every project without terms that act (both factors are 1 and the old expressions are taken).
+- **Refused** (E_POTENTIAL_WAVE, `CheckInteriorTermsCapture`): the rate mode, an unbound final state, terms that act
+  at a bound final state's energy.
+- **Checks:** `tests/absorptive_interior` part 8 against `make_capture_reference.py`: direct capture 4e-5, through a
+  level 1.3e-3 (the same without the terms), zero terms digit for digit, gradient, threads, the refusals.
+- **Open:** no independent reference for channel capture through another pair's channel, a closed entrance channel,
+  E2/M1, a final state in a background wave of its own; the capture inside a_c of such a wave is not computed.
+
+## 2026-12-26 — `feat/absorptive-interior`: absorption and an energy-dependent depth inside the channel radius
+
+Asked for by a fit of 3He + 4He elastic scattering and A_y that reaches the 6Li + p region with no open reaction
+channel in the model (the PI's approval 2026-12-26). From dev 9ea99e3f.
+
+- **What:** a `wave` of a `potential` record with `background interior` can carry, inside its channel radius only,
+  `absorption <W0>` (−i W f_I; `absorption_shape volume|surface`, its own radius/diffuseness/width; an onset by
+  `absorption_above <pair>` or `absorption_onset <energy>`, with `absorption_rise`) and `depth_slope <V1>` with
+  `depth_reference <E0>` (`potential_background.md` section 15). The change of the interior R-function, ΔR = R_t −
+  R_pot (complex), is folded into the channel's row on top of the real dressing, like an `external_r`
+  (`physics/src/InteriorTerms.cpp`, `src/InteriorTermsRow.cpp`); the level term's outer factor becomes complex: the
+  row's √P holds its modulus and a new per-channel outer phase the rest (`Site::GetOuterFactor`,
+  `ChannelTablesAtE::outer_phase`, `pathway_amplitude` with complex factors). At a level energy `ChannelFunc::Shift`,
+  `Penetrability` and `ShiftDerivative` are those of the folded element (Brune's parameters use them).
+- **Unchanged:** a project without the keywords, and one whose terms do not act (W0 = 0, slope 0, below the onset):
+  ΔR is exactly 0 and every number is as before.
+- **Refused** (E_POTENTIAL_WAVE, with the reason) for a wave with terms that act: the R-matrix route, `use_shift=0`,
+  Park's parameters, a Breit-Wigner mode, an `external_r` on the same channel (external capture: the entry above); and
+  when read: no `background`, with `subtract` or `capture interior`, a negative W0, a rise without an onset.
+- **Checks:** `physics_interior_terms` (closed form, a Runge-Kutta integration, the fold against the collision
+  function of the whole well); `tests/absorptive_interior` (scipy's complex potential: phases 7e-6 deg, dσ/dΩ 2e-7;
+  the same with a level in Brune's parameters; zero terms digit for digit; gradient; threads; refusals).
+- **Open:** the lost flux appears in no channel (no reaction cross section for it); a coupled-channel potential
+  coupling that would route it is not built; the numbers are fitted from outside (`pyazr.record_fit`), not by the
+  engine; a depth slope makes the potential jump at a_c; not tested: a reaction channel with an absorptive entrance
+  wave, internal capture from such a wave, the surface form in the engine, a fit of W. The Qt program shows the
+  keywords from the schema but was not built or run here.
+## 2026-12-25 — `fix/mcmc-stop-resume-memory`: the sampler's chain across killed runs, its memory, its progress line
+
+From `dev` 089ab51d. Three reports of a long production chain (128 walkers, 45 parameters, 150,000 steps), each
+reproduced on a copy of `tests/13N`.
+
+- **A killed run restarted from an older ensemble.** `walkers.mcmc` was written at a run's end only, and the command
+  had no signal handler: after a kill the next run continued the numbering of `samples.mcmc` from the ensemble of
+  the run before. Now `walkers.mcmc` is rewritten after every step (`SaveWalkerState`, temporary file and rename); a
+  continued run takes its ensemble from the last whole step of `samples.mcmc` (`ReadChainFileEnd`,
+  `ChainStepPositions`, `src/AZURECalcMCMCChain.cpp`) and says so when `walkers.mcmc` is not that step; a file that
+  ends inside a step or a row is cut back to its last whole step; `AZURE2 mcmc` ends after the step in progress on
+  SIGINT/SIGTERM (`Config::stopSignal`, the handler in `src/AZURE2.cpp`) with exit status 128 + the signal.
+- **Memory grew with every step.** `nu::Walker` kept every position; the only reader was `get_chain()` at the end.
+  `Walker::setKeepHistory`, `Mcmc::set_keep_history`, `AZURECalcMCMC::SetKeepChain(false)`: `RunSampler` (the command
+  and pyazr) keeps no chain and returns the number of rows of `samples.mcmc` (its last argument, a vector before).
+  `RunMCMCSampling` called directly keeps the chain as before.
+- **Progress line.** `PrintMcmcProgress` sets `std::right` (a left-adjusted table before it made 65 s read
+  "00:10:50") and restores the stream's flags.
+- **State outside the rule:** one row added to `tests/consistency/allowed_state.tsv`, `receivedStopSignal` in
+  `src/AZURE2.cpp`: a signal handler can reach process-wide state only. To review.
+- **Changed for existing output:** "Total samples generated" of a fresh run is steps x walkers (the rows of the
+  file; it counted the initial ensemble too); the exit status of a run stopped by a signal.
+- **Checks:** `tests/mcmc_stop_resume` (an older `walkers.mcmc`, none, a file cut inside a row, SIGTERM, the
+  progress line), `sampler_objective` (the chain not kept: same file byte for byte, no history).
+- **Open:** `samples.mcmc` is text, 17 digits: 150 kB per step at 128 walkers and 45 parameters; no thinning option
+  and no binary form. pyazr's `sample_with_engine` still reads the whole file back for its return value. The memory
+  of a long run was not measured again here.
+## 2026-12-25 — `feat/nucleus-mode`: the calculation mode of one compound nucleus (`nucleus_mode` records)
+
+Asked for by the element reader of the same day (`endf.md` section 13.21): natural Ni and Cu of ENDF/B-VIII.1 mix
+Reich-Moore with multilevel Breit-Wigner isotopes and SHF=1 with SHF=0, and the four options were the project's.
+From `feat/endf-element` 26d3e3eb.
+
+- **What:** a record kind `nucleus_mode <name>` in a new section `<nucleusModes>`: `nucleus <A><Symbol>` and any of
+  `use_rmc`, `use_shift`, `use_mlbw`, `use_slbw` (`0`/`1`) for that compound nucleus; what it does not state is
+  `<config>`'s (`endf.md` section 13.22, `project_format3.md` section 3.12). `use_brune`, `use_park` and
+  `transform` stay the project's. The engine reads the four from one table of the compound system
+  (`include/NucleusModes.h`, `CompoundSystem::Modes()`), resolved in `CompoundSystem::Fill`; no read of them from
+  `Config` is left outside that table, the option rows and the run preparation's external-capture decision.
+  `pyazr.endf.to_project_element` writes the records for an element of mixed formalisms instead of refusing it.
+- **Changed for existing input:** nothing in a project without records (no existing test's number or expected file
+  changed). `to_project_element` now returns a project where it raised `FormatRefused` for evaluations differing
+  in the four options (it still refuses a different `use_brune` or `transform`); `tests/pyazr/endf_element_test.py`
+  follows (three refusals became three merged-against-alone comparisons). Signatures: `ChannelSpace::Update` takes
+  the group's Reich-Moore setting, `EngineChannelFunctions(compound, map)` and `BreitWignerCrossSection` no longer
+  take the `Config`, `ThmThroughEnergyTasks` takes the compound system, `PathwayTableOptions::rmatrix_capture` is
+  a list per entrance pair, `WithOptions` takes the project's records. Pair records have four new fields
+  (`use_rmc`, `use_shift`, `use_mlbw`, `use_slbw`); `Session.describe()` has `nucleus_modes`; `--describe` prints
+  the records' modes after the options when a project has records.
+- **Refused rather than approximated** in a project whose nuclei have different modes: external capture,
+  `gamma_decay` records, isospin records, `datum` records, THM data, the reaction rate (the table of section
+  13.22). Per nucleus: `boundary_condition` records, the Breit-Wigner refusals, the scattering-length report.
+  Run-wide: finite-difference derivatives when any nucleus is Breit-Wigner.
+- **Checks:** `tests/nucleus_mode` (50 checks; each nucleus the same digits as alone, the sums to 6.5e-11 in the files), `pyazr_nucleus_mode` (0 in a session; Jacobian against central differences 8.3e-8 and 4.7e-7), `experiment_nucleus_mode`,
+  `pyazr_endf_element` (three mixed pairs, 0 at 20 energies), and by hand natural Ni and Cu of ENDF/B-VIII.1 (400 energies each: the element and every isotope equal the one-isotope projects, largest
+  relative difference 0; 1,182 and 2,141 levels).
+- **Open:** the Qt program and the browser editor were not built or run with the kind (the browser form is made
+  from the schema); the Qt program has no screen for `<nucleusModes>` and keeps the section as text. No flag or
+  session keyword sets a nucleus's mode. External capture, gamma decays, isospin, model data, THM and the rate in
+  a mixed project are refusals, not rules. The gradient of a project with one Breit-Wigner nucleus is finite
+  differences for every nucleus, with the engine's step 1e-6 (|x| + 1): 9 eV on a level energy, too coarse for
+  levels of 50 eV (the energy components of `tests/nucleus_mode`'s case (a) differ from a 1e-9 MeV step's by more
+  than their size, in the one-nucleus Breit-Wigner project as well; found here, not changed). `rmfit` was not run on a project with records. ENDF export
+  (`pyazr.endf.from_session`, `write`) of a mixed project was not looked at: it takes one compound nucleus.
+## 2026-12-25 — `feat/endf-radius-table`: the scattering radius against energy (ENDF NRO=1)
+
+- **Why:** 52 ENDF/B-VIII.1 neutron files give the scattering radius as a table AP(E) (NRO=1; all LRF=2, NAPS=0,
+  linear-linear) and were refused. With NAPS=0 only the hard-sphere phase takes AP(E); P and S stay at the radius of
+  eq. D.14.
+- **What:** the field `phase_radius_table` of `channel_radius` (pairs of channel energy in MeV, c.m., and radius in
+  fm; linear between points, end values outside; `E_CHANNEL_RADIUS_PHASE_TABLE`), read by the channel tables through
+  `AChannel::GetPhaseRadius(E)`. `pyazr.endf` reads the TAB1 for LRF=1, 2 with NAPS=0 and writes one record per l of
+  the incident pair. Refused: NRO=1 with LRF=3 or 7, with NAPS=1 or 2, another interpolation law.
+- **Changed for existing input:** nothing; a file with NRO=1 of this kind is now converted.
+- **Checks:** `tests/phase_radius` (f), (g); `experiment_build`; `pyazr_endf_breit_wigner` (f). By hand: 31Si of
+  ENDF/B-VIII.1 against FUDGE's 0 K reconstruction, total, elastic and capture: 1.2e-8 at 150 points from 1 eV to
+  1 keV.
+- **Open:** a channel radius (P and S) against energy, which NAPS=1 with NRO=1 would need; no file has it.
+
 ## 2026-12-25 — `feat/orela-resolution`: SAMMY's analytic ORELA resolution function as a UDR table
 
 From `dev` a9dc6eed. No C++ changed.

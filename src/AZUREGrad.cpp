@@ -548,8 +548,9 @@ namespace {
 // differences.
 bool FormalPartsOutsideAdjoint(const CompoundSystem *compound, const LevelState &state, const ParamIndexMap &pmap,
                                const Config &config) {
-  // The Breit-Wigner mode (BreitWigner.h) builds no level matrix: its derivatives are finite differences.
-  if (config.useMLBW || config.useSLBW) return true;
+  // The Breit-Wigner mode (BreitWigner.h) builds no level matrix: its derivatives are finite differences, for the
+  // whole evaluation when any compound nucleus is in the mode (NucleusModes.h).
+  if (compound->Modes().AnyBreitWigner()) return true;
   if (compound->HasFormalECFinalBlocks()) return true;
   return compound->FormalCaptureMasksOutsideAdjoint(state, [&pmap](int j, int la, int ch) {
     const int full = pmap.GammaIndexFlat(j, la, ch);

@@ -1,6 +1,7 @@
 // The Legendre polynomials of a point: P_l(cos theta) at its c.m. angle, or, for a target effect with
 // finite-geometry attenuation (Q) coefficients, their lab-frame average over the detector (Gauss-Legendre rule,
 // lab boost of the detected particle), with their getters and setters.
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -10,6 +11,7 @@
 #include "Kinematics.h"
 #include "PPair.h"
 #include "TargetEffect.h"
+#include "azure2/physics/GammaProfile.h"
 
 /// The maximum order of the Legendre polynomials stored in the point object.
 
@@ -142,13 +144,18 @@ void Site::CalcLegendreP(WorkingCopy *data, int maxL, const CompoundSystem *comp
   // A slot holding Legendre coefficients has no angle: its readers' rows apply them (ValueFor).
   if (is_sub_point_ && AngleFree()) return;
   if (maxL >= 0) {
-    std::vector<double> p(maxL + 1);
+    std::vector<double> p(AngularRowLength(maxL));
     this->LegendreRowAt(this->GetCMEnergy(), maxL, compound, targetEffect, p.data());
-    for (int l = 0; l <= maxL; l++) this->AddLegendreP(p[l]);
+    for (double value : p) this->AddLegendreP(value);
   }
 }
 
+std::size_t Site::AngularRowLength(int maxL) const {
+  return Settings().profileTable ? Settings().profileTable->rowLength() : (std::size_t)std::max(maxL + 1, 0);
+}
+
 bool Site::RowDependsOnEnergy(const CompoundSystem *compound, const TargetEffect *targetEffect) const {
+  if (Settings().profileTable) return true;  // the recoil's velocity
   if (!targetEffect || targetEffect->NumQCoefficients() <= 0 || !compound) return false;
   const PPair *entrancePair = compound->GetPair(compound->GetPairNumFromKey(this->GetEntranceKey()));
   const PPair *exitPair = compound->GetPair(compound->GetPairNumFromKey(this->GetExitKey()));
@@ -164,6 +171,10 @@ void Site::LegendreRowAt(double cmEnergy, int maxL, const CompoundSystem *compou
 
 void Site::LegendreRowAt(double cmEnergy, double cmAngle, int maxL, const CompoundSystem *compound, const TargetEffect *targetEffect,
                          double *p) const {
+  if (const azure2::physics::GammaProfileTable *profile = Settings().profileTable) {
+    profile->row(cmEnergy, cmAngle, p);  // the "angle" of a profile's point is its gamma-ray energy (MeV)
+    return;
+  }
   const double x = cos(cmAngle * pi / 180.0);
   LegendreSeries(maxL, x, p);
   const int numQ = targetEffect ? targetEffect->NumQCoefficients() : 0;

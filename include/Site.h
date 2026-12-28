@@ -1,5 +1,6 @@
 #ifndef AZURE2_SITE_H
 #define AZURE2_SITE_H
+#include "CaptureColumns.h"
 #include "CalculationPlan.h"
 #include <algorithm>
 #include <array>
@@ -232,6 +233,8 @@ class Site {
   }
   /// Whether the point's angular row depends on the energy: Q coefficients on a particle-to-particle reaction that is
   /// not charged elastic scattering, UPOS or A_y (the detector averages the lab distribution: CalcLegendreP).
+  /// The doubles of the reader's angular row: P_0 .. P_maxL, or the weights of a gamma-ray profile.
+  std::size_t AngularRowLength(int maxL) const;
   bool RowDependsOnEnergy(const CompoundSystem *, const TargetEffect *) const;
   /// The row P_L Q-transformed at c.m. energy `cmEnergy` (MeV) and c.m. angle `cmAngle` (deg; the point's own where
   /// not given), L = 0 .. maxL, into p.
@@ -296,6 +299,9 @@ class Site {
   double GetSFactorConversion() const;
   /// \f$\sqrt{P_c}\f$ for the channel at (J-group, channel), both 1-based.
   double GetSqrtPenetrability(int, int) const;
+  /// The channel's factor in the level term of the collision matrix: sqrt(P) times its outer phase (1 unless the
+  /// channel's wave has interior terms, physics/InteriorTerms.h).
+  complex GetOuterFactor(int, int) const;
   /// THM entrance transfer form factor M_l = (b-1) j_l - rho dj_l/drho + C_l for
   /// JGroup/channel, assembled with the given (possibly complex) boundary b;
   /// C_l is the external Coulomb term, 0 unless requested (0 if not stored).
@@ -447,6 +453,7 @@ class Site {
   void AddLoElement(int, int, complex);
   /// Store a \f$\sqrt{P_c}\f$ at (J-group, channel).
   void AddSqrtPenetrability(int, int, double);
+  void AddOuterPhase(int, int, complex);
   /// Store a Coulomb phase factor at (J-group, channel).
   void AddExpCoulombPhase(int, int, complex);
   /// Store a hard-sphere phase factor at (J-group, channel).
@@ -457,7 +464,9 @@ class Site {
   void SetCoulombAmplitude(complex);
   /// Compute the external-capture amplitudes for every matching pathway.
   /// `table`: the stage's channel table, for sqrt(P) and exp(-i phi) at a_c (null: computed).
-  void CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelTable *table = nullptr);
+  /// `known`: this site's place in the stored columns (CaptureColumns.h), whose amplitudes are taken as they are.
+  void CalculateECAmplitudes(WorkingCopy *data, const CompoundSystem *, const Config &, const ChannelTable *table = nullptr,
+                             const CaptureColumnBlock::Site *known = nullptr);
   /// Keep an external-capture amplitude of pathway (k, m) at the point's energy (or at `energy`, MeV c.m.); with
   /// --no-ec-table also in the run's cache (RunECAmplitudes).
   void AddECAmplitude(int, int, complex, const Config &);
@@ -513,6 +522,10 @@ class Site {
     vector_c exchange;    ///< X_l (b/sr), empty without spin-dependent exchange
   };
   void SetElasticCoefficients(azure2::Results &r, const ElasticCoefficients &e) const;
+  /// The amplitudes of a gamma-ray profile (SiteObservable.h, profile_record): their factor, C(a, l') at a orders + l'.
+  void SetGammaProfileCoefficients(azure2::Results &r, double factor, int orders, const vector_c &coefficients) const;
+  /// fitBar x 2 d(value of `reader` at its slot)/dC* of the bare amplitudes, at the same positions; `orders` out.
+  vector_c GammaProfileCotangent(const Site &reader, int slot, const azure2::Results &r, double fitBar, int &orders) const;
   /// The coefficients of an analysing power (SiteObservable.h, ay_record), written by
   /// GenMatrixFunc::AnalyzingPowerCoefficientsOf.
   struct AnalyzingPowerCoefficients {

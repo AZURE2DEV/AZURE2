@@ -798,6 +798,18 @@ and kind; the implications and contradictions are two small tables beside it. Th
 (`pyazr.kinds()["options"]`) is derived: the option rows of `ConfigKeys()`, then the three that are not project
 state (`data_mode`, `coulomb_table`, `cwd`), each with its reason. The program's flags are parsed from the rows; the
 engine's storage of each option in `Config` (a bit of `paramMask` or a member) is one row of `src/ProjectOptions.cpp`.
+
+**Four options per compound nucleus** (2026-12-25; `endf.md` section 13.22). `use_rmc`, `use_shift`, `use_mlbw` and
+`use_slbw` say how one compound nucleus is calculated, and a project can hold several (the isotopes of an element,
+evaluated in different formalisms). A record `nucleus_mode <name>` of the section `<nucleusModes>` (`nucleus
+<A><Symbol>`, then any of the four as `0` or `1`) states them for one nucleus; what it does not state, and every
+other option, is the project's as above (the key, or the flag or keyword that replaced it). The contradictions of
+the table hold for each nucleus's resolved mode against the project's `use_brune` and `transform`
+(`E_NUCLEUS_MODE_OPTIONS`, in the same three parts; the reader with the file's keys, the engine again with the
+run's); a record of a nucleus no pair forms and a second record of a nucleus are refused
+(`E_NUCLEUS_MODE_NUCLEUS`, `E_NUCLEUS_MODE_TWICE`). The engine reads the four through one table of the compound
+system (`CompoundSystem::Modes()`), never from `Config`, once the system is filled. `--describe` lists the modes of
+the records after the options. No flag and no session keyword sets a nucleus's mode: it is project state only.
 A unit test fails when a row has no storage, when a default of the row differs from `Config::Reset`, or when a field
 of `RuntimeOptions` is neither a row nor on the list of options that are not project state.
 
@@ -1027,6 +1039,7 @@ units 1/uC, 1/mC, 1/C, with the model scaled by 10⁻⁶ C/(q e) for 1/uC etc., 
 | `ratio_to_rutherford` | 1 | E_lab, E_cm; theta_lab, theta_cm | reaction elastic, charged, not identical | Ratio(Fold[dσ/dΩ], Fold[σ_R]); new leaf `rutherford` (S14) | `,DA,,RTH`, `PAR,DA,,RTH` (elastic) | identical particles ("use ratio_to_mott", K2); neutral; inelastic ("not defined: give dsigma_domega") |
 | `ratio_to_mott` | 1 | as above | reaction elastic, identical particles | Ratio(Fold[dσ/dΩ], Fold[σ_Mott]) | `,DA,,MOT` (identical-particle reading only, `data_kinds.md` §3.2 finding 2) | non-identical |
 | `legendre` | 1 for normalised expansions, b/sr for `absolute`, b for `4pi` | E_lab, E_cm; `order` | requires `expansion a_over_a0|absolute|rsl|2l2|4pi`; norm `fixed` for normalised expansions (today's rule, `data_formats.rst:143-154`) | linear maps of the c.m. coefficient leaves A_L | `,DA,,LEG`, `LEG/RS`, `LEG/RSL`, `LEG/2L2`, `LEG/4PI` with `NUMBER-CM` | lab-frame coefficients; `RSD`, `RS0`, `1K2`, `LEG/RTH` (K3) |
+| `gamma_profile` | b/sr/MeV family, `arbitrary` | E_lab, E_cm; E_gamma (energy, in the place of an angle) | requires `gamma_line L <L> Ic <Ic> energy <E> detector <angle> resolution <FWHM> [delta <δ>]`; allows `target` (layer), `beam`; one reaction to an excited residual nucleus | d²σ/dΩ_γ dE_γ(r, E_γ) of the recoiling nucleus's γ ray (`gamma_profile.md`) | — | data sets only |
 | `analyzing_power` | 1 | E_lab, E_cm; theta_lab, theta_cm | spin-½ projectile | A_y(r, θ), folded as A_yσ over σ | `,POL/DA,,ANA` | other projectile spins; tensor analysing powers (`data_kinds.md` §5.2 item 7) |
 | `phase_shift` | deg, rad | E_lab, E_cm; none | requires `J`, `l`, `s`; elastic | δ_{J l s} (`data_formats.rst:122-141`) | — | non-elastic; (J, l, s) not allowed by the pair |
 | `yield` | 1/particle, 1/particle/sr (with an angle column), 1/uC, 1/mC, 1/C, counts/uC, arbitrary | E_lab; none or theta_lab | requires `target` (`layer` or `infinite`); per-charge units require `charge_state`; counts units require `efficiency`; `arbitrary` requires `norm … fit` without prior | Fold_target∘σ (or dσ/dΩ) × N·10⁻²⁴ for a layer, ∫σ/ε for infinite (`data_kinds.md` eqs. 3, 6), × 10⁻⁶ C/(q e) for per-µC, × ε for counts | `,MLT,,TT`, `,PY,,TT`, `TT/CH`, `PAR,MLT,G,TT/CH` | target `kind none` or `sample`; `TTY` activation yields (K9); per-charge without `charge_state` |

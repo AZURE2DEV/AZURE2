@@ -35,6 +35,8 @@ Sections
      - ``external_r``
    * - ``<boundaryConditions>``
      - ``boundary_condition``
+   * - ``<nucleusModes>``
+     - ``nucleus_mode``
    * - ``<isospin>``
      - ``isospin_reference``, ``isospin_shift``, ``isospin_level``, ``isospin_mix``, ``isospin_factor``, ``isospin_pair``
 
@@ -147,7 +149,7 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - optional
      - the <levels> pair key of the exit pair, only where the reaction label names two pairs; on a sum or ratio, of every term whose label names two
    * - ``quantity``
-     - ``sigma|sigma_nuclear|sigma_total|dsigma_domega|sfactor|modified_sfactor|ratio_to_reference|ratio_to_rutherford|ratio_to_mott|legendre|analyzing_power|spin_observable|phase_shift|yield|transmission|neutron_yield|beta_delayed_spectrum``
+     - ``sigma|sigma_nuclear|sigma_total|dsigma_domega|sfactor|modified_sfactor|ratio_to_reference|ratio_to_rutherford|ratio_to_mott|legendre|analyzing_power|spin_observable|gamma_profile|phase_shift|yield|transmission|neutron_yield|beta_delayed_spectrum``
      - required
      - what the numbers are (section 7.2)
    * - ``unit``
@@ -250,6 +252,10 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - ``L <integer >= 1> Ic <J> delta <number>``
      - by quantity
      - UPOS: L, Ic, delta
+   * - ``gamma_line``
+     - ``L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]``
+     - by quantity
+     - the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution
    * - ``secondary_particle``
      - ``l <integer >= 0> s <J> [delta <number>]``
      - by quantity
@@ -466,6 +472,10 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
      - ``L <integer >= 1> Ic <J> delta <number>``
      - by quantity
      - UPOS: L, Ic, delta
+   * - ``gamma_line``
+     - ``L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]``
+     - by quantity
+     - the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution
    * - ``secondary_particle``
      - ``l <integer >= 0> s <J> [delta <number>]``
      - by quantity
@@ -779,7 +789,7 @@ Hybrid potential, in ``<potentials>``.  The nuclear potential of one particle pa
      - optional
      - a spin-orbit term for a pair with one spinning particle (spin_orbit_potential.md section 2.1); absent: none
    * - ``wave``
-     - ``l <integer >= 0> [J <J>] [depth <number> <energy unit>] [width <number> <length unit>] [radius <number> <length unit>] [diffuseness <number> <length unit>] [background interior] [boundary <number>] [subtract <integer >= 0>] [capture interior] [charge_e1 <number>] [charge_e2 <number>] [only bound_state]``
+     - ``l <integer >= 0> [J <J>] [depth <number> <energy unit>] [width <number> <length unit>] [radius <number> <length unit>] [diffuseness <number> <length unit>] [background interior] [boundary <number>] [subtract <integer >= 0>] [capture interior] [charge_e1 <number>] [charge_e2 <number>] [only bound_state] [absorption <number> <energy unit>] [absorption_shape volume|surface] [absorption_radius <number> <length unit>] [absorption_diffuseness <number> <length unit>] [absorption_width <number> <length unit>] [absorption_above <particle>+<nucleus>[<E_x>]] [absorption_onset <number> <energy unit>] [absorption_rise <number> <energy unit>] [depth_slope <number>] [depth_reference <number> <energy unit>]``
      - optional; repeatable
      - a depth of its own and/or the interior background for the partial wave l (J) of the pair (docs/upgrade/potential_background.md); absent: neither
    * - ``matching_radius``
@@ -878,6 +888,10 @@ Channel radius, in ``<channelRadii>``.  A radius of their own for some channels 
      - ``<number> <length unit>``
      - optional
      - the radius of their hard-sphere phase alone; absent: radius
+   * - ``phase_radius_table``
+     - ``<number> ...``
+     - optional
+     - a phase radius that depends on energy, in place of phase_radius: pairs '<channel energy in MeV, c.m.> <radius in fm>', energies ascending; linear between two points, the end values outside (ENDF's AP(E) of NRO=1)
    * - ``s``
      - ``<J>``
      - optional
@@ -994,6 +1008,40 @@ Boundary condition, in ``<boundaryConditions>``.  A fixed boundary value B_c for
      - ``<number>``
      - required
      - the boundary value B_c of these channels (dimensionless; -l is the usual choice)
+
+nucleus_mode
+~~~~~~~~~~~~
+
+Calculation mode of a compound nucleus, in ``<nucleusModes>``.  The options of the calculation of one compound nucleus of a project that holds several (the isotopes of an element): use_rmc, use_shift, use_mlbw and use_slbw for the levels, channels and reactions of that nucleus, in place of the <config> values.  An option the record does not state is the project's.  The level basis and the input (use_brune, transform) are the project's for every nucleus, and the nucleus's options must hold together with them as the <config> options must.  At most one record per nucleus.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 14 40 22 24
+
+   * - field
+     - value
+     - presence
+     - meaning
+   * - ``nucleus``
+     - ``<A><Symbol>``
+     - required
+     - the compound nucleus (target plus projectile), e.g. 59Ni for n + 58Ni
+   * - ``use_rmc``
+     - ``0|1``
+     - optional
+     - the Reich-Moore approximation for capture in this nucleus; absent: the project's use_rmc
+   * - ``use_shift``
+     - ``0|1``
+     - optional
+     - the shift function in this nucleus's level matrix (0: S - B = 0); absent: the project's use_shift
+   * - ``use_mlbw``
+     - ``0|1``
+     - optional
+     - multilevel Breit-Wigner cross sections (ENDF LRF=2); absent: the project's use_mlbw
+   * - ``use_slbw``
+     - ``0|1``
+     - optional
+     - single-level Breit-Wigner cross sections (ENDF LRF=1); absent: the project's use_slbw
 
 isospin_reference
 ~~~~~~~~~~~~~~~~~
@@ -1670,6 +1718,44 @@ Spin observable (``dataset``, ``extrapolation``).  A polarization observable nam
    * - refused (build)
      - a beta pair, a photon entrance, a particle without the spin of its operator, or a capture operator beyond the beam's rank 2: the operator acts on the spins of the four particles of a reaction between particle pairs: a vector operator needs spin >= 1/2, a Cartesian tensor spin 1, T_kq rank k <= 2j; for capture (a photon exit) it acts on the beam alone, up to rank 2 (Seyler and Weller 1979) (``E_REACTION_NOT_ALLOWED``)
 
+gamma_profile
+~~~~~~~~~~~~~
+
+Gamma-ray Doppler profile (``dataset``).  d2sigma/dOmega_gamma dE_gamma (lab) of the gamma ray of the recoiling residual nucleus: the line's profile in a detector, whose shape is the correlation of the gamma ray with the unobserved particle (docs/upgrade/gamma_profile.md).
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - property
+     - value
+   * - engine unit
+     - ``b/sr/MeV``
+   * - units
+     - ``b/sr/MeV`` (1), ``mb/sr/MeV`` (0.001), ``ub/sr/MeV`` (1e-06), ``b/sr/keV`` (1000), ``mb/sr/keV`` (1), ``ub/sr/keV`` (0.001), ``nb/sr/keV`` (1e-06), ``arbitrary`` (--)
+   * - energy column
+     - ``E_lab``, ``E_cm``
+   * - angle column
+     - required: ``E_gamma``
+   * - reaction
+     - one reaction to an excited residual nucleus
+   * - ``gamma_line``
+     - required
+   * - ``target``
+     - allowed
+   * - ``beam``
+     - allowed
+   * - target kinds
+     - ``layer``, ``none``
+   * - tree
+     - ``d2sigma/dOmega_gamma dE_gamma (r, E_gamma)``
+   * - refused (validate)
+     - total: a profile is that of one residual state (``E_REACTION_NOT_ALLOWED``)
+   * - refused (build)
+     - elastic, a photon, beta or fission pair, or L not coupling J to Ic: the gamma ray is that of the excited residual nucleus of a particle reaction (``E_REACTION_NOT_ALLOWED``)
+   * - refused (build)
+     - a gamma-ray energy above the excitation of the residual nucleus: the energy is that of a transition of the exit pair's nucleus (``E_OUT_OF_RANGE``)
+
 phase_shift
 ~~~~~~~~~~~
 
@@ -2157,6 +2243,41 @@ A value written in a unit is multiplied by its factor to give the engine unit of
      - 1e-09
      - ``b/sr``
      -
+   * - ``b/sr/MeV``
+     - ``gamma_profile``
+     - 1
+     - ``b/sr/MeV``
+     -
+   * - ``mb/sr/MeV``
+     - ``gamma_profile``
+     - 0.001
+     - ``b/sr/MeV``
+     -
+   * - ``ub/sr/MeV``
+     - ``gamma_profile``
+     - 1e-06
+     - ``b/sr/MeV``
+     - ``µb/sr/MeV``
+   * - ``b/sr/keV``
+     - ``gamma_profile``
+     - 1000
+     - ``b/sr/MeV``
+     -
+   * - ``mb/sr/keV``
+     - ``gamma_profile``
+     - 1
+     - ``b/sr/MeV``
+     -
+   * - ``ub/sr/keV``
+     - ``gamma_profile``
+     - 0.001
+     - ``b/sr/MeV``
+     - ``µb/sr/keV``
+   * - ``nb/sr/keV``
+     - ``gamma_profile``
+     - 1e-06
+     - ``b/sr/MeV``
+     -
    * - ``MeV*b``
      - ``sfactor``
      - 1
@@ -2327,6 +2448,8 @@ Column roles
      - ``angle`` unit in brackets
    * - ``theta_cm``
      - ``angle`` unit in brackets
+   * - ``E_gamma``
+     - ``energy`` unit in brackets
    * - ``energy_error``
      - ``energy`` unit in brackets
    * - ``order``
@@ -2635,6 +2758,9 @@ Diagnostic codes
    * - ``E_CHANNEL_RADIUS_THM``
      - error
      - a channel_radius record on the entrance pair of a THM data set (the vertex is built at the pair's radius)
+   * - ``E_CHANNEL_RADIUS_PHASE_TABLE``
+     - error
+     - a phase_radius_table that is not pairs of ascending energy and positive radius, or given with phase_radius
    * - ``E_EXTERNAL_R_TWICE``
      - error
      - two external_r records for one selection of channels (pair, l, s, J)
@@ -2656,6 +2782,15 @@ Diagnostic codes
    * - ``E_BOUNDARY_CONDITION_THM``
      - error
      - boundary_condition records in a project with a THM data set (not implemented)
+   * - ``E_NUCLEUS_MODE_NUCLEUS``
+     - error
+     - a nucleus_mode record whose nucleus is not a compound nucleus of the project (no pair of <levels> forms it)
+   * - ``E_NUCLEUS_MODE_TWICE``
+     - error
+     - two nucleus_mode records for one compound nucleus
+   * - ``E_NUCLEUS_MODE_OPTIONS``
+     - error
+     - a nucleus_mode record whose options, with the project's for those it does not state, cannot hold together (use_mlbw=1 with use_rmc=1; use_rmc=1, use_shift=0 or a Breit-Wigner mode with use_brune=1; a Breit-Wigner mode with transform=1)
    * - ``E_ISOSPIN_RECORD``
      - error
      - a record of <isospin> that another record or <levels> contradicts: a nucleus or a level named twice, no or a second reference, a level ID no level has, a mix or a factor on a level without an isospin_level record, a soft tie with one width, a profiled number

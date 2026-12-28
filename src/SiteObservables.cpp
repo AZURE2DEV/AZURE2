@@ -15,6 +15,7 @@
 #include "PolarizationFunc.h"
 #include "Site.h"
 #include "TermSettings.h"
+#include "azure2/physics/GammaProfile.h"
 #include "azure2/physics/SpinObservable.h"
 
 namespace {
@@ -133,6 +134,24 @@ double ContractAnalyzingPower(const double *r, const AngularRow &row, double *se
   return sigma;
 }
 
+/// The amplitudes' coefficients of a kGammaProfile record.
+vector_c ProfileCoefficients(const double *r) {
+  using namespace profile_record;
+  vector_c c((std::size_t)r[kNumAmplitudes] * (std::size_t)r[kNumLp]);
+  for (std::size_t i = 0; i < c.size(); i++) c[i] = complex(r[kCoefficients + 2 * i], r[kCoefficients + 2 * i + 1]);
+  return c;
+}
+
+/// kGammaProfile: the amplitudes under the reader's weights (physics::GammaProfileTable).
+double ContractGammaProfile(const double *r, const AngularRow &row, double *) {
+  using namespace profile_record;
+  if (std::isnan(r[kFactor]) || !row.profile) return kNaN;
+  return r[kFactor] * row.profile->value(row.p, ProfileCoefficients(r).data(), (int)r[kNumLp]);
+}
+
+int GammaProfileSlots(const RecordCapacity &c) { return profile_record::kCoefficients - 1 + 2 * c.amplitudes * c.orders; }
+void ScaleGammaProfile(double *r, double f) { r[profile_record::kFactor] *= f; }
+
 int LegendreSlots(const RecordCapacity &c) { return c.orders; }
 int ElasticSlots(const RecordCapacity &c) { return elastic_record::Slots(c.orders); }
 /// The larger of the two forms, each with the cross section's record (its count included) after it.
@@ -197,6 +216,7 @@ AngularRow RowOf(const Site &reader, int slot) {
   reader.CoulombAt(slot, row.fd, row.fx);
   row.theta = reader.GetCMAngle() * pi / 180.0;
   row.spin = reader.GetSpinObservable();
+  row.profile = reader.Settings().profileTable;
   return row;
 }
 
@@ -204,7 +224,7 @@ const double *Angular(const double *rec) { return rec + azure2::Results::Angular
 
 }  // namespace
 
-const SiteObservableRow kSiteObservables[5] = {
+const SiteObservableRow kSiteObservables[6] = {
     {SiteObservable::kValue, "scalar value", nullptr, nullptr, 1, nullptr, nullptr},
     {SiteObservable::kLegendre, "Legendre coefficients B_L", LegendreSlots, ContractLegendre, 1, ScaleLegendre,
      PoisonLegendre},
@@ -212,6 +232,8 @@ const SiteObservableRow kSiteObservables[5] = {
     {SiteObservable::kAnalyzingPower, "analysing power and its cross section", AnalyzingPowerSlots,
      ContractAnalyzingPower, 2, ScaleAnalyzingPower, PoisonAll},
     {SiteObservable::kHoes, "half-off-shell cross section", nullptr, nullptr, 1, nullptr, nullptr},
+    {SiteObservable::kGammaProfile, "amplitudes of a gamma-ray profile", GammaProfileSlots, ContractGammaProfile, 1,
+     ScaleGammaProfile, PoisonAll},
 };
 
 RecordCapacity RecordCapacityOf(const CompoundSystem &compound) {
@@ -235,6 +257,7 @@ SiteObservable ObservableOf(const TermSettings &t) {
   if (t.thm) return SiteObservable::kHoes;
   if (t.phase || t.total) return SiteObservable::kValue;
   if (t.analyzingPower) return SiteObservable::kAnalyzingPower;
+  if (t.gammaProfile) return SiteObservable::kGammaProfile;
   if (t.angularDist || (t.differential && t.entranceKey != t.exitKey)) return SiteObservable::kLegendre;
   if (t.differential) return SiteObservable::kElastic;
   return SiteObservable::kValue;
@@ -360,6 +383,32 @@ void Site::SetAnalyzingPowerCoefficients(azure2::Results &results, const Analyzi
     WriteElastic(r + body, a.weightElastic);
   else
     WriteLegendre(r + body, a.weightLegendre);
+}
+
+void Site::SetGammaProfileCoefficients(azure2::Results &results, double factor, int orders, const vector_c &c) const {
+  using namespace profile_record;
+  if (kCoefficients + 2 * (int)c.size() > 1 + num_ang_slots_)
+    throw std::logic_error("Site::SetGammaProfileCoefficients: " + std::to_string(c.size()) + " coefficients, " +
+                           std::to_string(1 + num_ang_slots_) + " slots in the record (segment " +
+                           std::to_string(segment_key_) + ")");
+  double *r = Rec(results) + azure2::Results::AngularOffset();
+  r[kFactor] = factor;
+  r[kNumAmplitudes] = (double)(c.size() / (std::size_t)orders);
+  r[kNumLp] = orders;
+  for (std::size_t i = 0; i < c.size(); i++) r[kCoefficients + 2 * i] = c[i].real(), r[kCoefficients + 2 * i + 1] = c[i].imag();
+}
+
+vector_c Site::GammaProfileCotangent(const Site &reader, int slot, const azure2::Results &results, double fitBar,
+                                     int &orders) const {
+  using namespace profile_record;
+  const double *r = Angular(Rec(results));
+  const AngularRow row = RowOf(reader, slot);
+  const vector_c c = ProfileCoefficients(r);
+  vector_c bar(c.size(), complex(0.0, 0.0));
+  orders = (int)r[kNumLp];
+  // the record's factor includes the electron screening of the site; fitBar then carries it too (PointTBar)
+  row.profile->value(row.p, c.data(), orders, fitBar * r[kFactor] / ScreeningFactor(), bar.data());
+  return bar;
 }
 
 void Site::SetIsotropicObservable(azure2::Results &results, double value) const {

@@ -136,6 +136,9 @@ int main() {
       {"ratio_to_mott", {{"dataset", DS("4He(a,a)4He", "ratio_to_mott", "1", MA), false, "", true}}},
       {"legendre", {}},
       {"analyzing_power", {{"dataset", DS("12C(p,p)12C", "analyzing_power", "1", MA), false, "", true}}},
+      {"gamma_profile",
+       {{"dataset", DS("12C(a,a)12C[4.439]", "gamma_profile", "b/sr/MeV", "E_lab[MeV] E_gamma[keV] value error",
+                       {{"gamma_line", "L 2 Ic 0 energy 4.439 MeV detector 0 deg resolution 6 keV"}})}}},
       {"spin_observable", {{"dataset", DS("12C(p,p)12C", "spin_observable", "1", MA, {{"operator", "b:y"}}), false, "", true}}},
       {"phase_shift", {{"dataset", DS("12C(p,p)12C", "phase_shift", "deg", M, {{"J", "1/2"}, {"l", "0"}, {"s", "1/2"}})}}},
       {"yield",
@@ -176,6 +179,7 @@ int main() {
   const std::map<std::string, std::string> plausible = {
       {"target", "t1"}, {"beam", "b1"}, {"detector", "d1"}, {"J", "1/2"}, {"l", "0"}, {"s", "1/2"},
       {"expansion", "absolute"}, {"multipole", "E1"}, {"secondary_gamma", "L 1 Ic 1 delta 0"},
+      {"gamma_line", "L 1 Ic 1 energy 4 MeV detector 0 deg resolution 6 keV"},
       {"secondary_particle", "l 1 s 1/2 delta 0"}, {"charge_state", "1"},
       {"efficiency", "0.1 fixed"}, {"thm", "global"}, {"level", "1"}, {"reaction", "15N(p,a)12C"}, {"frame", "E_x"},
       {"pair", "p+15N"}, {"imag", "1 fm"}, {"imag_error", "1 fm"}, {"orders", "0 2"}, {"shape", "0.46 1/MeV"},

@@ -519,8 +519,8 @@ ThmAdjointContext BuildThmAdjointContext(const CompoundSystem *compound, const L
  */
 bool THMMatrixFunc::THMPointAdjoint(Site *point, double fitBar, GradAccum &accum, const ThmAdjointContext &ctx,
                                     std::vector<double> *coherentBar, double *sigmaOut) {
-  if (configure().paramMask & Config::USE_RMC_FORMALISM) return false;
   int aa = compound()->GetPairNumFromKey(point->GetEntranceKey());
+  if (compound()->ModeOfPair(aa).rmc) return false;
   int exitPairNum = compound()->GetPairNumFromKey(point->GetExitKey());
   const PPair *entrancePair = compound()->GetPair(aa);
   const PPair *exitPair = compound()->GetPair(exitPairNum);

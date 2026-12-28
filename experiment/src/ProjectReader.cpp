@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <set>
 #include <sstream>
@@ -320,7 +321,61 @@ void CheckConfigOptions(const io::Document &doc, std::vector<Diagnostic> &out) {
   }
 }
 
+// The nucleus_mode records against the options <config> states (an option it does not state at its default): the mode
+// of each record's nucleus holds together as the project's options must (E_NUCLEUS_MODE_OPTIONS).
+void CheckNucleusModeOptions(const io::Document &doc, const std::vector<NucleusModeEntry> &entries,
+                             std::vector<Diagnostic> &out) {
+  if (entries.empty()) return;
+  std::size_t open = 0;
+  const io::ConfigSection config = io::ReadConfigSection(io::ConfigLinesOf(doc, open));
+  std::map<std::string, bool> written;
+  for (const io::ConfigEntry &e : config.entries) {
+    bool on = false;
+    if (!e.positional && io::ConfigOptionNamed(e.name) && io::ConfigOptionValue(e.value, on)) written[e.name] = on;
+  }
+  auto value = [&written](const char *name) {
+    const auto w = written.find(name);
+    return w != written.end() ? w->second : io::ConfigOptionNamed(name)->defaultOn;
+  };
+  auto source = [&written](const char *name) { return written.count(name) ? "<config>" : "the default"; };
+  for (const NucleusModeEntry &e : entries)
+    for (const std::string &text : NucleusModeContradictions(e, value, source)) {
+      Diagnostic d;
+      d.code = codes::kNucleusModeOptions;
+      d.line = e.line;
+      d.section = "nucleusModes";
+      d.record = e.record;
+      d.message = text;
+      out.push_back(d);
+    }
+}
+
 }  // namespace
+
+std::vector<std::string> NucleusModeContradictions(const NucleusModeEntry &entry,
+                                                   const std::function<bool(const char *)> &projectValue,
+                                                   const std::function<std::string(const char *)> &projectSource) {
+  std::vector<std::string> out;
+  auto value = [&](const char *name) { return entry.Stated(name) >= 0 ? entry.Stated(name) == 1 : projectValue(name); };
+  auto words = [&](const char *name, bool on) {
+    return std::string(name) + "=" + (on ? "1" : "0") + " (" +
+           (entry.Stated(name) >= 0 ? "nucleus_mode " + entry.record : projectSource(name)) + ")";
+  };
+  for (const io::ConfigOptionContradiction &c : io::ConfigOptionContradictions()) {
+    // a pair of the project's own options is E_CONFIG_OPTIONS_CONTRADICT's
+    if (entry.Stated(c.a) < 0 && entry.Stated(c.b) < 0) continue;
+    if (value(c.a) != c.aValue || value(c.b) != c.bValue) continue;
+    // what a record can state to end it: the other value of either option, if the option is one a record states
+    std::string fix;
+    for (const auto &side : {std::make_pair(c.a, !c.aValue), std::make_pair(c.b, !c.bValue)})
+      if (IsNucleusModeOption(side.first))
+        fix += (fix.empty() ? "" : " or ") + std::string(side.first) + " " + (side.second ? "1" : "0");
+    out.push_back(NuclideLabel(entry.Z, entry.A) + ": " + words(c.a, c.aValue) + " with " + words(c.b, c.bValue) +
+                  " cannot hold together: " + c.why + "; fix: state " + fix + " in the record (use_brune and "
+                  "transform are the project's for every nucleus)");
+  }
+  return out;
+}
 
 std::vector<io::LevelRow> LevelRowsOf(const io::Document &doc, bool &ok) {
   const std::shared_ptr<const io::LevelSection> levels = LevelSectionOf(doc);
@@ -402,6 +457,7 @@ Format3Project ReadFormat3Project(const io::Document &doc, const Format3ReadOpti
     p.built = Schema::Build(p.validated, p.levels, b);
     p.diagnostics.insert(p.diagnostics.end(), p.built.diagnostics.begin(), p.built.diagnostics.end());
     p.buildChecksSkipped = p.built.checksLeftToEngine;
+    CheckNucleusModeOptions(doc, p.built.nucleusModes, p.diagnostics);
   } else {
     p.buildChecksSkipped = buildChecks;
   }

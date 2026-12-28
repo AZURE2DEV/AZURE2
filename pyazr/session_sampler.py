@@ -69,7 +69,8 @@ class SessionSampler:
         Parameters
         ----------
         walkers : ``--walkers``: the size of the ensemble, 2 to 1000; more than the free parameters.
-        steps : ``--steps``: steps per walker, 100 to 10^7.  The chain has ``walkers * steps`` rows.
+        steps : ``--steps``: steps per walker, 100 to 10^7.  The chain has ``walkers * steps`` rows; a
+            continued chain counts the steps it already has.
         sampler_threads : ``--sampler-threads``: the walkers of a half-ensemble are evaluated on this many threads
             (>= 1).  The chain does not depend on it.
         basis : ``--basis``: ``"rwa"`` samples the fit vector (reduced width amplitudes), ``"physical"`` the

@@ -476,6 +476,22 @@ const std::vector<PairField> &PairFields() {
        [](const CompoundSystem &, const WorkingCopy &data, const PPair &q, int) -> py::object {
          return py::float_(data.Abundance(data.Data().Abundances().Default(), q.GetNucleus()));
        }},
+      {"use_rmc", "", "the calculation mode of that nucleus (the project's option, or its nucleus_mode record's): the Reich-Moore approximation for capture",
+       [](const CompoundSystem &c, const WorkingCopy &, const PPair &q, int) -> py::object {
+         return py::bool_(c.Mode(q.GetNucleus()).rmc);
+       }},
+      {"use_shift", "", "likewise: the shift function in the level matrix",
+       [](const CompoundSystem &c, const WorkingCopy &, const PPair &q, int) -> py::object {
+         return py::bool_(c.Mode(q.GetNucleus()).shift);
+       }},
+      {"use_mlbw", "", "likewise: the multilevel Breit-Wigner formulas",
+       [](const CompoundSystem &c, const WorkingCopy &, const PPair &q, int) -> py::object {
+         return py::bool_(c.Mode(q.GetNucleus()).mlbw);
+       }},
+      {"use_slbw", "", "likewise: the single-level Breit-Wigner formulas",
+       [](const CompoundSystem &c, const WorkingCopy &, const PPair &q, int) -> py::object {
+         return py::bool_(c.Mode(q.GetNucleus()).slbw);
+       }},
       {"binding_energy", "MeV", "the THM binding energy of the pair's composite projectile, 0 for other pairs",
        [](const CompoundSystem &, const WorkingCopy &, const PPair &q, int) -> py::object {
          return py::float_(q.GetBindingEnergy());

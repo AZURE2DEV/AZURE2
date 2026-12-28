@@ -165,7 +165,7 @@ void AMatrixFunc::TBarAdjoint(Site *energyPoint, const TMatrixCotangent &bar, Gr
           int ccChpN = ccMg->chp;
           const JGroup *jgcc = compound()->GetJGroup(jcc);
           int ccLevels = jgcc->NumLevels();
-          complex sqrtPcc = point->GetSqrtPenetrability(jcc, ccChN);  // single sqrtP
+          complex sqrtPcc = point->GetOuterFactor(jcc, ccChN);  // single sqrtP, with its outer phase
 
           // Forward umatrix_cc on the level set of the forward pass (the IGNORE_ZERO_WIDTHS mask), and its adjoint:
           // T_ec = base * umatrix_cc -> ubar = conj(base) * eb.
@@ -230,7 +230,7 @@ void AMatrixFunc::TBarAdjoint(Site *energyPoint, const TMatrixCotangent &bar, Gr
                                                     point->GetExpHardSpherePhase(jNum, chNum)};
       const azure2::physics::ChannelPhases exit{point->GetExpCoulombPhase(jNum, chpNum),
                                                 point->GetExpHardSpherePhase(jNum, chpNum)};
-      complex sqrtPenEn = point->GetSqrtPenetrability(jNum, chNum);
+      complex sqrtPenEn = point->GetOuterFactor(jNum, chNum);
       complex sqrtPenEx = this->ExitSqrtPenetrability(point, jNum, chpNum);
 
       // d T / d umatrix = -uphase  ->  ubar = conj(-uphase) * tBar.
@@ -421,7 +421,7 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
           const complex tb = bar.rmc[ir - 1][k - 1][m - 1];
           if (tb == complex(0.0, 0.0)) continue;
           const azure2::InternalRow &r = P.Internal(P.Group(P.exits[ir - 1], k), m);
-          const complex pen2 = azure2::physics::penetrability_factor(point->GetSqrtPenetrability(r.group, r.ch),
+          const complex pen2 = azure2::physics::penetrability_factor(point->GetOuterFactor(r.group, r.ch),
                                                                      this->ExitSqrtPenetrability(point, r.group, r.chp));
           addTerm(r.group, r.ch, r.chp, azure2::physics::bilinear_cotangent(pen2, complex(0.0, 1.0) * tb));
         }
@@ -452,7 +452,7 @@ bool AMatrixFunc::CollectBilinearTerms(Site *energyPoint, const TMatrixCotangent
                                                 point->GetExpHardSpherePhase(jNum, chpNum)};
       const complex uBar = azure2::physics::amplitude_cotangent(entrance, exit, tb);
       const complex beta = azure2::physics::bilinear_cotangent(
-          azure2::physics::penetrability_factor(point->GetSqrtPenetrability(jNum, chNum),
+          azure2::physics::penetrability_factor(point->GetOuterFactor(jNum, chNum),
                                                 this->ExitSqrtPenetrability(point, jNum, chpNum)),
           uBar);
       addTerm(jNum, chNum, chpNum, beta);
@@ -558,8 +558,8 @@ void AMatrixFunc::BilinearAdjoint(Site *energyPoint, int jNum, const std::vector
  */
 bool AMatrixFunc::BilinearAdjoint(Site *point, int jGroupNum, int chNum, complex mBar, GradAccum &accum,
                                   const vector_matrix_r *shiftDeriv) {
-  if (configure().paramMask & Config::USE_RMC_FORMALISM) return false;
   if (jGroupNum < 1 || jGroupNum > (int)solvers_.size()) return false;
+  if (compound()->ModeOfGroup(jGroupNum).rmc) return false;
   // Solved in channel space (FillMatrices) or as a level matrix (InvertMatrices).
   if (route_[jGroupNum - 1] != kRouteChannel && !solver_valid_[jGroupNum - 1]) return false;
   const JGroup *jg = compound()->GetJGroup(jGroupNum);
@@ -656,7 +656,7 @@ void AMatrixFunc::ResolveFormalCotangents(GradAccum &accum, const vector_matrix_
     formal_[j - 1] = ChannelSpace::Cached(ChannelMemo(), jg);
     formal_jgroup_[j - 1] = jg;
     ChannelSpace::FormalLevels &f = (*formal_[j - 1]);
-    ChannelSpace::Update(jg, state(), j, active_levels_[j - 1], configure(), f);
+    ChannelSpace::Update(jg, state(), j, active_levels_[j - 1], configure(), compound()->ModeOfGroup(j).rmc, f);
     const int nch = f.nch;
     azure2::physics::channel_space::FormalResolve resolved;
     azure2::physics::channel_space::resolve_formal_cotangents(f, accum.fe[j - 1], accum.fgamma[j - 1], resolved);
@@ -745,7 +745,7 @@ bool AMatrixFunc::LevelAdjoint(Site *energyPoint, int j, const std::vector<Bilin
 }
 
 const char *AMatrixFunc::RmcPhotons(int j) {
-  if (!(configure().paramMask & Config::USE_RMC_FORMALISM)) return nullptr;
+  if (!compound()->ModeOfGroup(j).rmc) return nullptr;
   const JGroup *jg = compound()->GetJGroup(j);
   rmc_photon_.assign(jg->NumChannels(), 0);
   for (int d = 0; d < jg->NumChannels(); d++) {

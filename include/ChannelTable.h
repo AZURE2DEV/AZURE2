@@ -49,6 +49,8 @@ class ChannelTable {
     double S;                        ///< shift function
     std::complex<double> expHSP;     ///< exp(-i phi), 1 for a closed channel
     std::complex<double> expCP;      ///< exp(i(sigma_l - sigma_0)), 1 for a closed channel
+    /// Delta R of the wave's interior terms (InteriorTermsRow.h); 0 for a wave without them
+    std::complex<double> deltaR{0.0, 0.0};
   };
 
   /// The one formula of a row: an open channel from CoulFunc, a closed one (ChannelFunc::IsClosed) from

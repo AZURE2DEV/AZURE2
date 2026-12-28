@@ -933,6 +933,22 @@ int main() {
       ExpectOne("E_CHANNEL_RADIUS_TWICE", BuildText(radii(l1 + "channel_radius again\n" + l1.substr(l1.find('\n') + 1))));
       check("the same l with another J is another selection", BuildText(radii(l1 + j)).Ok());
       ExpectOne("E_CHANNEL_RADIUS_PAIR_KIND", BuildText(radii(Set(l1, "pair", "    pair g+16O"))));
+      {
+        // phase_radius_table: pairs (ascending energy, positive radius), two or more, not beside phase_radius
+        const auto table = [&](const std::string &t) { return BuildText(radii(l1 + "    phase_radius_table " + t + "\n")); };
+        const BuiltProject good = table("0.001 4.0 0.1 5.0 1 4.5");
+        check("a phase_radius_table builds", good.Ok() && good.channelRadii.size() == 1 &&
+                                                 good.channelRadii[0].phase_radius_table ==
+                                                     std::vector<double>({0.001, 4.0, 0.1, 5.0, 1.0, 4.5}));
+        for (const char *bad : {"0.001 4.0", "0.001 4.0 0.1", "0.1 4.0 0.001 5.0", "0.001 4.0 0.1 0", "0.001 4.0 0.001 5.0"})
+          ExpectOne("E_CHANNEL_RADIUS_PHASE_TABLE", table(bad));
+        ExpectOne("E_CHANNEL_RADIUS_PHASE_TABLE",
+                  BuildText(radii(l1 + "    phase_radius 4 fm\n    phase_radius_table 0.001 4.0 0.1 5.0\n")));
+        const std::vector<double> t = {1.0, 4.0, 2.0, 6.0, 4.0, 5.0};
+        check("PhaseRadiusAt: the end values outside, linear between",
+              PhaseRadiusAt(t, 0.5) == 4.0 && PhaseRadiusAt(t, 1.0) == 4.0 && PhaseRadiusAt(t, 1.5) == 5.0 &&
+                  PhaseRadiusAt(t, 2.0) == 6.0 && PhaseRadiusAt(t, 3.0) == 5.5 && PhaseRadiusAt(t, 9.0) == 5.0);
+      }
       ExpectOne("E_UNKNOWN_PAIR", BuildText(radii(Set(l1, "pair", "    pair p+13C"))));
       // the THM data set enters through p+15N: a channel radius on that pair refuses it
       const std::string thmSet = Set(Set(kDataset, "norm", "    norm profiled"), "unit", "    unit arbitrary") + "    thm global\n";

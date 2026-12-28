@@ -179,8 +179,8 @@ void WriteRunOutputs(ProgramRun &run) {
   run.data->WriteOutputFiles(run.configure, run.results, false, bandPtr);
   // s-wave scattering lengths of every particle pair at the parameters just written: the table goes to
   // scatteringLengths.out only, the run log (GUI execution screen) names the file.  Not in the Breit-Wigner mode, whose
-  // levels are not a level matrix (BreitWigner.h).
-  if (!run.configure.useMLBW && !run.configure.useSLBW) try {
+  // levels are not a level matrix (BreitWigner.h): no file when every nucleus is in it, no row for a pair of one that is.
+  if (!run.compound->Modes().AllBreitWigner()) try {
     std::string report = ScatteringLength::Report(run.compound.get(), run.state, run.configure);
     std::ofstream slOut(run.configure.OpenPath(run.configure.outputdir + "scatteringLengths.out").c_str());
     slOut << report;

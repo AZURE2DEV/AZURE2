@@ -46,12 +46,13 @@ bool SameBits(const V &a, const V &b) {
 bool SameTables(const EDependentTables &a, const EDependentTables &b) {
   return SameBits(a.rowStart, b.rowStart) && SameBits(a.lo_elements, b.lo_elements) &&
          SameBits(a.penetrabilities, b.penetrabilities) && SameBits(a.coulombphase, b.coulombphase) &&
-         SameBits(a.hardspherephase, b.hardspherephase);
+         SameBits(a.hardspherephase, b.hardspherephase) && SameBits(a.outerphase, b.outerphase);
 }
 
 std::size_t TableBytes(const EDependentTables &t) {
   std::size_t n = sizeof t + t.rowStart.capacity() * sizeof(int) +
-                  (t.lo_elements.capacity() + t.coulombphase.capacity() + t.hardspherephase.capacity()) * sizeof(complex) +
+                  (t.lo_elements.capacity() + t.coulombphase.capacity() + t.hardspherephase.capacity() +
+                   t.outerphase.capacity()) * sizeof(complex) +
                   t.penetrabilities.capacity() * sizeof(double);
   return n;
 }

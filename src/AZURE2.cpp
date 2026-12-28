@@ -9,6 +9,8 @@
  * subsequent routines/classes follow object-oriented C++ programming conventions.
  */
 
+#include <atomic>
+#include <csignal>
 #include "azure2/io/Document.h"
 #include "azure2/experiment/Schema.h"
 #include "AZUREMain.h"
@@ -158,6 +160,15 @@ int buildCoulombTable(const std::string &path) {
   return 0;
 }
 
+// A SIGINT or SIGTERM during the command mcmc (a batch system's eviction or deletion, Ctrl-C): its number, for the
+// sampler to end after the step in progress with samples.mcmc and walkers.mcmc complete (Config::stopSignal).  The
+// handler then gives the signal back its default action, so a second one ends the process at once.
+static std::atomic<int> receivedStopSignal{0};
+extern "C" void RecordStopSignal(int signalNumber) {
+  receivedStopSignal.store(signalNumber);
+  std::signal(signalNumber, SIG_DFL);
+}
+
 /*!
  * This is the main function. All the above initialization functions are called from here.
  * The AZUREMain oject is created and called.
@@ -203,5 +214,10 @@ int main(int argc, char *argv[]) {
   // The run of the command (src/ProgramMain.cpp): the same function a front end in its own process calls
   // (azure2::front::Run, docs/upgrade/qt_gui.md), with standard output as the run's stream.
   Config configure(std::cout);
+  if (!arguments.empty() && arguments[0] == "mcmc") {
+    std::signal(SIGINT, RecordStopSignal);
+    std::signal(SIGTERM, RecordStopSignal);
+    configure.stopSignal = &receivedStopSignal;
+  }
   return RunProgram(configure, arguments, threads);
 }

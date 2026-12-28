@@ -37,6 +37,11 @@ class Walker {
     int steps = 0;
     int ndim;
 
+    // False: setPos keeps the current position and log-probability only.  For a caller that takes every step
+    // through the sampler's sample callback (a chain written to a file as it is made): the history of a long run
+    // is otherwise most of the sampler's memory (one row of doubles per walker and step, never read).
+    bool keepHistory = true;
+
    public:
     std::vector<double> getPos();
     std::vector<double> getPos(int n);
@@ -53,6 +58,10 @@ class Walker {
         return this->logpHistory;
     };
     int clearHistory();
+    // Keep (true, the default) or drop the history; dropping releases what was kept.  Without a history
+    // getPos(n), getHistory() and the sampler's get_chain() have nothing to give.
+    void setKeepHistory(bool keep);
+    bool keepsHistory() const { return this->keepHistory; };
 
     double getLogP() const { return this->logp; };
     void setLogP(double new_logp) { this->logp = new_logp; };

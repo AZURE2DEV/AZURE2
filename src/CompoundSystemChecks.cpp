@@ -20,12 +20,77 @@
 #include "CompoundSystem.h"
 #include "Config.h"
 #include "Constants.h"
+#include "InteriorTermsRow.h"
 #include "JGroup.h"
 #include "PPair.h"
 #include "ParameterLabel.h"
 #include "azure2/physics/Constants.h"
 #include "azure2/physics/HybridPotential.h"
 #include "azure2/physics/LevelParameters.h"
+
+namespace {
+
+/// Why a wave with interior terms (absorption, a depth slope; potential_background.md section 15) cannot be computed
+/// with this configuration, or "".  The terms are folded into the channel's row for the level route with the shift
+/// function; the other routes read sqrt(P) and the phase of the real potential.
+std::string InteriorTermsRefusal(const AChannel *channel, const Config &configure) {
+  if (!(configure.paramMask & Config::USE_AMATRIX))
+    return "the R-matrix route is chosen (<config>, A-matrix false), which is not built for them";
+  if (!configure.useShift) return "use_shift=0 leaves out the shift function their fold is defined with";
+  if (configure.paramMask & Config::USE_PARK_FORMALISM)
+    return "Park's parameters need a second derivative of the shift function, which is not built for them";
+  if (configure.useMLBW || configure.useSLBW) return "a Breit-Wigner mode is on";
+  if (channel->GetExternalR())
+    return "the channel also has an external_r record (the two folds are not built together)";
+  return "";
+}
+
+}  // namespace
+
+int CheckInteriorTermsCapture(const CompoundSystem &compound, const Config &configure) {
+  bool any = false;
+  for (int p = 1; p <= compound.NumPairs() && !any; p++)
+    if (const std::optional<azure2::physics::HybridPotential> &pot = compound.GetPair(p)->GetHybridPotential())
+      for (const azure2::physics::PartialWave &w : pot->waves)
+        any = any || (w.interior_terms &&
+                      (w.interior_terms->absorption_MeV != 0.0 || w.interior_terms->depth_slope != 0.0));
+  if (!any) return 0;
+  const char *lead =
+      "ERROR (E_POTENTIAL_WAVE): absorption or depth_slope inside the channel radius with external capture: ";
+  const char *where = " (potential_background.md section 15.5).";
+  if (configure.paramMask & Config::CALCULATE_REACTION_RATE) {
+    configure.outStream << lead << "the reaction-rate mode is not built for them" << where << std::endl;
+    return -1;
+  }
+  for (int j = 1; j <= compound.NumJGroups(); j++) {
+    const JGroup *group = compound.GetJGroup(j);
+    for (int la = 1; la <= group->NumLevels(); la++) {
+      const ALevel *level = group->GetLevel(la);
+      if (!level->IsECLevel()) continue;
+      for (int ch = 1; ch <= group->NumChannels(); ch++) {
+        const AChannel *c = group->GetChannel(ch);
+        if (c->GetRadType() != 'P') continue;
+        const PPair *pair = compound.GetPair(c->GetPairNum());
+        const double ec = (level->FileE() - pair->GetSepE()) - pair->GetExE();
+        const std::string state = "the final state at E_x = " + std::to_string(level->FileE()) + " MeV";
+        if (ec > 0.0) {
+          configure.outStream << lead << state << " is unbound in pair " << pair->GetPairKey()
+                              << ", and the line of an unbound final state is not built for them" << where << std::endl;
+          return -1;
+        }
+        const int l = c->GetL(), twoJ = pair->SpinOrbitTwoJ(group->GetJ());
+        if (InteriorTermsDeltaR(pair, l, twoJ, c->GetRadius(), ec) != std::complex<double>(0.0, 0.0)) {
+          configure.outStream << lead << state << " has a channel in the wave l = " << l << " of pair "
+                              << pair->GetPairKey() << ", whose terms act at its energy: a bound state is a state of "
+                              << "the real potential.  Switch the absorption on above a threshold (absorption_above, "
+                              << "absorption_onset) and give that wave no depth_slope" << where << std::endl;
+          return -1;
+        }
+      }
+    }
+  }
+  return 0;
+}
 
 int CheckPotentialWaves(const CompoundSystem &compound, const Config &configure) {
   for (int p = 1; p <= compound.NumPairs(); p++) {
@@ -51,6 +116,15 @@ int CheckPotentialWaves(const CompoundSystem &compound, const Config &configure)
                               << " fm, where the potential does not act: it would be ignored.  Raise matching_radius or "
                                  "lower the channel radius." << std::endl;
           return -1;
+        }
+        if (HasInteriorTerms(pair, l, twoJ, c->GetRadius())) {
+          const std::string refusal = InteriorTermsRefusal(c, configure);
+          if (!refusal.empty()) {
+            configure.outStream << "ERROR (E_POTENTIAL_WAVE): " << what << ": absorption or depth_slope inside the "
+                                << "channel radius, and " << refusal << " (potential_background.md section 15)."
+                                << std::endl;
+            return -1;
+          }
         }
         if (!w->background->subtract_nodes.empty()) {
           try {

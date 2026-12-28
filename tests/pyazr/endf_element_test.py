@@ -21,9 +21,16 @@ energies and must agree within 1e-9 (relative).
     alone, 1e-9.
 (e) Two LRF=7 KRM=4 records in the Brune basis (no option in <config>): 3He + 4He (the committed extract) and
     p + 12C (the record pyazr.endf.from_session makes of tests/upgrade/T1): merged against alone, 1e-9.
-(f) Refusals (pyazr.FormatRefused with what/allowed/fix, both files named, nothing written): Reich-Moore with
-    Breit-Wigner; Reich-Moore with the Brune basis; multilevel with single-level Breit-Wigner; SHF=0 with SHF=1; a
-    nuclide twice; a file that exists.  A separation-energy list of the wrong length and no evaluation: ValueError.
+(f) Evaluations that need different calculation modes in one project (nucleus_mode records; docs/upgrade/endf.md,
+    "A calculation mode per compound nucleus"): Reich-Moore 30Si with multilevel Breit-Wigner 20Ne; 29Si (SHF=0)
+    with 30Si edited to SHF=1; multilevel 232U with 20Ne read as single-level Breit-Wigner.  Every cross section of
+    every nuclide merged against alone, 1e-9; <config> holds the first evaluation's options and the other nucleus
+    has one nucleus_mode record with the options that differ, named in its conversion's notes; without the record
+    the project is not that (> 1e-6), or is refused (the boundary_condition records of the SHF=1 isotope under
+    use_shift=0).
+(g) Refusals (pyazr.FormatRefused with what/allowed/fix, both files named, nothing written): Reich-Moore with the
+    Brune basis of an LRF=7 KRM=4 record (the level basis is the project's); a nuclide twice; a file that exists.
+    A separation-energy list of the wrong length and no evaluation: ValueError.
 Exits 77 (skipped) without the compiled engine module.  Run from anywhere:  python3 tests/pyazr/endf_element_test.py
 """
 import dataclasses
@@ -320,25 +327,10 @@ check(f"no basis option in <config> (the engine's default, Brune); compound nucl
       not any(k in brune_text for k in ("use_rmc", "use_brune", "use_mlbw", "use_slbw"))
       and {tuple(lv.nucleus) for lv in brune_project.levels()} == {(4, 7), (7, 13)}, brune_text[:400])
 
-# ------------------------------------------------------------------------------------------------ (f) refusals
-print("(f) refusals")
+# ------------------------------------------------------------------------ (f) different modes in one project
+print("(f) evaluations that need different calculation modes: one project with nucleus_mode records")
 si29, si30 = (E.read(f).resonances() for f in si_files)
 ne20, u232 = (E.read(f).resonances() for f in bw_files)
-out = os.path.join(TMP, "refused.azr")
-
-
-def refused(name, records, *parts, **kw):
-    ok, text = raises(lambda: E.to_project_element(records, out, **kw), pyazr.FormatRefused, *parts)
-    check(name + "; nothing written", ok and not os.path.exists(out), text)
-
-
-refused("Reich-Moore (30Si) with multilevel Breit-Wigner (20Ne): refused, both files and both option sets named",
-        [si_files[1], bw_files[0]], "n-014_Si_030.endf", "n-010_Ne_020.endf", "use_rmc=1", "use_mlbw=1",
-        "record 2", "record 1")
-refused("Reich-Moore (29Si) with an LRF=7 KRM=4 record (3He + 4He, Brune basis): refused",
-        [si29, he], "use_rmc=1", "the defaults (Brune basis)", "h-002_He_004_extract.endf")
-refused("multilevel (232U) with single-level (20Ne read as LRF=1) Breit-Wigner: refused",
-        [u232, dataclasses.replace(ne20, lrf=1)], "use_mlbw=1", "use_slbw=1")
 # 30Si with SHF=1 on its neutron pair (the edit of endf_reich_moore_test.py (e)): use_shift=1
 si = mf2_rows("n-014_Si_030")
 vals = "".join(si[5:9])
@@ -347,8 +339,71 @@ fields[12 + 8] = "1".rjust(11)          # pair 2: SHF, the 9th of MA MB ZA ZB IA
 flat = "".join(fields)
 si30_shf = E.read(wrap("n-014_Si_030", si[:5] + [flat[66 * i:66 * i + 66] for i in range(4)] + si[9:],
                        "_shf")).resonances()
-refused("SHF=0 (29Si) with SHF=1 (30Si edited): refused, use_shift=0 and use_shift=1 named",
-        [si29, si30_shf], "use_shift=0", "use_shift=1", "n-014_Si_030_shf.endf")
+e_of = {stem: thin(fudge(stem)[0])[0] for stem in ("n-014_Si_029", "n-014_Si_030", "n-010_Ne_020", "n-092_U_232")}
+MIXED = [
+    ("rm_mlbw", "Reich-Moore 30Si with multilevel Breit-Wigner 20Ne", [si_files[1], bw_files[0]], ["30Si", "20Ne"],
+     [e_of["n-014_Si_030"], e_of["n-010_Ne_020"]], ("use_rmc=1", "use_shift=0"), "mode_21Ne",
+     {"use_rmc": "0", "use_shift": "1", "use_mlbw": "1"}),
+    ("shf", "29Si (SHF=0) with 30Si edited to SHF=1", [si29, si30_shf], ["29Si", "30Si"],
+     [e_of["n-014_Si_029"], e_of["n-014_Si_030"]], ("use_rmc=1", "use_shift=0"), "mode_31Si", {"use_shift": "1"}),
+    ("mlbw_slbw", "multilevel 232U with single-level 20Ne (read as LRF=1)", [u232, dataclasses.replace(ne20, lrf=1)],
+     ["232U", "20Ne"], [e_of["n-092_U_232"], e_of["n-010_Ne_020"]], ("use_mlbw=1",), "mode_21Ne",
+     {"use_mlbw": "0", "use_slbw": "1"}),
+]
+for tag, what, records, names, energies, in_config, record_name, stated in MIXED:
+    try:
+        mx_project, mx_convs, mx_pairs = merged_against_alone("mixed_" + tag, records, names, energies)
+    except Exception as e:  # noqa: BLE001
+        check(f"{what}: one project", False, f"{type(e).__name__}: {e}")
+        continue
+    report(mx_pairs, names)
+    text = open(mx_project.path).read()
+    config = text.split("</config>")[0]
+    modes = {n: r for n, r in mx_project.records().items() if r.record_kind == "nucleus_mode"}
+    rec = modes.get(record_name)
+    got = {} if rec is None else {k: str(rec.get(k)) for k in ("use_rmc", "use_shift", "use_mlbw", "use_slbw")
+                                  if rec.get(k) is not None}
+    check(f"{what}: <config> holds {', '.join(in_config)} (the first evaluation's); one nucleus_mode record, "
+          f"{record_name} with {stated}, named in the second conversion's notes and not in the first's",
+          all(config.count(k) == 1 for k in in_config) and list(modes) == [record_name] and got == stated
+          and any(record_name in n and "calculation mode" in n for n in mx_convs[1].notes)
+          and not any("calculation mode" in n for n in mx_convs[0].notes), (config[-120:], list(modes), got))
+    check(f"{what}: the project validates without an error",
+          not [d for d in mx_project.validate() if d.get("severity") == "error"], mx_project.validate())
+    # without the record the second nuclide is computed in <config>'s mode: not its own project's values
+    bare = pyazr.Project.open(mx_project.path)
+    for n, r in list(bare.records().items()):
+        if r.record_kind == "extrapolation" and not n.startswith(f"x_{names[1]}_"):
+            bare.remove(n)
+    bare.remove(record_name)
+    try:
+        bare.save(os.path.join(TMP, f"mixed_{tag}_bare.azr"))
+        ev = pyazr.Session(bare.path, extrapolations=True).evaluate()
+        own = [a for (n, label), (m, a) in mx_pairs.items() if n == names[1]]
+        moved = max(worst(np.asarray(ev.dataset(f"x_{names[1]}_{k}").model), a) for k, a in enumerate(own))
+        check(f"{what}: without the record {names[1]} is not its own project's ({moved:.1e} > 1e-6)", moved > 1e-6,
+              moved)
+    except Exception as e:  # noqa: BLE001
+        # the SHF=1 isotope carries boundary_condition records, which <config>'s use_shift=0 refuses without the record
+        check(f"{what}: without the record the project is refused (the boundary_condition records of {names[1]} "
+              "under use_shift=0)", tag == "shf" and "use_shift=0 sets S_c - B_c = 0" in str(e),
+              f"{type(e).__name__}: {e}")
+
+# ------------------------------------------------------------------------------------------------ (g) refusals
+print("(g) refusals")
+out = os.path.join(TMP, "refused.azr")
+
+
+def refused(name, records, *parts, **kw):
+    ok, text = raises(lambda: E.to_project_element(records, out, **kw), pyazr.FormatRefused, *parts)
+    check(name + "; nothing written", ok and not os.path.exists(out), text)
+
+
+refused("Reich-Moore (29Si) with an LRF=7 KRM=4 record (3He + 4He, Brune basis): refused, use_brune and transform "
+        "named as the project's", [si29, he], "use_rmc=1", "the defaults (Brune basis)", "h-002_He_004_extract.endf",
+        "use_brune and transform", "record 2", "record 1")
+refused("multilevel Breit-Wigner (20Ne) with that record (Brune basis): refused",
+        [bw_files[0], he], "use_mlbw=1", "the defaults (Brune basis)", "n-010_Ne_020.endf")
 refused("30Si twice: refused, the target nuclide (Z = 14, A = 30) named",
         [si_files[1], si_files[0], si_files[1]], "same target nuclide", "Z = 14, A = 30", "record 3", "record 1")
 ok, text = raises(lambda: E.to_project_element(si_files, si_project.path), pyazr.FormatRefused, "exists")
