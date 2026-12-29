@@ -60,15 +60,42 @@ def _isnum(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def ensdf_width_kev(lv) -> Optional[float]:
-    """Total width (keV) of a pyazr.fetch_levels level: ``width_kev``, else from the half-life (drive._ensdf_width_kev)."""
+_FLIP = {"LT": "GT", "LE": "GE", "GT": "LT", "GE": "LE"}
+_LIMIT_TEXT = {"LT": "<", "LE": "<=", "GT": ">", "GE": ">=", "AP": "~"}
+
+
+def ensdf_width(lv) -> Tuple[Optional[float], str]:
+    """(total width in keV, its limit) of a pyazr.fetch_levels level: ``width_kev`` (with ``width_limit``), else
+    hbar ln 2 / ``half_life_sec``.  The limit is "" (a value), "AP", or "LT"/"LE"/"GT"/"GE" ON THE WIDTH: ENSDF's
+    limit (``half_life_limit``, pyazr since 2026-12-16) stays as it is when ENSDF quoted a width (``half_life_unit`` eV,
+    keV, MeV) and turns round when it quoted a half-life ("LT 10 fs" is a width above 46 eV); "?" when pyazr gives a
+    limit without the unit.  Older pyazr drops the limit, so every bound reads as a value there (19F 8.199 MeV
+    "LT 0.8 keV" was a 0.8 keV width)."""
     w = getattr(lv, "width_kev", None)
     if _isnum(w) and float(w) > 0:
-        return float(w)
+        return float(w), (getattr(lv, "width_limit", "") or "").upper()
     t = getattr(lv, "half_life_sec", None)
     if not _isnum(t) or not (0.0 < float(t) < float("inf")):
-        return None
-    return float(f"{HBAR_LN2_KEV_S / float(t):.4g}")
+        return None, ""
+    limit = (getattr(lv, "half_life_limit", "") or "").upper()
+    if limit in _FLIP:
+        unit = (getattr(lv, "half_life_unit", "") or "").upper()
+        limit = limit if unit in ("EV", "KEV", "MEV") else _FLIP[limit] if unit else "?"
+    return float(f"{HBAR_LN2_KEV_S / float(t):.4g}"), limit
+
+
+def ensdf_width_kev(lv) -> Optional[float]:
+    """The width (keV) the level list and the drive use to match and to order broad-first: ``ensdf_width``'s value,
+    or None (width unknown) when it is only an upper limit or a limit of unknown direction -- a bound is never taken
+    as the width."""
+    w, limit = ensdf_width(lv)
+    return None if limit in ("LT", "LE", "?") else w
+
+
+def ensdf_width_text(lv) -> str:
+    """The width as LEVELS.md prints it: "12", "<0.8", ">0.0024", "~300"; "" without one."""
+    w, limit = ensdf_width(lv)
+    return "" if w is None else f"{_LIMIT_TEXT.get(limit, '?' if limit else '')}{w:g}"
 
 
 def clean_jpi(jp: str) -> Optional[str]:
@@ -103,7 +130,7 @@ def match_levels(known: Sequence[dict], model: Sequence[Tuple[str, float]], matc
                 if near is None or d < near[1]:
                     near = (i, d)
         row = dict(energy=float(k["energy"]), jp=k.get("jp") or "", jpi=jpi, width_kev=k.get("width_kev"),
-                   status="MISSING", model_jpi=None, model_energy=None, d_kev=None, near="")
+                   width_text=k.get("width_text") or "", status="MISSING", model_jpi=None, model_energy=None, d_kev=None, near="")
         if best is not None:
             used.add(best[0])
             mj, me = model[best[0]]
@@ -178,8 +205,9 @@ def separation_energies(cn: str) -> List[Tuple[str, float]]:
 
 def at_threshold(level: dict, seps: Sequence[Tuple[str, float]], tol_kev: float = THRESHOLD_KEV) -> Optional[str]:
     """``"S_n 4.1431"`` when an ENSDF entry without a width sits within ``tol_kev`` of a separation energy: usually the
-    thermal-capture state of a (n,g) or (p,g) data set (17O "1/2+ 4143.27" = S_n), not a level of the R-matrix."""
-    if level.get("width_kev"):
+    thermal-capture state of a (n,g) or (p,g) data set (17O "1/2+ 4143.27" = S_n), not a level of the R-matrix.  A width
+    that is only a limit ("<0.8") is a width."""
+    if level.get("width_kev") or level.get("width_text"):
         return None
     for name, e in seps:
         if abs(float(level["energy"]) - e) <= tol_kev * 1e-3:
@@ -224,7 +252,7 @@ def match_mirror(known: Sequence[dict], mirror: Sequence[dict], model: Sequence[
         if not (ex[0] <= e_exp <= ex[1]):
             continue
         row = dict(mirror_energy=float(m["energy"]), jp=m.get("jp") or "", jpi=m["jpi"], width_kev=m.get("width_kev"),
-                   expected=e_exp, status="MIRROR ONLY", partner="", hint="", model="")
+                   width_text=m.get("width_text") or "", expected=e_exp, status="MIRROR ONLY", partner="", hint="", model="")
         if i in pair:
             k = kn[pair[i]]
             row.update(status="partner", partner=f"{float(k['energy']):.4f} {k.get('jp') or '?'} "
@@ -374,7 +402,7 @@ def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict
     L += ["| Ex (MeV) | J^pi (ENSDF) | Gamma (keV) | status | model level | disposition | why / who / date |",
           "|---|---|---|---|---|---|---|"]
     for r in rows:
-        w = f"{r['width_kev']:g}" if r.get("width_kev") else ""
+        w = r.get("width_text") or (f"{r['width_kev']:g}" if r.get("width_kev") else "")
         ml = f"{r['model_jpi']} {r['model_energy']:.4f} ({r['d_kev']:+.0f} keV)" if r["status"] == "in model" else r.get("near", "")
         disp = r.get("disposition", "") if r["status"] == "MISSING" else ""
         if r["status"] == "MISSING" and not disp:
@@ -398,7 +426,7 @@ def write_table(path: str, cn: str, ex: Tuple[float, float], rows: Sequence[dict
         L += ["| mirror Ex (MeV) | J^pi | Gamma (keV) | expected Ex | status | partner / model level | J^pi hint | disposition | why / who / date |",
               "|---|---|---|---|---|---|---|---|---|"]
         for r in mrows:
-            w = f"{r['width_kev']:g}" if r.get("width_kev") else ""
+            w = r.get("width_text") or (f"{r['width_kev']:g}" if r.get("width_kev") else "")
             mo = r["status"] == "MIRROR ONLY"
             disp = (r.get("disposition") or "**OPEN**") if mo else ""
             why = "; ".join(x for x in (r.get("why", ""), r.get("who", ""), r.get("date", "")) if x) if mo else ""
@@ -482,7 +510,8 @@ def known_levels(cn: str, ex: Tuple[float, float]) -> List[dict]:
     for lv in fetch_levels(cn.lower()):
         e = float(lv.energy_mev)
         if ex[0] <= e <= ex[1]:
-            out.append(dict(energy=e, jp=(lv.jp or "").strip(), width_kev=ensdf_width_kev(lv)))
+            out.append(dict(energy=e, jp=(lv.jp or "").strip(), width_kev=ensdf_width_kev(lv),
+                            width_text=ensdf_width_text(lv)))
     return out
 
 
