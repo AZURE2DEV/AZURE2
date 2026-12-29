@@ -675,6 +675,13 @@ void Site::CoulombAmplitudesAt(const PPair *entrancePair, double energy, double 
   double redmass = entrancePair->GetRedMass();
   double eta = Kinematics::Channel(entrancePair).rel ? Kinematics::Channel(entrancePair).Eta(energy)
                                                      : sqrt(uconv / 2.) * fstruc * z1 * z2 * sqrt(redmass / energy);
+  // A neutral pair has no Coulomb amplitude at any angle. Without this the forward point is 0 * inf: sin(theta/2) = 0
+  // at 0 degrees (and cos(theta/2) = 0 at 180 degrees in the exchange term of an identical pair).
+  if (eta == 0.0) {
+    spinDependent = entrancePair->IsIdentical() && entrancePair->HasSpinDependentExchange();
+    direct = exchange = complex(0., 0.);
+    return;
+  }
   double cal = (1.0 / (2.0 * sqrt(pi))) * eta * (1.0 / pow(sin(angle * pi / 360.0), 2.));
   double cex = 2.0 * eta * log(sin(angle * pi / 360.0));
   complex calpha(cal * cos(cex), -cal * sin(cex));
