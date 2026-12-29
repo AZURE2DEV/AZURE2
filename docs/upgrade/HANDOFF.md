@@ -2,6 +2,15 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-29 — elastic scattering on a neutral pair at 0 and 180 degrees (branch `fix/neutral-pair-zero-angle`)
+
+The Coulomb amplitude of a neutral entrance pair (eta = 0) was computed as `0 / sin^2(theta/2)`: NaN at exactly
+0 degrees (and at 180 degrees in the exchange term of an identical neutral pair), so a neutron elastic point there
+came out as `nan` with no message (reported from a 0 degree point of an n + 16O data set).
+`Site::CoulombAmplitudesAt` now returns zero amplitudes when eta = 0; every other angle and every charged pair keep
+their bits. Test: `tests/neutral_zero_angle` (fails on the engine before the fix). Not covered: a charged pair at
+0 degrees, where the Rutherford amplitude really diverges.
+
 ## 2026-12-28 — a secondary gamma ray fed through a higher state (branch `feat/secondary-gamma-cascade`)
 
 - **What:** three optional keywords on a `secondary_gamma` line, `via_J <J> via_L <L> [via_delta <d>]`: the observed
