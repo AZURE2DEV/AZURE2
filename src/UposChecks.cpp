@@ -77,17 +77,25 @@ static bool SecondaryParticleAllowed(const PPair *exitPair, const Segment &segme
  */
 static bool SecondaryGammaAllowed(const PPair *exitPair, const TermSettings &term, int key, bool isTest,
                                   const Config &configure) {
-  const double J = exitPair->GetJ(2), Ic = term.ic;
+  const double residual = exitPair->GetJ(2), Ic = term.ic;
+  const double J = term.viaL > 0 ? term.viaJ : residual;  // the state that emits the observed gamma ray
   const int L = term.secondaryDecayL;
-  auto couples = [&](int ll) {  // a triangle, and J + Ic an integer
-    return ll >= 1 && std::fabs(J - Ic) <= ll + 1e-9 && ll <= J + Ic + 1e-9 && std::lround(2. * (J + Ic)) % 2 == 0;
+  auto couples = [](double from, double to, int ll) {  // a triangle, and from + to an integer
+    return ll >= 1 && std::fabs(from - to) <= ll + 1e-9 && ll <= from + to + 1e-9 &&
+           std::lround(2. * (from + to)) % 2 == 0;
   };
   std::string why;
   if (L < 1)
     why = "L = " + std::to_string(L) + " is not a photon's multipolarity (L >= 1)";
-  else if (!couples(L))
+  else if (term.viaL > 0 && !couples(residual, J, term.viaL))
+    why = "via_L = " + std::to_string(term.viaL) + " does not couple the residual state's J = " + Text(residual) +
+          " to via_J = " + Text(J);
+  else if (term.viaL > 0 && term.viaDelta != 0. && !couples(residual, J, term.viaL + 1))
+    why = "via_delta mixes via_L + 1 = " + std::to_string(term.viaL + 1) + ", which does not couple J = " +
+          Text(residual) + " to via_J = " + Text(J) + "; give via_delta 0";
+  else if (!couples(J, Ic, L))
     why = "L = " + std::to_string(L) + " does not couple the decaying state's J = " + Text(J) + " to Ic = " + Text(Ic);
-  else if (term.delta != 0. && !couples(L + 1))
+  else if (term.delta != 0. && !couples(J, Ic, L + 1))
     why = "delta mixes L + 1 = " + std::to_string(L + 1) + ", which does not couple J = " + Text(J) + " to Ic = " +
           Text(Ic) + "; give delta 0";
   if (why.empty()) return true;
@@ -112,6 +120,9 @@ bool UPOSAllowed(const CompoundSystem *compound, const Segment &segment, int key
   own.secondaryDecayL = segment.GetSecondaryDecayL();
   own.ic = segment.GetIc();
   own.delta = segment.GetDelta();
+  own.viaL = segment.GetSecondaryVia().L;
+  own.viaJ = segment.GetSecondaryVia().J;
+  own.viaDelta = segment.GetSecondaryVia().delta;
   return TermAllowed(compound, segment, own, key, isTest, configure);
 }
 

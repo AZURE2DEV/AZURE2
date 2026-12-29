@@ -21,6 +21,34 @@ def rows(work, model, key):
     return d[d[:, 0] > 0]
 
 
+# (h) spin2_plus with the gamma ray of a lower state fed through an unobserved gamma ray (via_J, via_L, via_delta):
+# the run's directory -> the substate calculation (populations of 16O(3-) -> those of the state fed, summed over the
+# unobserved photon -> its gamma ray; made with truth.py's populations and gamma_distribution_*).
+CASCADE = {"h_pure": "cascade_pure", "h_fed_mixed": "cascade_fed_mixed", "h_observed_mixed": "cascade_observed_mixed"}
+
+
+def cascade(work):
+    failures = 0
+    for run, name in CASCADE.items():
+        try:
+            d = np.loadtxt(os.path.join(work, run, "output", "AZUREOut_aa=2_R=5.out"), ndmin=2)
+        except OSError:
+            print(f"  FAIL  (h) {name}: no output")
+            failures += 1
+            continue
+        d = d[d[:, 0] > 0]
+        n = 13
+        w = 4 * np.pi * d[:n, 3] / d[n, 3]
+        exp = np.loadtxt(os.path.join(HERE, "expected", name + ".dat"))
+        dev = np.max(np.abs(w - exp[:, 1]) / np.abs(exp[:, 1]))
+        if np.allclose(d[:n, 2], exp[:, 0]) and dev < TOL:
+            print(f"  ok    (h) {name}: W(theta_gamma) = substate calculation, max rel. deviation {dev:.1e}")
+        else:
+            print(f"  FAIL  (h) {name}: max rel. deviation {dev:.3e} from the substate calculation")
+            failures += 1
+    return failures
+
+
 def main(work):
     failures = 0
     for model, key in SINGLE.items():
@@ -60,4 +88,4 @@ def main(work):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(cascade(sys.argv[1]) if sys.argv[2:] == ["cascade"] else main(sys.argv[1]))

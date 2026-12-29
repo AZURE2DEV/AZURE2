@@ -59,10 +59,13 @@ LeafSelector Leaf(const PredictionSetup &s, int t, LeafPart part) {
   if (part == LeafPart::E2) options += "; mult=E2";
   if (s.upos && s.uposParticle)
     options += "; upos particle l=" + std::to_string(s.uposL) + "; s=" + Number(s.uposIc) + "; delta=" + Number(s.uposDelta);
-  else if (s.upos && term.ownUpos)
-    options += "; upos L=" + std::to_string(term.uposL) + "; Ic=" + Number(term.uposIc) + "; delta=" + Number(term.uposDelta);
-  else if (s.upos)
-    options += "; upos L=" + std::to_string(s.uposL) + "; Ic=" + Number(s.uposIc) + "; delta=" + Number(s.uposDelta);
+  else if (s.upos) {
+    const bool own = term.ownUpos;
+    const SecondaryFeeding &via = own ? term.uposVia : s.uposVia;
+    options += "; upos L=" + std::to_string(own ? term.uposL : s.uposL) +
+               "; Ic=" + Number(own ? term.uposIc : s.uposIc) + "; delta=" + Number(own ? term.uposDelta : s.uposDelta);
+    if (via.L > 0) options += "; via J=" + Number(via.J) + "; L=" + std::to_string(via.L) + "; delta=" + Number(via.delta);
+  }
   if (term.hasAngle) options += "; angle=" + Number(term.angle);
   LeafSelector leaf;
   leaf.term = t;

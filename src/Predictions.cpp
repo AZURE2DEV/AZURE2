@@ -59,6 +59,7 @@ experiment::PredictionSetup PredictionSetupOf(const Segment &segment, const Comp
     s.uposIc = segment.GetIc();
     s.uposDelta = segment.GetDelta();
     s.uposParticle = segment.IsSecondaryParticle();
+    s.uposVia = segment.GetSecondaryVia();
   }
   experiment::PredictionTerm base;
   base.entranceKey = segment.GetEntranceKey();
@@ -84,6 +85,7 @@ experiment::PredictionSetup PredictionSetupOf(const Segment &segment, const Comp
       t.uposL = line[k].secondaryDecayL;
       t.uposIc = line[k].secondaryFinalSpin;
       t.uposDelta = line[k].secondaryMixingRatio;
+      t.uposVia = line[k].secondaryVia;
     }
     t.nucleus = NucleusOf(compound, t.entranceKey);
     t.total = segment.IsTermTotal(leaf);

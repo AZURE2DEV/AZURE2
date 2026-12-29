@@ -557,6 +557,27 @@ appears with the following fields:
    term the reaction has not are refused; ``AZURE2 --print-predictions``
    shows what each term computes.
 
+   **A line fed from a higher state.** When the residual state :math:`B`
+   of a term does not emit the observed gamma ray itself but feeds, through
+   an unobserved gamma ray, the lower state that does, add ``via_J`` (the
+   spin of that lower state) and ``via_L`` (the multipolarity of the
+   unobserved gamma ray; ``via_delta`` for its :math:`L + 1` admixture) to
+   the line; :math:`L`, :math:`I_c` and :math:`\delta` are then those of the
+   observed transition out of the lower state. The orientation of :math:`B`
+   is carried down by the deorientation coefficient :math:`U_k(J_B, J,
+   L)`, so the radiation parameter is :math:`U_k R_k(J \to I_c)`. The
+   branching of the feeding transition is the factor of the term. A line
+   populated directly and through a state above it is a sum::
+
+      reaction        10B(a,p)13C[3.68451] + 0.363 * 10B(a,p)13C[3.85381]
+      secondary_gamma term 1 L 1 Ic 1/2 delta -0.094
+      secondary_gamma term 2 L 1 Ic 1/2 delta -0.094 via_J 3/2 via_L 1
+
+   Here term 2 is the 3.85 MeV state (:math:`5/2^+`) feeding the 3.68 MeV
+   state (:math:`3/2^-`) by an E1 gamma ray; the factor and the mixing
+   ratios are the evaluator's numbers, fixed in the file. One unobserved
+   gamma ray is supported; the first term of a reaction takes no factor.
+
    When the exit pair has more than one channel spin (both :math:`b` and
    :math:`B` with nonzero spin), the gamma-ray angular distribution contains
    interference terms between the channel spins, so it depends on the

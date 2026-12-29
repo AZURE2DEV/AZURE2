@@ -89,6 +89,16 @@ struct ColumnConversion {
   bool Identity() const { return energy == 1.0 && !energyCM && angle == 1.0 && value == 1.0; }
 };
 
+/// A secondary gamma ray emitted not by the residual state of the exit pair but by a lower state it feeds through an
+/// unobserved gamma ray (the keywords via_J, via_L, via_delta of secondary_gamma): the spin of that state, and the
+/// multipolarity and mixing ratio (L + 1 to L) of the unobserved transition into it.  L = 0: none, the residual
+/// state emits the observed gamma ray itself.
+struct SecondaryFeeding {
+  int L = 0;
+  double J = 0.0;
+  double delta = 0.0;
+};
+
 /// One term of a composite (SUM / RATIO) data set or extrapolation.
 struct ComponentSpec {
   int entranceKey = 0;   ///< pair key of <levels>
@@ -102,6 +112,7 @@ struct ComponentSpec {
   int secondaryDecayL = 0;
   double secondaryFinalSpin = 0.0;
   double secondaryMixingRatio = 0.0;
+  SecondaryFeeding secondaryVia;  ///< with ownSecondary: the term's (none unless written)
 };
 
 /// The scattering corrections of a self-shielded yield (a `kind sample` target's fields scattering, thickness, radius;
@@ -243,6 +254,7 @@ struct DatasetSpec {
   int secondaryDecayL = 0;
   double secondaryFinalSpin = 0.0;   ///< I_c
   double secondaryMixingRatio = 0.0; ///< delta
+  SecondaryFeeding secondaryVia;     ///< the gamma ray comes from a state the residual state feeds (L = 0: not)
   /// secondary_particle: the secondary is a particle; secondaryDecayL is its l, secondaryFinalSpin the channel spin s of
   /// the decay, secondaryMixingRatio the amplitude ratio delta of l + 2 to l.
   bool secondaryParticle = false;

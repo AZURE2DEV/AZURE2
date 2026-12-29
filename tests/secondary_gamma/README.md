@@ -1,5 +1,14 @@
 # tests/secondary_gamma
 
+## The cascade references
+
+`expected/cascade_*.dat` (part (h) of `check.sh`: a gamma ray of a lower state fed through an unobserved gamma ray,
+`via_J`, `via_L`, `via_delta`) are substate sums made with `truth.py` for the spin2_plus model: the populations of
+16O(3-) from `populations` (amplitudes sqrt(20) and sqrt(10) in s' = 5/2 and 7/2, l = 3 in, l' = 1 out), those of
+the state fed as P2(m2) = sum_m1 P(m1) (J2 m2 L m1-m2 | J1 m1)^2 (mixed feeding: the two multipoles' normalised
+populations weighted 1 and delta^2), and its gamma ray from `gamma_distribution_pure` or `gamma_distribution_mixed`.
+The same populations reproduce `expected/spin2_plus.dat` to 5e-13.
+
 ## How the models were made
 
 The committed models are the reference.  They were written by `make_models.py` in the old project format and converted

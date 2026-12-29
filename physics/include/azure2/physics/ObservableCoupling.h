@@ -55,6 +55,17 @@ double upos_interference(int l1, int l1p, int two_j1, int l2, int two_j2, int tw
 double secondary_particle_rk(int two_J, int l, int lp, int two_s, int k);
 
 /*!
+ * Deorientation coefficient U_k of an unobserved gamma ray of multipolarity L from a state of spin J1 to one of spin
+ * J2 (Rose and Brink, Rev. Mod. Phys. 39 (1967) 306; Krane, Steffen and Wheeler, Nucl. Data Tables 11 (1973) 351):
+ *   U_k = (-1)^(J1 + J2 + L + k) [(2J1+1)(2J2+1)]^(1/2) {J1 J1 k; J2 J2 L},     U_0 = 1.
+ * The statistical tensors t_k of the state fed are U_k times those of the state that feeds it, so the gamma ray of
+ * the state fed is distributed as sum_k t_k(J1) U_k R_k(J2 -> I_c) P_k.  A mixture of L and L + 1 with amplitude ratio
+ * delta adds incoherently (the photon is summed over its direction): (U_k^L + delta^2 U_k^(L+1)) / (1 + delta^2).
+ * 0 where L does not couple J1 to J2.  Checked against a substate sum (observable_coupling_test).  Spins doubled.
+ */
+double gamma_deorientation_uk(int two_J1, int two_J2, int L, int k);
+
+/*!
  * Statistical tensors of a state of spin J from its density matrix rho (row M, column M', both ordered J, J-1, ...,
  * -J; (2J+1)^2 values):
  *   t_kq = (2J+1)^(1/2) sum_{M M'} (-1)^(J - M') (J M J -M' | k q) rho(M, M') / tr rho,   t_00 = 1,

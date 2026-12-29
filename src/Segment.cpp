@@ -144,6 +144,7 @@ Segment::Segment(const azure2::experiment::DatasetSpec &spec) : parameterNames_(
   secondaryDecayL_ = spec.secondaryDecayL;
   Ic_ = spec.secondaryFinalSpin;
   delta_ = spec.secondaryMixingRatio;
+  secondaryVia_ = spec.secondaryVia;
   targetEffectNum_ = 0;
   isTargetEffect_ = false;
 
@@ -746,6 +747,9 @@ std::shared_ptr<TermSettings> Segment::MakeOwnSettings() const {
   t->secondaryDecayL = GetSecondaryDecayL();
   t->ic = GetIc();
   t->delta = GetDelta();
+  t->viaL = secondaryVia_.L;
+  t->viaJ = secondaryVia_.J;
+  t->viaDelta = secondaryVia_.delta;
   t->crossSectionComponent = GetCrossSectionComponent();
   t->thmWeight = thmWeight_.get();
   t->thmLineshape = thmLineshape_.get();

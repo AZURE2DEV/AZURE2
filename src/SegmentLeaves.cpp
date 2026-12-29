@@ -58,6 +58,9 @@ void Segment::SetLeafSettings(WorkingCopy &data, int t) {
     settings->secondaryDecayL = own->secondaryDecayL;
     settings->ic = own->secondaryFinalSpin;
     settings->delta = own->secondaryMixingRatio;
+    settings->viaL = own->secondaryVia.L;
+    settings->viaJ = own->secondaryVia.J;
+    settings->viaDelta = own->secondaryVia.delta;
   }
   SetTermSettings(data, t, std::move(settings));
 }

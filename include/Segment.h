@@ -282,6 +282,7 @@ class Segment {
   double GetIc() const;
   /// Multipole mixing ratio. UPOS segments only.
   double GetDelta() const;
+  const azure2::experiment::SecondaryFeeding &GetSecondaryVia() const { return secondaryVia_; }
   /// Centre of the energy-shift prior: 0 (dev 0dd28e5; the shift field of the input file is only the
   /// start), or its explicit prior_centre in <parameterSettings>.
   double GetNominalEnergyShift() const;
@@ -621,6 +622,7 @@ class Segment {
   int secondaryDecayL_;
   double Ic_;
   double delta_;
+  azure2::experiment::SecondaryFeeding secondaryVia_;  ///< UPOS: the feeding of the state that emits the gamma ray
   int isTotalCapture_;
   int entrancekey_;
   int exitkey_;

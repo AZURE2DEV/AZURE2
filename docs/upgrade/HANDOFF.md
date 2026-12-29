@@ -2,6 +2,26 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-28 — a secondary gamma ray fed through a higher state (branch `feat/secondary-gamma-cascade`)
+
+- **What:** three optional keywords on a `secondary_gamma` line, `via_J <J> via_L <L> [via_delta <d>]`: the observed
+  gamma ray (L, Ic, delta) is emitted by a lower state of spin J which the residual state of the exit pair feeds
+  through an unobserved gamma ray of multipolarity L (mixed with L + 1 by via_delta). The radiation parameter
+  becomes U_k(J_B, J, L) R_k(J -> Ic) (`physics::gamma_deorientation_uk`; `GenMatrixFunc::SecondaryRk`, the one
+  place the value and the gradient take R_k from). With the per-term lines of the entry below and the factor of a
+  term as the branching, a line populated directly and from above is one sum; `FOR_THE_OWNER.md` section 6 (c)
+  named this as untried.
+- **Where:** `SecondaryFeeding` (SetupSpecs.h) in the data set and the component; `TermSettings::viaL, viaJ,
+  viaDelta`; the checks in `UposChecks.cpp` (the feeding and the observed transition must couple their spins).
+- **Changed for existing input:** nothing.
+- **Checks:** `physics_observable_coupling` (U_k against a substate sum, 2J up to 9, L up to 4);
+  `tests/secondary_gamma` (h): three distributions against substate sums (3e-11), four refusals, and a sum of a
+  line with 0.363 of its fed part against the two added.
+- **Open:** one unobserved gamma ray only (no chain of two); the branching and the mixing ratios are fixed numbers
+  of the file, not parameters (`gamma_decay` records hold fitted ones; joining the two is not built); the first
+  term of a reaction takes no factor; a capture pair takes the keywords too (the secondary gamma ray of a capture
+  cascade), tested only through the shared R_k.
+
 ## 2026-12-28 — a secondary gamma ray of its own for each term of a sum (branch `feat/secondary-gamma-per-term`)
 
 - **What:** `secondary_gamma` is repeatable and has a second form, `secondary_gamma term <n> L .. Ic .. delta ..`,

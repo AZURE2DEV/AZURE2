@@ -485,7 +485,7 @@
     "secondary_gamma": {
      "title": "Secondary gamma",
      "type": "structured",
-     "grammar": "L <integer >= 1> Ic <J> delta <number> | term <integer >= 1> L <integer >= 1> Ic <J> delta <number>",
+     "grammar": "L <integer >= 1> Ic <J> delta <number> [via_J <J>] [via_L <integer >= 1>] [via_delta <number>] | term <integer >= 1> L <integer >= 1> Ic <J> delta <number> [via_J <J>] [via_L <integer >= 1>] [via_delta <number>]",
      "by_quantity": true,
      "repeatable": true,
      "rare": true,
@@ -508,7 +508,7 @@
          "type": "spin",
          "grammar": "<J>",
          "optional": false,
-         "doc": "spin of the intermediate state"
+         "doc": "spin of the state fed"
         },
         {
          "name": "delta",
@@ -516,10 +516,36 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing ratio"
+         "doc": "mixing"
+        },
+        {
+         "name": "via_J",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": true,
+         "doc": "spin of a lower state that emits the photon"
+        },
+        {
+         "name": "via_L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": true,
+         "min": 1,
+         "doc": "multipolarity of the unobserved photon into it"
+        },
+        {
+         "name": "via_delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "mixing ratio of the unobserved photon (L + 1 to L)"
         }
        ],
-       "doc": "unobserved primary, observed secondary photon (UPOS); of every term without its own"
+       "doc": "unobserved primary, observed secondary photon; of every term without its own"
       },
       {
        "keyword": "term",
@@ -548,7 +574,7 @@
          "type": "spin",
          "grammar": "<J>",
          "optional": false,
-         "doc": "spin of the intermediate state"
+         "doc": "spin of the state fed"
         },
         {
          "name": "delta",
@@ -556,7 +582,33 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing ratio"
+         "doc": "mixing"
+        },
+        {
+         "name": "via_J",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": true,
+         "doc": "spin of a lower state that emits the photon"
+        },
+        {
+         "name": "via_L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": true,
+         "min": 1,
+         "doc": "multipolarity of the unobserved photon into it"
+        },
+        {
+         "name": "via_delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "mixing ratio of the unobserved photon (L + 1 to L)"
         }
        ],
        "doc": "the secondary photon of one term of a sum or ratio"
@@ -1174,7 +1226,7 @@
     "secondary_gamma": {
      "title": "Secondary gamma",
      "type": "structured",
-     "grammar": "L <integer >= 1> Ic <J> delta <number> | term <integer >= 1> L <integer >= 1> Ic <J> delta <number>",
+     "grammar": "L <integer >= 1> Ic <J> delta <number> [via_J <J>] [via_L <integer >= 1>] [via_delta <number>] | term <integer >= 1> L <integer >= 1> Ic <J> delta <number> [via_J <J>] [via_L <integer >= 1>] [via_delta <number>]",
      "by_quantity": true,
      "repeatable": true,
      "rare": true,
@@ -1197,7 +1249,7 @@
          "type": "spin",
          "grammar": "<J>",
          "optional": false,
-         "doc": "spin of the intermediate state"
+         "doc": "spin of the state fed"
         },
         {
          "name": "delta",
@@ -1205,10 +1257,36 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing ratio"
+         "doc": "mixing"
+        },
+        {
+         "name": "via_J",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": true,
+         "doc": "spin of a lower state that emits the photon"
+        },
+        {
+         "name": "via_L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": true,
+         "min": 1,
+         "doc": "multipolarity of the unobserved photon into it"
+        },
+        {
+         "name": "via_delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "mixing ratio of the unobserved photon (L + 1 to L)"
         }
        ],
-       "doc": "unobserved primary, observed secondary photon (UPOS); of every term without its own"
+       "doc": "unobserved primary, observed secondary photon; of every term without its own"
       },
       {
        "keyword": "term",
@@ -1237,7 +1315,7 @@
          "type": "spin",
          "grammar": "<J>",
          "optional": false,
-         "doc": "spin of the intermediate state"
+         "doc": "spin of the state fed"
         },
         {
          "name": "delta",
@@ -1245,7 +1323,33 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing ratio"
+         "doc": "mixing"
+        },
+        {
+         "name": "via_J",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": true,
+         "doc": "spin of a lower state that emits the photon"
+        },
+        {
+         "name": "via_L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": true,
+         "min": 1,
+         "doc": "multipolarity of the unobserved photon into it"
+        },
+        {
+         "name": "via_delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": true,
+         "default": "0",
+         "doc": "mixing ratio of the unobserved photon (L + 1 to L)"
         }
        ],
        "doc": "the secondary photon of one term of a sum or ratio"

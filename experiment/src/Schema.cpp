@@ -197,14 +197,16 @@ Forms MakeForms() {
                             OptionalKw("width_multiplier", PositiveNum(), "resonance-width multiplier of the adaptive grid (left out: 20, a pure Gaussian convolution a smaller core)", "20"),
                             OptionalKw("per_width", PositiveNum(), "points per resonance width", "50")},
                            "")}};
-  f.secondaryGamma = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
-                                Kw("delta", Num(), "mixing ratio")},
-                               "unobserved primary, observed secondary photon (UPOS); of every term without its own"),
-                       Keyword("term", {Pos("number", IntAtLeast(1), "the term of the reaction, 1 = the first"),
-                                        Kw("L", IntAtLeast(1), "multipolarity"),
-                                        Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
-                                        Kw("delta", Num(), "mixing ratio")},
-                               "the secondary photon of one term of a sum or ratio")}};
+  // L, Ic, delta of the observed photon; via_*: it comes from a state the residual state feeds (SecondaryFeeding)
+  std::vector<PartSpec> g = {Kw("L", IntAtLeast(1), "multipolarity"),
+                             Kw("Ic", Spec(ValueType::Spin), "spin of the state fed"), Kw("delta", Num(), "mixing"),
+                             OptionalKw("via_J", Spec(ValueType::Spin), "spin of a lower state that emits the photon"),
+                             OptionalKw("via_L", IntAtLeast(1), "multipolarity of the unobserved photon into it"),
+                             OptionalKw("via_delta", Num(), "mixing ratio of the unobserved photon (L + 1 to L)", "0")};
+  std::vector<PartSpec> gt = {Pos("number", IntAtLeast(1), "the term of the reaction, 1 = the first")};
+  gt.insert(gt.end(), g.begin(), g.end());
+  f.secondaryGamma = {{Unkeyed(g, "unobserved primary, observed secondary photon; of every term without its own"),
+                       Keyword("term", gt, "the secondary photon of one term of a sum or ratio")}};
   f.gammaLine = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the level fed"),
                            Kw("energy", PositiveWithUnit("energy"), "the transition's energy"),
                            Kw("detector", WithUnit("angle"), "the detector's lab angle to the beam"),

@@ -340,14 +340,26 @@ std::vector<double> GenMatrixFunc::SecondaryRk(const Site *point, double j2f, in
     }
     return rL;
   }
+  // A gamma ray of a lower state fed through an unobserved gamma ray (via_J, via_L, via_delta): that state emits
+  // it, with the statistical tensors of the residual state times the deorientation coefficient U_k.
+  const TermSettings &term = point->Settings();
+  const double emitter = term.viaL > 0 ? term.viaJ : j2f;
   for (int lOrder = 0; lOrder < numOrders; lOrder += 2) {
-    double R_L = this->GetRk(j2f, finalL, finalL, Ic, lOrder);
+    double R_L = this->GetRk(emitter, finalL, finalL, Ic, lOrder);
     if (delta != 0.) {
       // Eq. (7) unconditionally: every R_k is 0 where its coupling is not allowed (checklist t3-24).
       const double finalLp = finalL + 1.;
-      const double R_LLp = this->GetRk(j2f, finalL, finalLp, Ic, lOrder);
-      const double R_LpLp = this->GetRk(j2f, finalLp, finalLp, Ic, lOrder);
+      const double R_LLp = this->GetRk(emitter, finalL, finalLp, Ic, lOrder);
+      const double R_LpLp = this->GetRk(emitter, finalLp, finalLp, Ic, lOrder);
       R_L = azure2::physics::upos_mixed_rk(R_L, R_LLp, R_LpLp, delta);
+    }
+    if (term.viaL > 0) {
+      using azure2::physics::gamma_deorientation_uk;
+      const int two_J1 = (int)std::lround(2. * j2f), two_J2 = (int)std::lround(2. * term.viaJ);
+      const double d2 = term.viaDelta * term.viaDelta;
+      double U = gamma_deorientation_uk(two_J1, two_J2, term.viaL, lOrder);
+      if (d2 != 0.) U = (U + d2 * gamma_deorientation_uk(two_J1, two_J2, term.viaL + 1, lOrder)) / (1. + d2);
+      R_L *= U;
     }
     rL[lOrder] = R_L;
   }
