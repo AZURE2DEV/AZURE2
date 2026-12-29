@@ -2,6 +2,22 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-28 — a secondary gamma ray whose L cannot connect the two spins (branch `fix/secondary-gamma-impossible-l`)
+
+- **What was wrong:** `secondary_gamma L <L> Ic <Ic> delta <d>` with an L that does not couple the decaying state's
+  spin to Ic gave R_k = 0 at every order: the data set was 0 at every angle, exit code 0, no message. With delta
+  not 0 and L + 1 not coupling, the L + 1 part vanished and the rest was divided by 1 + delta^2. A sum gives its
+  one `secondary_gamma` to every term, so an L right for the first term could zero another term unnoticed (reported
+  from a 10B(a,p gamma) sum of an M1/E2 and an M2/E3 line).
+- **Now:** an `ERROR` at set-up (`UposChecks.cpp`, `SecondaryGammaAllowed`), for the data set's own exit pair and for
+  the exit pair of every term of a sum or ratio (`UPOSTermAllowed`, called where the leaves are added). The
+  refusal of an excited light particle still comes first.
+- **Changed for existing input:** a project that had such a data set is refused where it ran before (its values
+  were 0, or scaled by 1/(1 + delta^2)). No test or example of the repository had one.
+- **Checks:** `tests/secondary_gamma` (f).
+- **Open:** a sum still has one `secondary_gamma` for all its terms; per-term settings and a cascade through an
+  intermediate state are the next two branches.
+
 ## 2026-12-27 — mesh nodes kept off levels too narrow for a lattice (branch `fix/unanchored-level-node`)
 
 A level with every width at or below 1e-6 eV gets no nodes of its own; at a binary-round E_x a ladder node lay exactly
