@@ -36,7 +36,8 @@ V FoldGaussian(const KernelParameters &p, const KernelPoint &point, const Kernel
   V num = 0.0;
   double den = 0.0;
   GridQuadrature<V>(nodes, values, eLow, eHigh, false, k, k, num, den);
-  return (den > 0.0) ? num / den : V(0.0);
+  // no interval of the nodes carries weight (a spread far narrower than their spacing): the value at the point
+  return (den > 0.0) ? num / den : InterpolateNodes<V>(nodes, values, centroid);
 }
 
 /// convolutionRange sigma on each side (a THM (HOES) point: thmConvolutionRange sigma).
