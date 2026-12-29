@@ -540,6 +540,23 @@ appears with the following fields:
    angle, and a :math:`\delta` whose :math:`L + 1` cannot couple divided the
    result by :math:`1 + \delta^2`, both without a message.
 
+   **A sum of gamma-ray lines.** Two lines measured as one peak are a sum
+   ``reaction A + B`` whose terms need their own :math:`L`, :math:`I_c` and
+   :math:`\delta`. ``secondary_gamma`` may be written once for each term,
+   with ``term <n>`` (1 = the first term of the reaction), next to or in
+   place of the line without ``term``, which every other term takes::
+
+      dataset lines_3684_3854
+          reaction        10B(a,p)13C[3.68451] + 10B(a,p)13C[3.85381]
+          quantity        dsigma_domega
+          secondary_gamma term 1 L 1 Ic 1/2 delta -0.094
+          secondary_gamma term 2 L 2 Ic 1/2 delta 0
+          ...
+
+   A term left without a secondary gamma ray, two lines for one term and a
+   term the reaction has not are refused; ``AZURE2 --print-predictions``
+   shows what each term computes.
+
    When the exit pair has more than one channel spin (both :math:`b` and
    :math:`B` with nonzero spin), the gamma-ray angular distribution contains
    interference terms between the channel spins, so it depends on the

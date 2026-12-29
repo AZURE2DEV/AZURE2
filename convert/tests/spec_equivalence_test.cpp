@@ -169,6 +169,10 @@ void CompareReaction(const std::string &w, const ReactionSpec &a, const Reaction
     Eq(c + " hasAngle", x.hasAngle, y.hasAngle);
     Bits(c + " angle", x.angle, y.angle);
     Bits(c + " scaling", x.scaling, y.scaling);
+    Eq(c + " ownSecondary", x.ownSecondary, y.ownSecondary);
+    Eq(c + " secondary L", x.secondaryDecayL, y.secondaryDecayL);
+    Bits(c + " secondary Ic", x.secondaryFinalSpin, y.secondaryFinalSpin);
+    Bits(c + " secondary delta", x.secondaryMixingRatio, y.secondaryMixingRatio);
   }
   Eq(w + " sample given", a.sample != "0", b.sample != "0");
   Eq(w + " total", a.total, b.total);

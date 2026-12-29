@@ -199,7 +199,12 @@ Forms MakeForms() {
                            "")}};
   f.secondaryGamma = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
                                 Kw("delta", Num(), "mixing ratio")},
-                               "unobserved primary, observed secondary photon (UPOS)")}};
+                               "unobserved primary, observed secondary photon (UPOS); of every term without its own"),
+                       Keyword("term", {Pos("number", IntAtLeast(1), "the term of the reaction, 1 = the first"),
+                                        Kw("L", IntAtLeast(1), "multipolarity"),
+                                        Kw("Ic", Spec(ValueType::Spin), "spin of the intermediate state"),
+                                        Kw("delta", Num(), "mixing ratio")},
+                               "the secondary photon of one term of a sum or ratio")}};
   f.gammaLine = {{Unkeyed({Kw("L", IntAtLeast(1), "multipolarity"), Kw("Ic", Spec(ValueType::Spin), "spin of the level fed"),
                            Kw("energy", PositiveWithUnit("energy"), "the transition's energy"),
                            Kw("detector", WithUnit("angle"), "the detector's lab angle to the beam"),
@@ -400,7 +405,8 @@ std::vector<FieldDef> QuantityFields() {
                    "by the photon widths of its own capture pair (a level without one is not fed); Brune parametrization")),
           Rare(ByQ("shape", "Shape constant g", WithUnit("inverse_energy"),
                    "g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C")),
-          Rare(ByQ("secondary_gamma", "Secondary gamma", Structured(f.secondaryGamma), "UPOS: L, Ic, delta")),
+          Rare(Repeatable(ByQ("secondary_gamma", "Secondary gamma", Structured(f.secondaryGamma),
+                              "UPOS: L, Ic, delta; `term <n>` for one term of a sum"))),
           Rare(ByQ("gamma_line", "Gamma-ray line", Structured(f.gammaLine),
                    "the recoiling nucleus's gamma ray whose Doppler profile was measured: L, Ic, energy, detector, resolution")),
           Rare(ByQ("secondary_particle", "Secondary particle", Structured(f.secondaryParticle),

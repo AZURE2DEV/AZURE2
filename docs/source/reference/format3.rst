@@ -249,9 +249,9 @@ Data set, in ``<data>``.  Measured values of one quantity in one data file (sect
      - by quantity
      - g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C
    * - ``secondary_gamma``
-     - ``L <integer >= 1> Ic <J> delta <number>``
+     - ``L <integer >= 1> Ic <J> delta <number> | term <integer >= 1> L <integer >= 1> Ic <J> delta <number>``
      - by quantity
-     - UPOS: L, Ic, delta
+     - UPOS: L, Ic, delta; \`term <n>\` for one term of a sum
    * - ``gamma_line``
      - ``L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]``
      - by quantity
@@ -469,9 +469,9 @@ Extrapolation, in ``<extrapolations>``.  Model values on a grid, without data (s
      - by quantity
      - g of the modified S factor E sigma exp(2 pi eta + g E), e.g. 0.46 1/MeV for 12C + 12C
    * - ``secondary_gamma``
-     - ``L <integer >= 1> Ic <J> delta <number>``
+     - ``L <integer >= 1> Ic <J> delta <number> | term <integer >= 1> L <integer >= 1> Ic <J> delta <number>``
      - by quantity
-     - UPOS: L, Ic, delta
+     - UPOS: L, Ic, delta; \`term <n>\` for one term of a sum
    * - ``gamma_line``
      - ``L <integer >= 1> Ic <J> energy <number> <energy unit> detector <number> <angle unit> resolution <number> <energy unit> [delta <number>]``
      - by quantity

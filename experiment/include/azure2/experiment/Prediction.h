@@ -40,6 +40,10 @@ struct PredictionTerm {
   int nucleus = 0;          ///< the compound nucleus (1-based) of the entrance pair: the index of its abundance
   bool total = false;       ///< the term is the total cross section of its entrance pair (optical theorem)
   bool yieldTotal = false;  ///< the total-cross-section term s_t of a yield
+  /// The term's own secondary gamma ray (`secondary_gamma term <n>`), in place of the set-up's uposL, uposIc, uposDelta.
+  bool ownUpos = false;
+  int uposL = 0;
+  double uposIc = 0.0, uposDelta = 0.0;
 };
 
 /// What the tree of one data set or extrapolation is built from.

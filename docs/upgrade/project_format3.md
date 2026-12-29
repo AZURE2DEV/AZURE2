@@ -1144,6 +1144,7 @@ never writes them. It never overwrites its input or a file it did not create; si
 | file | `file` (quoted if it has blanks) | |
 | composite `1 0 …` / `1 1 …`, all three layouts | `reaction` sum `+` / ratio `/`; scaling −999 → none, else `c*`; angle −999 → none, else `@ θ deg <frame of the line>` | survey: 29 data, 54 test composites; the short-list warning case (`ComponentList.h:71-75`) → plain reaction and a note |
 | UPOS `1 L Ic δ` | `secondary_gamma L <L> Ic <Ic> delta <δ>` | |
+| (no old form: a composite had one UPOS for all its components) | `secondary_gamma term <n> L <L> Ic <Ic> delta <δ>`, repeatable: the secondary γ ray of term n of a sum or ratio; the line without `term` is every other term's | |
 | `sqrtshift b e v` | `shift sqrt <b> MeV^1/2 …` | 14 |
 | `shiftfn` on one segment | `energy_scale <ds>_scale` + `shift <ds>_scale` | 13 |
 | `shiftgroup L` | `energy_scale L` from the first member (offset, sqrt, function); members `shift L`; the other members' shift values → note "not used by the old engine; dropped" | 20 |

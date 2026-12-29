@@ -66,7 +66,10 @@ the observable, the reaction tree with the pair keys it resolved to, the rows re
 
 A secondary γ ray of a state the exit pair is left in (the 4.44 MeV γ of ¹²C after (p,α₁)) is the data set's
 `secondary_gamma L <l> Ic <J> delta <δ>` field; it is not the primary angular distribution, and an extrapolation of
-the primary reaction does not reproduce it.
+the primary reaction does not reproduce it. An L that cannot connect the two spins is refused at set-up. Two lines
+measured as one peak are a sum `reaction A + B` with one `secondary_gamma term <n> L .. Ic .. delta ..` line per term
+(a line without `term` serves every term that has none of its own); one shared line is right only when both
+transitions have the same L, Ic and δ.
 
 ## 3. Totals, sums and ratios
 

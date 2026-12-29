@@ -485,8 +485,9 @@
     "secondary_gamma": {
      "title": "Secondary gamma",
      "type": "structured",
-     "grammar": "L <integer >= 1> Ic <J> delta <number>",
+     "grammar": "L <integer >= 1> Ic <J> delta <number> | term <integer >= 1> L <integer >= 1> Ic <J> delta <number>",
      "by_quantity": true,
+     "repeatable": true,
      "rare": true,
      "alternatives": [
       {
@@ -518,10 +519,50 @@
          "doc": "mixing ratio"
         }
        ],
-       "doc": "unobserved primary, observed secondary photon (UPOS)"
+       "doc": "unobserved primary, observed secondary photon (UPOS); of every term without its own"
+      },
+      {
+       "keyword": "term",
+       "parts": [
+        {
+         "name": "number",
+         "keyword": false,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": false,
+         "min": 1,
+         "doc": "the term of the reaction, 1 = the first"
+        },
+        {
+         "name": "L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": false,
+         "min": 1,
+         "doc": "multipolarity"
+        },
+        {
+         "name": "Ic",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": false,
+         "doc": "spin of the intermediate state"
+        },
+        {
+         "name": "delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": false,
+         "doc": "mixing ratio"
+        }
+       ],
+       "doc": "the secondary photon of one term of a sum or ratio"
       }
      ],
-     "doc": "UPOS: L, Ic, delta"
+     "doc": "UPOS: L, Ic, delta; `term <n>` for one term of a sum"
     },
     "gamma_line": {
      "title": "Gamma-ray line",
@@ -1133,8 +1174,9 @@
     "secondary_gamma": {
      "title": "Secondary gamma",
      "type": "structured",
-     "grammar": "L <integer >= 1> Ic <J> delta <number>",
+     "grammar": "L <integer >= 1> Ic <J> delta <number> | term <integer >= 1> L <integer >= 1> Ic <J> delta <number>",
      "by_quantity": true,
+     "repeatable": true,
      "rare": true,
      "alternatives": [
       {
@@ -1166,10 +1208,50 @@
          "doc": "mixing ratio"
         }
        ],
-       "doc": "unobserved primary, observed secondary photon (UPOS)"
+       "doc": "unobserved primary, observed secondary photon (UPOS); of every term without its own"
+      },
+      {
+       "keyword": "term",
+       "parts": [
+        {
+         "name": "number",
+         "keyword": false,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": false,
+         "min": 1,
+         "doc": "the term of the reaction, 1 = the first"
+        },
+        {
+         "name": "L",
+         "keyword": true,
+         "type": "integer",
+         "grammar": "<integer >= 1>",
+         "optional": false,
+         "min": 1,
+         "doc": "multipolarity"
+        },
+        {
+         "name": "Ic",
+         "keyword": true,
+         "type": "spin",
+         "grammar": "<J>",
+         "optional": false,
+         "doc": "spin of the intermediate state"
+        },
+        {
+         "name": "delta",
+         "keyword": true,
+         "type": "number",
+         "grammar": "<number>",
+         "optional": false,
+         "doc": "mixing ratio"
+        }
+       ],
+       "doc": "the secondary photon of one term of a sum or ratio"
       }
      ],
-     "doc": "UPOS: L, Ic, delta"
+     "doc": "UPOS: L, Ic, delta; `term <n>` for one term of a sum"
     },
     "gamma_line": {
      "title": "Gamma-ray line",
