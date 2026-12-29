@@ -2,6 +2,20 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-29 — the mixing ratio's sign is Rose and Brink's (branch `docs/delta-sign-convention`; texts only)
+
+The δ of a `secondary_gamma` (and `via_delta`) and the δ_f of a `gamma_decay` record are in Rose and Brink's sign
+convention, the opposite of Krane and Steffen's (δ_RB = −δ_KS; Krane, At. Data Nucl. Data Tables 16 (1975) 383,
+Eqs. 11 and 22). The guide, the schema descriptions, the report header and the `gamma_decay` note and test called
+the record's δ Krane-Steffen's "as ENSDF": the note's "KSW" columns (section 2.3) had the mixed F_k with the
+opposite sign (now a correction paragraph there). Checked: `GenMatrixFunc::GetRk` against F_k for nine spin
+sequences, k = 2 and 4 (pure terms equal, mixed term opposite), and the pinned a₂/a₀ = −0.99282 of
+`tests/gamma_decay` at record δ = +0.5, which is δ_KS = −0.5 with Krane, Steffen and Wheeler's table. **No number
+of any calculation changes**; only wording (user guide `segments`, `gamma_decay`, `output_files`, the generated
+format page and schema, two skill references). ENSDF has no single convention: an adopted δ carries its source
+paper's, so the guide tells the reader to check the source. Entries below that say "Krane-Steffen" for this record
+are superseded by this one. Not done: an input option for Krane-Steffen's sign.
+
 ## 2026-12-29 — elastic scattering on a neutral pair at 0 and 180 degrees (branch `fix/neutral-pair-zero-angle`)
 
 The Coulomb amplitude of a neutral entrance pair (eta = 0) was computed as `0 / sin^2(theta/2)`: NaN at exactly

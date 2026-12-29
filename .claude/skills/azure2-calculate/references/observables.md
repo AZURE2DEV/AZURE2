@@ -95,7 +95,7 @@ excitation energy E* (a data set on an excited-state pair, e.g. n + ⁷Be*).
 
 ## Secondary γ rays and high partial waves
 
-- A secondary γ ray (`secondary_gamma L <l> Ic <J> delta <δ>`): multipole mixing (R_k^LL + 2δ R_k^LL' + δ² R_k^L'L')/(1 + δ²) applies at every Legendre order.
+- A secondary γ ray (`secondary_gamma L <l> Ic <J> delta <δ>`): multipole mixing (R_k^LL + 2δ R_k^LL' + δ² R_k^L'L')/(1 + δ²) applies at every Legendre order. δ has Rose and Brink's sign (= −Krane-Steffen's), as a `gamma_decay` mixing ratio has; a literature or ENSDF value carries its source paper's convention, so check the source before entering its sign.
 - Legendre orders stop at 20 (`Config::maxLOrder`): a particle channel with l > 10 truncates every differential
   cross section it enters (angle-integrated values are complete); the log prints "WARNING: channel l = ... exceeds
   10". Keep l ≤ 10 for differential data.

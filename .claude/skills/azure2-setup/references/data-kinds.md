@@ -72,7 +72,8 @@ measured as one peak are a sum `reaction A + B` with one `secondary_gamma term <
 transitions have the same L, Ic and δ. A line that the residual state feeds through an unobserved γ ray (a state
 above the emitting one) takes `via_J <spin of the emitting state> via_L <multipolarity of the unobserved γ ray>`
 (`via_delta` for its mixing) on its `secondary_gamma` line, with L, Ic and δ of the observed transition, and the
-feeding branching as the term's factor (`A + 0.36 * B`; the first term takes no factor).
+feeding branching as the term's factor (`A + 0.36 * B`; the first term takes no factor). δ and `via_delta` have Rose and Brink's sign
+(= −Krane-Steffen's); a literature or ENSDF value carries its source paper's convention: check the source.
 
 ## 3. Totals, sums and ratios
 

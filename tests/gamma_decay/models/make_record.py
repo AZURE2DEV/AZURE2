@@ -3,7 +3,7 @@
 definitions of docs/upgrade/gamma_parametrisation.md (Eqs. 2.1, 2.2, 2.4), not the engine's map.  The radiative widths
 of the level in <levels> become 0 and the record gives Gamma_gamma = sum of them, b_f = Gamma_f / Gamma_gamma and,
 for a final state with two multipolarities, delta_f = -sign(Gamma_L Gamma_L+1) (Gamma_L+1 / Gamma_L)^1/2
-(Krane-Steffen); a final state whose widths are all negative gets 'sign -'.
+(Rose-Brink sign); a final state whose widths are all negative gets 'sign -'.
 
     python3 make_record.py IN.azr OUT.azr LEVEL_ID REMAINDER_E_f [fit|fixed]
 

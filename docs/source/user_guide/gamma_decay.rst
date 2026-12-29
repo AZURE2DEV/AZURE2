@@ -25,9 +25,13 @@ For the final states :math:`f` of the level's photon channels, each with one mul
   matrix is the sum of the particle widths.
 * :math:`b_f` is the branching of the γ decay to :math:`f` (not of the level's total width). One final state, the
   ``remainder``, takes :math:`1-\sum_{\text{others}} b_f`; it is not a fit parameter.
-* :math:`\delta_f` is the mixing ratio in the convention of Krane and Steffen (Phys. Rev. C 2, 724 (1970); also
-  ENSDF's), :math:`\delta^2 = \Gamma_{L+1}/\Gamma_L`. Its sign was fixed against the engine's γ angular distributions:
-  partial widths of the same sign are :math:`\delta < 0`.
+* :math:`\delta_f` is the mixing ratio, :math:`\delta^2 = \Gamma_{L+1}/\Gamma_L`, with the sign of Rose and Brink
+  (Rev. Mod. Phys. 39, 306 (1967)): partial widths of the same sign are :math:`\delta < 0`. It is the opposite of
+  Krane and Steffen's (Phys. Rev. C 2, 724 (1970)), :math:`\delta_{\mathrm{RB}} = -\delta_{\mathrm{KS}}` for every
+  :math:`L`/:math:`L+1` mixture (Krane, At. Data Nucl. Data Tables 16, 383 (1975), Eq. (22)), and the same as the
+  :math:`\delta` of a ``secondary_gamma`` (:doc:`segments`). A published or ENSDF value carries the convention of the
+  paper it comes from, which is not always stated in the compilation: check the source before entering its sign.
+  (Until December 2026 this page named the convention Krane and Steffen's; the calculation has not changed.)
 * :math:`\sigma_f = \pm 1` is the interference sign of the final state (``sign``), as the sign of a width in
   ``<levels>``: it matters only for the interference with other levels' amplitudes to the same final state.
 

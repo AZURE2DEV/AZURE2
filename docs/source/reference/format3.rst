@@ -837,7 +837,7 @@ Radiative decay of a level, in ``<gammaDecays>``.  A level's radiative partial w
    * - ``mixing``
      - ``<particle>+<nucleus>[<E_x>] <value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]``
      - optional; repeatable
-     - delta_f of a final state with L and L+1 (Krane-Steffen)
+     - delta_f of a final state with L and L+1 (Rose-Brink sign)
    * - ``sign``
      - ``<particle>+<nucleus>[<E_x>] +|-``
      - optional; repeatable

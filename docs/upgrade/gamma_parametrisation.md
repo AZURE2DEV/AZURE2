@@ -71,8 +71,8 @@ branchings of the γ decay (not of the total width).
     Γ_f,L+1 = σ_f s(δ_f) Γ_γ b_f δ_f² / (1 + δ_f²)                                                          (2.3)
 
 σ_f = ±1 is the interference sign of the final state (the sign of its L amplitude, kept as it is today: the record's
-`sign`, default +), and s(δ) = −sign δ is the sign that the engine's amplitudes give the Krane-Steffen mixing ratio
-(section 2.3). For a final state with one multipolarity Γ_f,L = σ_f Γ_γ b_f. With the remainder b_r = 1 − Σ_{f≠r} b_f
+`sign`, default +), and s(δ) = −sign δ is the sign that the engine's amplitudes give the mixing ratio in Rose and Brink's sign
+(section 2.3 and its correction). For a final state with one multipolarity Γ_f,L = σ_f Γ_γ b_f. With the remainder b_r = 1 − Σ_{f≠r} b_f
 (section 2.6) every partial width is a product of the record's numbers: the map has no free convention left.
 
 ### 2.3 Sign of the mixing ratio: the numerical check
@@ -107,6 +107,17 @@ Steffen's** (the convention of ENSDF and of most γ-ray work). Rose and Brink's 
 Krane and Steffen give in their paper; it was not checked numerically here, so the record does not offer it.
 E2/M3 (L = 2) was not run. Scripts: `make_cases.py` and `ks_check.py` (sympy's 3j/6j) in the scratch directory of this
 branch (`work/gammab/sign/`); the test `tests/gamma_decay/check.sh` carries one case (a) as a regression.
+
+**Correction (December 2026): the record's δ is Rose and Brink's, not Krane and Steffen's.** The two columns headed
+"KSW" above were computed with the mixed coefficient F_k(L L+1 J_f J) of the opposite sign, which is Rose and Brink's
+R_k: R_k(L L') = (−)^(L−L'+k) F_k(L L') (Krane, At. Data Nucl. Data Tables 16 (1975) 383, Eq. 11; the pure terms are
+equal, the mixed term changes sign), so δ_RB = −δ_KS (his Eq. 22). With Krane, Steffen and Wheeler's own
+F₂(1 2 1/2 3/2) = −0.8660 (their table, p. 371) and B₂ = −1, case a is a₂/a₀ = +0.39282 for δ_KS = +0.5 and −0.99282
+for δ_KS = −0.5: the engine's run with both widths of the same sign is δ_KS > 0, δ_RB < 0. Read "KSW δ" in the table,
+in (2.4) and in the sentence above as Rose and Brink's δ. Nothing in the calculation or in the record changes: (2.3)
+and (2.4) hold with δ = δ_RB, the same convention as a `secondary_gamma`'s δ (`GenMatrixFunc::GetRk` is Rose and
+Brink's R_k). ENSDF does not have one convention: an adopted δ is the source paper's, so the user guide tells the
+reader to check the source.
 
 ### 2.4 The map to the engine's parameters
 
@@ -325,7 +336,7 @@ One `gamma_decay` record per level, in a section `<gammaDecays>`:
 
 `level` and `J` name the level as a datum does (its ID, column 9, and its J^π, F13). `total_width` is Γ_γ with an
 energy unit; `branching` one final state (the photon pair by its label) and b_f; `remainder` the final state that takes
-1 − Σ b_f, with an optional Gaussian `prior <centre> <width>`; `mixing` δ_f (Krane-Steffen) of a final state with two
+1 − Σ b_f, with an optional Gaussian `prior <centre> <width>`; `mixing` δ_f (Rose and Brink's sign) of a final state with two
 multipolarities; `sign` the interference sign σ_f of a final state (default +). Every number is
 `<value> fixed|fit [prior <centre> <width>[%]]` (the nuisance grammar of format 3). A final state of the level's photon
 channels that the record does not list has b_f = 0, fixed; a final state with two multipolarities and no `mixing` has
@@ -381,7 +392,7 @@ the datum computes is not changed here.
 3. **External capture on a record's channel**: decided (director, 2026-11-13) to lift it with γ^ext evaluated in the
    map; done in section 2.7 (Brune and Park bases).
 4. **The remainder's wall** (width 10⁻³ in Σ b) against a hard refusal during a fit. Recommendation: the wall.
-5. **Rose-Brink δ**: not offered (section 2.3). Recommendation: add only if asked, with its own numerical check.
+5. **Krane-Steffen δ**: not offered; the record's δ is Rose and Brink's (section 2.3, correction): δ_KS = −δ.
 
 ## 6. Where the code goes, and the tests
 

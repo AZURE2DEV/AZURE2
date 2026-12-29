@@ -516,7 +516,7 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing"
+         "doc": "mixing, Rose-Brink sign"
         },
         {
          "name": "via_J",
@@ -582,7 +582,7 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing"
+         "doc": "mixing, Rose-Brink sign"
         },
         {
          "name": "via_J",
@@ -1257,7 +1257,7 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing"
+         "doc": "mixing, Rose-Brink sign"
         },
         {
          "name": "via_J",
@@ -1323,7 +1323,7 @@
          "type": "number",
          "grammar": "<number>",
          "optional": false,
-         "doc": "mixing"
+         "doc": "mixing, Rose-Brink sign"
         },
         {
          "name": "via_J",
@@ -3108,13 +3108,13 @@
          "type": "nuisance",
          "grammar": "<value> fixed|fit [prior <centre> <width>[%]] [grid_max <value>]",
          "optional": false,
-         "doc": "delta_f, Krane-Steffen sign: delta^2 = Gamma_{L+1} / Gamma_L"
+         "doc": "delta_f, Rose-Brink sign (= -Krane-Steffen): delta^2 = Gamma_{L+1} / Gamma_L"
         }
        ],
        "doc": "the mixing ratio of a final state with two multipolarities"
       }
      ],
-     "doc": "delta_f of a final state with L and L+1 (Krane-Steffen)"
+     "doc": "delta_f of a final state with L and L+1 (Rose-Brink sign)"
     },
     "sign": {
      "title": "Interference sign",

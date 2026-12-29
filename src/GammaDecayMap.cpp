@@ -325,7 +325,7 @@ std::vector<double> GammaDecaySet::PartialWidths(const GammaDecayLevel &L, const
         if ((int)f != s.remainder) db[s.remainder * m + bSlot[f]] = -1.0;
   }
   // Eq. (2.3): Gamma_L = sigma Gamma_gamma b / (1 + delta^2), Gamma_{L+1} = -sigma Gamma_gamma b delta |delta| / (1 +
-  // delta^2) (delta of Krane and Steffen: widths of equal sign are delta < 0, section 2.3).
+  // delta^2) (delta in Rose and Brink's sign: widths of equal sign are delta < 0, section 2.3).
   std::vector<double> width(m, 0.0);
   if (dGdq) dGdq->assign(m * m, 0.0);
   for (std::size_t k = 0; k < m; k++) {
@@ -723,7 +723,7 @@ void GammaDecaySet::AddPenaltyGradient(const CompoundSystem &compound, const Lev
 std::string GammaDecaySet::Report(const CompoundSystem &compound, const LevelState &state, const ObservedLevelTable &table) const {
   std::ostringstream out;
   if (levels_.empty()) return "";
-  out << "RADIATIVE DECAYS (<gammaDecays>: Gamma_gamma, branchings, mixing ratios of Krane and Steffen; Gamma_gamma is "
+  out << "RADIATIVE DECAYS (<gammaDecays>: Gamma_gamma, branchings, mixing ratios in Rose and Brink's sign; Gamma_gamma is "
          "not part of the resonance's total width)" << std::endl
       << std::endl;
   for (std::size_t r = 0; r < levels_.size(); r++) {
