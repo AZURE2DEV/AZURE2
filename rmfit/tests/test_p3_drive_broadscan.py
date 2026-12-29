@@ -228,8 +228,90 @@ def part_f(tmp):
     check("(f) the accept adopts only when adopt is True", 'if outcome == "accept" and adopt:' in src)
 
 
+def part_g(tmp):
+    """structure.jpi_each: the first n J^pi of a scan candidate each tested in full, the best accepted adopted."""
+    from rmfit.drive import DEFAULT_STRUCTURE
+    check("(g) structure.jpi_each is off by default", DEFAULT_STRUCTURE.get("jpi_each") == 0, str(DEFAULT_STRUCTURE.get("jpi_each")))
+    d = driver(tmp)
+    c = d._campaign
+    d.budget["level_tests_max"] = 10
+    narrow = dict(energy=4.5, jpi="5/2-", jpis=["5/2-", "3/2+", "1/2-"], channels=[dict(pair=1, L=1, S=0.5, gamma=1000.0)], width_kev=40.0,
+                  energy_fixed=True, source="levelscan", hypothesis="residual-run cluster")
+
+    def run(**structure):
+        json.dump(dict(candidates=[dict(narrow)]), open(os.path.join(tmp, "candidates.json"), "w"))
+        d.state["tested_candidates"] = []; d.state["drive_added"] = []; d.state["broad_done"] = True
+        d.counters["level_tests"] = 0; d.counters["broadscan_rounds"] = 1; d.counters["marginal_in_a_row"] = 0
+        d.structure.update(dict(dict(jpi_each=0, broad_jpi_each=True, broad_seed_kev=100.0), **structure))
+        c.calls.clear(); c.add_log.clear()
+        return d._s_structure_add()
+
+    c.script = {"5/2-": ("accept", 100.0, 31), "3/2+": ("accept", 300.0, 32), "1/2-": ("accept", 900.0, 33)}
+    r = run()
+    check("(g) off: one test with the whole J^pi list, adopt left to the campaign",
+          len(c.add_log) == 1 and c.add_log[0]["adopt"] is True and int(d.counters["level_tests"]) == 1, str((r, c.add_log)))
+    r = run(jpi_each=2)
+    check("(g) jpi_each 2: the first two J^pi each tested with adopt=False, the third not",
+          [(x["jpi"], x["adopt"]) for x in c.add_log] == [("5/2-", False), ("3/2+", False)], str(c.add_log))
+    check("(g) the policy window and local release are the narrow ones (0.3; not the broad 1.0)",
+          all(x["e_window"] == 0.3 and x["local_release"] != 1.0 for x in c.add_log), str(c.add_log))
+    da = d.state.get("drive_added") or []
+    check("(g) the larger accepted gain adopted and recorded (3/2+, structure 32); two tests counted",
+          ("adopt", 32) in c.calls and ("adopt", 31) not in c.calls and len(da) == 1 and da[0]["jpi"] == "3/2+"
+          and int(d.counters["level_tests"]) == 2, str((c.calls, da, d.counters)))
+    c.script = {"5/2-": ("marginal", 50.0, 41), "3/2+": ("relocated", 400.0, 42), "1/2-": ("accept", 900.0, 43)}
+    r = run(jpi_each=2)
+    check("(g) none accepted: nothing adopted, no level recorded", not any(k[0] == "adopt" for k in c.calls)
+          and not d.state.get("drive_added"), str((r, c.calls)))
+    narrow["source"] = "ensdf"
+    r = run(jpi_each=3)
+    check("(g) a candidate that is not from a scan keeps the single test", len(c.add_log) == 1 and c.add_log[0]["adopt"] is True, str(c.add_log))
+    narrow["source"] = "levelscan"; narrow["jpis"] = ["5/2-"]
+    r = run(jpi_each=3)
+    check("(g) one J^pi: the single test", len(c.add_log) == 1 and c.add_log[0]["adopt"] is True, str(c.add_log))
+
+
+def part_h(tmp):
+    """structure.broadscan_entrance_lmax: every J^pi group of the first particle pair up to L, the screen's order first."""
+    from _fixtures import copy_13n
+    check("(h) DEFAULT_STRUCTURE broadscan_entrance_lmax is None (off)", dv.DEFAULT_STRUCTURE.get("broadscan_entrance_lmax", 0) is None)
+    d = driver(tmp)
+    c = d._campaign
+    check("(h) off: no entrance list", d._entrance_jpis() == [])
+    c.base_azr = copy_13n()
+    from rmfit.backend import AzrModel
+    from rmfit.structure import default_jpis
+    mdl = AzrModel.from_file(c.base_azr)
+    want = {L: [j for j in default_jpis(mdl) if any(ch.pair == 1 and int(round(ch.L)) <= L and not getattr(ch, "is_photon", False)
+                                                     for lv in mdl.find(jpi=j) if lv.active for ch in lv.channels)] for L in (0, 1, 9)}
+    d.structure["broadscan_entrance_lmax"] = 0
+    g0 = d._entrance_jpis()
+    d.structure["broadscan_entrance_lmax"] = 1
+    g1 = d._entrance_jpis()
+    d.structure["broadscan_entrance_lmax"] = 9
+    g9 = d._entrance_jpis()
+    check("(h) 13N: L <= 0 gives 1/2+ only; L <= 1 adds the p-wave groups; L <= 9 all groups of the pair",
+          g0 == want[0] == ["1/2+"] and g1 == want[1] and set(g0) < set(g1) <= set(g9) and g9 == want[9], f"{g0} {g1} {g9}")
+    c.base_azr = os.path.join(tmp, "missing.azr")
+    check("(h) an unreadable model: [] (the option is ignored, the drive goes on)", d._entrance_jpis() == [])
+    # _broadscan with the option: the screen's J^pi that are in the list first, then the rest of the list
+    d.structure.update(broadscan_flags=2, broad_seed_kev=100.0)
+    d._entrance_jpis = lambda: ["1/2+", "1/2-", "3/2-", "5/2-"]
+    orig = rv_mod.review_campaign
+    rv_mod.review_campaign = lambda cmp, **kw: fake_review()
+    try:
+        d._broadscan()
+    finally:
+        rv_mod.review_campaign = orig
+    bs = [b for b in json.load(open(os.path.join(tmp, "candidates.json")))["candidates"] if b.get("source") == "broadscan"]
+    check("(h) candidate 1 (screen 5/2-, 3/2+): 5/2- first, 3/2+ dropped (not of the entrance list), then the others",
+          len(bs) == 2 and bs[0]["jpis"] == ["5/2-", "1/2+", "1/2-", "3/2-"] and bs[0]["jpi"] == "5/2-", str(bs))
+    check("(h) candidate 2 (screen 1/2-, 3/2-): the screen's order, then 1/2+ and 5/2-",
+          len(bs) == 2 and bs[1]["jpis"] == ["1/2-", "3/2-", "1/2+", "5/2-"] and "entrance pair up to L" in bs[1]["hypothesis"], str(bs))
+
+
 def main():
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h):
         tmp = tempfile.mkdtemp(prefix=f"rmfit_broadscan_{part.__name__}_")
         try:
             part(tmp)

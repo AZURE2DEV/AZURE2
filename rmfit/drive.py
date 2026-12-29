@@ -113,8 +113,21 @@ DEFAULT_STRUCTURE = dict(seed_omitted=True, broad_first_kev=10.0, narrow_phase=T
                          # scan's ranking cannot choose a broad J^pi (rung 4: it put the 5- that gained 51,757 at +17,551).
                          # broad_seed_window_mev: energy window and local release of a broad-seeded test (rung 4 used 1.0).
                          # Evidence: an archived campaign (runs E-K).
+                         # 2026-12-24 (on trial, off): broadscan_entrance_lmax L -> a flag tests every J^pi group with a
+                         # channel of the first particle pair at orbital momentum <= L (two spin-0 particles: the natural-
+                         # parity J^pi up to L), the screen's order first.  A benchmark's deleted broad level was missed
+                         # only because its J^pi was not in the screen's top two (ranked about 12th of 18; the frozen
+                         # screen cannot rank broad levels), while the broad seed found it when asked.
+                         broadscan_entrance_lmax=None,
                          broadscan_flags=5, broadscan_gamma_kev=2500.0, broadscan_jpis=2, broad_jpi_each=True,
-                         broad_seed_window_mev=1.0)
+                         broad_seed_window_mev=1.0,
+                         # 2026-12-22 (on trial, off): jpi_each n >= 2 has the first n J^pi of a SCAN candidate (source
+                         # levelscan; its list is ordered by screen gain) each tested in full on the same incumbent, the
+                         # accepted one with the largest gain adopted -- as broad_jpi_each does for broad-seeded candidates.
+                         # Without it the window scan picks one J^pi and only that one gets the full test; a finder test
+                         # on narrow and medium deleted levels found every energy but took a 1+ as 2+ and a 2- as 1-.
+                         # Each candidate then counts n level tests toward budget.level_tests_max.
+                         jpi_each=0)
 # defaults of a later revision apply to drives whose state file was created after them; an older drive keeps the previous
 # behaviour unless its spec sets the keys (no method change in the middle of someone else's run).  Rev 2 = 2026-11-24
 # (add-first, norm box, re-tests at the cap / large splits), rev 3 = 2026-11-26 (broad re-test), rev 4 = 2026-12-02
@@ -1416,6 +1429,10 @@ class Driver:
         is_broad = not self._is_narrow(spec)
         if self._broad_seeded(spec):
             st = self._broad_add(c, cand, jpis)
+        elif self._jpi_each_n(spec, jpis):
+            ne = self._jpi_each_n(spec, jpis)
+            self.log(f"  each of the first {ne} J^pi tested in full (structure.jpi_each): {', '.join(jpis[:ne])}")
+            st = self._each_jpi(c, cand, jpis[:ne], "scan candidate")
         else:
             st = self._level_add(c, cand, jpis)
         st = self._retest(c, cand, jpis, st, broad=is_broad)
@@ -1544,13 +1561,18 @@ class Driver:
                 if q["jpi"] not in jl:
                     jl.append(q["jpi"])
             jl = jl[:k]
+            ent = self._entrance_jpis()
+            if ent:      # structure.broadscan_entrance_lmax: the screen's order first, then the entrance pair's other J^pi
+                jl = [j for j in jl if j in ent] + [j for j in ent if j not in jl[:k]]
             ex = float(bg[0].get("ex", rr["ex"]))
             bank.append(dict(energy=ex, jpi=jl[0], jpis=jl, channels=[], energy_fixed=False, width_kev=gam, source="broadscan",
                              cycle=int(self.state["cycle"]),
                              hypothesis=(f"review HIGH broad-level-averages-peaks: {flag[1]} {flag[0]:.3f} MeV (Gamma {flag[2]:.2g} MeV) "
                                          f"spans unfitted peaks, excess chi2 {flag[3]:.0f} within +-0.5 MeV; broad template screen "
                                          f"(Gamma {gam:g} keV): " + ", ".join(f"{q['jpi']} @{float(q['ex']):.3f} {float(q['gain']):+.0f}"
-                                                                         for q in bg[:k]) + "; each J^pi tested with a broad seed")))
+                                                                         for q in bg[:k])
+                                         + (f"; every J^pi of the entrance pair up to L {int(self.structure['broadscan_entrance_lmax'])}"
+                                            if ent else "") + "; each J^pi tested with a broad seed")))
             added.append(f"{'/'.join(jl)} @ {ex:.3f}")
         if not added:
             self.note("BROADSCAN: the screen gave no J^pi at the flagged energies")
@@ -1560,6 +1582,27 @@ class Driver:
         msg = f"{len(flags)} broad-level flag(s) screened, {len(added)} broad candidate(s) appended: " + ", ".join(added)
         self.note("BROADSCAN: " + msg)
         return "next", msg
+
+    def _entrance_jpis(self) -> list:
+        """structure.broadscan_entrance_lmax L (None = off): the J^pi groups of the incumbent model with a channel of its
+        first particle pair at orbital momentum <= L, by J -- for two spin-0 particles the natural-parity J^pi up to J = L.
+        A broad flag then tests all of them, not the screen's top broadscan_jpis.  [] when off or the model is unreadable."""
+        lmax = self.structure.get("broadscan_entrance_lmax")
+        if lmax is None:
+            return []
+        try:
+            from .backend import AzrModel
+            from .structure import default_jpis
+            mdl = AzrModel.from_file(self.campaign.base_azr)
+            part = [c.pair for lv in mdl.levels if lv.active for c in lv.channels if not bool(getattr(c, "is_photon", False))]
+            if not part:
+                return []
+            p0 = min(part)
+            return [j for j in default_jpis(mdl)
+                    if any(c.pair == p0 and int(round(c.L)) <= int(lmax) for lv in mdl.find(jpi=j) if lv.active for c in lv.channels)]
+        except Exception as e:
+            self.note(f"BROADSCAN: structure.broadscan_entrance_lmax ignored ({type(e).__name__}: {e})")
+            return []
 
     def _broad_add(self, c, cand, jpis):
         """A broad-seeded candidate: energy window and local release widened to structure.broad_seed_window_mev for the
@@ -1576,23 +1619,37 @@ class Driver:
                      + (f"; each J^pi tested in full: {', '.join(jpis)}" if each else ""))
             if not each:
                 return self._level_add(c, cand, jpis, local_release=max(lr, win))
-            res = []
-            for j in jpis:
-                st = self._level_add(c, cand, [j], local_release=max(lr, win), adopt=False)
-                res.append(st)
-                self.log(f"  {j} @ {cand.energy}: {st.get('outcome')} (delta {float(st.get('delta') or 0):+.1f})")
-            acc = [r for r in res if r.get("outcome") == "accept"]
-            best = max(acc or res, key=lambda r: float(r.get("delta") or -np.inf))
-            summary = "; ".join(f"{r.get('jpi')} {r.get('outcome')} {float(r.get('delta') or 0):+.1f}" for r in res)
-            if acc:
-                c.adopt_structure(best["structure"], note=f"level {best.get('jpi')} @ {cand.energy} MeV accepted (best of {len(res)} J^pi)")
-            self.note(f"broad candidate @ {cand.energy} MeV, each J^pi in full: {summary} -> "
-                      + (f"{best.get('jpi')} adopted" if acc else "none accepted"))
-            best = dict(best, jpi_each=summary, n_tests=len(res))
-            return best
+            return self._each_jpi(c, cand, jpis, "broad candidate", local_release=max(lr, win))
         finally:
             if pol is not None:
                 c.policy = pol
+
+    def _each_jpi(self, c, cand, jpis, what, **kw):
+        """Each J^pi of ``jpis`` tested in full on the same incumbent (no adoption in between); the accepted one with the
+        largest gain is adopted.  Returns that test's result (the largest gain if none is accepted) with ``jpi_each`` (the
+        summary) and ``n_tests``.  Used by structure.broad_jpi_each and structure.jpi_each."""
+        res = []
+        for j in jpis:
+            st = self._level_add(c, cand, [j], adopt=False, **kw)
+            res.append(st)
+            self.log(f"  {j} @ {cand.energy}: {st.get('outcome')} (delta {float(st.get('delta') or 0):+.1f})")
+        acc = [r for r in res if r.get("outcome") == "accept"]
+        best = max(acc or res, key=lambda r: float(r.get("delta") or -np.inf))
+        summary = "; ".join(f"{r.get('jpi') or j} {r.get('outcome')} {float(r.get('delta') or 0):+.1f}" for r, j in zip(res, jpis))
+        if acc:
+            c.adopt_structure(best["structure"], note=f"level {best.get('jpi')} @ {cand.energy} MeV accepted (best of {len(res)} J^pi)")
+        self.note(f"{what} @ {cand.energy} MeV, each J^pi in full: {summary} -> "
+                  + (f"{best.get('jpi')} adopted" if acc else "none accepted"))
+        return dict(best, jpi_each=summary, n_tests=len(res))
+
+    def _jpi_each_n(self, spec, jpis) -> int:
+        """structure.jpi_each (0 = off): how many of a candidate's J^pi are each tested in full (the first n of its list,
+        which a scan orders by screen gain); 0 when the option is off, the candidate has one J^pi, or it is not a scan
+        candidate (source levelscan)."""
+        n = int(self.structure.get("jpi_each") or 0)
+        if n < 2 or not jpis or len(jpis) < 2 or str(spec.get("source") or "") != "levelscan":
+            return 0
+        return min(n, len(jpis))
 
     def _level_add(self, c, cand, jpis, local_release=None, seed_omitted=None, adopt=True):
         return c.run_level_add(cand, jpis=jpis, adopt=adopt, global_nfev=int(self.budget["level_nfev"]), pinned_nfev=int(self.budget["pinned_nfev"]),
@@ -2041,14 +2098,10 @@ def _ensdf_width_kev(lv) -> Optional[float]:
     """Total width (keV) of an ENSDF level from pyazr.fetch_levels: ``width_kev`` when set, else from the half-life.
     fetch_levels leaves width_kev None for levels whose width ENSDF quotes in the half-life field (all of 16O above
     S_alpha: 9.585 1- "420" keV) and gives half_life_sec = hbar ln 2 / Gamma; without the width the broad-first sort fell
-    back to energy order and the budget cut dropped the top of the window."""
-    w = getattr(lv, "width_kev", None)
-    if _isnum(w) and float(w) > 0:
-        return float(w)
-    t = getattr(lv, "half_life_sec", None)
-    if not _isnum(t) or not (0.0 < float(t) < float("inf")):
-        return None
-    return float(f"{HBAR_LN2_KEV_S / float(t):.4g}")
+    back to energy order and the budget cut dropped the top of the window.
+    An upper limit is not a width (None): levels.ensdf_width_kev, the one rule for both."""
+    from .levels import ensdf_width_kev
+    return ensdf_width_kev(lv)
 
 
 def _cand_width_kev(cand) -> float:

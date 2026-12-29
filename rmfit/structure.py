@@ -305,7 +305,8 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
     channel free for ever -- pyazr add_level writes the rest gamma = 0, FIXED -- so it can
     never carry inelastic strength and its accept/reject verdict is reached with those
     channels frozen (in one window, 5 of 7 added levels had an inelastic channel fixed at zero).  The
-    extra channels count in k_new, i.e. they raise tau: the conservative reading.
+    extra channels count in k_new, i.e. they raise tau: the conservative reading.  A BROAD seed (below) does this by
+    default (None counts as True there since 2026-12-24); pass False to keep the other channels inert.
 
     ``broad_seed_kev`` (2026-12-15, trial method 6 "broad seeds for broad levels"; None or 0 = off here; the drive passes
     100 keV since its defaults_rev 6): a candidate that names no matching channel and states
@@ -318,7 +319,10 @@ def add_level_variant(base_azr: str, path: str, cand: LevelCandidate, jpi: str,
     """
     broad = bool(broad_seed_kev) and float(cand.width_kev or 0.0) >= float(broad_seed_kev)
     if seed_omitted is None:
-        seed_omitted = os.environ.get("RMFIT_SEED_OMITTED", "0").strip().lower() not in ("", "0", "false", "no")
+        # a broad seed always frees the group's other open channels (2026-12-24): a benchmark's deleted broad 4+ has its
+        # strength in the HIGHER waves of one pair; with those inert the broad seed collapsed in five add tests (gain 45
+        # to 985), with them free at tiny seeds the same seed found the level (+14,216 and +2,543 on two base fits)
+        seed_omitted = broad or os.environ.get("RMFIT_SEED_OMITTED", "0").strip().lower() not in ("", "0", "false", "no")
     mdl = AzrModel.from_file(base_azr)
     resolve_jpis(mdl, [jpi])                      # raises for a J^pi no particle pair can couple to (2026-11-04)
     J, par = jpi_parse(jpi)

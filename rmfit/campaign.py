@@ -583,7 +583,7 @@ class Campaign:
             # value) from the baseline under the plain objective
             with SingleSession(src, cwd=c.vdir, flags=c.flags, name="init_plain") as ev0:
                 x0 = c._seed_vector(ev0, sav)
-                sc0 = ev0.score(x0)
+                sc0 = ev0.score_at(x0)
                 seg_ds = ev0.dataset_of_key()
                 n_of, chi_of = {}, {}
                 for key, (a, b) in ev0.row_ranges:
@@ -617,7 +617,9 @@ class Campaign:
                 c.log(f"init: WARNING free norm on relvector rows of {f} (segments {', '.join(map(str, s))}), allowed by "
                       f"cov_free_norm_ok -- biased in principle (10-26-26_t0_cov); watch these norms")
             x = c._seed_vector(ev, sav)
-            sc = ev.score(x)
+            # x errors (energy_error): V_x at the start vector, not at the .azr's values (one campaign, 2026-12-26:
+            # a baseline 53 below the start file's own objective); a no-op without x errors
+            sc = ev.score_at(x)
             if ev.cov is not None and ev.cov.relative and not c.objective.cov_reference:
                 # the first evaluation froze the relvector terms at the seed: keep that model for the campaign
                 from .covariance import save_reference
@@ -1782,6 +1784,11 @@ class Campaign:
                 self.log(f"release polish (broad levels freed): {fR.start_objective:.3f} -> {fR.objective:.3f} ({fR.status})")
                 fB = fR
                 b_final = bR
+            try:        # 2026-12-26: the add's vector survives a crash during the control (see step 4)
+                np.savez(os.path.join(self.dir, f"add_{tag}_vector_add.npz"), x_add=fB.x,
+                         keys=np.array([str(k) for k in ev2.keys]), variant=path, objective_add=fB.objective, level=str(lvl))
+            except Exception as err:
+                self.log(f"  could not save the add's vector ({err})")
             # control: the incumbent (new level switched off = its seeds zeroed)
             # polished with the same budget on the same evaluator, so the level
             # is credited only with what it gains beyond plain continuation
@@ -1803,6 +1810,16 @@ class Campaign:
             fC = polish(ev2, x_ctrl0, free=ctrl_free, bounds=default_bounds(ev2, x_ctrl0, self.policy),
                         policy=self.policy, max_nfev=global_nfev, log=self.log)
             self.log(f"control polish (level off): {fC.start_objective:.3f} -> {fC.objective:.3f} ({fC.status})")
+            # 2026-12-26: both fitted vectors go to disk BEFORE the verification.  The single full-model session of
+            # step 4 died twice in one campaign (a node lost, a worker killed) with the add and its control only in
+            # memory, 40 h of fitting each time.
+            try:
+                vec = os.path.join(self.dir, f"add_{tag}_vectors.npz")
+                np.savez(vec, x_add=fB.x, x_ctrl=fC.x, keys=np.array([str(k) for k in ev2.keys]), variant=path,
+                         objective_add=fB.objective, objective_ctrl=fC.objective, level=str(lvl))
+                self.log(f"  fitted vectors (add, control) saved to {vec}")
+            except Exception as err:
+                self.log(f"  could not save the fitted vectors ({err})")
             # 4. verify on a single session of the variant
             sc, keys2 = verify(path, fB.x, self.flags, objective=self.objective, keys=ev2.keys,
                                workdir=self.vdir, name=f"verify_add_{tag}")

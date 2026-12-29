@@ -98,6 +98,14 @@ def _check_variant(name, src, tmp, need_pairs):
     newb = [l for l in AzrModel.from_file(b["path"]).find(jpi=jpi) if abs(l.energy - e) < 1e-6][-1]
     free_b = sum(1 for c in newb.channels if not c.channel_fixed)
     check(f"{name}: the written level has those channels free", free_b >= len(b["channels"]), f"{free_b} free")
+    # 2026-12-24: a broad seed frees the group's other open channels by default; seed_omitted=False keeps them inert
+    b0 = add_level_variant(src, os.path.join(tmp, f"{name}_on_inert.azr"), cand, jpi, broad_seed_kev=100.0, seed_omitted=False)
+    lv0 = [l for l in AzrModel.from_file(b0["path"]).find(jpi=jpi) if abs(l.energy - e) < 1e-6][-1]
+    free_0 = sum(1 for c in lv0.channels if not c.channel_fixed)
+    check(f"{name}: broad seed frees the omitted open channels by default ({len(b.get('seeded_omitted') or [])} added), "
+          f"seed_omitted=False does not", free_b == len(b["channels"]) + len(b.get("seeded_omitted") or [])
+          and not (b0.get("seeded_omitted") or []) and free_0 == len(b0["channels"]) and free_b >= free_0,
+          f"default {free_b} free, inert {free_0} free, seeded {b.get('seeded_omitted')}")
     c2 = LevelCandidate(energy=e, jpi=jpi, channels=[], source="test", width_kev=50.0)
     d = add_level_variant(src, os.path.join(tmp, f"{name}_narrow.azr"), c2, jpi, broad_seed_kev=100.0)
     check(f"{name}: width 50 < 100 -> old seed", d["broad_seed"] is False

@@ -155,7 +155,7 @@ def candidate_energies(ev: Evaluator, x, z: float = 3.0, min_run: int = 3, bin_w
         if Ex.size != res.size:
             continue
         try:   # differential (excitation function / angular distribution) or total, for cluster_width
-            is_diff = str(getattr(ev.segments.by_key(key), "observable", "")).lower() in DIFFERENTIAL_OBSERVABLES
+            is_diff = is_differential(ev.segments.by_key(key))
         except Exception:
             is_diff = True
         for run in residual_runs(Ex, res, key, z=z, min_run=min_run):
@@ -423,6 +423,17 @@ def segment_ex_ranges(ev) -> Dict[int, tuple]:
 DIFFERENTIAL_OBSERVABLES = ("differential", "differential-cm")
 
 
+def is_differential(seg) -> bool:
+    """Whether a data set is measured at an angle.  pyazr 3 segments say so themselves (``Segment.differential``; their
+    ``observable`` is the engine's quantity, ``dsigma_domega`` etc., never one of the pyazr 2 names above -- until
+    2026-12-24 every pyazr 3 screen therefore found "0 differential segments" and ranked on the total objective);
+    pyazr 2 segments are told by the observable name."""
+    d = getattr(seg, "differential", None)
+    if isinstance(d, bool):
+        return d
+    return str(getattr(seg, "observable", "")).lower() in DIFFERENTIAL_OBSERVABLES
+
+
 def scoring_segments(ev, ex: float, half_width: float = 0.25, differential_only: bool = True,
                      ex_ranges: Optional[Dict[int, tuple]] = None) -> List[int]:
     """The segments a level at ``ex`` should be judged on: those whose energy
@@ -440,7 +451,7 @@ def scoring_segments(ev, ex: float, half_width: float = 0.25, differential_only:
             seg = ev.segments.by_key(key)
             # "differential-cm" (isDiff 4: secondary gamma rays, CM-frame data) is differential
             # data too; until 2026-09-18 it was silently left out of the local ranking
-            if str(getattr(seg, "observable", "")).lower() not in DIFFERENTIAL_OBSERVABLES:
+            if not is_differential(seg):
                 continue
         keys.append(int(key))
     return sorted(keys)
