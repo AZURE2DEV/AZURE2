@@ -2,6 +2,17 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-27 — mesh nodes kept off levels too narrow for a lattice (branch `fix/unanchored-level-node`)
+
+A level with every width at or below 1e-6 eV gets no nodes of its own; at a binary-round E_x a ladder node lay exactly
+on it, where the resonance term is its peak whatever the width, and a fold weighed it with the node's interval (a
+1e-9 eV level at 19.25 MeV moved chi2 of `tests/beam_spread_ay` by +0.19; reported from a d + t level search).
+`PlanMesh` now moves a node within 1e-9 MeV of such a level to 1e-9 MeV from it (`kMeshAvoidReach`); the levels reach
+it as anchors without a particle width (`AdaptiveIntegrationGrid::NarrowLevels`, `MeshAnchorsOf`, filtered by
+`MeshNarrowAnchor`). Design note: `energy_grid.md` section 2.8a. Tests: `NarrowLevels` in
+`tests/upgrade/mesh_planner_test.cpp`; `tests/narrow_level_node` (fails on the engine before the fix). Projects
+without such a level on a node keep their bits.
+
 ## 2026-12-27 — a resolution window at eV energies folded to 0 (branch `fix/narrow-kernel-fold`)
 
 The kernels' one quadrature (`KernelQuadrature.h`, `GridQuadrature`) skipped an interval whose half-width was under

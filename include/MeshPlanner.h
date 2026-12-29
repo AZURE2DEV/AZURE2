@@ -79,6 +79,26 @@ struct MeshAnchor {
   int id = 0;                  ///< 1000 * J group + level, for the caller
 };
 
+/// A node within this distance (MeV) of an anchor without a particle width -- a level too narrow for a lattice of its
+/// own (AdaptiveIntegrationGrid::NarrowLevels) -- is moved to that distance from it, away from the level.  Exactly on
+/// the level the cross section is the resonance's peak whatever its width, and the quadrature weighs it with the
+/// node's whole interval: a level of 1e-9 eV at a binary-round E_x (13.5, 19.25: a node of every ladder) changed a
+/// folded data set by a finite amount.  1e-9 MeV off a level of 1e-12 MeV (the widest without an anchor) the
+/// resonance term is 2.5e-7 of its peak.  A node whose neighbour is nearer than twice the reach is left (a mesh that
+/// fine gives the spike an interval of nothing), as are the plan's first and last node and the exact and hard-edge
+/// nodes of supports.
+constexpr double kMeshAvoidReach = 1.0e-9;
+
+/// The levels too narrow for an anchor are passed to the planner only when they lie within kMeshAvoidReach of a
+/// multiple of this (2^-24 MeV), the only places a ladder of that step or coarser has nodes: a fitted energy that is
+/// nowhere near one then leaves the anchor list, and the plan, unchanged (MeshNarrowAnchor).
+constexpr double kMeshAvoidLattice = 1.0 / 16777216.0;
+
+/// Whether a level too narrow for an anchor, at E_x `energy`, is passed to the planner (kMeshAvoidLattice).
+inline bool MeshNarrowAnchor(double energy) {
+  return std::fabs(energy - kMeshAvoidLattice * std::round(energy / kMeshAvoidLattice)) <= kMeshAvoidReach;
+}
+
 /// The numerical settings of a data set that shape its lattices (format 3 `quadrature`).
 struct MeshSettings {
   double pointsPerWidth = 50.0;  ///< p: core nodes per width; also sets the tail's growth
@@ -154,7 +174,8 @@ double MeshLadderStep(const MeshSupport &support);
 /// The tail growth t of a class of settings (step per distance from the anchor).
 double MeshTailFactor(const MeshSettings &settings, const MeshTailConstants &tails);
 
-/// Plans the mesh of one compound nucleus.  Anchors with no positive particle width are ignored.  Throws
+/// Plans the mesh of one compound nucleus.  An anchor with no positive particle width has no lattice; nodes are kept
+/// kMeshAvoidReach away from its energy.  Throws
 /// MeshPlanBudgetError when the supports' ladders alone ask for more than kMeshNodeBudget nodes.
 MeshPlan PlanMesh(const std::vector<MeshAnchor> &anchors, const std::vector<MeshSupport> &supports,
                   const MeshTailConstants &tails);
