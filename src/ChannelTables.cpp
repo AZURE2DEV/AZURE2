@@ -303,7 +303,7 @@ void Site::CalcEDependentValues(WorkingCopy *data, const CompoundSystem *compoun
     const ChannelTable::Key key{pairNum, l, two_j, radius, phaseRadius, e};
     for (const auto &kr : ownRows)
       if (kr.first == key) return kr.second;
-    const ChannelTable::Row *r = rows ? rows->Find(key) : nullptr;
+    const std::optional<ChannelTable::Row> r = rows ? rows->Find(key) : std::nullopt;
     ownRows.emplace_back(key, r ? *r : ChannelTable::Compute(pair, l, two_j, radius, phaseRadius, e, configure));
     return ownRows.back().second;
   };

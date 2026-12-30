@@ -5,7 +5,9 @@
 //     row is bit-identical to ChannelTable::Compute at its key (rows depend on their key only);
 //  2. Find has no row for an energy one ulp from a key (no tolerance);
 //  3. a table built from a previous one equals a table built from scratch, and copies the rows the previous holds;
-//  4. a previous table of a changed system (another channel radius) is not reused.
+//  4. a previous table of a changed system (another channel radius) is not reused;
+//  5. a table made from rows already computed (FromRows) equals the built one, and the waves with absorption of
+//     tests/absorptive_interior have a Delta R in their rows (the table keeps it beside the rows, for those only).
 // It fails if a row is computed by another formula than Compute, if the build depends on the schedule, or if a key
 // matches a neighbouring energy, as the deleted memo (CoulFuncCache, 1e-12 MeV) did.
 #include <algorithm>
@@ -29,6 +31,7 @@
 namespace {
 
 int failures = 0;
+int rowsWithDeltaR = 0;  // over every project
 
 void check(const std::string &name, bool ok) {
   std::printf("  %s  %s\n", ok ? "ok  " : "FAIL", name.c_str());
@@ -40,7 +43,7 @@ bool SameBits(const ChannelTable::Row &a, const ChannelTable::Row &b) { return s
 bool SameTable(const ChannelTable &a, const ChannelTable &b, const std::vector<ChannelTable::Key> &keys) {
   if (a.Size() != b.Size()) return false;
   for (const auto &k : keys) {
-    const ChannelTable::Row *x = a.Find(k), *y = b.Find(k);
+    const std::optional<ChannelTable::Row> x = a.Find(k), y = b.Find(k);
     if (!x || !y || !SameBits(*x, *y)) return false;
   }
   return true;
@@ -84,6 +87,15 @@ void CheckProject(const std::string &azr) {
     computeSame = computeSame && SameBits(*one->Find(k),
                                           ChannelTable::Compute(compound.GetPair(k.pair), k.l, k.two_j, k.radius, k.phase_radius, k.energy, cfg));
   check("every row == ChannelTable::Compute at its key (bits)", computeSame);
+  std::vector<std::pair<ChannelTable::Key, ChannelTable::Row>> computed;
+  for (auto it = keys.rbegin(); it != keys.rend(); ++it) {
+    const auto &k = *it;
+    computed.emplace_back(k, ChannelTable::Compute(compound.GetPair(k.pair), k.l, k.two_j, k.radius, k.phase_radius,
+                                                   k.energy, cfg));
+    if (computed.back().second.HasDeltaR()) rowsWithDeltaR++;
+  }
+  check("a table from computed rows == the built table (bits)",
+        SameTable(*one, *ChannelTable::FromRows(&compound, cfg, computed), keys));
   bool noNeighbour = true;
   for (const auto &k : keys)
     noNeighbour = noNeighbour && !one->Find({k.pair, k.l, k.two_j, k.radius, k.phase_radius, std::nextafter(k.energy, 1e9)}) &&
@@ -94,7 +106,8 @@ void CheckProject(const std::string &azr) {
   for (int p = 1; p <= compound.NumPairs(); p++) {
     const PPair *pair = compound.GetPair(p);
     if (pair->SpinOrbitTwoJ(0.5) == azure2::physics::kNoSpinOrbit) continue;
-    const ChannelTable::Row *a = one->Find({p, 1, 1, pair->GetPairRadius(), pair->GetPairRadius(), 1.0}), *b = one->Find({p, 1, 3, pair->GetPairRadius(), pair->GetPairRadius(), 1.0});
+    const std::optional<ChannelTable::Row> a = one->Find({p, 1, 1, pair->GetPairRadius(), pair->GetPairRadius(), 1.0}),
+                                           b = one->Find({p, 1, 3, pair->GetPairRadius(), pair->GetPairRadius(), 1.0});
     check("spin-orbit pair " + std::to_string(p) + ": p1/2 and p3/2 rows differ", a && b && a->P != b->P && a->S != b->S);
     check("spin-orbit pair " + std::to_string(p) + ": no row under kNoSpinOrbit",
           !one->Find({p, 1, azure2::physics::kNoSpinOrbit, compound.GetPair(p)->GetPairRadius(), compound.GetPair(p)->GetPairRadius(), 1.0}));
@@ -118,6 +131,8 @@ void CheckProject(const std::string &azr) {
 
 int main(int argc, char **argv) {
   for (int i = 1; i < argc; i++) CheckProject(argv[i]);
+  std::printf("rows with a Delta R: %d\n", rowsWithDeltaR);
+  check("the waves with interior terms have a Delta R in their rows", rowsWithDeltaR > 0);
   std::printf(failures ? "FAILED (%d)\n" : "PASSED\n", failures);
   return failures ? 1 : 0;
 }
