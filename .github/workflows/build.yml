@@ -83,7 +83,12 @@ jobs:
       - name: Install dependencies (macos)
         if: matrix.name == 'macos'
         run: |
-          brew install ninja gsl readline libomp qt@5 qwt-qt5
+          # A failed brew link (the image's own Python in the way of Homebrew's
+          # python@3.x, a qt@5 dependency) makes brew exit 1 although everything
+          # is installed: go on only if all six formulae are there.
+          brew install ninja gsl readline libomp qt@5 qwt-qt5 ||
+            brew list --versions ninja gsl readline libomp qt@5 qwt-qt5 ||
+            { echo "::error::macos: brew install failed"; exit 1; }
           echo "LIBOMP=$(brew --prefix libomp)" >> "$GITHUB_ENV"
           # Both are keg-only, so they are not on the default search paths.
           echo "QT5_PREFIX=$(brew --prefix qt@5)" >> "$GITHUB_ENV"
