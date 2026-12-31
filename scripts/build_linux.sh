@@ -19,6 +19,10 @@ if [[ "$OSTYPE" != "linux-gnu"* ]]; then
     echo -e "${RED}Error: This script must be run on Linux${NC}"
     exit 1
 fi
+# Don't build as root or system user!!
+if [ "$UID" -lt "1000" ]; then
+  exit 1
+fi
 
 # Create build directory
 BUILD_DIR="build-linux"
@@ -47,6 +51,14 @@ else
     QWT_CMAKE_ARGS="-DUSE_QWT=OFF"
 fi
 
+read -p "Start build? (yes/no) " yn
+case $yn in 
+	yes | YES| y | Y ) echo ok, building;;
+	no | n | N | NO ) echo exiting...;
+		exit;;
+    * ) echo exiting...;
+esac
+
 # Configure with CMake for Linux
 cmake .. \
     -DBUILD_GUI=ON \
@@ -59,8 +71,14 @@ cmake .. \
 echo -e "${GREEN}Building AZURE2 for Linux...${NC}"
 make -j$(nproc) VERBOSE=1
 
-echo -e "${GREEN}Installing...${NC}"
-make install
+read -p "Install in ${DCMAKE_INSTALL_PREFIX}? (yes/no) " yn
+case $yn in 
+	yes | YES| y | Y ) echo -e "${GREEN}Installing...${NC}";;
+	no | n | N | NO ) echo exiting...;
+		exit;;
+    * ) echo exiting...;
+esac
+sudo make install
 
 echo -e "${GREEN}Linux build completed successfully!${NC}"
 echo "Executable: ${PWD}/src/AZURE2"
