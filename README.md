@@ -123,6 +123,8 @@ sudo apt-get install build-essential cmake pkg-config libgsl-dev libreadline-dev
     qtscript5-dev libqwt-qt5-dev libqt5svg5-dev qtwebengine5-dev \
     python3 python3-dev python3-numpy
 ```
+**ArchLinux AUR**
+Install the `azure2` package from [aur](https://aur.archlinux.org/packages/azure2).
 
 **macOS (Homebrew)**
 ```bash
