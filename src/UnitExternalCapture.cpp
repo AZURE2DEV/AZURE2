@@ -149,9 +149,10 @@ static complex ECPathwayAmplitude(const CompoundSystem *compound, const Config &
   // exp(-i phi) at a_c from the point's channel table where it holds the open channel, at E_c = (E - S) - e
   // (the table's expression; within one ulp of cmEnergy); otherwise computed.
   const int entranceTwoJ = entrancePair->SpinOrbitTwoJ(pathway.J);
-  const ChannelTable::Row *row = table ? table->Find({entrance, pathway.l, entranceTwoJ, entranceRadius, entranceRadius,
-                                                      (inEnergy - entrancePair->GetSepE()) - entrancePair->GetExE()})
-                                       : nullptr;
+  const std::optional<ChannelTable::Row> row =
+      table ? table->Find({entrance, pathway.l, entranceTwoJ, entranceRadius, entranceRadius,
+                           (inEnergy - entrancePair->GetSepE()) - entrancePair->GetExE()})
+            : std::nullopt;
   complex expHSP = (row && row->P > 0.0) ? row->expHSP
                                          : theCoulombFunction.HardSpherePhase(pathway.l, entranceTwoJ, entranceRadius, cmEnergy);
   // interior terms of the entrance wave: its phase factor is e^{-i phi~} s, as the channel's row holds it

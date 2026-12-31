@@ -2,6 +2,17 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-30 — channel rows back to 48 bytes (branch `fix/channel-row-memory`)
+
+`ChannelTable::Row` gained the Delta R of a wave's interior terms on 2026-12-26 (16 bytes in every stored row, with or
+without such terms). `fold_memory` on Linux went from 118 to 123.7 MiB (bound 125), and on the macOS arm64 runner it
+failed twice at 169.0 and 171.6 MiB (bound 165). The table now keeps Delta R beside the rows, for the rows that have
+one (`ChannelTable::deltaR_`); `Find` returns a row by value (`std::optional<Row>`). Linux: 118.3 MiB again. Results
+keep their bits (`channel_table_unit`, now also on `tests/absorptive_interior/models/absorb.azr` and on `FromRows`).
+Open: the macOS figure was 138.0 MiB on 2026-12-14 and is about 30 MiB higher now, of which this accounts for a
+part only; a passing run does not print its figure, so the margin under 165 MiB there is not known. The bounds are
+unchanged.
+
 ## 2026-12-29 — the mixing ratio's sign is Rose and Brink's (branch `docs/delta-sign-convention`; texts only)
 
 The δ of a `secondary_gamma` (and `via_delta`) and the δ_f of a `gamma_decay` record are in Rose and Brink's sign

@@ -4,6 +4,7 @@
 #include <complex>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,8 @@ class ChannelTable {
     std::complex<double> expCP;      ///< exp(i(sigma_l - sigma_0)), 1 for a closed channel
     /// Delta R of the wave's interior terms (InteriorTermsRow.h); 0 for a wave without them
     std::complex<double> deltaR{0.0, 0.0};
+    /// True when deltaR is not +0 in both parts: the rows the table keeps a deltaR for.
+    bool HasDeltaR() const;
   };
 
   /// The one formula of a row: an open channel from CoulFunc, a closed one (ChannelFunc::IsClosed) from
@@ -74,15 +77,23 @@ class ChannelTable {
   /// True when the table was built for the present pairs (charges, masses, radii, thresholds, Coulomb route).
   bool SameSystem(const CompoundSystem *compound, const Config &configure) const;
 
-  /// The row of a key, or nullptr when the table does not hold it.
-  const Row *Find(const Key &key) const;
+  /// The row of a key, or nothing when the table does not hold it.
+  std::optional<Row> Find(const Key &key) const;
 
   std::size_t Size() const { return keys_.size(); }
   std::size_t Computed() const { return computed_; }  ///< rows computed (not copied) by Build
 
  private:
+  /// A row as the table keeps it: without deltaR, which most rows do not have (16 bytes of 64 per row).
+  struct Stored {
+    double P, S;
+    std::complex<double> expHSP, expCP;
+  };
+  void Set(std::size_t i, const Row &row);  ///< rows_[i]; the deltaR is the caller's to keep (Build, FromRows)
   std::vector<Key> keys_;  // sorted, unique
-  std::vector<Row> rows_;
+  std::vector<Stored> rows_;
+  /// deltaR of the rows that have one (Row::HasDeltaR), by row index, ascending
+  std::vector<std::pair<std::size_t, std::complex<double>>> deltaR_;
   std::vector<std::vector<double>> pairSignatures_;
   std::size_t computed_ = 0;
 };
@@ -92,10 +103,10 @@ class ChannelTable {
 struct ChannelRowSource {
   std::vector<const ChannelTable *> tables;
   std::vector<std::pair<ChannelTable::Key, ChannelTable::Row>> *used = nullptr;
-  const ChannelTable::Row *Find(const ChannelTable::Key &key) const {
+  std::optional<ChannelTable::Row> Find(const ChannelTable::Key &key) const {
     for (const ChannelTable *t : tables)
-      if (const ChannelTable::Row *r = t->Find(key)) return r;
-    return nullptr;
+      if (std::optional<ChannelTable::Row> r = t->Find(key)) return r;
+    return std::nullopt;
   }
 };
 
