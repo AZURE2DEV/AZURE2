@@ -52,6 +52,11 @@ and P = 0, both phase factors 1. The exact-threshold case of a scattering length
 stays in `EPoint`, as now. A row is a pure function of its key, so a value read from the table is bit for bit the
 value `Compute` would give at that point.
 
+**Storage.** The table keeps 48 bytes per row (P, S and the two phase factors). The Delta R of a wave with interior
+terms (`InteriorTermsRow.h`, a fifth member of `ChannelTable::Row`) is kept beside the rows, by row index, for the rows
+that have one only: held in every row it cost 16 bytes per row of every project (5.5 MiB of the 118 MiB that
+`fold_memory` measures on Linux, 2026-12-30). `Find` returns the row by value, with its Delta R or zero.
+
 **Who builds it, when.** `EData` builds it once per stage, before the threads that fill the points start:
 `EData::CalcEDependentValues` (data segments) and `EData::InitializeComponentSegments` (component segments) first
 collect the keys of every point and sub-point they will fill (`EPoint::ChannelKeys`, which walks the same J^π blocks

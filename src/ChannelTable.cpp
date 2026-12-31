@@ -43,6 +43,12 @@ ChannelTable::Row ChannelTable::Compute(const PPair *pair, int l, int two_j, dou
   return row;
 }
 
+bool ChannelTable::Row::HasDeltaR() const {
+  return deltaR != std::complex<double>(0.0, 0.0) || std::signbit(deltaR.real()) || std::signbit(deltaR.imag());
+}
+
+void ChannelTable::Set(std::size_t i, const Row &row) { rows_[i] = Stored{row.P, row.S, row.expHSP, row.expCP}; }
+
 namespace {
 
 // Everything a row depends on besides (l, 2J, E_c), per pair: a previous table is reused only when these agree.
@@ -78,11 +84,13 @@ std::shared_ptr<const ChannelTable> ChannelTable::Build(const CompoundSystem *co
   std::vector<int> todo;
   for (int i = 0; i < (int)table->keys_.size(); i++) {
     const Key &k = table->keys_[i];
-    const Row *old = previous ? previous->Find(k) : nullptr;
-    if (old)
-      table->rows_[i] = *old;
-    else
+    const std::optional<Row> old = previous ? previous->Find(k) : std::nullopt;
+    if (old) {
+      table->Set(i, *old);
+      if (old->HasDeltaR()) table->deltaR_.emplace_back(i, old->deltaR);
+    } else {
       todo.push_back(i);
+    }
   }
   table->computed_ = todo.size();
 
@@ -97,7 +105,14 @@ std::shared_ptr<const ChannelTable> ChannelTable::Build(const CompoundSystem *co
     const azure2::support::ExtendedPrecisionScope fpPrecision;
     try {
       const Key &k = table->keys_[todo[t]];
-      table->rows_[todo[t]] = Compute(compound->GetPair(k.pair), k.l, k.two_j, k.radius, k.phase_radius, k.energy, configure);
+      const Row row = Compute(compound->GetPair(k.pair), k.l, k.two_j, k.radius, k.phase_radius, k.energy, configure);
+      table->Set(todo[t], row);
+      if (row.HasDeltaR()) {
+#ifdef _OPENMP
+#pragma omp critical(channel_table_delta_r)
+#endif
+        table->deltaR_.emplace_back(todo[t], row.deltaR);
+      }
     } catch (...) {
 #ifdef _OPENMP
 #pragma omp critical(channel_table_error)
@@ -106,6 +121,10 @@ std::shared_ptr<const ChannelTable> ChannelTable::Build(const CompoundSystem *co
     }
   }
   if (error) std::rethrow_exception(error);
+  // by row index (one entry per row), whatever order the threads wrote them in
+  std::sort(table->deltaR_.begin(), table->deltaR_.end(),
+            [](const auto &a, const auto &b) { return a.first < b.first; });
+  table->deltaR_.shrink_to_fit();
   return table;
 }
 
@@ -119,7 +138,9 @@ std::shared_ptr<const ChannelTable> ChannelTable::FromRows(const CompoundSystem 
   table->rows_.reserve(rows.size());
   for (const auto &kr : rows) {
     table->keys_.push_back(kr.first);
-    table->rows_.push_back(kr.second);
+    table->rows_.emplace_back();
+    table->Set(table->rows_.size() - 1, kr.second);
+    if (kr.second.HasDeltaR()) table->deltaR_.emplace_back(table->rows_.size() - 1, kr.second.deltaR);
   }
   table->pairSignatures_ = PairSignatures(compound, configure);
   return table;
@@ -129,8 +150,15 @@ bool ChannelTable::SameSystem(const CompoundSystem *compound, const Config &conf
   return pairSignatures_ == PairSignatures(compound, configure);
 }
 
-const ChannelTable::Row *ChannelTable::Find(const Key &k) const {
+std::optional<ChannelTable::Row> ChannelTable::Find(const Key &k) const {
   auto it = std::lower_bound(keys_.begin(), keys_.end(), k);
-  if (it == keys_.end() || !(*it == k)) return nullptr;
-  return &rows_[it - keys_.begin()];
+  if (it == keys_.end() || !(*it == k)) return std::nullopt;
+  const std::size_t i = it - keys_.begin();
+  Row row{rows_[i].P, rows_[i].S, rows_[i].expHSP, rows_[i].expCP};
+  if (!deltaR_.empty()) {
+    auto d = std::lower_bound(deltaR_.begin(), deltaR_.end(), i,
+                              [](const auto &a, std::size_t b) { return a.first < b; });
+    if (d != deltaR_.end() && d->first == i) row.deltaR = d->second;
+  }
+  return row;
 }
