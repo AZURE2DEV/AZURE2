@@ -8,17 +8,18 @@ run from the command line, parameter fitting via Minuit2, optional Bayesian
 for scripting and external samplers. The `thm` branch adds the Trojan Horse
 Method (see [Trojan Horse Method](#trojan-horse-method-thm) below).
 
-> **This branch (`feature/upgrade`) has no graphical setup utility.** The Qt GUI
-> of the released versions (`dev`, `qt5`) is not part of the upgrade; a browser
-> interface served by `pyazr` replaces it (`docs/upgrade/ROADMAP.md`, Phase 9),
-> checked against the capability list in `docs/upgrade/qt_parity.md`.
+> **Two graphical interfaces.** A browser interface served by `pyazr`
+> (`pyazr ui project.azr`; user guide, "web interface"), and the Qt setup
+> program AZURESetup (`gui/`, Qt 6 Widgets, built with `-DBUILD_GUI=ON`; user
+> guide, "graphical interface"). Neither needs Qwt. The Qt 5 program of the
+> earlier releases (branches `main`, `qt5`) is not part of this branch.
 
 **Documentation:** <https://azure2dev.github.io/AZURE2/> — user guide, the
 physics and conventions, and the C++ API reference at
 [`/api/`](https://azure2dev.github.io/AZURE2/api/).
 
 Upstream project: <https://azure.nd.edu/> · Source:
-<https://github.com/rdeboer1/AZURE2>
+<https://github.com/AZURE2DEV/AZURE2>
 
 ---
 
@@ -29,6 +30,7 @@ Upstream project: <https://azure.nd.edu/> · Source:
 | `src/`         | Core C++ R-matrix engine (`CNuc`, `EData`, cross-section/χ² calculation, output). |
 | `include/`     | Public headers for the core engine. |
 | `api/`         | Python bindings: `AZUREAPI` C++ API + the pybind11 `_azure2` module. |
+| `gui/`         | The Qt 6 setup program AZURESetup (optional, `BUILD_GUI`). |
 | `numcmc/`      | Affine-invariant ensemble MCMC sampler (`USE_MCMC`). |
 | `pyazr/`       | Python package that drives AZURE2 in-process via the `_azure2` module. |
 | `external/`    | Vendored third-party code, built in-tree: `minuit2/` (ROOT Minuit2). The Coulomb wave functions are in `physics/coulomb/` (from pycoulomb), the stopping powers (SRIM-2013 through LunaSRIM) in `stopping/`. |
@@ -193,6 +195,7 @@ Pass options to CMake with `-D<OPTION>=ON|OFF` (or edit them interactively with
 | `USE_STAT`              | ON      | Use `stat()` for directory checks (turn OFF on Windows). |
 | `USE_NLOPT`             | OFF     | Use NLopt as an alternative minimizer (expects an `nlopt/` tree). |
 | `BUILD_LIBRARY`         | OFF     | Build AZURE2 as a library. |
+| `BUILD_GUI`             | OFF     | Build the Qt setup program AZURESetup (needs Qt 6.4 or newer and `USE_API=ON`). |
 | `CROSS_COMPILE_WINDOWS` | OFF     | Cross-compile a Windows binary with MinGW. |
 
 If GSL is installed in a non-standard location, point CMake at it with
@@ -224,7 +227,7 @@ Useful flags (`AZURE2 --help` for the full list):
 
 | Flag                  | Effect |
 |-----------------------|--------|
-| `--no-gui`            | Accepted and ignored (builds with the Qt GUI need it for text mode). |
+| `--no-gui`            | Accepted and ignored, so that older scripts keep working. |
 | `--use-brune`         | Use the alternative level matrix of C. R. Brune (the default). |
 | `--no-brune`          | Use the standard Lane–Thomas parametrization instead. |
 | `--use-park`          | Fit Park's amplitudes (the observed widths); same cross sections as Brune's. |
