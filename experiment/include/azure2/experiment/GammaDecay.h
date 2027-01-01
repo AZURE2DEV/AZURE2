@@ -37,7 +37,7 @@ struct GammaFinalState {
   enum class Role { Listed, Remainder, NotListed } role = Role::NotListed;
   GammaNumber branching;        ///< b_f (Listed; NotListed: 0, fixed; Remainder: unused)
   bool hasMixing = false;       ///< a `mixing` line (only with two multipolarities)
-  GammaNumber mixing;           ///< delta_f, Krane-Steffen (0, fixed without a line)
+  GammaNumber mixing;           ///< delta_f, Rose-Brink sign (0, fixed without a line)
   int sign = 1;                 ///< sigma_f, the interference sign of the L amplitude
 };
 

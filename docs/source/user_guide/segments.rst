@@ -521,7 +521,12 @@ appears with the following fields:
    **Secondary Decay L** is the multipolarity :math:`L` of the gamma ray,
    **Final State J (Ic)** the spin of :math:`C`, and **Mixing Ratio (δ)**
    :math:`\delta = g_{L+1}/g_L` of an :math:`L`/:math:`L+1` mixture (0 for a
-   pure multipole), in the convention of Eqs. (4)-(7) of the paper; the
+   pure multipole), in the convention of Eqs. (4)-(7) of the paper, which is
+   Rose and Brink's (Rev. Mod. Phys. 39, 306 (1967)): the opposite sign of
+   Krane and Steffen's, :math:`\delta_{\mathrm{RB}} = -\delta_{\mathrm{KS}}`
+   (Krane, At. Data Nucl. Data Tables 16, 383 (1975), Eq. (22)). A published or
+   ENSDF value carries the convention of the paper it comes from: check the
+   source before entering its sign (``via_delta`` likewise). The
    mixed radiation parameter :math:`(R_k^{LL} + 2\delta R_k^{LL'} + \delta^2
    R_k^{L'L'})/(1+\delta^2)` is applied at every order :math:`k` (before
    October 2026 it was skipped at an order where :math:`R_k^{L'L'}` happened

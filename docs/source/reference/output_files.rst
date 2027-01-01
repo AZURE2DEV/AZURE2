@@ -161,7 +161,7 @@ vector:
      - eV (total width), 1 (branching, mixing ratio)
      - a number of a level's ``gamma_decay`` record (:doc:`../user_guide/gamma_decay`): the total radiative width
        :math:`\Gamma_\gamma`, the branching :math:`b_f` to a final state, or its mixing ratio :math:`\delta_f`
-       (Krane-Steffen), at the position of one of the level's photon amplitudes (one number per photon channel);
+       (Rose and Brink's sign), at the position of one of the level's photon amplitudes (one number per photon channel);
        the level's photon amplitudes are computed from them at every evaluation.  ``parameters.out`` ends with a
        block ``RADIATIVE DECAYS`` that gives every :math:`b_f` (the remainder too), :math:`\delta_f` and the
        partial widths they imply.

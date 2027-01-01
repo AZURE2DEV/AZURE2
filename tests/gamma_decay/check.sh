@@ -7,7 +7,7 @@
 #       definitions, not the engine's map), in the Brune and Park bases; the formal basis is refused;
 #   (b) the sign of the mixing ratio: a 3/2+ level decaying by M1 and E2 (models/sign_partial.azr, E2 width written
 #       negative) and its record (delta = +0.5): the same angular distribution, whose a2/a0 is Krane-Steffen's for
-#       delta = +0.5 (the note's section 2.3, case a);
+#       delta_KS = -0.5, Rose and Brink's delta = +0.5 (the note's section 2.3, case a);
 #   (c) fits of the five data sets in both parametrisations, MIGRAD from displaced values and Levenberg-Marquardt:
 #       the same chi^2 minimum; a prior on one branching: the pull the prior's formula gives;
 #   (d) the gradient in the record's numbers, the level's energy and a proton amplitude against central differences
@@ -108,7 +108,7 @@ if grep -q 'ERROR: <gammaDecays> record .level5. (level 5): the formal basis' "$
   ok "--no-brune: refused with the message, nothing calculated"
 else bad "--no-brune: not refused"; fi
 
-echo "-- (b) the sign of the mixing ratio (Krane-Steffen): M1/E2 of a 3/2+ level, the E2 width written negative"
+echo "-- (b) the sign of the mixing ratio (Rose-Brink): M1/E2 of a 3/2+ level, the E2 width written negative"
 "$PY" "$M/make_record.py" "$M/sign_partial.azr" "$WORK/sign_record.azr" 1 5.183 fixed
 grep -q 'mixing       g+15O\[5.183\] 0.5 fixed' "$WORK/sign_record.azr" && ok "make_record.py: delta = +0.5 (widths of opposite signs)" \
   || bad "make_record.py: delta is not +0.5"
@@ -125,8 +125,8 @@ a2="$("$PY" -c "
 import numpy as np, sys
 t = np.loadtxt(sys.argv[1]); c = np.polynomial.legendre.legfit(np.cos(np.radians(t[:, 2])), t[:, 3], 4)
 print('%.6f' % (c[2] / c[0]))" "$WORK/sign_record/output/$ext" 2>/dev/null)"
-# Krane, Steffen and Wheeler (the note's table, case a): a2/a0 = -0.99282 for delta = +0.5, +0.39282 for -0.5
-check "a2/a0 of the record with delta = +0.5 is Krane-Steffen's" "$a2" -0.99282 1e-4
+# Krane, Steffen and Wheeler's F_k (the note's table, case a): a2/a0 = -0.99282 for delta_KS = -0.5, +0.39282 for +0.5
+check "a2/a0 of the record with delta = +0.5 is Krane-Steffen's for delta_KS = -0.5" "$a2" -0.99282 1e-4
 
 echo "-- (c) fits in both parametrisations"
 # displaced starts: level 5's radiative widths x 1.3 / Gamma_gamma x 1.3 and two branchings moved

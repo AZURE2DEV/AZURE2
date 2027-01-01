@@ -111,7 +111,7 @@ inline const std::vector<ParamKindRow> &ParamKindTable() {
       {ParamKind::RadiativeDecay, "radiative", "eV (total_width), 1 (branching, mixing)",
        "jGroup, level, channel, levelNumber, decayRecord, decayPart, finalState", true, false, true,
        "a number of a level's gamma_decay record (docs/upgrade/gamma_parametrisation.md): the total radiative width, the "
-       "branching to a final state, or its mixing ratio (Krane-Steffen), at the position of one of the level's photon "
+       "branching to a final state, or its mixing ratio (Rose-Brink sign), at the position of one of the level's photon "
        "amplitudes"},
       {ParamKind::IsospinShift, "isospin_shift", "MeV", "isospinRecord, nucleus, nucleusZ, nucleusA", true, false, true,
        "internal Coulomb energy shift of the isospin levels of a compound nucleus (an isospin_shift record of <isospin>, "

@@ -199,7 +199,8 @@ Forms MakeForms() {
                            "")}};
   // L, Ic, delta of the observed photon; via_*: it comes from a state the residual state feeds (SecondaryFeeding)
   std::vector<PartSpec> g = {Kw("L", IntAtLeast(1), "multipolarity"),
-                             Kw("Ic", Spec(ValueType::Spin), "spin of the state fed"), Kw("delta", Num(), "mixing"),
+                             Kw("Ic", Spec(ValueType::Spin), "spin of the state fed"),
+                             Kw("delta", Num(), "mixing, Rose-Brink sign"),
                              OptionalKw("via_J", Spec(ValueType::Spin), "spin of a lower state that emits the photon"),
                              OptionalKw("via_L", IntAtLeast(1), "multipolarity of the unobserved photon into it"),
                              OptionalKw("via_delta", Num(), "mixing ratio of the unobserved photon (L + 1 to L)", "0")};
@@ -289,7 +290,8 @@ Forms MakeForms() {
                            OptionalKw("prior", Spec(ValueType::NumberList), "a Gaussian prior '<centre> <width>' on 1 - sum b_f")},
                           "the final state whose branching is 1 - the sum of the others (not a parameter)")}};
   f.mixing = {{Unkeyed({Pos("final", Spec(ValueType::Pair), "the photon pair of the final state"),
-                        Pos("value", Nuis(""), "delta_f, Krane-Steffen sign: delta^2 = Gamma_{L+1} / Gamma_L")},
+                        Pos("value", Nuis(""),
+                            "delta_f, Rose-Brink sign (= -Krane-Steffen): delta^2 = Gamma_{L+1} / Gamma_L")},
                        "the mixing ratio of a final state with two multipolarities")}};
   f.decaySign = {{Unkeyed({Pos("final", Spec(ValueType::Pair), "the photon pair of the final state"), Pos("sign", Words({"+", "-"}))},
                           "the interference sign of the final state's L amplitude (default +)")}};
@@ -691,7 +693,7 @@ RecordKind GammaDecayKind() {
                       Repeatable(Opt("branching", "Branching", Structured(f.branching), "b_f of one final state")),
                       Opt("remainder", "Remainder", Structured(f.remainder), "the final state that takes 1 - sum of the others"),
                       Rare(Repeatable(Opt("mixing", "Mixing ratio", Structured(f.mixing),
-                                          "delta_f of a final state with L and L+1 (Krane-Steffen)"))),
+                                          "delta_f of a final state with L and L+1 (Rose-Brink sign)"))),
                       Rare(Repeatable(Opt("sign", "Interference sign", Structured(f.decaySign),
                                           "the sign of a final state's L amplitude")))},
                      TextFields()});
