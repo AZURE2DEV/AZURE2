@@ -616,8 +616,9 @@ with the rows computed once per energy, the channel table adds little to the set
 
 **The test.** `tests/upgrade/fold_memory_test.py` (ctest `fold_memory`): `examples/c12c12_tumino2018` on 2-3 MeV with
 its four direct extrapolations folded as well; the peak memory above that of the same project unfolded is bounded at
-125 MiB (measured 97.6; with the THM pieces of every channel again 139, with a table per slot 229, the build before
-334).
+125 MiB on Linux (measured 97.6; with the THM pieces of every channel again 139, with a table per slot 229, the build
+before 334). On macOS it is the peak footprint, bounded at 140 MiB (measured 117 on 2026-12-31): the resident memory
+there varied by 40 MiB and more between runs of one build.
 
 ## 10. The observed-level record carries the channel's P, mu and a (design, 2026-11-16; approved by the PI)
 

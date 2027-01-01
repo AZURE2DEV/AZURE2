@@ -2,6 +2,15 @@
 
 Update this file at the end of every work session: what changed, what is next, what is open. Newest first.
 
+## 2026-12-31 — `fold_memory` on macOS measures the footprint (branch `test/macos-fold-footprint`)
+
+Three commits built and run on the same two macos-15 (arm64) runners, twenty runs each, gave for the resident memory
+the folds hold: 115.5-162.8 MiB (2026-12-14, the build of the 138.0 MiB figure), 121.0-173.5 (2026-12-29, 10 of 20 over
+the 165 MiB bound), 115.7-162.3 (dev with the 48-byte rows). The peak footprint of the same builds is steady (112, 122
+and 117 MiB) and follows Linux (115, 124, 118), so the open point of the entry below is answered: the 138.0 was one
+reading of a wide spread, and the growth since is about 4 MiB. The test now reads the footprint on macOS
+(`/usr/bin/time -l`), bound 140 MiB (Intel Macs too, where the footprint has not been measured). Linux is unchanged.
+
 ## 2026-12-30 — channel rows back to 48 bytes (branch `fix/channel-row-memory`)
 
 `ChannelTable::Row` gained the Delta R of a wave's interior terms on 2026-12-26 (16 bytes in every stored row, with or
